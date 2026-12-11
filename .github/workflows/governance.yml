@@ -1,0 +1,14 @@
+name: Plugin governance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  governance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/governance.py
+      - name: Reject an untraceable migration
+        run: |
+          sed -i 's@talos/issues/616@talos/issues/missing@' docs/migration.md
+          if python3 scripts/governance.py; then exit 1; fi

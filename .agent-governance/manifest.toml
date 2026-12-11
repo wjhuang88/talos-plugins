@@ -1,0 +1,21 @@
+[governance]
+skill_version = "2.0.0"
+owner = "wjhuang88"
+router = "AGENTS.md"
+register = "docs/migration.md"
+board = "docs/BOARD.md"
+
+[[claims]]
+slice = "language"
+source = "https://github.com/wjhuang88/talos/issues/616"
+state = "Unclaimed"
+
+[[claims]]
+slice = "browser"
+source = "https://github.com/wjhuang88/talos/issues/452"
+state = "Unclaimed"
+
+[[claims]]
+slice = "computer"
+source = "https://github.com/wjhuang88/talos/issues/1192"
+state = "Unclaimed"
