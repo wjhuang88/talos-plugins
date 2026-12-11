@@ -9,3 +9,5 @@ The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88
 | Computer | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | Native backends, probes and device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
 
 Before importing source, record the receiving license and preserve applicable notices. At transfer, link the plugin-side owner and host evidence, then update both registers.
+
+The [language CI handoff](language-ci.md) maps producer, consumer and host-release steps for the first candidate.
