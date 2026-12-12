@@ -10,7 +10,9 @@ documentation = "docs/README.md"
 slice = "language"
 source = "https://github.com/wjhuang88/talos/issues/616"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/4"
-state = "Unclaimed"
+state = "Claimed"
+actor = "wjhuang88 / Codex"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/6"
 
 [[claims]]
 slice = "browser"
