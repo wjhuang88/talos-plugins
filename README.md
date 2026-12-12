@@ -31,7 +31,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 scripts/build-language-guests.sh target/bundles
 ```
 
-The output directories contain the existing Rust and Python development bundles. The producer builds each grammar separately. See the [source transfer record](docs/tasks/language-extraction.md) for the host version and outstanding official-release acceptance.
+The output directories contain the existing Rust and Python development bundles. The producer builds each grammar separately. CI and the verification script require Python 3.11+ to check both manifests against the workspace version, language and provider bytes, rejecting duplicate guests. See the [source transfer record](docs/tasks/language-extraction.md) for the host version and outstanding official-release acceptance.
 
 ## Check the packaged language guests
 
