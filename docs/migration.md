@@ -4,10 +4,10 @@ The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88
 
 | Candidate | Host owner | Plugin deliverable | Acceptance before cutover |
 |---|---|---|---|
-| Rust and Python | [Language composition](https://github.com/wjhuang88/talos/issues/616) | [Language extraction #4](https://github.com/wjhuang88/talos-plugins/issues/4), portable guests, examples, packaging | Clean independent build, pinned Test Kit pass, same-session requests from installed host |
+| [Rust and Python](tasks/language-extraction.md) | [Language composition](https://github.com/wjhuang88/talos/issues/616) | [Language extraction #4](https://github.com/wjhuang88/talos-plugins/issues/4), portable guests, examples, packaging | Clean independent build, pinned Test Kit pass, same-session requests from installed host |
 | [Signed candidates](tasks/signed-candidates.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [Publisher #26](https://github.com/wjhuang88/talos-plugins/issues/26), metadata and candidate CI | Pin the host contract, qualify the exact bytes and verify recovery before official release |
-| Browser | [WEB-007](https://github.com/wjhuang88/talos/issues/452) | [Browser extraction #9](https://github.com/wjhuang88/talos-plugins/issues/9), interactive executor and backend tests | Authorized real browser operation through production carrier |
-| Computer | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | [Computer extraction #10](https://github.com/wjhuang88/talos-plugins/issues/10), native backends, probes and device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
+| [Browser](tasks/browser-extraction.md) | [WEB-007](https://github.com/wjhuang88/talos/issues/452) | [Browser extraction #9](https://github.com/wjhuang88/talos-plugins/issues/9), interactive executor and backend tests | Authorized real browser operation through production carrier |
+| [Computer](tasks/computer-extraction.md) | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | [Computer extraction #10](https://github.com/wjhuang88/talos-plugins/issues/10), native backends, probes and device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
 
 The [license decision](decisions/001-project-license.md) applies to original work. Preserve applicable upstream notices at import. At transfer, link the plugin-side owner and host evidence, then update both registers.
 

@@ -8,6 +8,7 @@ documentation = "docs/README.md"
 
 [[claims]]
 slice = "language"
+owner = "docs/tasks/language-extraction.md"
 source = "https://github.com/wjhuang88/talos/issues/616"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/4"
 state = "Claimed"
@@ -16,18 +17,21 @@ claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/6"
 
 [[claims]]
 slice = "signed-candidates"
+owner = "docs/tasks/signed-candidates.md"
 source = "https://github.com/wjhuang88/talos/issues/1189"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/26"
 state = "Unclaimed"
 
 [[claims]]
 slice = "browser"
+owner = "docs/tasks/browser-extraction.md"
 source = "https://github.com/wjhuang88/talos/issues/452"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/9"
 state = "Unclaimed"
 
 [[claims]]
 slice = "computer"
+owner = "docs/tasks/computer-extraction.md"
 source = "https://github.com/wjhuang88/talos/issues/1192"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/10"
 state = "Unclaimed"
