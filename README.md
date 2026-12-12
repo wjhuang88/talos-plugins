@@ -21,3 +21,16 @@ scripts/build-language-guests.sh target/bundles
 ```
 
 The output directories contain the existing Rust and Python development bundles. The producer builds each grammar separately. See the [source transfer record](docs/tasks/language-extraction.md) for the host version and outstanding official-release acceptance.
+
+## Check the packaged language guests
+
+For the stage 1 development workflow, put the standalone `talos-plugin-testkit` executable on your PATH. The [Talos Test Kit implementation](https://github.com/wjhuang88/talos/pull/1282) provides the source and locked build instructions. Run these commands from the plugin repository after building the bundles above.
+
+```sh
+for language in rust python; do
+  talos-plugin-testkit validate "target/bundles/$language" || exit 1
+  talos-plugin-testkit verify "target/bundles/$language" || exit 1
+done
+```
+
+Keep each unpacked directory stable while checking it. The first command checks the manifest and provider digest. The second runs a bounded language probe through the Talos WASM runtime. Each command exits nonzero on failure. Record the executable revision and the reported artifact digests in the receiving task when collecting conformance evidence.
