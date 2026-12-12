@@ -9,3 +9,14 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 ## Imported source
 
 The root Cargo workspace, lockfile, languages and package trees originate in plugins/ at the source revision above. The pinned toolchain comes from the host root. The two shared source files originally at crates/talos-text/src/symbol.rs and symbol_queries.rs now compile from languages/guest/src/ in the standalone guest. The host retains its built-in source analyzer. Source is Apache-2.0 under the repository license; locked third-party dependencies retain their licenses. Build both development bundles with scripts/build-language-guests.sh as documented in README.
+
+## Receiving build evidence
+
+[Source PR #7](https://github.com/wjhuang88/talos-plugins/pull/7) merged as `84c1b84b4d51aa83e40d53d12b1bacfb2d4b5f6c`. A fresh HTTPS clone of this revision in an isolated directory passed governance, format, offline locked workspace tests, strict Clippy and the README packaging command. Offline checks used the machine's populated Cargo registry. The working tree remained clean after producing both bundles.
+
+| Actual provider bytes (SHA-256) | Rust | Python |
+|---|---|---|
+| Clean local build | `1a5d00c155bec896a887cef85857c09ad44dd4c28228db1aed30cadb01ba9567` | `074cc07a500adc0cc52a8ae21e2a850da2f8ee9683740f5085b13327adc8d392` |
+| [PR CI artifact](https://github.com/wjhuang88/talos-plugins/actions/runs/48927767088) | `a41dd2d712ef3d256d6abbda9aa190bcc16947d3f8ef22ad7fa9a8dc3f705757` | `7b2714dd0828d39f692180f591fdcd74b98115ed4883e3c2d8c6d65d0ac5f94e` |
+
+Talos host examples verify_language_guests and verify_installed_languages consumed the downloaded CI bytes and passed per-language admission, installation and activation. For the next handoff, use a released Test Kit to check the packaged bytes and verify both providers in the same installed product session. Record release URLs and immutable digests before retiring the old host producer. The receiving issue stays open for those gates.
