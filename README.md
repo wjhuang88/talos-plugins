@@ -34,3 +34,9 @@ done
 ```
 
 Keep each unpacked directory stable while checking it. The first command checks the manifest and provider digest. The second runs a bounded language probe through the Talos WASM runtime. Each command exits nonzero on failure. Record the executable revision and the reported artifact digests in the receiving task when collecting conformance evidence.
+
+To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies both unpacked bundles.
+
+```sh
+scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
+```
