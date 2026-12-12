@@ -10,7 +10,7 @@ The [language owner](language-extraction.md) records the original source-relativ
 
 ## Signed candidates
 
-The [publisher task](signed-candidates.md) tracks release metadata, candidate CI, verification evidence and the handoff to Talos. Start with the exact portable ZIP produced by the language task.
+The [publisher task](signed-candidates.md#cross-repository-qualification) records the initial signing rehearsal. The [TBND task](tbnd.md) owns the switch to one file format, including the independent producer, signed targets and CI checks. Use the approved contract revision recorded there for the next candidate.
 
 ## Native components
 
