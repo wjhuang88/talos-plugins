@@ -21,6 +21,12 @@ The root Cargo workspace, lockfile, languages and package trees originate in plu
 
 Talos host examples verify_language_guests and verify_installed_languages consumed the downloaded CI bytes and passed per-language admission, installation and activation. For the next handoff, use a released Test Kit to check the packaged bytes and verify both providers in the same installed product session. Record release URLs and immutable digests before retiring the old host producer. The receiving issue stays open for those gates.
 
+## Packaging and delivery handoff
+
+[PR #23](https://github.com/wjhuang88/talos-plugins/pull/23) merged at `6bc08e85a7ec6a161f3efee0ad92aa44ba66062f`. Its [PR run](https://github.com/wjhuang88/talos-plugins/actions/runs/48953063782) and [main run](https://github.com/wjhuang88/talos-plugins/actions/runs/48953532976) passed the aggregate Language delivery check. Confirm required-check enforcement separately before retiring the host job. Source and producer CI are available here. The host still needs its existing producer for installed acceptance.
+
+Keep [#4](https://github.com/wjhuang88/talos-plugins/issues/4) open. The next packaging step is to use the reviewed host archive contract to produce one portable Rust and Python ZIP. Retain both development directories for compatibility. Qualify the ZIP with the released Kit, record the signed index and [regional delivery evidence](../releases/distribution-options.md#mainland-china-access), then link the installed session and rollback results from Talos.
+
 ## Candidate executable verification
 
 [Producer identity checks](https://github.com/wjhuang88/talos-plugins/pull/22) at `6e0e01cf10631083de3a80a246bfa4408b7832ee` reject a Rust package duplicated into the Python directory. Both providers from [the main build](https://github.com/wjhuang88/talos-plugins/actions/runs/48945354501) matched the CI hashes above, passed the candidate Kit and passed the two per-language host examples. The [host evidence](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7648071763) records the remaining release and composition gates.

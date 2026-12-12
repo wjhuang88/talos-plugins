@@ -18,4 +18,15 @@ Mainland China is a required user region for official Bundle distribution. Provi
 
 Evaluate a mainland object store and CDN (for example Tencent COS with Tencent CDN, or Alibaba Cloud OSS with CDN) alongside the global origin. Record who operates the domain, applicable provider onboarding conditions, retention, traffic charges and recovery procedure. Tencent documents that its mainland and global acceleration regions require a filed domain. Its outside-mainland service includes Hong Kong and has different onboarding conditions. A Hong Kong endpoint is a separate candidate whose usability from mainland networks requires measurement. [Tencent CDN setup](https://cloud.tencent.com/document/product/228/41215)
 
-For qualification, install from a clean user root on actual China Telecom, China Unicom and China Mobile connections, recording region, carrier, timestamp, target, download size, success, time to first byte and total time. Exercise index and signature retrieval, download and digest verification, unavailable global origin, interrupted transfer and rollback. Compare the verified ZIP digest to the global release. Record failed samples as well as successes. A supplier page, runner outside mainland China or a single successful HTTP request cannot establish regional availability. Endpoint procurement and mainland measurements are pending.
+[Alibaba Cloud CDN](https://help.aliyun.com/zh/cdn/getting-started/add-a-domain-name) also requires domain filing when mainland China is included. Its outside-mainland option can route mainland requests to Japan, Singapore or Hong Kong. Check the actual region and origin configuration before qualification. Confirm that the provider permits distribution of the packaged executables and that the operator controls HTTPS certificates, origin access, cache invalidation and retention.
+
+Use a replicated regional origin so a cache miss can succeed during a global outage. Serve immutable objects at versioned paths. Keep the mutable discovery entry short-lived and publish it only after verifying each regional object. Treat stale or inconsistent metadata as a failed rollout. Preserve the last eligible signed release and report the discrepancy. The host owns trust decisions.
+
+For qualification, start with a clean user root on actual China Telecom, China Unicom and China Mobile connections. Block GitHub and the global origin, including redirects and CDN origin fetches. Test cold and warm caches. Exercise discovery, signature and revocation retrieval, automatic target selection, download, upgrade, interrupted transfer, rejection of altered bytes and explicit rollback. Compare the verified ZIP digest to the independently recorded global release. Retain failures as well as successes.
+
+Record one row per attempt. Keep raw credentials, personal addresses and signed URL parameters out of the record.
+
+| Time (UTC) | Province and carrier | Target and version | Scenario and cache state | Endpoint and redirect hosts | Bytes and SHA-256 | First byte / total (ms) | Outcome and evidence |
+|---|---|---|---|---|---|---|---|
+
+Endpoint procurement and mainland measurements are pending. Provider documentation and external CI cannot establish regional availability.
