@@ -2,7 +2,7 @@
 
 This repository receives the official language guests, Browser and Computer executors, their backend tests, packaging and signed Bundle releases. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
 
-This repository builds and tests the Rust and Python development bundles independently. The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
+This repository builds the Rust and Python language guests independently and packages them together in one portable ZIP. The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
 
 [Project documentation](docs/README.md) lists the accountable maintainer and the entry point for each record.
 
@@ -29,9 +29,21 @@ cargo fmt --all -- --check
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 scripts/build-language-guests.sh target/bundles
+python3 scripts/test_language_archive.py target/bundles
 ```
 
-The output directories contain the existing Rust and Python development bundles. The producer builds each grammar separately. CI and the verification script require Python 3.11+ to check both manifests against the workspace version, language and provider bytes, rejecting duplicate guests. See the [source transfer record](docs/tasks/language-extraction.md) for the host version and outstanding official-release acceptance.
+Choose a fresh output directory for each build. The producer builds each grammar separately and retains the two schema 1 directories for development. The same WASM bytes, [license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.txt) go into `target/bundles/talos-languages-portable.zip`. It has a single schema 2 manifest following [Talos ADR-116](https://github.com/wjhuang88/talos/blob/07c2e2a32387510406b81b10d9ecf5b3603357fb/docs/decisions/116-portable-language-archives.md). Use the same ZIP on every compatible platform. Native tools require separate target packages.
+
+The Python 3.11+ check compares each ZIP entry with its input, reproduces the archive from the same inputs, exercises rejection cases and checks the guest dependency inventory. Review the full applicable license texts whenever dependencies or grammars change. To package existing outputs, pass Rust first and Python second. Use the producer checks to confirm their identities.
+
+```sh
+cargo run --locked -p talos-plugin-package -- archive \
+  target/bundles/rust/provider.wasm target/bundles/python/provider.wasm \
+  target/languages-copy.zip
+python3 scripts/check_language_set.py target/bundles
+```
+
+The printed SHA-256 identifies a local candidate. See the [source transfer record](docs/tasks/language-extraction.md) for outstanding publisher and installed-host checks.
 
 ## Check the packaged language guests
 
@@ -46,10 +58,17 @@ done
 
 Keep each unpacked directory stable while checking it. The first command checks the manifest and provider digest. The second runs a bounded language probe through the Talos WASM runtime. Each command exits nonzero on failure. Record the executable revision and the reported artifact digests in the receiving task when collecting conformance evidence.
 
-To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies both unpacked bundles.
+With an ADR-116 capable Kit, also check the portable ZIP. Stage 1 directory-only binaries cannot perform this check.
+
+```sh
+talos-plugin-testkit validate target/bundles/talos-languages-portable.zip
+talos-plugin-testkit verify target/bundles/talos-languages-portable.zip
+```
+
+To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies the example, both unpacked bundles and the portable ZIP. A published Kit with ZIP support is still pending.
 
 ```sh
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```
 
-To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, checks both packaged guests and records the pin in the run summary before uploading the development bundles. Push and pull-request builds continue to check the producer independently.
+To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, verifies all packaged inputs and records the pin in the run summary before uploading the directories and ZIP. Push and pull-request builds continue to check the producer independently.

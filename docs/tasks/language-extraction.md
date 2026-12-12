@@ -25,7 +25,15 @@ Talos host examples verify_language_guests and verify_installed_languages consum
 
 [PR #23](https://github.com/wjhuang88/talos-plugins/pull/23) merged at `6bc08e85a7ec6a161f3efee0ad92aa44ba66062f`. Its [PR run](https://github.com/wjhuang88/talos-plugins/actions/runs/48953063782) and [main run](https://github.com/wjhuang88/talos-plugins/actions/runs/48953532976) passed the aggregate Language delivery check. Confirm required-check enforcement separately before retiring the host job. Source and producer CI are available here. The host still needs its existing producer for installed acceptance.
 
-Keep [#4](https://github.com/wjhuang88/talos-plugins/issues/4) open. The next packaging step is to use the reviewed host archive contract to produce one portable Rust and Python ZIP. Retain both development directories for compatibility. Qualify the ZIP with the released Kit, record the signed index and [regional delivery evidence](../releases/distribution-options.md#mainland-china-access), then link the installed session and rollback results from Talos.
+Keep [#4](https://github.com/wjhuang88/talos-plugins/issues/4) open. Qualify the ZIP with the released Kit, record the signed index and [regional delivery evidence](../releases/distribution-options.md#mainland-china-access), then link the installed session and rollback results from Talos.
+
+## Portable archive candidate
+
+The producer follows [ADR-116 at Talos 07c2e2a3](https://github.com/wjhuang88/talos/blob/07c2e2a32387510406b81b10d9ecf5b3603357fb/docs/decisions/116-portable-language-archives.md). Run the [author workflow](../../README.md#build-the-language-guests) without a Talos checkout. Keep both directory packages. For the archive, the Rust packager alone uses zip 9.9.0 with its Rust Deflate backend. No ZIP implementation is linked into the guests. Fixed entry order, time, permissions and compression reproduce the ZIP from identical inputs with the locked packager. Toolchain and build paths can affect the input WASM digests.
+
+With the local provider bytes recorded above, the 0.1.0 ZIP measured 1,141,276 bytes with SHA-256 `fc3f90106a501a994862040ef1b78a8018479cf5fabfe10c92edc5d3e7e72d82`. A local Talos I365 development binary verified both ABI 2 modules from that archive. Record a separate digest for CI and qualify those exact bytes with a published Kit. An unsigned development build grants no installation authority.
+
+[Third-party notices](../../THIRD-PARTY-NOTICES.txt) include the guest dependency inventory, both bundled grammars and Unicode notices. The Rust parser license text was retrieved from the [original tree-sitter repository](https://github.com/tree-sitter/tree-sitter-rust/blob/261b20226c04ef601adbdf185a800512a5f66291/LICENSE) at the revision named in the crate. Its text also matched the [Codeberg repository](https://codeberg.org/grammar-orchard/tree-sitter-rust-orchard) at 3297489d. The original revision could not be retrieved from that fork. Recheck the upstream revision and terms at each dependency change.
 
 ## Candidate executable verification
 

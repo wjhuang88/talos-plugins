@@ -9,3 +9,5 @@ for language in rust python; do
   cargo run --locked -p talos-plugin-package -- \
     "$language" "$target_dir/wasm32-unknown-unknown/release/talos_language_$language.wasm" "$output/$language"
 done
+cargo run --locked -p talos-plugin-package -- archive \
+  "$output/rust/provider.wasm" "$output/python/provider.wasm" "$output/talos-languages-portable.zip"

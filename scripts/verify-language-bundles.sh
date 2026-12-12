@@ -26,3 +26,4 @@ python3 "$script_dir/check_language_set.py" "$bundles"
 for language in rust python; do
   "$work/kit" verify "$bundles/$language"
 done
+"$work/kit" verify "$bundles/talos-languages-portable.zip"
