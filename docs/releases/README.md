@@ -5,3 +5,9 @@ Owner: wjhuang88
 For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and rollback release.
 
 No official Bundle release has been published. The maintainer authorizes publication after all required checks pass on the candidate bytes. PR jobs have read-only credentials.
+
+## Platform archives
+
+Use one bundle ID and version across supported platforms. Publish one portable archive for a bundle containing only portable WASM and data. For a bundle with native CLI tools or managed services, publish one self-contained archive per qualified target triple, including the required executables, resources, licenses and notices. Document OS, architecture and ABI where applicable. Test the packaged bytes on every advertised target and record the archive digest with each result.
+
+Provide an unambiguous target-to-archive mapping in the signed release index. Talos owns automatic archive selection, verification, installation and process supervision. The plugin release record links the corresponding host acceptance and prior verified version for rollback. Track the schema and carrier design in the [host delivery proposal](https://github.com/wjhuang88/talos/pull/1283).
