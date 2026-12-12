@@ -1,9 +1,19 @@
 name: Language bundles
 on:
+  workflow_dispatch:
+    inputs:
+      kit_version:
+        description: Published Talos version without the leading v
+        required: true
+        type: string
+      kit_sha256:
+        description: Trusted SHA-256 of the Linux x86_64 musl Test Kit executable
+        required: true
+        type: string
   push:
-    paths: ['languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', '.github/workflows/language.yml']
+    paths: ['languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
   pull_request:
-    paths: ['languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', '.github/workflows/language.yml']
+    paths: ['languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
 permissions:
   contents: read
 jobs:
@@ -18,6 +28,20 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: scripts/build-language-guests.sh target/bundles
+      - name: Verify packaged guests with a published Test Kit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KIT_VERSION: ${{ inputs.kit_version }}
+          KIT_SHA256: ${{ inputs.kit_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$KIT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
+          [[ "$KIT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          asset=talos-plugin-testkit-x86_64-unknown-linux-musl
+          url="https://github.com/wjhuang88/talos/releases/download/v$KIT_VERSION/$asset"
+          curl --fail --location --proto '=https' --retry 3 --output "$RUNNER_TEMP/kit" "$url"
+          scripts/verify-language-bundles.sh "$RUNNER_TEMP/kit" "$KIT_VERSION" "$KIT_SHA256" target/bundles
+          echo "Verified with $asset $KIT_VERSION SHA-256 $KIT_SHA256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: language-development-bundles
