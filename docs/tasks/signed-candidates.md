@@ -12,6 +12,16 @@ Validate the signatures, release identity, target, length, SHA-256, expiry and r
 
 Keep official keys, signing authority, tags and published URLs separate from candidate evidence. Follow the [release procedure](../releases/README.md), including the pinned released Test Kit, exact-byte upload checks, protected signing, provenance, a retained rollback version and [regional qualification](../releases/distribution-options.md#mainland-china-access). Never promote a fixture root to official trust.
 
+## Receiving claim and acceptance
+
+Status: Planned
+
+The [signing decision](../decisions/002-ephemeral-signing.md) pins the reviewed host contract. This task owns only the independent test signer, validation, public test artifacts, candidate CI and author instructions. Claim and activation have no effect before the receiving governance PR reaches main.
+
+No receiving iteration is active. Retain [#4](https://github.com/wjhuang88/talos-plugins/issues/4) for language source, the producer and released Test Kit consumption. Keep [#9](https://github.com/wjhuang88/talos-plugins/issues/9) and [#10](https://github.com/wjhuang88/talos-plugins/issues/10) at intake. The host [installation owner](https://github.com/wjhuang88/talos/blob/5fedefd9e0c9fbe0bfac22011041eba57aad9bcd/docs/backlog/active/PLUGIN-002-D-signed-offline-installation.md) verifies the same bytes without sharing source.
+
+From a clean clone, run governance and fixtures, locked tests, formatting, strict Clippy and the README language build. Generate and check the signed repository, compare its original ZIP to the input and verify that only public files are exported. Exercise changed metadata, modified ZIPs, wrong signer, expiry and withdrawal. Update README, release instructions and the CI handoff. Repeat from the downloaded artifact using the host candidate. Record both revisions, CI, digests and any missing receipt here before closing. No change to official versions or publication privileges.
+
 ## Resume
 
-Intake only. Run `python3 scripts/governance.py` and follow the [language build](../../README.md#build-the-language-guests) for the unsigned input. Check the host decision, the effective receiving claim and the current [Board](../BOARD.md) before starting the signed candidate.
+Run `python3 scripts/governance.py` and `python3 -B scripts/test_governance.py`. Follow the [language build](../../README.md#build-the-language-guests) for the unsigned input. Check the reviewed decision, the effective receiving claim and the current [Board](../BOARD.md) before starting the signed candidate.
