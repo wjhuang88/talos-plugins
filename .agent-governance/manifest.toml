@@ -20,7 +20,9 @@ slice = "signed-candidates"
 owner = "docs/tasks/signed-candidates.md"
 source = "https://github.com/wjhuang88/talos/issues/1189"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/26"
-state = "Unclaimed"
+state = "Claimed"
+actor = "wjhuang88 / Codex"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/29"
 
 [[claims]]
 slice = "browser"
