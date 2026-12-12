@@ -76,6 +76,11 @@ jobs:
           fi
           grep -F "duplicate provider bytes" "$duplicate/error"
           sha256sum target/bundles/talos-languages-portable.zip >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign offline test candidates with disposable keys
+        run: |
+          cargo run --locked -p talos-plugin-package -- sign-candidate target/bundles target/signed
+          python3 scripts/check_language_set.py target/bundles --signed target/signed
+          sha256sum target/signed/metadata/*.json target/signed/targets/*.zip >> "$GITHUB_STEP_SUMMARY"
       - name: Verify packaged guests with a published Test Kit
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -94,6 +99,17 @@ jobs:
         with:
           name: language-development-bundles
           path: target/bundles/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: language-signed-candidate
+          retention-days: 7
+          path: |
+            target/signed/metadata/1.root.json
+            target/signed/metadata/1.targets.json
+            target/signed/metadata/1.snapshot.json
+            target/signed/metadata/timestamp.json
+            target/signed/targets/*.zip
           if-no-files-found: error
   gate:
     name: Language delivery

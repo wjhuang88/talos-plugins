@@ -1,7 +1,9 @@
 """Compare the portable ZIP and both schema 1 packages with their producer inputs."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
+import re
 import sys
 import tomllib
 import zipfile
@@ -53,7 +55,42 @@ def check_archive(root, version, providers, archive):
         print(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {archive.name}")
 
 
-def check(root, archive=None):
+def check_signed(root, version, providers, directory, archive):
+    """Independently check the public inventory and the two producer inputs."""
+    metadata = directory / "metadata"
+    targets = directory / "targets"
+    names = {"1.root.json", "1.targets.json", "1.snapshot.json", "timestamp.json"}
+    if (set(directory.iterdir()) != {metadata, targets}
+            or set(metadata.iterdir()) != {metadata / name for name in names}
+            or any(p.is_symlink() for p in [directory, metadata, targets, *metadata.iterdir()])):
+        raise ValueError("unexpected signed candidate inventory")
+    index = json.loads((metadata / "1.targets.json").read_bytes())["signed"]["targets"]
+    prefix, patch = version.rsplit(".", 1)
+    expected = set()
+    for release in (version, f"{prefix}.{int(patch) + 1}"):
+        name = f"talos-languages-{release}-portable.zip"
+        item = index[name]
+        sha = item["hashes"]["sha256"]
+        if not isinstance(sha, str) or re.fullmatch("[a-f0-9]{64}", sha) is None:
+            raise ValueError("invalid target hash")
+        path = targets / f"{sha}.{name}"
+        if (path.is_symlink() or not path.is_file() or path.stat().st_size > 128 * 1024**2
+                or path.stat().st_size != item["length"]
+                or item["custom"] != dict(bundle_id="talos-languages", version=release,
+                                          target="portable", schema_version=1)):
+            raise ValueError(f"unexpected signed identity for {name}")
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != sha:
+                raise ValueError("target digest mismatch")
+        if release == version and path.read_bytes() != archive.read_bytes():
+            raise ValueError("original ZIP changed during signing")
+        check_archive(root, release, providers, path)
+        expected.add(path)
+    if len(index) != 2 or set(targets.iterdir()) != expected:
+        raise ValueError("unexpected signed targets")
+
+
+def check(root, archive=None, signed=None):
     workspace = REPO / "Cargo.toml"
     version = tomllib.loads(workspace.read_text())["workspace"]["package"]["version"]
     providers = {}
@@ -76,15 +113,19 @@ def check(root, archive=None):
                 raise ValueError(f"{path}: unexpected {language} package identity")
             if data["language_provider"] != dict(language=language, artifact="provider.wasm"):
                 raise ValueError(f"{path}: unexpected {language} provider")
-    check_archive(root, version, providers, archive or root / "talos-languages-portable.zip")
+    archive = archive or root / "talos-languages-portable.zip"
+    check_archive(root, version, providers, archive)
+    if signed is not None:
+        check_signed(root, version, providers, signed, archive)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="reference directory containing rust and python")
     parser.add_argument("--archive", type=Path, help="check this ZIP against the reference packages")
+    parser.add_argument("--signed", type=Path, help="check the signed output against the same inputs")
     args = parser.parse_args()
     try:
-        check(args.root, args.archive)
+        check(args.root, args.archive, args.signed)
     except (ValueError, KeyError, OSError, zipfile.BadZipFile) as error:
         sys.exit(f"language set rejected: {error}")

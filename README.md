@@ -72,3 +72,16 @@ scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" targ
 ```
 
 To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, verifies all packaged inputs and records the pin in the run summary before uploading the directories and ZIP. Push and pull-request builds continue to check the producer independently.
+
+## Generate a signed test repository
+
+After the language build and checks above, choose a new output path under a private local directory. Use the normal development profile for the packager.
+
+```sh
+cargo run --locked -p talos-plugin-package -- sign-candidate target/bundles target/signed
+python3 scripts/check_language_set.py target/bundles --signed target/signed
+```
+
+The command reconstructs the checked ZIP from both providers and the repository license and notices. It requires an exact match. It also builds a second ZIP with the next patch version in the manifest for the upgrade and rollback exercise. Only this test repository uses that version. The four signing keys are generated in memory and discarded. The command prints the public root fingerprint, expiration and both archive names. It refuses an existing output. Keep the whole directory together.
+
+The [CI handoff](docs/language-ci.md#signed-test-repository) explains how to compare all six files. These signatures expire after seven days. Each new run needs a new isolated host test directory and its own root fingerprint. Treat this output only as an interoperability test. Never use it to bootstrap official trust or publish a release.
