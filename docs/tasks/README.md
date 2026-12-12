@@ -4,6 +4,14 @@ Owner: wjhuang88
 
 At each handoff record revisions in both repositories, completed validation, remaining dependencies, next command and accountable actor.
 
-Resume the language migration from the [producer and consumer inventory](../language-ci.md). Verify the two guest source imports have been replaced before building from an isolated checkout.
+## Resume language delivery
 
-The receiving work item is [language extraction #4](https://github.com/wjhuang88/talos-plugins/issues/4). Source revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b` uses two source-relative imports in `plugins/languages/guest/src/lib.rs`. With the exported workspace and pinned toolchain alone, `cargo check --locked --workspace --offline` reaches the guest and fails to find `symbol.rs`. The second import is `symbol_queries.rs`. Record ownership and conformance for both during extraction. The stage 0 specification is under [host review](https://github.com/wjhuang88/talos/pull/1276).
+The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. Once Talos publishes the standalone executable, qualify the pinned version and digest through the Language bundles workflow. Record the run and both artifact digests in the owner. See the [CI handoff](../language-ci.md) for the remaining host checks.
+
+## Native components
+
+Review the [Computer inventory](computer-extraction.md) and [Browser receiving issue](https://github.com/wjhuang88/talos-plugins/issues/9) before selecting work. Check the [Board](../BOARD.md) for effective claims. Host composition and device acceptance remain with the linked domain owners.
+
+## Historical language baseline
+
+At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo check --locked --workspace --offline` failed to locate `symbol.rs`. The guest also imported `symbol_queries.rs` from the host. The [stage 0 proposal](https://github.com/wjhuang88/talos/pull/1276) and [receiving source change](https://github.com/wjhuang88/talos-plugins/pull/7) preserve the original context and resolution.
