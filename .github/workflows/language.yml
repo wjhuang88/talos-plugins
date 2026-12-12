@@ -11,9 +11,9 @@ on:
         required: true
         type: string
   push:
-    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
+    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', 'scripts/check_language_set.py', '.github/workflows/language.yml']
   pull_request:
-    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
+    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', 'scripts/check_language_set.py', '.github/workflows/language.yml']
 permissions:
   contents: read
 jobs:
@@ -33,6 +33,19 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: scripts/build-language-guests.sh target/bundles
+      - name: Check both language identities and reject duplicate packages
+        run: |
+          python3 scripts/check_language_set.py target/bundles
+          for language in rust python; do
+            cmp "target/wasm32-unknown-unknown/release/talos_language_$language.wasm" "target/bundles/$language/provider.wasm"
+          done
+          duplicate=$(mktemp -d)
+          cp -R target/bundles/rust "$duplicate/rust"
+          cp -R target/bundles/rust "$duplicate/python"
+          if python3 scripts/check_language_set.py "$duplicate" 2>"$duplicate/error"; then
+            exit 1
+          fi
+          grep -F "duplicate provider bytes" "$duplicate/error"
       - name: Verify packaged guests with a published Test Kit
         if: github.event_name == 'workflow_dispatch'
         env:

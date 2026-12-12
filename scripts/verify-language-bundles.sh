@@ -21,6 +21,7 @@ reported=$("$work/kit" --version)
 [[ "$reported" == "talos-plugin-testkit $version" ]] || { echo "Test Kit version mismatch" >&2; exit 1; }
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
+python3 "$script_dir/check_language_set.py" "$bundles"
 "$work/kit" verify "$script_dir/../examples/plain-text"
 for language in rust python; do
   "$work/kit" verify "$bundles/$language"
