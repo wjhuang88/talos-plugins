@@ -4,4 +4,4 @@ Owner: wjhuang88
 
 Activation requires a bounded deliverable, effective claim, test command, documentation target and prior iteration disposition. Close with an existing implementation SHA and acceptance evidence.
 
-No receiving iteration is active. The language candidate awaits extraction and contract decisions under stage 0.
+No numbered receiving iteration is active. The [language task](../tasks/language-extraction.md#packaging-and-delivery-handoff) is claimed under [#6](https://github.com/wjhuang88/talos-plugins/pull/6). Source and independent producer CI have landed. Resume with the archive contract and release qualification. Retain Browser and Computer at intake under their [respective owners](../migration.md).

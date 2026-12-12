@@ -1,6 +1,6 @@
 # Migration register
 
-The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88/talos/issues/1189). Component transfers are pending reviewed claims and source revisions.
+The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88/talos/issues/1189). The [language source and CI](tasks/language-extraction.md) are here. The final producer switch awaits release and host acceptance. Browser and Computer each require a receiving claim before source transfer.
 
 | Candidate | Host owner | Plugin deliverable | Acceptance before cutover |
 |---|---|---|---|
