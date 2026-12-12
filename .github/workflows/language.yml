@@ -11,9 +11,9 @@ on:
         required: true
         type: string
   push:
-    paths: ['languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
+    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
   pull_request:
-    paths: ['languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
+    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', '.github/workflows/language.yml']
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/governance.py
+      - name: Check example manifest against guest bytes
+        run: |
+          cd examples/plain-text
+          digest=$(sha256sum provider.wat | cut -d ' ' -f 1)
+          grep -Fx "digest = \"sha256:$digest\"" manifest.toml
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --workspace
