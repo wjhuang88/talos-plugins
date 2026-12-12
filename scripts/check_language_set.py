@@ -1,4 +1,5 @@
 """Compare the portable ZIP and both schema 1 packages with their producer inputs."""
+import argparse
 import hashlib
 from pathlib import Path
 import sys
@@ -9,7 +10,7 @@ import zipfile
 REPO = Path(__file__).resolve().parents[1]
 
 
-def check_archive(root, version, providers):
+def check_archive(root, version, providers, archive):
     manifest = dict(schema_version=2,
                     bundle=dict(id="talos-languages", version=version,
                                 host_protocol_min=1, host_protocol_max=1),
@@ -28,7 +29,6 @@ def check_archive(root, version, providers):
         expected[entry] = path
         digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
         manifest["assets"].append(dict(entry=entry, digest=digest))
-    archive = root / "talos-languages-portable.zip"
     with zipfile.ZipFile(archive) as bundle:
         if bundle.namelist() != ["manifest.toml", *expected]:
             raise ValueError("unexpected ZIP contents or ordering")
@@ -53,7 +53,7 @@ def check_archive(root, version, providers):
         print(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {archive.name}")
 
 
-def check(root):
+def check(root, archive=None):
     workspace = REPO / "Cargo.toml"
     version = tomllib.loads(workspace.read_text())["workspace"]["package"]["version"]
     providers = {}
@@ -76,11 +76,15 @@ def check(root):
                 raise ValueError(f"{path}: unexpected {language} package identity")
             if data["language_provider"] != dict(language=language, artifact="provider.wasm"):
                 raise ValueError(f"{path}: unexpected {language} provider")
-    check_archive(root, version, providers)
+    check_archive(root, version, providers, archive or root / "talos-languages-portable.zip")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, help="reference directory containing rust and python")
+    parser.add_argument("--archive", type=Path, help="check this ZIP against the reference packages")
+    args = parser.parse_args()
     try:
-        check(Path(sys.argv[1]))
+        check(args.root, args.archive)
     except (ValueError, KeyError, OSError, zipfile.BadZipFile) as error:
         sys.exit(f"language set rejected: {error}")

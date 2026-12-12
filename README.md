@@ -40,7 +40,7 @@ The Python 3.11+ check compares each ZIP entry with its input, reproduces the ar
 cargo run --locked -p talos-plugin-package -- archive \
   target/bundles/rust/provider.wasm target/bundles/python/provider.wasm \
   target/languages-copy.zip
-python3 scripts/check_language_set.py target/bundles
+python3 scripts/check_language_set.py target/bundles --archive target/languages-copy.zip
 ```
 
 The printed SHA-256 identifies a local candidate. See the [source transfer record](docs/tasks/language-extraction.md) for outstanding publisher and installed-host checks.

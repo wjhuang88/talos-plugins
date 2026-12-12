@@ -49,6 +49,14 @@ def run(root, temp):
     original = root / path.name
     if original.read_bytes() != path.read_bytes():
         raise ValueError("archive bytes differ for identical inputs")
+    check(root, path)
+    swapped = temp / "swapped.zip"
+    package(python, rust, swapped)
+    result = subprocess.run(
+        [sys.executable, REPO / "scripts/check_language_set.py", root, "--archive", swapped],
+        text=True, capture_output=True)
+    if result.returncode == 0 or "unexpected ZIP manifest" not in result.stderr:
+        raise ValueError(f"expected rejection of swapped ZIP providers: {result}")
     path.write_bytes(b"preserve")
     package(rust, python, path, "AlreadyExists")
     if path.read_bytes() != b"preserve":
