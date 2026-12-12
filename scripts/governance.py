@@ -23,7 +23,7 @@ def validate(root, render):
         if f"Owner: {config['owner']}" not in entry.splitlines():
             raise ValueError(f"{category}: missing accountable maintainer")
     register = (root / config["register"]).read_text()
-    board = ["# Plugin migration board", "", "| Slice | Host issue | Claim |", "|---|---|---|"]
+    board = ["# Plugin migration board", "", "| Slice | Host issue | Receiving issue | Claim |", "|---|---|---|---|"]
     seen = set()
     for claim in data["claims"]:
         name, source, state = (claim[key] for key in ("slice", "source", "state"))
@@ -35,7 +35,11 @@ def validate(root, render):
                 raise ValueError(f"{name}: missing actor or claim PR")
         elif state != "Unclaimed":
             raise ValueError(f"{name}: unsupported claim state {state}")
-        board.append(f"| {name} | [#{source.rsplit('/', 1)[1]}]({source}) | {state} |")
+        receiving = claim.get("receiving_issue")
+        if receiving and f"({receiving})" not in register:
+            raise ValueError(f"{name}: missing receiving issue in register")
+        destination = f"[#{receiving.rsplit('/', 1)[1]}]({receiving})" if receiving else "Pending"
+        board.append(f"| {name} | [#{source.rsplit('/', 1)[1]}]({source}) | {destination} | {state} |")
     expected = "\n".join(board) + "\n"
     path = root / config["board"]
     if render:
