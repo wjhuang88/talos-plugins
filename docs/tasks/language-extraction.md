@@ -23,4 +23,6 @@ Talos host examples verify_language_guests and verify_installed_languages consum
 
 ## Candidate executable verification
 
+[Producer identity checks](https://github.com/wjhuang88/talos-plugins/pull/22) at `6e0e01cf10631083de3a80a246bfa4408b7832ee` reject a Rust package duplicated into the Python directory. Both providers from [the main build](https://github.com/wjhuang88/talos-plugins/actions/runs/48945354501) matched the CI hashes above, passed the candidate Kit and passed the two per-language host examples. The [host evidence](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7648071763) records the remaining release and composition gates.
+
 The Linux x86_64 musl Test Kit from [host CI run 48940300434](https://github.com/wjhuang88/talos/actions/runs/48940300434) at host revision 914a08399b56d4ddbc58d5214797138b189dc8be reported 0.11.7. Its SHA-256 was b845ee19e83d847fbdeada59297e6caba7d816f89908b4de60020693a812ab0d. The receiving script verified both CI bundles listed above. Independent checks with a clean temporary home rejected modified copies of each provider. This is candidate evidence. Pin the published release version and digest when available.
