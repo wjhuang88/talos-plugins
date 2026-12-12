@@ -4,6 +4,7 @@ owner = "wjhuang88"
 router = "AGENTS.md"
 register = "docs/migration.md"
 board = "docs/BOARD.md"
+documentation = "docs/README.md"
 
 [[claims]]
 slice = "language"
@@ -19,3 +20,14 @@ state = "Unclaimed"
 slice = "computer"
 source = "https://github.com/wjhuang88/talos/issues/1192"
 state = "Unclaimed"
+
+[indexes]
+requirements = "docs/requirements/README.md"
+backlog = "docs/backlog/README.md"
+roadmap = "docs/roadmap/README.md"
+iterations = "docs/iterations/README.md"
+decisions = "docs/decisions/README.md"
+proposals = "docs/proposals/README.md"
+tasks = "docs/tasks/README.md"
+releases = "docs/releases/README.md"
+lessons = "docs/lessons/README.md"
