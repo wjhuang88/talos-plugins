@@ -11,18 +11,45 @@ on:
         required: true
         type: string
   push:
-    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', 'scripts/check_language_set.py', '.github/workflows/language.yml']
+    branches: [main]
   pull_request:
-    paths: ['examples/plain-text/**', 'languages/**', 'package/**', 'Cargo.*', 'rust-toolchain.toml', 'scripts/build-language-guests.sh', 'scripts/verify-language-bundles.sh', 'scripts/check_language_set.py', '.github/workflows/language.yml']
 permissions:
   contents: read
 jobs:
+  governance:
+    uses: ./.github/workflows/governance.yml
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.scope.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && -n "$BASE" ]]; then
+            if git diff --quiet --no-renames "$BASE...HEAD" -- . \
+                ':(exclude,top,glob)docs/**/*.md' ':(exclude,top)README.md' ':(exclude,top)AGENTS.md'; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
   build:
+    needs: [governance, scope]
+    if: needs.scope.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/governance.py
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Check example manifest against guest bytes
         run: |
           cd examples/plain-text
@@ -65,3 +92,22 @@ jobs:
           name: language-development-bundles
           path: target/bundles/
           if-no-files-found: error
+  gate:
+    name: Language delivery
+    needs: [governance, scope, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected check
+        env:
+          GOVERNANCE: ${{ needs.governance.result }}
+          SCOPE: ${{ needs.scope.result }}
+          REQUIRED: ${{ needs.scope.outputs.build }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "governance=$GOVERNANCE scope=$SCOPE required=$REQUIRED build=$BUILD"
+          [[ "$GOVERNANCE" == success && "$SCOPE" == success ]] || exit 1
+          case "$GITHUB_EVENT_NAME:$REQUIRED:$BUILD" in
+            pull_request:false:skipped|*:true:success) exit 0 ;;
+            *) exit 1 ;;
+          esac

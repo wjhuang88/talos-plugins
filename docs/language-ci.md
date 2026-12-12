@@ -1,5 +1,13 @@
 # Language producer and consumer handoff
 
+## Receiving checks
+
+For each PR, inspect the **Language delivery** check in **Language bundles** at the candidate commit. The workflow runs the governance validator and its missing-source regression before building. It skips the producer only for PRs limited to Markdown under docs, README.md and AGENTS.md. Main pushes and manual release verification run the full build. An unavailable diff selects the full build. An unsuccessful governance or scope job, an absent decision, or a skipped, cancelled or failed required build fails the aggregate check.
+
+The build compares each packaged provider with its Cargo output and rejects duplicate Rust and Python payloads before artifact upload. The manual invocation also consumes the pinned released Test Kit. Record the run and check the repository's required-check settings separately before cutover.
+
+## Host baseline
+
 Source inventory at [Talos e9c764d81](https://github.com/wjhuang88/talos/tree/e9c764d81dd6195fef8597853d329159ce305e4e). The existing macOS language job runs on macos-15 after governance and full-validation classification, with a 35-minute acceptance step. It pins Rust 1.99.0, installs the wasm32-unknown-unknown target and LLVM tools, and selects Homebrew LLVM clang and llvm-ar for the guest target. Its registry-only cache saves on main pushes.
 
 | Existing step in scripts/validate_language_plugins.sh | Receiving responsibility and cutover check |

@@ -1,5 +1,5 @@
 name: Plugin governance
-on: [push, pull_request]
+on: workflow_call
 permissions:
   contents: read
 jobs:
@@ -7,6 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - run: python3 scripts/governance.py
       - name: Reject an untraceable migration
         run: |
