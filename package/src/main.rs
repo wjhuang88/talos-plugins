@@ -5,6 +5,7 @@ use std::{error::Error, fs, io::Read, path::Path};
 use wasmparser::{ExternalKind, Operator, Parser, Payload, ValType, Validator};
 
 mod archive;
+mod candidate;
 
 fn verify(bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Validator::new().validate_all(bytes)?;
@@ -140,13 +141,21 @@ fn digest(bytes: &[u8]) -> String {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [command, bundles, output] = args.as_slice()
+        && command == "sign-candidate"
+    {
+        return std::panic::catch_unwind(|| {
+            candidate::publish(Path::new(bundles), Path::new(output))
+        })
+        .map_err(|_| "candidate signing failed")?;
+    }
     if let [command, rust, python, output] = args.as_slice()
         && command == "archive"
     {
         return archive::package(Path::new(rust), Path::new(python), Path::new(output));
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive RUST.wasm PYTHON.wasm NEW_BUNDLE.zip".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive RUST.wasm PYTHON.wasm NEW_BUNDLE.zip\n       talos-plugin-package sign-candidate BUNDLES NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());
@@ -188,7 +197,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 mod tests {
     use super::verify;
 
-    const VALID: &str = r#"(module
+    pub(super) const VALID: &str = r#"(module
         (memory (export "memory") 1)
         (func (export "talos_language_abi_version") (result i32) i32.const 2)
         (func (export "talos_language_alloc") (param i32) (result i32) i32.const 1024)

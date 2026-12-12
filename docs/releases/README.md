@@ -19,3 +19,9 @@ Provide an unambiguous target-to-archive mapping in the signed release index. Ta
 ## Regional qualification
 
 For each advertised region, record the approved endpoints, operator, release and previous eligible version, trust metadata revisions, signed index digest, archive digests and publication order. Retain evidence that the regional origin can serve a cold request without the global origin. Verify fresh installation, upgrade, failure recovery and explicit rollback. Link [mainland network samples](distribution-options.md#mainland-china-access) before claiming mainland availability. The first regional qualification is pending.
+
+## Disposable signing qualification
+
+Use the [candidate procedure](../../README.md#generate-a-signed-test-repository) and [CI handoff](../language-ci.md#signed-test-repository) to exercise offline compatibility before release. A test root has no recoverable signing keys. A candidate's synthetic upgrade version has no release standing. Discard failed test outputs and regenerate in a new directory. Keep the deterministic unsigned ZIP producer available if qualification fails.
+
+For a production repository the authorized publisher must retain the versioned root chain, verify each hash-prefixed target and versioned targets and snapshot file at each origin, and publish timestamp last. Production key custody, release approval, rollback eligibility, provenance and regional checks are outstanding.

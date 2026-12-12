@@ -14,7 +14,7 @@ Keep official keys, signing authority, tags and published URLs separate from can
 
 ## Receiving claim and acceptance
 
-Status: In Progress upon [#29](https://github.com/wjhuang88/talos-plugins/pull/29) merge
+Status: Review under [#29](https://github.com/wjhuang88/talos-plugins/pull/29)
 
 Responsible maintainer @wjhuang88 and executing agent Codex. Scope limited to [#26](https://github.com/wjhuang88/talos-plugins/issues/26). Require independent security review, exact-head checks and a separate maintainer decision. Hand off after the host verifies the exported public artifacts. No official release.
 
@@ -24,6 +24,20 @@ At selection, no numbered receiving iteration was active. Retain [#4](https://gi
 
 From a clean clone, run governance and fixtures, locked tests, formatting, strict Clippy and the README language build. Generate and check the signed repository, compare its original ZIP to the input and verify that only public files are exported. Exercise changed metadata, modified ZIPs, wrong signer, expiry and withdrawal. Update README, release instructions and the CI handoff. Repeat from the downloaded artifact using the host candidate. Record both revisions, CI, digests and any missing receipt here before closing. No change to official versions or publication privileges.
 
+## Local qualification on 2026-12-12
+
+The Linux development build on the signing branch from `3ac19b3f023889037f93dfb6209d14d9a2f77967` passed the governance checks, nine governance fixtures, formatting, strict Clippy and eleven Rust tests. The README build and [archive checks](../../scripts/test_language_archive.py) reproduced the original ZIP. The independent [inventory check](../../scripts/check_language_set.py) confirmed both signed versions against both providers and both license files. Guest dependencies and notices were unchanged. The signing dependencies belong to the local packager only.
+
+The host working tree from `5fedefd9e0c9fbe0bfac22011041eba57aad9bcd` verified the four roles, rejected incorrect approval without creating a store, installed 0.1.0, upgraded to the test-only 0.1.1, repeated the install and rolled back once. Both installed ZIPs matched these local SHA-256 values.
+
+| File | SHA-256 |
+|---|---|
+| Disposable initial root | `6208bc5118724b0cb1e3a129d36667f996c35983f1da28ddd5b0aded8009c519` |
+| 0.1.0 portable | `fc3f90106a501a994862040ef1b78a8018479cf5fabfe10c92edc5d3e7e72d82` |
+| 0.1.1 test upgrade | `c6c97cf9ed372a2367cca8ae5c6c633ac64260e31c26db93356e50ecb832dbf3` |
+
+These values identify a local rehearsal only. CI regenerates keys and may use another compiler for grammar inputs. Record the exact plugin and host candidates and repeat the host and rejection checks on the downloaded CI bytes before closeout. Keep the production release and origin qualification separate.
+
 ## Resume
 
-Run `python3 scripts/governance.py` and `python3 -B scripts/test_governance.py`. Follow the [language build](../../README.md#build-the-language-guests) for the unsigned input. Check the reviewed decision, the effective receiving claim and the current [Board](../BOARD.md) before starting the signed candidate.
+Run `python3 scripts/governance.py` and `python3 -B scripts/test_governance.py`. Follow the [language build](../../README.md#build-the-language-guests), [signing commands](../../README.md#generate-a-signed-test-repository) and [CI handoff](../language-ci.md#signed-test-repository). Check the reviewed decision, receiving claim and [Board](../BOARD.md) before recording a handoff.

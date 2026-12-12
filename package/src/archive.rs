@@ -16,7 +16,7 @@ pub(super) fn package(rust: &Path, python: &Path, output: &Path) -> Result<(), B
     if rust == python {
         return Err("duplicate provider bytes".into());
     }
-    let bytes = std::panic::catch_unwind(|| encode(&rust, &python))
+    let bytes = std::panic::catch_unwind(|| encode(&rust, &python, env!("CARGO_PKG_VERSION")))
         .map_err(|_| "ZIP packaging panicked")??;
     let digest = digest(&bytes);
     let mut file = File::create_new(output)?;
@@ -27,17 +27,16 @@ pub(super) fn package(rust: &Path, python: &Path, output: &Path) -> Result<(), B
     Ok(())
 }
 
-fn encode(rust: &[u8], python: &[u8]) -> zip::result::ZipResult<Vec<u8>> {
+pub(super) fn encode(rust: &[u8], python: &[u8], version: &str) -> zip::result::ZipResult<Vec<u8>> {
     let mut manifest = format!(
         r#"schema_version = 2
 
 [bundle]
 id = "talos-languages"
-version = "{}"
+version = "{version}"
 host_protocol_min = 1
 host_protocol_max = 1
-"#,
-        env!("CARGO_PKG_VERSION")
+"#
     );
     let mut entries = Vec::new();
     for (language, bytes) in [("rust", rust), ("python", python)] {
