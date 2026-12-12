@@ -20,3 +20,7 @@ The root Cargo workspace, lockfile, languages and package trees originate in plu
 | [PR CI artifact](https://github.com/wjhuang88/talos-plugins/actions/runs/48927767088) | `a41dd2d712ef3d256d6abbda9aa190bcc16947d3f8ef22ad7fa9a8dc3f705757` | `7b2714dd0828d39f692180f591fdcd74b98115ed4883e3c2d8c6d65d0ac5f94e` |
 
 Talos host examples verify_language_guests and verify_installed_languages consumed the downloaded CI bytes and passed per-language admission, installation and activation. For the next handoff, use a released Test Kit to check the packaged bytes and verify both providers in the same installed product session. Record release URLs and immutable digests before retiring the old host producer. The receiving issue stays open for those gates.
+
+## Candidate executable verification
+
+The Linux x86_64 musl Test Kit from [host CI run 48940300434](https://github.com/wjhuang88/talos/actions/runs/48940300434) at host revision 914a08399b56d4ddbc58d5214797138b189dc8be reported 0.11.7. Its SHA-256 was b845ee19e83d847fbdeada59297e6caba7d816f89908b4de60020693a812ab0d. The receiving script verified both CI bundles listed above. Independent checks with a clean temporary home rejected modified copies of each provider. This is candidate evidence. Pin the published release version and digest when available.
