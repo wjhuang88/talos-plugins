@@ -14,11 +14,13 @@ Keep official keys, signing authority, tags and published URLs separate from can
 
 ## Receiving claim and acceptance
 
-Status: Planned
+Status: In Progress upon [#29](https://github.com/wjhuang88/talos-plugins/pull/29) merge
+
+Responsible maintainer @wjhuang88 and executing agent Codex. Scope limited to [#26](https://github.com/wjhuang88/talos-plugins/issues/26). Require independent security review, exact-head checks and a separate maintainer decision. Hand off after the host verifies the exported public artifacts. No official release.
 
 The [signing decision](../decisions/002-ephemeral-signing.md) pins the reviewed host contract. This task owns only the independent test signer, validation, public test artifacts, candidate CI and author instructions. Claim and activation have no effect before the receiving governance PR reaches main.
 
-No receiving iteration is active. Retain [#4](https://github.com/wjhuang88/talos-plugins/issues/4) for language source, the producer and released Test Kit consumption. Keep [#9](https://github.com/wjhuang88/talos-plugins/issues/9) and [#10](https://github.com/wjhuang88/talos-plugins/issues/10) at intake. The host [installation owner](https://github.com/wjhuang88/talos/blob/5fedefd9e0c9fbe0bfac22011041eba57aad9bcd/docs/backlog/active/PLUGIN-002-D-signed-offline-installation.md) verifies the same bytes without sharing source.
+At selection, no numbered receiving iteration was active. Retain [#4](https://github.com/wjhuang88/talos-plugins/issues/4) for language source, the producer and released Test Kit consumption. Keep [#9](https://github.com/wjhuang88/talos-plugins/issues/9) and [#10](https://github.com/wjhuang88/talos-plugins/issues/10) at intake. The host [installation owner](https://github.com/wjhuang88/talos/blob/5fedefd9e0c9fbe0bfac22011041eba57aad9bcd/docs/backlog/active/PLUGIN-002-D-signed-offline-installation.md) verifies the same bytes without sharing source.
 
 From a clean clone, run governance and fixtures, locked tests, formatting, strict Clippy and the README language build. Generate and check the signed repository, compare its original ZIP to the input and verify that only public files are exported. Exercise changed metadata, modified ZIPs, wrong signer, expiry and withdrawal. Update README, release instructions and the CI handoff. Repeat from the downloaded artifact using the host candidate. Record both revisions, CI, digests and any missing receipt here before closing. No change to official versions or publication privileges.
 

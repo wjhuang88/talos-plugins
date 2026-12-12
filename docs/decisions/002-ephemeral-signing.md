@@ -1,6 +1,6 @@
 # 002 Ephemeral signing for language candidates
 
-Status: Proposed for [#26](https://github.com/wjhuang88/talos-plugins/issues/26). Effective only upon independent review and merge of the receiving claim. This decision grants no publication authority.
+Status: Accepted upon independent review and [#29](https://github.com/wjhuang88/talos-plugins/pull/29) merge for [#26](https://github.com/wjhuang88/talos-plugins/issues/26). This decision grants no publication authority.
 
 ## Contract and threat model
 

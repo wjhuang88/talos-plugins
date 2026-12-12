@@ -3,6 +3,6 @@
 | Slice | Host issue | Receiving issue | Claim |
 |---|---|---|---|
 | language | [#616](https://github.com/wjhuang88/talos/issues/616) | [#4](https://github.com/wjhuang88/talos-plugins/issues/4) | Claimed |
-| signed-candidates | [#1189](https://github.com/wjhuang88/talos/issues/1189) | [#26](https://github.com/wjhuang88/talos-plugins/issues/26) | Unclaimed |
+| signed-candidates | [#1189](https://github.com/wjhuang88/talos/issues/1189) | [#26](https://github.com/wjhuang88/talos-plugins/issues/26) | Claimed |
 | browser | [#452](https://github.com/wjhuang88/talos/issues/452) | [#9](https://github.com/wjhuang88/talos-plugins/issues/9) | Unclaimed |
 | computer | [#1192](https://github.com/wjhuang88/talos/issues/1192) | [#10](https://github.com/wjhuang88/talos-plugins/issues/10) | Unclaimed |
