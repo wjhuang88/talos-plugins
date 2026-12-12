@@ -10,7 +10,7 @@ The [language owner](language-extraction.md) records the original source-relativ
 
 ## Native components
 
-Review the [Computer inventory](computer-extraction.md) and [Browser receiving issue](https://github.com/wjhuang88/talos-plugins/issues/9) before selecting work. Check the [Board](../BOARD.md) for effective claims. Host composition and device acceptance remain with the linked domain owners.
+Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Host composition and device acceptance remain with the linked domain owners.
 
 ## Historical language baseline
 
