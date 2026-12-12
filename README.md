@@ -40,3 +40,5 @@ To check a downloaded executable against a version and SHA-256 obtained from a t
 ```sh
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```
+
+To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, checks both packaged guests and records the pin in the run summary before uploading the development bundles. Push and pull-request builds continue to check the producer independently.
