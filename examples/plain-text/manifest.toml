@@ -1,0 +1,12 @@
+schema_version = 1
+
+[bundle]
+name = "example-plain-text"
+version = "0.1.0"
+carrier = "wasm"
+artifact = "provider.wat"
+digest = "sha256:58e3c540ae0ebdd58640c332097a2d99f0f924391b3c796e9763041f5dfa57d0"
+
+[language_provider]
+language = "example"
+artifact = "provider.wat"

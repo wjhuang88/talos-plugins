@@ -8,6 +8,17 @@ The first planned release supports Rust and Python together in one Talos session
 
 Original project work is licensed under [Apache-2.0](LICENSE). Imported components retain their applicable licenses and notices.
 
+## Try a minimal language Bundle
+
+Copy [examples/plain-text](examples/plain-text) to an empty directory. With the verified standalone Test Kit on PATH, run these commands from the copied directory.
+
+```sh
+talos-plugin-testkit validate .
+talos-plugin-testkit verify .
+```
+
+The schema 1 manifest binds the digest of the WebAssembly text file. This ABI 2 example reserves a small input region and returns the JSON string `"PlainText"` for the probe. Both commands print the bundle name, version and digest on success. After editing the guest, refresh the manifest digest with `sha256sum provider.wat` or `shasum -a 256 provider.wat`. The Rust and Python guests below demonstrate actual syntax analysis.
+
 ## Build the language guests
 
 Use the pinned Rust toolchain, install its wasm32-unknown-unknown target, and provide a WASM-capable clang and llvm-ar. On macOS select Homebrew LLVM with CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown. From the repository root run:
