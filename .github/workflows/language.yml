@@ -60,6 +60,8 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: scripts/build-language-guests.sh target/bundles
+      - name: Check portable archive reproducibility, rejection cases and notice inventory
+        run: python3 scripts/test_language_archive.py target/bundles
       - name: Check both language identities and reject duplicate packages
         run: |
           python3 scripts/check_language_set.py target/bundles
@@ -73,6 +75,7 @@ jobs:
             exit 1
           fi
           grep -F "duplicate provider bytes" "$duplicate/error"
+          sha256sum target/bundles/talos-languages-portable.zip >> "$GITHUB_STEP_SUMMARY"
       - name: Verify packaged guests with a published Test Kit
         if: github.event_name == 'workflow_dispatch'
         env:

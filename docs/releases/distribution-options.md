@@ -1,6 +1,6 @@
 # Bundle distribution options
 
-Research for [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). The publisher builds each archive once. The signed release index binds the plugin ID, version and target to the length and SHA-256 of the actual ZIP. All mirrors must serve identical bytes. Platform selection, publisher verification and process activation belong to Talos.
+Research for [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). The publisher builds each archive once. The signed release index binds the Bundle ID, version and target to the length and SHA-256 of the actual ZIP. All mirrors must serve identical bytes. Platform selection, publisher verification and process activation belong to Talos.
 
 | Channel | Fit for plugin releases | Operational considerations |
 |---|---|---|

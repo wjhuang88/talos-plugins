@@ -4,6 +4,8 @@ use sha2::{Digest, Sha256};
 use std::{error::Error, fs, io::Read, path::Path};
 use wasmparser::{ExternalKind, Operator, Parser, Payload, ValType, Validator};
 
+mod archive;
+
 fn verify(bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Validator::new().validate_all(bytes)?;
     let mut version_index = None;
@@ -108,15 +110,10 @@ fn verify(bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.len() != 3 || !matches!(args[0].as_str(), "rust" | "python") {
-        return Err(
-            "usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY".into(),
-        );
+fn read_guest(artifact: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
+    if !artifact.symlink_metadata()?.is_file() {
+        return Err("expected a regular WASM file".into());
     }
-    let language = &args[0];
-    let artifact = Path::new(&args[1]);
     let input = fs::File::open(artifact)?;
     let metadata = input.metadata()?;
     if !metadata.is_file() || metadata.len() > 16 * 1024 * 1024 {
@@ -127,19 +124,42 @@ fn main() -> Result<(), Box<dyn Error>> {
     if bytes.len() > 16 * 1024 * 1024 {
         return Err("artifact grew beyond packaging limit".into());
     }
-    verify(&bytes)?;
+    std::panic::catch_unwind(|| verify(&bytes).map_err(|err| err.to_string()))
+        .map_err(|_| "WASM validation panicked")??;
+    Ok(bytes)
+}
+
+fn digest(bytes: &[u8]) -> String {
     let mut digest = String::from("sha256:");
-    for byte in Sha256::digest(&bytes) {
+    for byte in Sha256::digest(bytes) {
         use std::fmt::Write;
-        write!(digest, "{byte:02x}")?;
+        write!(digest, "{byte:02x}").expect("write to String");
     }
+    digest
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [command, rust, python, output] = args.as_slice()
+        && command == "archive"
+    {
+        return archive::package(Path::new(rust), Path::new(python), Path::new(output));
+    }
+    let [language, artifact, destination] = args.as_slice() else {
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive RUST.wasm PYTHON.wasm NEW_BUNDLE.zip".into());
+    };
+    let Some(language @ ("rust" | "python")) = language.to_str() else {
+        return Err("expected rust or python for a directory package".into());
+    };
+    let bytes = read_guest(Path::new(artifact))?;
+    let digest = digest(&bytes);
     let manifest = format!(
         "schema_version = 1\n\n[bundle]\nname = \"talos-language-{language}\"\nversion = \"{}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\ndigest = \"{digest}\"\ndescription = \"Source-only {language} Tree-sitter provider; requires language ABI v2 host\"\n\n[language_provider]\nlanguage = \"{language}\"\nartifact = \"provider.wasm\"\n",
         env!("CARGO_PKG_VERSION")
     );
     // Never overwrite an existing package, install destination, or user directory.
     // All artifact validation completes before creating the explicitly chosen output.
-    let destination = Path::new(&args[2]);
+    let destination = Path::new(destination);
     fs::create_dir(destination)?;
     // The existing explicit --plugin / lifecycle loader consumes the legacy
     // activation filename. Derive it from the same identity, without inventing

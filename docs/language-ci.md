@@ -4,7 +4,9 @@
 
 For each PR, inspect the **Language delivery** check in **Language bundles** at the candidate commit. The workflow runs the governance validator and its missing-source regression before building. It skips the producer only for PRs limited to Markdown under docs, README.md and AGENTS.md. Main pushes and manual release verification run the full build. An unavailable diff selects the full build. An unsuccessful governance or scope job, an absent decision, or a skipped, cancelled or failed required build fails the aggregate check.
 
-The build compares each packaged provider with its Cargo output and rejects duplicate Rust and Python payloads before artifact upload. The manual invocation also consumes the pinned released Test Kit. Record the run and check the repository's required-check settings separately before cutover.
+The build compares each packaged provider with its Cargo output and rejects duplicate Rust and Python payloads before artifact upload. The archive checks compare every payload and digest with the development directories and license files, reproduce the ZIP and reject modified or missing entries. They also compare the locked WASM dependency set with the notice inventory. The manual invocation additionally requires a released Test Kit supporting directories and schema 2 ZIPs. Record the run and check the repository's required-check settings separately before cutover.
+
+Download the `language-development-bundles` artifact, unpack the Actions wrapper and compare the SHA-256 of `talos-languages-portable.zip` with the run summary. Use that inner ZIP unchanged for consumer checks. Keep the two directories available for explicit legacy checks. Publisher signing, regional replication and rollback remain [release work](releases/distribution-options.md).
 
 ## Host baseline
 
