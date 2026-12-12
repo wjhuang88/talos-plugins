@@ -8,6 +8,10 @@ At each handoff record revisions in both repositories, completed validation, rem
 
 The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. Once Talos publishes the standalone executable, qualify the pinned version and digest through the Language bundles workflow. Record the run and both artifact digests in the owner. See the [CI handoff](../language-ci.md) for the remaining host checks.
 
+## Signed candidates
+
+The [publisher task](signed-candidates.md) tracks release metadata, candidate CI, verification evidence and the handoff to Talos. Start with the exact portable ZIP produced by the language task.
+
 ## Native components
 
 Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Host composition and device acceptance remain with the linked domain owners.
