@@ -58,7 +58,7 @@ The maintainer requested one independently downloadable package per programming 
 
 ### Individual candidate verification on 2026-12-13
 
-[Decision 004](../decisions/004-language-packages.md) took effect in [#36](https://github.com/wjhuang88/talos-plugins/pull/36) at `1aa43a7d27a93c0cda95167a78d462e5c795a56c`. The [TBND task](tbnd.md) closed on its existing implementation. Keep the [#6](https://github.com/wjhuang88/talos-plugins/pull/6) assignment and #4 open. This candidate is in Review. Each language now has a separate BUNDLE_VERSION, one ABI 2 guest, license and notices, distinct four-role signing keys and its own signed CI download. The [author commands](../../README.md#build-the-language-guests) and [handoff](../language-ci.md#signed-test-repository) specify the inputs.
+[Decision 004](../decisions/004-language-packages.md) took effect in [#36](https://github.com/wjhuang88/talos-plugins/pull/36) at `1aa43a7d27a93c0cda95167a78d462e5c795a56c`. The [TBND task](tbnd.md) closed on its existing implementation. Keep the [#6](https://github.com/wjhuang88/talos-plugins/pull/6) assignment and #4 open. This local candidate entered Review. See [the merged producer](#merged-producer-and-independent-downloads-on-2026-12-13) for the subsequent decision. Each language now has a separate BUNDLE_VERSION, one ABI 2 guest, license and notices, distinct four-role signing keys and its own signed CI download. The [author commands](../../README.md#build-the-language-guests) and [handoff](../language-ci.md#signed-test-repository) specify the inputs.
 
 The local Linux build used Rust 1.99.0, Python 3.14 and the locked workspace. Formatting, workspace tests, strict all-target Clippy, governance fixtures, archive reproduction, wrong-language and swapped-input rejection, notice checks and disposable signing passed. The [Linux x86_64 musl Kit](https://github.com/wjhuang88/talos/actions/runs/49083280693) at `284bf5ff92099dbfba80667780fc30c88bd6c010` had SHA-256 `dd47e4bbbe18b64d3f3cf4e37dba34622b7203f40b661de3668a2d7fd9fe5f64`. It verified both directories, both files and both synthetic upgrades. The local CLI used the unchanged production code from [Talos #1299](https://github.com/wjhuang88/talos/pull/1299). With only one ID's metadata and selected file available per operation, both installation orders passed in separate private stores. Upgrading each ID, repeating the upgrade and explicitly rolling back preserved all files under the other ID. The host rejected wrong roots, changed signatures and cross-ID approvals. Preview read only metadata before a target was available. These are offline checks with disposable roots.
 
@@ -68,3 +68,20 @@ The local Linux build used Rust 1.99.0, Python 3.14 and the locked workspace. Fo
 | Python | 428759 | 432108 | `e8ba46a4bc5afe94cfd79b600529cd8bd4724ebe359eafbc60db9788e48746e5` |
 
 Compare CI and local archives only when guest bytes match. Require separate CI downloads, host checks of those bytes, independent review, maintainer decision and both workflow receipts. Keep the released Kit, public release, regional qualification, host online acceptance, activation, routing and source retirement with their respective owners.
+
+### Merged producer and independent downloads on 2026-12-13
+
+[PR #37](https://github.com/wjhuang88/talos-plugins/pull/37) merged at `3ea1bc614da455b9dce06159c68f9f0a60c232d5`. [Independent security and API review](https://github.com/wjhuang88/talos-plugins/pull/37#issuecomment-7669345924) approved `51c4718c566088019eda95e46f208431d604e312` against `1aa43a7d27a93c0cda95167a78d462e5c795a56c`. The maintainer separately authorized that commit after rechecking the base, checks and feedback. [PR CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49089511962) and [main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49090372411) each passed all four jobs.
+
+For each run, download the two signed repositories separately. Match all twelve public files to the export step and use that run's independently recorded test pins in fresh private stores. The roots differed between builds. The four TBND digests matched across builds. The last size column counts the target and one copy of each of the four signed roles, excluding HTTP and TLS overhead.
+
+| Language | Version | TBND bytes | Bytes with roles | SHA-256 of TBND |
+|---|---|---:|---:|---|
+| Rust | 0.3.0 | 536569 | 539910 | `43bf5f7f015f5cabfe704c3061ac66756dce83fdf9d1f8dd09f4c8684890500f` |
+| Python | 0.3.0 | 430130 | 433479 | `87d00e9adbd6fca44e45460f05899cf073b73f27775b4b31886af85a6ea3d68c` |
+| Rust | 0.3.1, synthetic | 536569 | 539910 | `13b3d4664c0542989ca90c16849b2b39539efdee897d4056057f05ab60145dab` |
+| Python | 0.3.1, synthetic | 430130 | 433479 | `345ca3a707896a37e42776f433c92e3de200af69566b42cd4856e0202ba96180` |
+
+The pinned [Talos #1301 Kit](https://github.com/wjhuang88/talos/actions/runs/49083280693) above verified both development directories and the original and upgrade files. The [Talos #1299](https://github.com/wjhuang88/talos/pull/1299) offline implementation checked each CI download in both installation orders. All 16 operations per run preserved every file digest under the other ID. Preview without payload, incorrect pins, changed signatures and cross-language approval were checked separately.
+
+Keep #4 and its #6 assignment open. Before cutover, test different version numbers for the two IDs, pin the released Kit, qualify signed releases and mainland delivery, and link the installed same-session result from [Talos #616](https://github.com/wjhuang88/talos/issues/616). [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns download policy, discovery and final source retirement. Temporary CI roots confer no production trust.
