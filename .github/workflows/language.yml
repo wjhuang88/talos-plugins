@@ -62,7 +62,34 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: scripts/build-language-guests.sh target/bundles
+      - name: Build guests and record compiler versions
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE" ]]
+          git diff --quiet HEAD --
+          CC_wasm32_unknown_unknown=$(command -v clang)
+          archiver=$("$CC_wasm32_unknown_unknown" --print-prog-name=llvm-ar)
+          AR_wasm32_unknown_unknown=$(command -v "$archiver" || command -v ar)
+          export CC_wasm32_unknown_unknown AR_wasm32_unknown_unknown
+          {
+            echo '### Language candidate build'
+            echo '```text'
+            echo "Source $SOURCE"
+            echo "Run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            echo 'Guest target wasm32-unknown-unknown, locked release profile'
+            sha256sum Cargo.lock
+            rustc -Vv
+            cargo --version
+            echo "Target compiler"
+            "$CC_wasm32_unknown_unknown" --version
+            echo "Target archiver"
+            "$AR_wasm32_unknown_unknown" --version
+            echo '```'
+          } > "$RUNNER_TEMP/language-build.txt"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/language-build.txt"
+          scripts/build-language-guests.sh target/bundles
       - name: Check TBND reproducibility, rejection cases and notice inventory
         run: python3 scripts/test_language_archive.py target/bundles
       - name: Check both language identities and reject duplicate packages
@@ -78,7 +105,6 @@ jobs:
             exit 1
           fi
           grep -F "duplicate provider bytes" "$duplicate/error"
-          sha256sum target/bundles/*.tbnd >> "$GITHUB_STEP_SUMMARY"
       - name: Sign offline test candidates with disposable keys
         run: |
           mkdir -m 700 target/signed
@@ -86,7 +112,6 @@ jobs:
             repo="target/signed/talos-language-$language"
             cargo run --locked -p talos-plugin-package -- sign-candidate "$language" target/bundles \
               target/wasm32-unknown-unknown/release "$repo"
-            sha256sum "$repo"/metadata/*.json "$repo"/targets/*.tbnd | tee -a "$GITHUB_STEP_SUMMARY"
           done
           python3 scripts/check_language_set.py target/bundles --signed target/signed
       - name: Verify packaged guests with a published Test Kit
@@ -103,6 +128,15 @@ jobs:
           curl --fail --location --proto '=https' --retry 3 --output "$RUNNER_TEMP/kit" "$url"
           scripts/verify-language-bundles.sh "$RUNNER_TEMP/kit" "$KIT_VERSION" "$KIT_SHA256" target/bundles
           echo "Verified with $asset $KIT_VERSION SHA-256 $KIT_SHA256" >> "$GITHUB_STEP_SUMMARY"
+      - name: Record the checked files before upload
+        run: |
+          set -euo pipefail
+          git diff --quiet HEAD --
+          python3 scripts/record_language_files.py
+          echo '### Checked language candidate files' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < target/language-files.txt
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: language-development-bundles

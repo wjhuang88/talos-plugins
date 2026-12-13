@@ -11,6 +11,7 @@ import struct
 import tomllib
 
 from check_language_set import LANGUAGES, REPO, archive_name, check
+from record_language_files import write_record
 
 
 def check_build_flags(temp):
@@ -46,6 +47,47 @@ def check_build_flags(temp):
             env=env if key == "config" else env | {key: value}, text=True, capture_output=True)
         if result.returncode == 0 or "error: guest flag received" not in result.stderr:
             raise ValueError(f"guest did not receive {key}: {result.stderr}")
+
+
+def check_upload_record(root, signed, temp):
+    from hashlib import sha256
+
+    development = temp / "development"
+    shutil.copytree(root, development)
+    record = temp / "checked.txt"
+    write_record(development, signed, record)
+    expected = []
+    for directory in (development, signed):
+        for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+            data = path.read_bytes()
+            expected.extend([f"{sha256(data).hexdigest()}  {path}", f"{len(data)} bytes  {path}"])
+    if len(expected) != 40 or record.read_text(encoding="utf-8").splitlines() != expected:
+        raise ValueError("incorrect upload record")
+
+    def reject():
+        output = temp / "rejected.txt"
+        try:
+            write_record(development, signed, output)
+        except (ValueError, OSError):
+            if output.exists():
+                raise ValueError("recorded an invalid upload")
+            return
+        raise ValueError("accepted a changed upload inventory")
+
+    for extra in (development / "extra", development / "python/.extra", signed / "extra"):
+        extra.write_text("unexpected")
+        reject()
+        extra.unlink()
+    manifest = development / "rust/manifest.toml"
+    manifest.unlink()
+    reject()
+    try:
+        manifest.symlink_to(root / "rust/manifest.toml")
+    except OSError as error:
+        if getattr(error, "winerror", None) != 1314:
+            raise
+    else:
+        reject()
 
 
 def check_notices():
@@ -237,6 +279,7 @@ def run(root, temp):
         else:
             raise ValueError(f"accepted missing or mixed {name}")
         path.write_bytes(original)
+    check_upload_record(root, signed, temp)
 
 
 if __name__ == "__main__":
