@@ -8,4 +8,6 @@ Stage 0 initially verified the migration Board while documentation categories we
 
 ## Cargo registry paths in language packages
 
-A clean Linux rebuild in a different Cargo home changed the WASM and TBND digests even with an unchanged lockfile. Rust dependency diagnostics contained the absolute registry source path. Repacking the same module could never detect that difference. The guest build now maps the Cargo home to `cargo`. The archive test rejects a module containing the local registry path. Compare the actual modules and TBND files under two cache paths with the same compiler and options. Repeat with global Rust flags because they can override target configuration.
+A clean Linux rebuild in a different Cargo home changed the WASM and TBND digests even with an unchanged lockfile. Rust dependency diagnostics contained the absolute registry source path. Repacking the same module could never detect that difference. Compare the actual modules and TBND files under two cache paths with the same compiler and options. The guest build now maps the Cargo home to `cargo`. The packager and archive test reject the local registry path.
+
+Review found that a target-level override silently dropped lower-priority build options. Both a config file and `CARGO_BUILD_RUSTFLAGS` reproduced the problem with `-Copt-level=z`. Start at the build level, preserve explicit environment overrides and keep the native packager outside the mapping. The archive suite compiles a tiny locked WASM fixture to check that Cargo actually receives each option.

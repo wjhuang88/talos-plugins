@@ -6,22 +6,28 @@ target_dir=${CARGO_TARGET_DIR:-target}
 cargo_home=${CARGO_HOME:-"$HOME/.cargo"}
 [[ "$cargo_home" == /* ]] || cargo_home="$PWD/$cargo_home"
 
-# Cargo gives global environment flags precedence over target configuration.
-# Append one argument without splitting a Cargo home containing spaces.
+# Give Cargo the lowest-priority extra flags so it still merges [build] settings.
+# Global overrides are exclusive. Match Cargo's space splitting (no globbing).
 build_guest() (
   local remap="--remap-path-prefix=${cargo_home%/}=cargo"
   local args=(build --locked --release --target wasm32-unknown-unknown -p "talos-language-$1")
   if [[ ${CARGO_ENCODED_RUSTFLAGS+x} || ${RUSTFLAGS+x} ]]; then
     if [[ ! ${CARGO_ENCODED_RUSTFLAGS+x} ]]; then
-      read -r -a flags <<< "$RUSTFLAGS"
-      local IFS=$'\x1f'
+      set -f
+      local IFS=' '
+      local flags=( $RUSTFLAGS )
+      IFS=$'\x1f'
       CARGO_ENCODED_RUSTFLAGS="${flags[*]-}"
     fi
     export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:+$CARGO_ENCODED_RUSTFLAGS$'\x1f'}$remap"
   else
     remap=${remap//\\/\\\\}
     remap=${remap//\"/\\\"}
-    args+=(--config "target.wasm32-unknown-unknown.rustflags=[\"$remap\"]")
+    local key=build.rustflags
+    if [[ -n ${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS:-} ]]; then
+      key=target.wasm32-unknown-unknown.rustflags
+    fi
+    args+=(--config "$key=[\"$remap\"]")
   fi
   cargo "${args[@]}"
 )

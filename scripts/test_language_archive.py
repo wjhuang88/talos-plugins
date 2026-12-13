@@ -13,6 +13,41 @@ import tomllib
 from check_language_set import LANGUAGES, REPO, archive_name, check
 
 
+def check_build_flags(temp):
+    # Exercise the real Cargo resolver without rebuilding the language dependencies.
+    project = temp / "flag-probe"
+    (project / "src").mkdir(parents=True)
+    (project / ".cargo").mkdir()
+    shutil.copyfile(REPO / "rust-toolchain.toml", project / "rust-toolchain.toml")
+    (project / "Cargo.toml").write_text(
+        '[workspace]\n[package]\nname="talos-language-rust"\nversion="0.0.0"\nedition="2024"\n')
+    (project / "src/lib.rs").write_text(
+        '#[cfg(all(target_arch="wasm32", producer_probe))]\ncompile_error!("guest flag received");\n')
+    env = os.environ.copy()
+    for key in ("CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS",
+                "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS"):
+        env.pop(key, None)
+    env.update(CARGO_HOME=str(project / "cargo home"), CARGO_TARGET_DIR=str(project / "target"),
+               CARGO_TERM_COLOR="never")
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=project, env=env, check=True)
+    flag = "--cfg=producer_probe"
+    cases = {
+        "CARGO_BUILD_RUSTFLAGS": flag,
+        "RUSTFLAGS": f"  -Cdebuginfo=0   {flag}  ",
+        "CARGO_ENCODED_RUSTFLAGS": f"-Cdebuginfo=0\x1f{flag}",
+        "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS": flag,
+        "config": flag,
+    }
+    for key, value in cases.items():
+        if key == "config":
+            (project / ".cargo/config.toml").write_text(f'[build]\nrustflags=["{value}"]\n')
+        result = subprocess.run(
+            [REPO / "scripts/build-language-guests.sh", "out"], cwd=project,
+            env=env if key == "config" else env | {key: value}, text=True, capture_output=True)
+        if result.returncode == 0 or "error: guest flag received" not in result.stderr:
+            raise ValueError(f"guest did not receive {key}: {result.stderr}")
+
+
 def check_notices():
     output = subprocess.check_output([
         "cargo", "tree", "--locked", "--target", "wasm32-unknown-unknown",
@@ -47,6 +82,17 @@ def check_one(root, temp, language, other):
     for home in {cargo_home.absolute(), cargo_home.resolve()}:
         if os.fsencode(home / "registry" / "src") in module:
             raise ValueError(f"{language}: embedded local Cargo registry path")
+    # Add a valid custom section with an empty name and a local registry path.
+    payload = b"\0" + os.fsencode(cargo_home.absolute() / "registry" / "src")
+    size = len(payload)
+    section = bytearray([0])
+    while size >= 128:
+        section.append(128 | (size & 127))
+        size >>= 7
+    section.append(size)
+    leaked = temp / "leaked.wasm"
+    leaked.write_bytes(module + section + payload)
+    package(language, leaked, path, "embedded local Cargo registry path")
     retired = temp / "legacy.zip"
     package(language, guest, retired, ".tbnd")
     if retired.exists():
@@ -164,6 +210,7 @@ def check_one(root, temp, language, other):
 
 
 def run(root, temp):
+    check_build_flags(temp)
     check_notices()
     check(root)
     for language, other in (LANGUAGES, LANGUAGES[::-1]):

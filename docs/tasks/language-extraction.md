@@ -67,7 +67,9 @@ The guest modules included absolute Cargo registry paths. The new archive regres
 | Rust 0.3.0 | 535948 | `61563d1c72179a275d9f6d4fe7bf8cc6dfb86e27686fe6ae95d1c8cf685c8870` |
 | Python 0.3.0 | 428168 | `4bc715ca4bb83c5ffbbc1db7538ec02376be1c13940dc1bef0327182df08c04f` |
 
-The same candidate Kit verified both remapped packages. Keep this build change in Review for exact-commit CI, independent review and a separate merge decision. Retain #4 and the existing host, release and cutover gates.
+Independent review reproduced a lost optimization flag with `CARGO_BUILD_RUSTFLAGS`. A `[build] rustflags` array reproduced it too. After correction both yielded the same Rust and Python bytes as an explicit `RUSTFLAGS=-Copt-level=z`, different from the defaults. A small locked Cargo probe in `scripts/test_language_archive.py` now exercises five flag sources. A target-specific config that bypassed the mapping left a local registry path in the WASM. The packager rejected that input before creating a package. Follow the [author instructions](../../README.md#build-the-language-guests) for supported flag settings.
+
+Eleven locked tests, strict Clippy, independent decoding, archive regression checks and disposable signing passed. The same candidate Kit verified both remapped packages. The [Talos #1302 test](https://github.com/wjhuang88/talos/blob/b820ca4d216f5adb719b04efc52399b5d061fee8/crates/talos-cli/src/bundle/transport/tests.rs) used the two isolated test repositories over loopback HTTPS. Both installation orders, warm retry, independent upgrade to 0.3.1 and offline rollback passed. Neither language ran during installation. Keep this build change in Review for exact-commit CI, independent review and a separate merge decision. Retain #4 and the existing host, release and cutover gates.
 
 ### Individual candidate verification on 2026-12-13
 

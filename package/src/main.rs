@@ -145,6 +145,16 @@ fn read_guest(artifact: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
     if bytes.len() > 16 * 1024 * 1024 {
         return Err("artifact grew beyond packaging limit".into());
     }
+    // Target-specific Cargo settings may take precedence over path remapping.
+    if let Some(home) = std::env::var_os("CARGO_HOME") {
+        let registry = std::path::absolute(home)?.join("registry").join("src");
+        let prefix = registry.as_os_str().as_encoded_bytes();
+        if bytes.windows(prefix.len()).any(|window| window == prefix) {
+            return Err(
+                "embedded local Cargo registry path, check target rustflags and rebuild".into(),
+            );
+        }
+    }
     std::panic::catch_unwind(|| verify(&bytes).map_err(|err| err.to_string()))
         .map_err(|_| "WASM validation panicked")??;
     Ok(bytes)
