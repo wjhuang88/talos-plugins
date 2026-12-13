@@ -2,6 +2,8 @@
 
 Status: Intake
 
+The [host decision](https://github.com/wjhuang88/talos/blob/53fd55efb0869d3a448ab67bf214f5ce57e733fe/docs/decisions/118-tbnd.md) reached main in [Talos #1297](https://github.com/wjhuang88/talos/pull/1297). [Decision 003](../decisions/003-tbnd.md) proposes the corresponding producer rules. No numbered iteration is open here. The signing rehearsal closed in #32. Language #4 keeps its guest and release work. Browser #9 and Computer #10 remain unclaimed. No overlapping receiving PR was open at selection.
+
 [Receiving issue #31](https://github.com/wjhuang88/talos-plugins/issues/31) follows [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Use the [migration register](../migration.md) and [Board](../BOARD.md) to check ownership before implementation. The maintainer chose one distribution file format, `.tbnd`. This replaces the unshipped ZIP rehearsal. Preserve its checks and digests as historical evidence.
 
 ## Delivery
