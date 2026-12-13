@@ -7,3 +7,5 @@ Register each request with its source, user-visible outcome and acceptance befor
 Official delivery is tracked in [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). First user outcome: Rust and Python requests both succeed in one installed session.
 
 Users in mainland China must be able to install, update and roll back the same verified release when GitHub and the global origin are unavailable. Record [regional qualification](../releases/distribution-options.md#mainland-china-access) for the index, verification material, selected archives and retained versions.
+
+Independent developers must be able to sign and distribute their own [TBND files](../tasks/tbnd.md) without Talos private keys or a mandatory central signing service. The [free hosting study](../releases/free-hosting.md) covers the initial candidates. The official language signer is a temporary fixture. A general author tool, durable key management and online delivery still need their own assignment and host review under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).

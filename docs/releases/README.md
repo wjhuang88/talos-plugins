@@ -16,6 +16,8 @@ Provide an unambiguous target-to-archive mapping in the signed release index. Ta
 
 [Distribution research](distribution-options.md) compares HTTPS object storage, OCI registries and generic package registries for hosting the same verified archives.
 
+[Free hosting research](free-hosting.md) records no-cost starting options for independent publishers, billing risks and regional checks. No provider is approved.
+
 ## Regional qualification
 
 For each advertised region, record the approved endpoints, operator, release and previous eligible version, trust metadata revisions, signed index digest, archive digests and publication order. Retain evidence that the regional origin can serve a cold request without the global origin. Verify fresh installation, upgrade, failure recovery and explicit rollback. Link [mainland network samples](distribution-options.md#mainland-china-access) before claiming mainland availability. The first regional qualification is pending.
