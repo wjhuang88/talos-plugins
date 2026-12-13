@@ -317,6 +317,7 @@ fn collect_imports(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "rust")]
     #[test]
     fn source_only_operations_preserve_locations_and_import_shape() {
         let source = "use std::fmt;\nfn greet() {}\nfn main() { greet(); }\n";
@@ -367,15 +368,31 @@ mod tests {
         );
     }
 
+    #[cfg(any(feature = "rust", feature = "python"))]
     #[test]
     fn deeply_nested_source_is_rejected_before_recursive_visitors() {
-        let source = format!("fn f() {{ {} 0; {} }}", "{".repeat(150), "}".repeat(150));
+        #[cfg(feature = "rust")]
+        check_depth(
+            "rust",
+            format!("fn f() {{ {} 0; {} }}", "{".repeat(150), "}".repeat(150)),
+        );
+        #[cfg(feature = "python")]
+        check_depth(
+            "python",
+            format!(
+                "def f():\n    return {}0{}\n",
+                "(".repeat(150),
+                ")".repeat(150)
+            ),
+        );
+    }
+
+    #[cfg(any(feature = "rust", feature = "python"))]
+    fn check_depth(language: &str, source: String) {
         assert_eq!(
-            list_imports("rust", &source, Path::new("fixture.rs")).expect_err("depth budget"),
+            list_imports(language, &source, Path::new("fixture")).expect_err("depth budget"),
             "parse budget exceeded"
         );
-        assert!(
-            find_symbol("rust", &source, Path::new(""), Path::new("fixture.rs"), "f").is_none()
-        );
+        assert!(find_symbol(language, &source, Path::new(""), Path::new("fixture"), "f").is_none());
     }
 }

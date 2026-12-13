@@ -60,6 +60,10 @@ jobs:
           grep -Fx "digest = \"sha256:$digest\"" manifest.toml
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo fmt --all -- --check
+      - name: Test each guest grammar in isolation
+        run: |
+          cargo test --locked -p talos-language-guest --features rust
+          cargo test --locked -p talos-language-guest --features python
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: scripts/build-language-guests.sh target/bundles

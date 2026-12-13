@@ -49,13 +49,21 @@ def check_build_flags(temp):
 
 
 def check_notices():
-    output = subprocess.check_output([
-        "cargo", "tree", "--locked", "--target", "wasm32-unknown-unknown",
-        "-p", "talos-language-rust", "-p", "talos-language-python",
-        "--prefix", "none", "--no-dedupe", "-e", "normal,no-proc-macro",
-    ], text=True, cwd=REPO)
-    required = {line for line in output.splitlines()
-                if line and not line.startswith("talos-language-")}
+    required = set()
+    grammars = {f"arborium-{language}" for language in LANGUAGES}
+    for language in LANGUAGES:
+        # Match the separate Cargo builds. A combined tree unifies grammar features.
+        output = subprocess.check_output([
+            "cargo", "tree", "--locked", "--target", "wasm32-unknown-unknown",
+            "-p", f"talos-language-{language}", "--color", "never",
+            "--prefix", "none", "--no-dedupe", "-e", "normal,no-proc-macro",
+        ], text=True, cwd=REPO)
+        dependencies = {line for line in output.splitlines()
+                        if line and not line.startswith("talos-language-")}
+        selected = grammars & {line.split()[0] for line in dependencies}
+        if selected != {f"arborium-{language}"}:
+            raise ValueError(f"{language}: unexpected grammar selection {sorted(selected)}")
+        required.update(dependencies)
     notices = (REPO / "THIRD-PARTY-NOTICES.txt").read_text(encoding="utf-8")
     listed = {line.strip() for line in notices.split("\nSources\n")[0].splitlines()
               if line.startswith("  ")}
