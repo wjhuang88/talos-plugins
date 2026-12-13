@@ -4,4 +4,4 @@ Owner: wjhuang88
 
 Record a candidate design, its user outcome and open decisions. Link the decision and affected work item when accepted.
 
-The coordinated Bundle release and independent Test Kit are under host stage 0 review. Plugin packaging depends on that decision.
+The [language release proposal](language-releases.md) covers tag naming, compatibility and publication checks for the separate Rust and Python packages defined by [decision 004](../decisions/004-language-packages.md). The [language task](../tasks/language-extraction.md) retains the released Test Kit and host acceptance requirements.
