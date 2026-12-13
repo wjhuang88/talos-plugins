@@ -32,7 +32,9 @@ scripts/build-language-guests.sh target/bundles
 python3 scripts/test_language_archive.py target/bundles
 ```
 
-Choose a fresh output directory. Each package contains one portable WASM guest, the [license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.txt). Keep the two schema 1 directories for development. Set the package versions independently in [Rust](languages/rust/BUNDLE_VERSION) and [Python](languages/python/BUNDLE_VERSION). The packager and shared guest library keep their own Cargo versions.
+Choose a fresh output directory. The build script remaps the Cargo home in the WASM targets to the stable prefix `cargo`. Run the archive checks in the same build environment before sharing either package. The checks reject an embedded path to that local Cargo registry. Different compiler versions, flags or native tools can still produce different bytes. Use the complete digest of the actual distributed file.
+
+Use the files from one build together. Each package contains one portable WASM guest, the [license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.txt). Keep the two schema 1 directories for development. Set the package versions independently in [Rust](languages/rust/BUNDLE_VERSION) and [Python](languages/python/BUNDLE_VERSION). The packager and shared guest library keep their own Cargo versions.
 
 | Language | Bundle and component ID | Portable file in `target/bundles` |
 |---|---|---|

@@ -42,6 +42,11 @@ def check_one(root, temp, language, other):
     temp.mkdir()
     path = temp / archive_name(language)
     guest = root / language / "provider.wasm"
+    cargo_home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    module = guest.read_bytes()
+    for home in {cargo_home.absolute(), cargo_home.resolve()}:
+        if os.fsencode(home / "registry" / "src") in module:
+            raise ValueError(f"{language}: embedded local Cargo registry path")
     retired = temp / "legacy.zip"
     package(language, guest, retired, ".tbnd")
     if retired.exists():

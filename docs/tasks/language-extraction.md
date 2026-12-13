@@ -56,6 +56,19 @@ The maintainer requested one independently downloadable package per programming 
 3. Inspect CI downloads separately. A cold install of Rust must use no Python bytes or metadata and vice versa. Qualify each downloaded file against the same pinned host Kit and CLI. In a private store test both installation orders, upgrade, retry and rollback for one ID while checking every file digest under the other. Reject reused approvals. Record revisions, lengths, digests, independent review, maintainer decision and both workflow runs here.
 4. Follow [AGENTS.md](../../AGENTS.md), the workspace checks and the README build procedure. Stop if a package or consumer check fails. Leave both stores intact. Keep #4 open for a published Kit pin, actual same-session requests, independent releases, mainland delivery and final producer retirement. The host owns automatic installation and permission decisions under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
 
+### Build path qualification on 2026-12-13
+
+A fresh independent checkout of [#37](https://github.com/wjhuang88/talos-plugins/pull/37) at `3ea1bc614da455b9dce06159c68f9f0a60c232d5` with an empty user directory and Cargo cache passed the eleven locked workspace tests, strict Clippy, nine governance fixtures, guest build, archive and disposable signing checks. The [Talos #1302 candidate Kit](https://github.com/wjhuang88/talos/actions/runs/49097922398) at `b820ca4d216f5adb719b04efc52399b5d061fee8` verified the example, both directories and both files. The Linux x86_64 musl executable had SHA-256 `dd47e4bbbe18b64d3f3cf4e37dba34622b7203f40b661de3668a2d7fd9fe5f64`. No Talos source was required. A published pin is still pending.
+
+The guest modules included absolute Cargo registry paths. The new archive regression rejected the original outputs. Use Rust 1.99.0 [path remapping](https://doc.rust-lang.org/rustc/command-line-arguments.html#option-remap-path-prefix) only for the WASM build. Preserve the precedence of global [Cargo flags](https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags). With the same compiler, lockfile and Linux tools, compare two fresh output directories and separate Cargo homes, including one with spaces. Repeat with `RUSTFLAGS` and `CARGO_ENCODED_RUSTFLAGS`. The local remapped files and uncompressed modules matched in each equivalent build. Changing the optimization level changed the bytes. Keep previous and new test roots separate. This change does not replace an existing published release.
+
+| Local remapped TBND | Bytes | SHA-256 |
+|---|---:|---|
+| Rust 0.3.0 | 535948 | `61563d1c72179a275d9f6d4fe7bf8cc6dfb86e27686fe6ae95d1c8cf685c8870` |
+| Python 0.3.0 | 428168 | `4bc715ca4bb83c5ffbbc1db7538ec02376be1c13940dc1bef0327182df08c04f` |
+
+The same candidate Kit verified both remapped packages. Keep this build change in Review for exact-commit CI, independent review and a separate merge decision. Retain #4 and the existing host, release and cutover gates.
+
 ### Individual candidate verification on 2026-12-13
 
 [Decision 004](../decisions/004-language-packages.md) took effect in [#36](https://github.com/wjhuang88/talos-plugins/pull/36) at `1aa43a7d27a93c0cda95167a78d462e5c795a56c`. The [TBND task](tbnd.md) closed on its existing implementation. Keep the [#6](https://github.com/wjhuang88/talos-plugins/pull/6) assignment and #4 open. This local candidate entered Review. See [the merged producer](#merged-producer-and-independent-downloads-on-2026-12-13) for the subsequent decision. Each language now has a separate BUNDLE_VERSION, one ABI 2 guest, license and notices, distinct four-role signing keys and its own signed CI download. The [author commands](../../README.md#build-the-language-guests) and [handoff](../language-ci.md#signed-test-repository) specify the inputs.
