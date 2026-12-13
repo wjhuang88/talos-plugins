@@ -84,16 +84,16 @@ fn exact_archive_rechecked_before_export() -> Result<()> {
         fs::write(root.join(lang).join("provider.wasm"), bytes)?;
     }
     let original = archive::encode(&rust, &python, VERSION)?;
-    let zip = root.join("talos-languages-portable.zip");
-    fs::write(&zip, &original)?;
+    let bundle = root.join("talos-languages-portable.tbnd");
+    fs::write(&bundle, &original)?;
     let output = root.join("output");
     publish(root, &output)?;
     let path = output
         .join("targets")
-        .join(format!("{}.{ID}-{VERSION}-portable.zip", hash(&original)));
+        .join(format!("{}.{ID}-{VERSION}-portable.tbnd", hash(&original)));
     assert_eq!(fs::read(path)?, original);
     assert!(publish(root, &output).is_err());
-    fs::write(&zip, archive::encode(&python, &rust, VERSION)?)?;
+    fs::write(&bundle, archive::encode(&python, &rust, VERSION)?)?;
     let bad = root.join("rejected");
     assert!(publish(root, &bad).is_err());
     assert!(!bad.exists());

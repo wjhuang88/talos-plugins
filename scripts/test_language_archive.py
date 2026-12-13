@@ -1,11 +1,13 @@
 """Regression checks using the two actual wasm32 build outputs."""
-from copy import copy
+from compression import zstd
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+import struct
+import tomllib
 
 from check_language_set import REPO, check
 
@@ -38,9 +40,13 @@ def package(first, second, output, failure=None):
 def run(root, temp):
     check_notices()
     check(root)
-    path = temp / "talos-languages-portable.zip"
+    path = temp / "talos-languages-portable.tbnd"
     rust = root / "rust/provider.wasm"
     python = root / "python/provider.wasm"
+    retired = temp / "legacy.zip"
+    package(rust, python, retired, ".tbnd")
+    if retired.exists():
+        raise ValueError("created a retired ZIP output")
     package(rust, rust, path, "duplicate provider bytes")
     package(rust, REPO / "LICENSE", path, "python:")
     if path.exists():
@@ -50,34 +56,84 @@ def run(root, temp):
     if original.read_bytes() != path.read_bytes():
         raise ValueError("archive bytes differ for identical inputs")
     check(root, path)
-    swapped = temp / "swapped.zip"
+    swapped = temp / "swapped.tbnd"
     package(python, rust, swapped)
     result = subprocess.run(
         [sys.executable, REPO / "scripts/check_language_set.py", root, "--archive", swapped],
         text=True, capture_output=True)
-    if result.returncode == 0 or "unexpected ZIP manifest" not in result.stderr:
-        raise ValueError(f"expected rejection of swapped ZIP providers: {result}")
+    if result.returncode == 0 or "unexpected TBND manifest" not in result.stderr:
+        raise ValueError(f"expected rejection of swapped TBND providers: {result}")
     path.write_bytes(b"preserve")
     package(rust, python, path, "AlreadyExists")
     if path.read_bytes() != b"preserve":
         raise ValueError("packager overwrote existing archive")
     for language in ("rust", "python"):
         shutil.copytree(root / language, temp / language)
-    with ZipFile(original) as bundle:
-        for name in [*bundle.namelist(), "omit notices"]:
-            with ZipFile(path, "w") as changed:
-                for item in bundle.infolist():
-                    if name == "omit notices" and item.filename.endswith("notices.txt"):
-                        continue
-                    data = bundle.read(item)
-                    if name == item.filename:
-                        data = data[:-1] + bytes([data[-1] ^ 1])
-                    changed.writestr(copy(item), data)
-            try:
-                check(temp)
-            except ValueError:
+    def reject(label, wire, output=path):
+        output.write_bytes(wire)
+        try:
+            check(temp, output)
+        except (ValueError, zstd.ZstdError):
+            return
+        raise ValueError(f"producer verification accepted {label}")
+
+    wire = original.read_bytes()
+    _, _, m, p = struct.unpack_from("<4sIII", wire)
+    text = wire[16:16 + m]
+    frame = wire[16 + m:]
+    payload = zstd.decompress(frame)
+
+    def encode(manifest=text, data=frame):
+        return struct.pack("<4sIII", b"TBND", 1, len(manifest), len(data)) + manifest + data
+
+    reject("retired extension", wire, retired)
+    reject("renamed ZIP", b"PK\x03\x04" + bytes(32))
+    reject("naked frame", frame)
+    for offset in [0, 4, 8, 12, 16, 16 + m, 16 + m + 4]:
+        changed = bytearray(wire)
+        changed[offset] ^= 1
+        reject(f"changed byte {offset}", changed)
+    reject("truncation", wire[:-1])
+    reject("oversize", struct.pack("<4sIII", b"TBND", 1, 2**32-1, p) + text + frame)
+    # Re-encode the frame header with a valid but excessive window.
+    window = frame[:4] + bytes([frame[4] & ~0x20, 105]) + frame[5 if frame[4] & 0x20 else 6:]
+    if zstd.decompress(window) != payload:
+        raise ValueError("invalid window fixture")
+    reject("window above 8 MiB", encode(data=window))
+    reject("trailing junk", encode(data=frame + b"x"))
+    reject("second frame", encode(data=frame + frame))
+    reject("missing notices", encode(manifest=text[:text.rindex(b"[[assets]]")]))
+    reject("old schema", encode(manifest=text.replace(b"schema_version = 3", b"schema_version = 2")))
+    reject("repeated key", encode(manifest=b"schema_version = 3\n" + text))
+    reject("wrong length", encode(data=zstd.compress(payload[:-1])))
+    reject("extra byte", encode(data=zstd.compress(payload + b"x")))
+    manifest = tomllib.loads(text.decode())
+    cursor = 0
+    for item in sorted(manifest["components"] + manifest["assets"], key=lambda row: row["entry"]):
+        altered = bytearray(payload)
+        altered[cursor] ^= 1
+        reject(item["entry"], encode(data=zstd.compress(altered)))
+        cursor += item["size"]
+
+    signed = temp / "signed"
+    subprocess.run(["cargo", "run", "--quiet", "--locked", "-p", "talos-plugin-package",
+                    "--", "sign-candidate", root, signed], cwd=REPO, check=True)
+    check(root, signed=signed)
+    index = signed / "metadata/1.targets.json"
+    original_index = index.read_bytes()
+    for field, replacement in (("schema_version", 1), ("target", "other"), ("version", "0.1.0"),
+                               ("bundle_id", "other"), ("extra", True)):
+        metadata = json.loads(original_index)
+        targets = metadata["signed"]["targets"]
+        targets[sorted(targets)[-1]]["custom"][field] = replacement
+        index.write_text(json.dumps(metadata, sort_keys=True, separators=(",", ":")))
+        try:
+            check(root, signed=signed)
+        except ValueError as error:
+            if "unexpected signed identity" in str(error):
                 continue
-            raise ValueError(f"producer verification accepted altered archive: {name}")
+            raise
+        raise ValueError(f"accepted changed signed target {field}")
 
 
 if __name__ == "__main__":

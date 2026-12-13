@@ -155,7 +155,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return archive::package(Path::new(rust), Path::new(python), Path::new(output));
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive RUST.wasm PYTHON.wasm NEW_BUNDLE.zip\n       talos-plugin-package sign-candidate BUNDLES NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive RUST.wasm PYTHON.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package sign-candidate BUNDLES NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());
