@@ -1,4 +1,4 @@
-"""Compare the portable TBND and both schema 1 packages with their producer inputs."""
+"""Compare per-language TBND files and schema 1 packages with their producer inputs."""
 import argparse
 import hashlib
 import json
@@ -11,22 +11,30 @@ from compression import zstd
 
 
 REPO = Path(__file__).resolve().parents[1]
+LANGUAGES = ("rust", "python")
 
 
-def check_archive(root, version, providers, archive):
-    manifest = dict(schema_version=3,
-                    bundle=dict(id="talos-languages", version=version,
-                                host_protocol_min=1, host_protocol_max=1),
-                    components=[], assets=[])
-    expected = {}
-    for language, digest in providers.items():
-        plugin = f"talos-language-{language}"
-        entry = f"plugins/{plugin}/provider.wasm"
-        expected[entry] = root / language / "provider.wasm"
-        manifest["components"].append(dict(
-            id=plugin, capability=f"language.{language}", capability_version="1.0.0",
-            carrier="wasm", abi=2, target="portable", entry=entry,
-            size=expected[entry].stat().st_size, digest=digest))
+def bundle_version(language):
+    version = (REPO / "languages" / language / "BUNDLE_VERSION").read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
+        raise ValueError("invalid language version")
+    return version
+
+
+def archive_name(language):
+    return f"talos-language-{language}-{bundle_version(language)}-portable.tbnd"
+
+
+def check_archive(root, version, language, archive):
+    plugin = f"talos-language-{language}"
+    entry = f"plugins/{plugin}/provider.wasm"
+    provider = root / language / "provider.wasm"
+    expected = {entry: provider}
+    component = dict(id=plugin, capability=f"language.{language}", capability_version="1.0.0",
+                     carrier="wasm", abi=2, target="portable", entry=entry,
+                     size=provider.stat().st_size, digest="sha256:" + hashlib.sha256(provider.read_bytes()).hexdigest())
+    manifest = dict(schema_version=3, bundle=dict(id=plugin, version=version,
+                    host_protocol_min=1, host_protocol_max=1), components=[component], assets=[])
     for source in ("LICENSE", "THIRD-PARTY-NOTICES.txt"):
         path = REPO / source
         entry = "assets/" + source.lower()
@@ -72,7 +80,7 @@ def check_archive(root, version, providers, archive):
     print(f"{hashlib.sha256(wire).hexdigest()}  {archive.name}")
 
 
-def check_signed(root, version, providers, directory, archive):
+def check_signed(root, version, language, directory, archive, root_sha256):
     """Independently check the public inventory and the two producer inputs."""
     metadata = directory / "metadata"
     targets = directory / "targets"
@@ -81,6 +89,11 @@ def check_signed(root, version, providers, directory, archive):
             or set(metadata.iterdir()) != {metadata / name for name in names}
             or any(p.is_symlink() for p in [directory, metadata, targets, *metadata.iterdir()])):
         raise ValueError("unexpected signed candidate inventory")
+    for path in metadata.iterdir():
+        if not path.is_file() or not 0 < path.stat().st_size <= 1024**2:
+            raise ValueError("unexpected metadata file")
+    if root_sha256 is not None and hashlib.sha256((metadata / "1.root.json").read_bytes()).hexdigest() != root_sha256:
+        raise ValueError("unexpected root digest")
     raw = (metadata / "1.targets.json").read_bytes()
     envelope = json.loads(raw)
     if json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() != raw:
@@ -89,7 +102,9 @@ def check_signed(root, version, providers, directory, archive):
     prefix, patch = version.rsplit(".", 1)
     expected = set()
     for release in (version, f"{prefix}.{int(patch) + 1}"):
-        name = f"talos-languages-{release}-portable.tbnd"
+        name = f"talos-language-{language}-{release}-portable.tbnd"
+        if name not in index:
+            raise ValueError(f"missing signed target {name}")
         item = index[name]
         sha = item["hashes"]["sha256"]
         if not isinstance(sha, str) or re.fullmatch("[a-f0-9]{64}", sha) is None:
@@ -99,7 +114,7 @@ def check_signed(root, version, providers, directory, archive):
                 or path.is_symlink() or not path.is_file() or path.stat().st_size > 128 * 1024**2
                 or type(item["length"]) is not int or path.stat().st_size != item["length"]
                 or type(item["custom"]["schema_version"]) is not int
-                or item["custom"] != dict(bundle_id="talos-languages", version=release,
+                or item["custom"] != dict(bundle_id=f"talos-language-{language}", version=release,
                                           target="portable", schema_version=2)):
             raise ValueError(f"unexpected signed identity for {name}")
         with path.open("rb") as stream:
@@ -107,18 +122,26 @@ def check_signed(root, version, providers, directory, archive):
                 raise ValueError("target digest mismatch")
         if release == version and path.read_bytes() != archive.read_bytes():
             raise ValueError("original TBND changed during signing")
-        check_archive(root, release, providers, path)
+        check_archive(root, release, language, path)
         expected.add(path)
     if len(index) != 2 or set(targets.iterdir()) != expected:
         raise ValueError("unexpected signed targets")
 
 
-def check(root, archive=None, signed=None):
-    workspace = REPO / "Cargo.toml"
-    version = tomllib.loads(workspace.read_text())["workspace"]["package"]["version"]
+def check(root, archive=None, signed=None, selected=None, root_sha256=None):
+    languages = [selected] if selected else LANGUAGES
+    if archive and not selected:
+        raise ValueError("select one language for an alternate file")
+    if root_sha256 is not None and (not selected or signed is None):
+        raise ValueError("a root digest requires --language and --signed")
     providers = {}
-    for language in ("rust", "python"):
+    for language in languages:
+        version = bundle_version(language)
         folder = root / language
+        if (folder.is_symlink() or (folder / "provider.wasm").is_symlink()
+                or not (folder / "provider.wasm").is_file()
+                or not 0 < (folder / "provider.wasm").stat().st_size <= 16 * 1024**2):
+            raise ValueError("expected a bounded regular provider")
         with (folder / "provider.wasm").open("rb") as stream:
             digest = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
         if digest in providers.values():
@@ -137,19 +160,34 @@ def check(root, archive=None, signed=None):
                 raise ValueError(f"{path}: unexpected {language} package identity")
             if data["language_provider"] != dict(language=language, artifact="provider.wasm"):
                 raise ValueError(f"{path}: unexpected {language} provider")
-    archive = archive or root / "talos-languages-portable.tbnd"
-    check_archive(root, version, providers, archive)
-    if signed is not None:
-        check_signed(root, version, providers, signed, archive)
+    keys = set()
+    for language in languages:
+        version = bundle_version(language)
+        path = archive or root / archive_name(language)
+        check_archive(root, version, language, path)
+        if signed is not None:
+            directory = signed / f"talos-language-{language}"
+            check_signed(root, version, language, directory, path, root_sha256)
+            role_keys = set(json.loads((directory / "metadata/1.root.json").read_bytes())["signed"]["keys"])
+            if len(role_keys) != 4 or keys & role_keys:
+                raise ValueError("missing or shared candidate keys")
+            keys.update(role_keys)
+    if selected is None:
+        if set(root.glob("*.tbnd")) != {root / archive_name(lang) for lang in languages}:
+            raise ValueError("unexpected language archive inventory")
+        if signed is not None and set(signed.iterdir()) != {signed / f"talos-language-{lang}" for lang in languages}:
+            raise ValueError("unexpected signed repository inventory")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="reference directory containing rust and python")
+    parser.add_argument("--language", choices=LANGUAGES, help="check only this package")
     parser.add_argument("--archive", type=Path, help="check this TBND file against the reference packages")
     parser.add_argument("--signed", type=Path, help="check the signed output against the same inputs")
+    parser.add_argument("--root-sha256", help="compare one test root with the independently recorded build digest")
     args = parser.parse_args()
     try:
-        check(args.root, args.archive, args.signed)
+        check(args.root, args.archive, args.signed, args.language, args.root_sha256)
     except (ValueError, KeyError, TypeError, OSError, struct.error, zstd.ZstdError) as error:
         sys.exit(f"language set rejected: {error}")

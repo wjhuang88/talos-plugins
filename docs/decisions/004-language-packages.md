@@ -1,6 +1,6 @@
 # 004 One portable TBND per language
 
-Status: Proposed under [#4](https://github.com/wjhuang88/talos-plugins/issues/4). Effective only upon reviewed governance merge. Require separate independent security and API review and a maintainer decision.
+Status: Accepted in [#36](https://github.com/wjhuang88/talos-plugins/pull/36) under [#4](https://github.com/wjhuang88/talos-plugins/issues/4). Implementation still requires independent security and API review and a separate maintainer decision.
 
 ## Decision
 

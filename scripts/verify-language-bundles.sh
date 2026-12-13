@@ -25,5 +25,6 @@ python3 "$script_dir/check_language_set.py" "$bundles"
 "$work/kit" verify "$script_dir/../examples/plain-text"
 for language in rust python; do
   "$work/kit" verify "$bundles/$language"
+  version=$(<"$script_dir/../languages/$language/BUNDLE_VERSION")
+  "$work/kit" verify "$bundles/talos-language-$language-$version-portable.tbnd"
 done
-"$work/kit" verify "$bundles/talos-languages-portable.tbnd"

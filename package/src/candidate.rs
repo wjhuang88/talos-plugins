@@ -18,8 +18,6 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 #[cfg(test)]
 mod tests;
 
-const ID: &str = "talos-languages";
-const VERSION: &str = env!("CARGO_PKG_VERSION");
 const ROLES: [&str; 4] = ["root", "targets", "snapshot", "timestamp"];
 
 fn hash(bytes: &[u8]) -> String {
@@ -55,12 +53,12 @@ struct Artifact {
 }
 
 impl Artifact {
-    fn new(version: &str, bytes: Vec<u8>) -> Self {
+    fn new(id: &str, version: &str, bytes: Vec<u8>) -> Self {
         Self {
-            name: format!("{ID}-{version}-portable.tbnd"),
+            name: format!("{id}-{version}-portable.tbnd"),
             record: json!({
                 "length":bytes.len(),"hashes":{"sha256":hash(&bytes)},
-                "custom":{"bundle_id":ID,"schema_version":2,"target":"portable","version":version}
+                "custom":{"bundle_id":id,"schema_version":2,"target":"portable","version":version}
             }),
             bytes,
         }
@@ -71,15 +69,18 @@ impl Artifact {
     }
 }
 
-fn artifacts(bundles: &Path) -> Result<[Artifact; 2]> {
-    let rust = read_guest(&bundles.join("rust/provider.wasm"))?;
-    let python = read_guest(&bundles.join("python/provider.wasm"))?;
-    if rust == python {
-        return Err("duplicate language guests".into());
-    }
-    let original = archive::encode(&rust, &python, VERSION)?;
-    identical(&bundles.join("talos-languages-portable.tbnd"), &original)?;
-    let (prefix, patch) = VERSION.rsplit_once('.').ok_or("invalid package version")?;
+fn artifacts(language: &str, bundles: &Path, build: &Path) -> Result<[Artifact; 2]> {
+    let version = super::bundle_version(language)?;
+    let id = format!("talos-language-{language}");
+    // Compare against the locked build, independently of the development directory.
+    let guest = read_guest(&build.join(format!("talos_language_{language}.wasm")))?;
+    identical(&bundles.join(language).join("provider.wasm"), &guest)?;
+    let original = archive::encode(language, &guest, version)?;
+    identical(
+        &bundles.join(format!("{id}-{version}-portable.tbnd")),
+        &original,
+    )?;
+    let (prefix, patch) = version.rsplit_once('.').ok_or("invalid package version")?;
     let upgrade = format!(
         "{prefix}.{}",
         patch
@@ -88,8 +89,8 @@ fn artifacts(bundles: &Path) -> Result<[Artifact; 2]> {
             .ok_or("patch overflow")?
     );
     Ok([
-        Artifact::new(VERSION, original),
-        Artifact::new(&upgrade, archive::encode(&rust, &python, &upgrade)?),
+        Artifact::new(&id, version, original),
+        Artifact::new(&id, &upgrade, archive::encode(language, &guest, &upgrade)?),
     ])
 }
 
@@ -267,9 +268,9 @@ fn require_new(output: &Path) -> Result<()> {
     }
 }
 
-pub(super) fn publish(bundles: &Path, output: &Path) -> Result<()> {
+pub(super) fn publish(language: &str, bundles: &Path, build: &Path, output: &Path) -> Result<()> {
     require_new(output)?;
-    let files = artifacts(bundles)?;
+    let files = artifacts(language, bundles, build)?;
     let expires = Timestamp::from_second(Timestamp::now().as_second() + 7 * 86400)?;
     let metadata = roles(&files, expires)?;
     let parent = output
@@ -288,7 +289,7 @@ pub(super) fn publish(bundles: &Path, output: &Path) -> Result<()> {
     fs::rename(stage.path(), output)?;
     let _ = stage.keep();
     println!(
-        "Disposable test root SHA-256 {} expires {expires}",
+        "{language} disposable test root SHA-256 {} expires {expires}",
         hash(&metadata[0].envelope)
     );
     for item in files {

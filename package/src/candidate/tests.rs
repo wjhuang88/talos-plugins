@@ -2,8 +2,8 @@ use super::*;
 
 fn sample() -> [Artifact; 2] {
     [
-        Artifact::new("1.0.0", vec![1]),
-        Artifact::new("1.0.1", vec![2]),
+        Artifact::new("talos-language-rust", "1.0.0", vec![1]),
+        Artifact::new("talos-language-rust", "1.0.1", vec![2]),
     ]
 }
 
@@ -79,23 +79,31 @@ fn exact_archive_rechecked_before_export() -> Result<()> {
     let wasm = crate::tests::VALID;
     let rust = wat::parse_str(wasm)?;
     let python = wat::parse_str(wasm.replace("1024", "1025"))?;
-    for (lang, bytes) in [("rust", &rust), ("python", &python)] {
-        fs::create_dir(root.join(lang))?;
-        fs::write(root.join(lang).join("provider.wasm"), bytes)?;
-    }
-    let original = archive::encode(&rust, &python, VERSION)?;
-    let bundle = root.join("talos-languages-portable.tbnd");
+    let language = "rust";
+    let id = "talos-language-rust";
+    let version = crate::bundle_version(language)?;
+    let build = root.join("build");
+    fs::create_dir(&build)?;
+    fs::write(build.join("talos_language_rust.wasm"), &rust)?;
+    fs::create_dir(root.join(language))?;
+    let provider = root.join("rust/provider.wasm");
+    fs::write(&provider, &rust)?;
+    let original = archive::encode(language, &rust, version)?;
+    let bundle = root.join(format!("{id}-{version}-portable.tbnd"));
     fs::write(&bundle, &original)?;
     let output = root.join("output");
-    publish(root, &output)?;
+    publish(language, root, &build, &output)?;
     let path = output
         .join("targets")
-        .join(format!("{}.{ID}-{VERSION}-portable.tbnd", hash(&original)));
+        .join(format!("{}.{id}-{version}-portable.tbnd", hash(&original)));
     assert_eq!(fs::read(path)?, original);
-    assert!(publish(root, &output).is_err());
-    fs::write(&bundle, archive::encode(&python, &rust, VERSION)?)?;
+    assert!(publish(language, root, &build, &output).is_err());
+    fs::write(&bundle, archive::encode(language, &python, version)?)?;
     let bad = root.join("rejected");
-    assert!(publish(root, &bad).is_err());
+    assert!(publish(language, root, &build, &bad).is_err());
+    fs::write(&provider, &python)?;
+    assert!(publish(language, root, &build, &bad).is_err());
+    assert!(publish("other", root, &build, &bad).is_err());
     assert!(!bad.exists());
     Ok(())
 }

@@ -7,6 +7,26 @@ use wasmparser::{ExternalKind, Operator, Parser, Payload, ValType, Validator};
 mod archive;
 mod candidate;
 
+fn bundle_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
+    let version = match language {
+        "rust" => include_str!("../../languages/rust/BUNDLE_VERSION"),
+        "python" => include_str!("../../languages/python/BUNDLE_VERSION"),
+        _ => return Err("expected rust or python".into()),
+    }
+    .trim();
+    let mut parts = version.split('.');
+    for _ in 0..3 {
+        let part = parts.next().ok_or("incomplete bundle version")?;
+        if part.parse::<u32>()?.to_string() != part {
+            return Err("invalid bundle version".into());
+        }
+    }
+    if parts.next().is_some() {
+        return Err("invalid bundle version".into());
+    }
+    Ok(version)
+}
+
 fn verify(bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Validator::new().validate_all(bytes)?;
     let mut version_index = None;
@@ -141,21 +161,31 @@ fn digest(bytes: &[u8]) -> String {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if let [command, bundles, output] = args.as_slice()
+    if let [command, language, bundles, build, output] = args.as_slice()
         && command == "sign-candidate"
     {
+        let language = language.to_str().ok_or("invalid language")?;
         return std::panic::catch_unwind(|| {
-            candidate::publish(Path::new(bundles), Path::new(output))
+            candidate::publish(
+                language,
+                Path::new(bundles),
+                Path::new(build),
+                Path::new(output),
+            )
         })
         .map_err(|_| "candidate signing failed")?;
     }
-    if let [command, rust, python, output] = args.as_slice()
+    if let [command, language, artifact, output] = args.as_slice()
         && command == "archive"
     {
-        return archive::package(Path::new(rust), Path::new(python), Path::new(output));
+        return archive::package(
+            language.to_str().ok_or("invalid language")?,
+            Path::new(artifact),
+            Path::new(output),
+        );
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive RUST.wasm PYTHON.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package sign-candidate BUNDLES NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());
@@ -164,7 +194,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let digest = digest(&bytes);
     let manifest = format!(
         "schema_version = 1\n\n[bundle]\nname = \"talos-language-{language}\"\nversion = \"{}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\ndigest = \"{digest}\"\ndescription = \"Source-only {language} Tree-sitter provider; requires language ABI v2 host\"\n\n[language_provider]\nlanguage = \"{language}\"\nartifact = \"provider.wasm\"\n",
-        env!("CARGO_PKG_VERSION")
+        bundle_version(language)?
     );
     // Never overwrite an existing package, install destination, or user directory.
     // All artifact validation completes before creating the explicitly chosen output.
@@ -175,7 +205,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // an install-implies-activation path or changing the host's loader policy.
     let activation = format!(
         "[plugin]\nname = \"talos-language-{language}\"\nversion = \"{}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\n\n[language_provider]\nlanguage = \"{language}\"\nartifact = \"provider.wasm\"\n",
-        env!("CARGO_PKG_VERSION")
+        bundle_version(language)?
     );
     let written = (|| -> Result<(), std::io::Error> {
         fs::write(destination.join("provider.wasm"), bytes)?;

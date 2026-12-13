@@ -2,7 +2,7 @@
 
 This repository receives the official language guests, Browser and Computer executors, their backend tests, packaging and signed Bundle releases. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
 
-This repository builds the Rust and Python language guests independently and packages them together in one portable `.tbnd` file. The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
+This repository builds the Rust and Python language guests independently and packages each in its own portable `.tbnd` file. Download only the language you request. The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
 
 [Project documentation](docs/README.md) lists the accountable maintainer and the entry point for each record.
 
@@ -32,17 +32,21 @@ scripts/build-language-guests.sh target/bundles
 python3 scripts/test_language_archive.py target/bundles
 ```
 
-Choose a fresh output directory for each build. The producer builds each grammar separately and retains the two schema 1 directories for development. The same WASM bytes, [license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.txt) go into `target/bundles/talos-languages-portable.tbnd`. This is a [TBND v1 file](https://github.com/wjhuang88/talos/blob/53fd55efb0869d3a448ab67bf214f5ce57e733fe/docs/decisions/118-tbnd.md). Use the same file on every compatible platform. A future bundle with native executables needs a separate file per qualified target.
+Choose a fresh output directory. Each package contains one portable WASM guest, the [license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.txt). Keep the two schema 1 directories for development. Set the package versions independently in [Rust](languages/rust/BUNDLE_VERSION) and [Python](languages/python/BUNDLE_VERSION). The packager and shared guest library keep their own Cargo versions.
 
-The first 16 bytes contain the magic `TBND` and three little-endian 32-bit integers for envelope version 1, manifest length and compressed length. A UTF-8 TOML schema 3 manifest records each entry's path, uncompressed size and SHA-256. One Zstandard frame contains the four original files in ascending ASCII path order. The packager uses a Rust level 9 encoder and accepts regular WASM inputs up to 16 MiB each. Only the packager links the compressor. The previous ZIP format has been retired. Rebuild from source in a new directory.
+| Language | Bundle and component ID | Portable file in `target/bundles` |
+|---|---|---|
+| Rust | `talos-language-rust` | `talos-language-rust-0.3.0-portable.tbnd` |
+| Python | `talos-language-python` | `talos-language-python-0.3.0-portable.tbnd` |
 
-The Python check decodes the frame independently and compares each entry with its input, reproduces the archive from the same inputs, exercises rejection cases and checks the guest dependency inventory. Review the full applicable license texts whenever dependencies or grammars change. To package existing outputs, pass Rust first and Python second. Use the producer checks to confirm their identities.
+Use the same [TBND v1 file](https://github.com/wjhuang88/talos/blob/53fd55efb0869d3a448ab67bf214f5ce57e733fe/docs/decisions/118-tbnd.md) on every compatible host. Native executables need a separate file per qualified target. The first 16 bytes contain the magic `TBND` and three little-endian 32-bit integers for the envelope version, manifest length and compressed length. The UTF-8 TOML manifest uses schema 3. One Zstandard frame contains the three entries in ASCII path order. Only the packager links the Rust level 9 compressor. A regular WASM input may contain up to 16 MiB. Rebuild old ZIP candidates from source.
+
+The independent decoder checks each entry and digest against the development files. The regression suite also checks deterministic reproduction, rejection cases and the locked dependency inventory for notices. Review applicable license texts whenever dependencies change. To reproduce just the Rust file from existing inputs, run
 
 ```sh
-cargo run --locked -p talos-plugin-package -- archive \
-  target/bundles/rust/provider.wasm target/bundles/python/provider.wasm \
-  target/languages-copy.tbnd
-python3 scripts/check_language_set.py target/bundles --archive target/languages-copy.tbnd
+cargo run --locked -p talos-plugin-package -- archive rust \
+  target/bundles/rust/provider.wasm target/rust-copy.tbnd
+python3 scripts/check_language_set.py target/bundles --language rust --archive target/rust-copy.tbnd
 ```
 
 The printed SHA-256 identifies a local candidate. See the [source transfer record](docs/tasks/language-extraction.md) for outstanding publisher and installed-host checks.
@@ -63,27 +67,32 @@ Keep each unpacked directory stable while checking it. The first command checks 
 Use a Test Kit whose qualification record specifies `bundle_schemas` as `{"directory": 1, "tbnd": 1, "manifest": 3}`. Earlier candidates cannot check the file.
 
 ```sh
-talos-plugin-testkit validate target/bundles/talos-languages-portable.tbnd
-talos-plugin-testkit verify target/bundles/talos-languages-portable.tbnd
+talos-plugin-testkit validate target/bundles/talos-language-rust-0.3.0-portable.tbnd
+talos-plugin-testkit verify target/bundles/talos-language-rust-0.3.0-portable.tbnd
+talos-plugin-testkit verify target/bundles/talos-language-python-0.3.0-portable.tbnd
 ```
 
-To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies the example, both unpacked bundles and the portable TBND file. A published Kit with TBND support is still pending.
+To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies the example, both unpacked bundles and each portable TBND file. A published Kit with TBND support is still pending.
 
 ```sh
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```
 
-To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, verifies all packaged inputs and records the pin in the run summary before uploading the directories and TBND file. Push and pull-request builds continue to check the producer independently.
+To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, verifies all packaged inputs and records the pin in the run summary before uploading the directories and both TBND files. Push and pull-request builds continue to check the producer independently.
 
 ## Generate a signed test repository
 
 After the language build and checks above, choose a new output path under a private local directory. Use the normal development profile for the packager.
 
 ```sh
-cargo run --locked -p talos-plugin-package -- sign-candidate target/bundles target/signed
+mkdir -m 700 target/signed
+for language in rust python; do
+  cargo run --locked -p talos-plugin-package -- sign-candidate "$language" \
+    target/bundles target/wasm32-unknown-unknown/release "target/signed/talos-language-$language" || exit 1
+done
 python3 scripts/check_language_set.py target/bundles --signed target/signed
 ```
 
-The command reconstructs the checked TBND file from both providers and the repository license and notices. It requires an exact match. It also builds a second TBND file with the next patch version in the manifest for the upgrade and rollback exercise. This rehearsal signs 0.2.0 and a test-only 0.2.1 under target custom schema 2. Target names are `<sha256>.talos-languages-<version>-portable.tbnd`. The four signing keys are generated in memory and discarded. The command prints the public root fingerprint, expiration and both archive names. It refuses an existing output. Keep the whole directory together.
+Each invocation checks the development module against its exact Cargo build, reconstructs the corresponding TBND and compares all bytes before signing. A single invocation needs only its own language inputs. Use the actual build directory if you set `CARGO_TARGET_DIR`. Each test repository has its own four disposable keys, one initial root and two eligible files. The first rehearsal uses 0.3.0 and synthetic 0.3.1. Its target names are `<sha256>.talos-language-<language>-<version>-portable.tbnd`. Never reuse a destination, a previous combined root or another language's approval.
 
-The [CI handoff](docs/language-ci.md#signed-test-repository) explains how to compare all six files. These signatures expire after seven days. Each new run needs a new isolated host test directory and its own root fingerprint. Treat this output only as an interoperability test. Never use it to bootstrap official trust or publish a release.
+Follow the [CI handoff](docs/language-ci.md#signed-test-repository) to check one download. The independent decoder checks inventory and payloads. The signer verifies each signature before export. Use Talos to authenticate downloaded metadata against a separately recorded root. Keep the private test store isolated. Keys are discarded and signatures expire in seven days. No release or official trust is established.
