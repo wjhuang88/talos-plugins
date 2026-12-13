@@ -3,7 +3,7 @@ resolver = "3"
 members = ["languages/guest", "languages/rust", "languages/python", "package"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -17,7 +17,7 @@ talos-language-guest = { path = "languages/guest" }
 opt-level = "s"
 lto = true
 codegen-units = 1
-panic = "abort"
+# Keep native packager panic containment. The wasm32 guest target defaults to abort.
 strip = true
 
 [profile.dev]

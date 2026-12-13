@@ -4,13 +4,13 @@ Owner: wjhuang88
 
 For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and rollback release.
 
-No official Bundle release has been published. The maintainer authorizes publication after all required checks pass on the candidate bytes. PR jobs have read-only credentials.
+No official Bundle release has been published. Obtain a separate maintainer decision after all required checks pass on the candidate bytes. PR jobs have read-only credentials.
 
 ## Platform archives
 
-The [candidate publisher](../tasks/signed-candidates.md) owns signing test metadata for the exact producer ZIP. Official releases require separate key custody and authorization.
+The [TBND producer](../tasks/tbnd.md) owns signing test metadata for the exact `.tbnd` bytes under target custom schema 2. Official releases require separate key custody and authorization.
 
-Use one bundle ID and version across supported platforms. Publish one portable archive for a bundle containing only portable WASM and data. For a bundle with native CLI tools or managed services, publish one self-contained archive per qualified target triple, including the required executables, resources, licenses and notices. Document OS, architecture and ABI where applicable. Test the packaged bytes on every advertised target and record the archive digest with each result.
+Use one bundle ID and version across supported platforms. Publish one portable `.tbnd` file for a bundle containing only portable WASM and data. For a bundle with native CLI tools or managed services, publish one self-contained `.tbnd` file per qualified target triple, including the required executables, resources, licenses and notices. Document OS, architecture and ABI where applicable. Test the packaged bytes on every advertised target and record the archive digest with each result.
 
 Provide an unambiguous target-to-archive mapping in the signed release index. Talos owns automatic archive selection, verification, installation and process supervision. The plugin release record links the corresponding host acceptance and prior verified version for rollback. Track the schema and carrier design in the [host delivery proposal](https://github.com/wjhuang88/talos/pull/1283).
 
@@ -22,6 +22,6 @@ For each advertised region, record the approved endpoints, operator, release and
 
 ## Disposable signing qualification
 
-Use the [candidate procedure](../../README.md#generate-a-signed-test-repository) and [CI handoff](../language-ci.md#signed-test-repository) to exercise offline compatibility before release. A test root has no recoverable signing keys. A candidate's synthetic upgrade version has no release standing. Discard failed test outputs and regenerate in a new directory. Keep the deterministic unsigned ZIP producer available if qualification fails.
+Use the [candidate procedure](../../README.md#generate-a-signed-test-repository) and [CI handoff](../language-ci.md#signed-test-repository) to exercise offline compatibility before release. A test root has no recoverable signing keys. A candidate's synthetic upgrade version has no release standing. Preserve the failed evidence and regenerate in a new directory. Keep prior stores intact. Fall back to explicit development directories if necessary.
 
 For a production repository the authorized publisher must retain the versioned root chain, verify each hash-prefixed target and versioned targets and snapshot file at each origin, and publish timestamp last. Production key custody, release approval, rollback eligibility, provenance and regional checks are outstanding.

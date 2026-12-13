@@ -57,10 +57,10 @@ struct Artifact {
 impl Artifact {
     fn new(version: &str, bytes: Vec<u8>) -> Self {
         Self {
-            name: format!("{ID}-{version}-portable.zip"),
+            name: format!("{ID}-{version}-portable.tbnd"),
             record: json!({
                 "length":bytes.len(),"hashes":{"sha256":hash(&bytes)},
-                "custom":{"bundle_id":ID,"schema_version":1,"target":"portable","version":version}
+                "custom":{"bundle_id":ID,"schema_version":2,"target":"portable","version":version}
             }),
             bytes,
         }
@@ -78,7 +78,7 @@ fn artifacts(bundles: &Path) -> Result<[Artifact; 2]> {
         return Err("duplicate language guests".into());
     }
     let original = archive::encode(&rust, &python, VERSION)?;
-    identical(&bundles.join("talos-languages-portable.zip"), &original)?;
+    identical(&bundles.join("talos-languages-portable.tbnd"), &original)?;
     let (prefix, patch) = VERSION.rsplit_once('.').ok_or("invalid package version")?;
     let upgrade = format!(
         "{prefix}.{}",
