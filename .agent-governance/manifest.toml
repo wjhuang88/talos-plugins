@@ -29,7 +29,7 @@ slice = "tbnd"
 owner = "docs/tasks/tbnd.md"
 source = "https://github.com/wjhuang88/talos/issues/1189"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/31"
-state = "Claimed"
+state = "Closed"
 actor = "wjhuang88 / Codex"
 claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/33"
 
