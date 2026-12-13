@@ -9,3 +9,5 @@ Host-owned contract proposals remain under [Talos #1189](https://github.com/wjhu
 [Decision 002](002-ephemeral-signing.md) covers disposable language release candidates under #26.
 
 [Decision 003](003-tbnd.md) pins the TBND producer contract for [#31](../tasks/tbnd.md).
+
+[Decision 004](004-language-packages.md) proposes separate Rust and Python TBND files under [#4](../tasks/language-extraction.md#per-language-packages).

@@ -27,3 +27,7 @@ For each advertised region, record the approved endpoints, operator, release and
 Use the [candidate procedure](../../README.md#generate-a-signed-test-repository) and [CI handoff](../language-ci.md#signed-test-repository) to exercise offline compatibility before release. A test root has no recoverable signing keys. A candidate's synthetic upgrade version has no release standing. Preserve the failed evidence and regenerate in a new directory. Keep prior stores intact. Fall back to explicit development directories if necessary.
 
 For a production repository the authorized publisher must retain the versioned root chain, verify each hash-prefixed target and versioned targets and snapshot file at each origin, and publish timestamp last. Production key custody, release approval, rollback eligibility, provenance and regional checks are outstanding.
+
+## Language release units
+
+[Decision 004](../decisions/004-language-packages.md) proposes independent Rust and Python packages. Keep each signed repository complete on both global and mainland endpoints. Verify each ID's current and previous eligible target independently before any release. The earlier combined candidate remains [historical evidence](../tasks/tbnd.md#cross-repository-qualification).

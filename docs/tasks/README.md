@@ -10,7 +10,7 @@ The [language owner](language-extraction.md) records the original source-relativ
 
 ## Signed candidates
 
-The [publisher task](signed-candidates.md#cross-repository-qualification) records the initial signing rehearsal. The [TBND task](tbnd.md) owns the switch to one file format, including the independent producer, signed targets and CI checks. Use the approved contract revision recorded there for the next candidate.
+The [publisher task](signed-candidates.md#cross-repository-qualification) records the initial signing rehearsal. The [TBND task](tbnd.md#cross-repository-qualification) records the completed switch to one file format, including the producer, signed targets and CI checks. Follow [decision 004](../decisions/004-language-packages.md) for the next candidate after its reviewed merge.
 
 ## Native components
 
@@ -19,3 +19,7 @@ Review the [Computer inventory](computer-extraction.md) and [Browser inventory](
 ## Historical language baseline
 
 At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo check --locked --workspace --offline` failed to locate `symbol.rs`. The guest also imported `symbol_queries.rs` from the host. The [stage 0 proposal](https://github.com/wjhuang88/talos/pull/1276) and [receiving source change](https://github.com/wjhuang88/talos-plugins/pull/7) preserve the original context and resolution.
+
+## Next language delivery
+
+[TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. Continue with [per-language packages](language-extraction.md#per-language-packages) under #4 after decision 004 is effective. Run the current README checks before changing the packager. The host owns user-facing on-demand retrieval.
