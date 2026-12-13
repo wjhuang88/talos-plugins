@@ -7,3 +7,5 @@ Record context, alternatives, compatibility, security impact, reviewer, disposit
 Host-owned contract proposals remain under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). [Decision 001](001-project-license.md) records the project license and imported notice handling.
 
 [Decision 002](002-ephemeral-signing.md) covers disposable language release candidates under #26.
+
+[Decision 003](003-tbnd.md) pins the TBND producer contract for [#31](../tasks/tbnd.md).
