@@ -1,6 +1,6 @@
 # 003 Single TBND language file
 
-Status: Proposed for [#31](https://github.com/wjhuang88/talos-plugins/issues/31). Requires independent review and a receiving governance merge.
+Status: Accepted upon independent review and [#33](https://github.com/wjhuang88/talos-plugins/pull/33) merge for [#31](https://github.com/wjhuang88/talos-plugins/issues/31).
 
 ## Authority
 
