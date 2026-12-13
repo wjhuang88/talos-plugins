@@ -6,7 +6,7 @@ For each PR, inspect the **Language delivery** check in **Language bundles** at 
 
 The build compares each packaged provider with its Cargo output and rejects duplicate Rust and Python payloads before artifact upload. Python 3.14 independently decodes the single Zstandard frame. The archive checks compare every payload and digest with the development directories and license files, reproduce the TBND file and reject modified or missing entries. They also compare the locked WASM dependency set with the notice inventory. The manual invocation additionally requires a released Test Kit supporting directories and TBND v1 files with schema 3 manifests. Record the run and check the repository's required-check settings separately before cutover.
 
-Download the `language-development-bundles` artifact, unpack the Actions wrapper and compare the SHA-256 of `talos-languages-portable.tbnd` with the run summary. Use that inner TBND file unchanged for consumer checks. Keep the two directories available for explicit legacy checks. Publisher signing, regional replication and rollback remain [release work](releases/distribution-options.md).
+The `language-development-bundles` artifact contains the directories and unsigned individual files for author checks. To test one installation, download only the corresponding signed artifact below. Keep the hash-prefixed TBND intact. Publisher signing, regional replication and rollback remain [release work](releases/distribution-options.md).
 
 ## Host baseline
 
@@ -24,8 +24,13 @@ The Talos release workflow accepts a version tag or a manual dispatch, runs its 
 
 ## Signed test repository
 
-The build signs only after checking the TBND file and provider identities. The read-only job uploads the four public JSON files and two TBND files as `language-signed-candidate` for seven days. It prints their SHA-256 values to the run summary. Retain the run URL and exact source commit. Never reuse a previous run's test root.
+The read-only workflow verifies both providers against their own locked Cargo builds before signing. Choose `talos-language-rust` or `talos-language-python` in the run artifacts. Each is retained for seven days. Record the run, exact revision, target digest and the selected root SHA-256 independently from the workflow log. Only unpack the Actions wrapper into a fresh directory such as `target/signed/talos-language-rust`. Expect four JSON files under `metadata/` and two hash-prefixed files under `targets/`. Compare every digest with the same run's summary. Neither file requires the other language.
 
-Unpack the Actions wrapper for each artifact into its own fresh directory. In the signed directory, compare `sha256sum metadata/*.json targets/*.tbnd` with the run summary. Expect exactly four metadata files and two targets. Compare the original target byte for byte with the development TBND file. The other target increments the patch version and has identical provider, license and notice payloads. Only extract the Actions wrappers. Keep the signed TBND files intact.
+For an author check with matching development inputs and the recorded Rust fingerprint, run
 
-For the independent host exercise, give the operator the root SHA-256 from the selected run separately. Use the [reviewed host contract](decisions/003-tbnd.md) and a fresh private installation root. Check denial, install, upgrade, repeated install, explicit rollback and rejection of a changed TBND file and wrong root. Record the results and both revisions in [#31](tasks/tbnd.md). An expired or broken fixture requires a fresh run. Keep released Kit consumption and official trust decisions separate.
+```sh
+python3 scripts/check_language_set.py target/bundles --language rust \
+  --signed target/signed --root-sha256 "$RUST_TEST_ROOT_SHA256"
+```
+
+This checks the chosen initial digest, file inventory and both payloads against the build. For signature verification use [Talos offline verification](https://github.com/wjhuang88/talos/blob/04235986ee3e5d099f16bb9e5d50675e24b3c8ae/docs/reference/OFFLINE-BUNDLES.md) with that fingerprint, the selected repository and a private disposable store. Verify an original file, its synthetic patch update and an explicit rollback. Check both installation orders in one test store, unchanged files for the other ID, denied cross-ID approvals, wrong roots, changed signatures and incomplete downloads. A fresh run requires new test stores. Record results under [#4](tasks/language-extraction.md#per-language-packages). Preserve [#31](tasks/tbnd.md) as historical combined-format evidence. Keep published Kit pinning, actual production trust, automatic startup and session routing separate.

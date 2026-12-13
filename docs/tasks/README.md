@@ -10,7 +10,7 @@ The [language owner](language-extraction.md) records the original source-relativ
 
 ## Signed candidates
 
-The [publisher task](signed-candidates.md#cross-repository-qualification) records the initial signing rehearsal. The [TBND task](tbnd.md#cross-repository-qualification) records the completed switch to one file format, including the producer, signed targets and CI checks. Follow [decision 004](../decisions/004-language-packages.md) for the next candidate after its reviewed merge.
+The [publisher task](signed-candidates.md#cross-repository-qualification) records the initial signing rehearsal. The [TBND task](tbnd.md#cross-repository-qualification) records the completed switch to one file format, including the producer, signed targets and CI checks. Follow [decision 004](../decisions/004-language-packages.md) for individual language candidates under #4.
 
 ## Native components
 
@@ -22,4 +22,4 @@ At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo 
 
 ## Next language delivery
 
-[TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. Continue with [per-language packages](language-extraction.md#per-language-packages) under #4 after decision 004 is effective. Run the current README checks before changing the packager. The host owns user-facing on-demand retrieval.
+[TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. Continue with [per-language packages](language-extraction.md#per-language-packages) under #4. Decision 004 took effect in #36. Check each downloaded CI artifact and run the README checks from a clean checkout. The host owns user-facing on-demand retrieval.

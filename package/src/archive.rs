@@ -1,4 +1,4 @@
-//! Official portable distribution of the two independently built guests (ADR-118).
+//! Official portable distribution of one independently built guest (ADR-118).
 
 use super::digest;
 use std::error::Error;
@@ -10,16 +10,17 @@ use zstd_pure_rs::prelude::{ERR_isError, ZSTD_compress, ZSTD_compressBound};
 const LICENSE: &[u8] = include_bytes!("../../LICENSE");
 const NOTICES: &[u8] = include_bytes!("../../THIRD-PARTY-NOTICES.txt");
 
-pub(super) fn package(rust: &Path, python: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+pub(super) fn package(
+    language: &str,
+    artifact: &Path,
+    output: &Path,
+) -> Result<(), Box<dyn Error>> {
     if output.extension().is_none_or(|s| s != "tbnd") {
         return Err("expected a new .tbnd file".into());
     }
-    let rust = super::read_guest(rust).map_err(|e| format!("rust: {e}"))?;
-    let python = super::read_guest(python).map_err(|e| format!("python: {e}"))?;
-    if rust == python {
-        return Err("duplicate provider bytes".into());
-    }
-    let bytes = std::panic::catch_unwind(|| encode(&rust, &python, env!("CARGO_PKG_VERSION")))
+    let version = super::bundle_version(language)?;
+    let guest = super::read_guest(artifact).map_err(|e| format!("{language}: {e}"))?;
+    let bytes = std::panic::catch_unwind(|| encode(language, &guest, version))
         .map_err(|_| "TBND packaging panicked")??;
     let digest = digest(&bytes);
     let mut file = File::create_new(output)?;
@@ -30,23 +31,22 @@ pub(super) fn package(rust: &Path, python: &Path, output: &Path) -> Result<(), B
     Ok(())
 }
 
-pub(super) fn encode(rust: &[u8], python: &[u8], version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+pub(super) fn encode(
+    language: &str,
+    bytes: &[u8],
+    version: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let id = format!("talos-language-{language}");
+    let entry = format!("plugins/{id}/provider.wasm");
     let mut manifest = format!(
         r#"schema_version = 3
 
 [bundle]
-id = "talos-languages"
+id = "{id}"
 version = "{version}"
 host_protocol_min = 1
 host_protocol_max = 1
-"#
-    );
-    let mut entries = Vec::new();
-    for (language, bytes) in [("rust", rust), ("python", python)] {
-        let id = format!("talos-language-{language}");
-        let entry = format!("plugins/{id}/provider.wasm");
-        manifest.push_str(&format!(
-            r#"
+
 [[components]]
 id = "{id}"
 capability = "language.{language}"
@@ -58,11 +58,10 @@ entry = "{entry}"
 size = {}
 digest = "{}"
 "#,
-            bytes.len(),
-            digest(bytes)
-        ));
-        entries.push((entry, bytes));
-    }
+        bytes.len(),
+        digest(bytes)
+    );
+    let mut entries = vec![(entry, bytes)];
     for (entry, bytes) in [
         ("assets/license", LICENSE),
         ("assets/third-party-notices.txt", NOTICES),

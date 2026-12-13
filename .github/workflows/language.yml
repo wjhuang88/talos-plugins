@@ -78,12 +78,17 @@ jobs:
             exit 1
           fi
           grep -F "duplicate provider bytes" "$duplicate/error"
-          sha256sum target/bundles/talos-languages-portable.tbnd >> "$GITHUB_STEP_SUMMARY"
+          sha256sum target/bundles/*.tbnd >> "$GITHUB_STEP_SUMMARY"
       - name: Sign offline test candidates with disposable keys
         run: |
-          cargo run --locked -p talos-plugin-package -- sign-candidate target/bundles target/signed
+          mkdir -m 700 target/signed
+          for language in rust python; do
+            repo="target/signed/talos-language-$language"
+            cargo run --locked -p talos-plugin-package -- sign-candidate "$language" target/bundles \
+              target/wasm32-unknown-unknown/release "$repo"
+            sha256sum "$repo"/metadata/*.json "$repo"/targets/*.tbnd | tee -a "$GITHUB_STEP_SUMMARY"
+          done
           python3 scripts/check_language_set.py target/bundles --signed target/signed
-          sha256sum target/signed/metadata/*.json target/signed/targets/*.tbnd >> "$GITHUB_STEP_SUMMARY"
       - name: Verify packaged guests with a published Test Kit
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -105,14 +110,25 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: language-signed-candidate
+          name: talos-language-rust
           retention-days: 7
           path: |
-            target/signed/metadata/1.root.json
-            target/signed/metadata/1.targets.json
-            target/signed/metadata/1.snapshot.json
-            target/signed/metadata/timestamp.json
-            target/signed/targets/*.tbnd
+            target/signed/talos-language-rust/metadata/1.root.json
+            target/signed/talos-language-rust/metadata/1.targets.json
+            target/signed/talos-language-rust/metadata/1.snapshot.json
+            target/signed/talos-language-rust/metadata/timestamp.json
+            target/signed/talos-language-rust/targets/*.tbnd
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talos-language-python
+          retention-days: 7
+          path: |
+            target/signed/talos-language-python/metadata/1.root.json
+            target/signed/talos-language-python/metadata/1.targets.json
+            target/signed/talos-language-python/metadata/1.snapshot.json
+            target/signed/talos-language-python/metadata/timestamp.json
+            target/signed/talos-language-python/targets/*.tbnd
           if-no-files-found: error
   gate:
     name: Language delivery
