@@ -57,10 +57,10 @@ def check_upload_record(root, signed, temp):
     record = temp / "checked.txt"
     write_record(development, signed, record)
     expected = []
-    for directory in (development, signed):
-        for path in sorted(p for p in directory.rglob("*") if p.is_file()):
-            data = path.read_bytes()
-            expected.extend([f"{sha256(data).hexdigest()}  {path}", f"{len(data)} bytes  {path}"])
+    paths = (p for directory in (development, signed) for p in directory.rglob("*") if p.is_file())
+    for path in sorted(paths):
+        data = path.read_bytes()
+        expected.extend([f"{sha256(data).hexdigest()}  {path}", f"{len(data)} bytes  {path}"])
     if len(expected) != 40 or record.read_text(encoding="utf-8").splitlines() != expected:
         raise ValueError("incorrect upload record")
 
