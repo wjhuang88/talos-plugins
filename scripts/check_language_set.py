@@ -12,6 +12,7 @@ from compression import zstd
 
 REPO = Path(__file__).resolve().parents[1]
 LANGUAGES = ("rust", "python")
+METADATA = ("1.root.json", "1.targets.json", "1.snapshot.json", "timestamp.json")
 
 
 def bundle_version(language):
@@ -23,6 +24,11 @@ def bundle_version(language):
 
 def archive_name(language):
     return f"talos-language-{language}-{bundle_version(language)}-portable.tbnd"
+
+
+def candidate_versions(version):
+    prefix, patch = version.rsplit(".", 1)
+    return version, f"{prefix}.{int(patch) + 1}"
 
 
 def check_archive(root, version, language, archive):
@@ -84,9 +90,8 @@ def check_signed(root, version, language, directory, archive, root_sha256):
     """Independently check the public inventory and the two producer inputs."""
     metadata = directory / "metadata"
     targets = directory / "targets"
-    names = {"1.root.json", "1.targets.json", "1.snapshot.json", "timestamp.json"}
     if (set(directory.iterdir()) != {metadata, targets}
-            or set(metadata.iterdir()) != {metadata / name for name in names}
+            or set(metadata.iterdir()) != {metadata / name for name in METADATA}
             or any(p.is_symlink() for p in [directory, metadata, targets, *metadata.iterdir()])):
         raise ValueError("unexpected signed candidate inventory")
     for path in metadata.iterdir():
@@ -99,9 +104,8 @@ def check_signed(root, version, language, directory, archive, root_sha256):
     if json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() != raw:
         raise ValueError("non-canonical targets metadata")
     index = envelope["signed"]["targets"]
-    prefix, patch = version.rsplit(".", 1)
     expected = set()
-    for release in (version, f"{prefix}.{int(patch) + 1}"):
+    for release in candidate_versions(version):
         name = f"talos-language-{language}-{release}-portable.tbnd"
         if name not in index:
             raise ValueError(f"missing signed target {name}")

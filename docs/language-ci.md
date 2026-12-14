@@ -18,7 +18,27 @@ CI still requires both languages. It passes the same target compiler and archive
 
 Check the **Language candidate build** and **Checked language candidate files** sections in the build summary or the corresponding step logs. Match the exact commit, run and attempt before comparing files. The job checks the tracked checkout and reports the Cargo.lock SHA-256, Rust, Cargo, Clang and target archiver versions. For the two locked release builds in [the guest script](../scripts/build-language-guests.sh), Ubuntu uses Clang and its resolved `llvm-ar`, falling back to the system `ar` if unavailable. Keep the build script, release profile and compiler versions with the source revision when investigating different bytes.
 
-[The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. Match the relative names after removing the corresponding prefix. To check a single language, compare its six files with that attempt's rows, then follow the [signed verification steps](#signed-test-repository). The Actions download wrapper has its own digest. A build record does not authenticate a publisher or establish release approval.
+[The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. The Actions wrapper has its own digest.
+
+### Check a download offline
+
+In a checkout of the reviewed build revision, use Python 3.14. Save just the 40 lines under **Checked language candidate files** as `record.txt` outside the download. Copy both lines per file, without headings, timestamps or fences. Get the record from the build independently of the downloaded files. Check the [signing fingerprints](#signed-test-repository) for the same attempt.
+
+For Rust alone, unpack only the `talos-language-rust` Actions artifact into an empty private directory named `rust-download`. It should contain `metadata/` and `targets/`. Keep the directory unchanged during verification.
+
+```sh
+python3 -B scripts/verify_language_downloads.py record.txt rust-download --language rust
+```
+
+Use `--language python` with the Python download for the same six-file check. Both commands validate the structure of the full record and read only the selected download. Neither needs a guest build, the development files or the other language's download.
+
+To check all twenty files, unpack the development artifact under `downloads/bundles/` and the two signed artifacts under `downloads/signed/talos-language-rust/` and `downloads/signed/talos-language-python/`. Keep the record outside `downloads/`.
+
+```sh
+python3 -B scripts/verify_language_downloads.py record.txt downloads
+```
+
+[The verifier](../scripts/verify_language_downloads.py) checks the exact names, sizes and SHA-256 values. It rejects extra entries, links, missing files and mismatched targets. If a check fails, confirm the revision and attempt and unpack fresh copies. Matching bytes establish consistency with that record. Use [Talos](#signed-test-repository) for signature verification with the independently checked root. The record grants no publisher trust or release approval.
 
 ## Host baseline
 

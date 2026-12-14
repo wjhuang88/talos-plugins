@@ -1,5 +1,6 @@
 """Regression checks using the two actual wasm32 build outputs."""
 from compression import zstd
+from contextlib import chdir
 import hashlib
 import json
 import os
@@ -89,6 +90,88 @@ def check_upload_record(root, signed, temp):
             raise
     else:
         reject()
+
+
+def check_downloads(root, signed, temp):
+    staging = temp / "checked files"
+    full = staging / "target"
+    shutil.copytree(root, full / "bundles")
+    shutil.copytree(signed, full / "signed")
+    record = staging / "record.txt"
+    with chdir(staging):
+        write_record(Path("target/bundles"), Path("target/signed"), record)
+
+    def run(directory, *args, count=None):
+        result = subprocess.run(
+            [sys.executable, "-B", REPO / "scripts/verify_language_downloads.py", record, directory, *args],
+            cwd=staging, text=True, capture_output=True)
+        if count is None:
+            if result.returncode == 0 or "Traceback" in result.stderr or result.stdout:
+                raise ValueError(f"expected download rejection: {result}")
+        elif result.returncode or f"{count} files" not in result.stdout:
+            raise ValueError(f"failed download verification: {result}")
+
+    run(full, count=20)
+    for language, other in (LANGUAGES, LANGUAGES[::-1]):
+        single = staging / language
+        shutil.copytree(full / "signed" / f"talos-language-{language}", single)
+        run(single, "--language", language, count=6)
+        run(single, "--language", other)
+        run(single)
+        run(full, "--language", language)
+        run(single, "--language", other, "--language", language)
+    run(full, "--language", "go")
+
+    original = record.read_text()
+    lines = original.splitlines(keepends=True)
+    path = lines[0].split("  ")[1].strip()
+    archive = next(line for line in lines if "  target/bundles/talos-language-" in line and " bytes" not in line)
+    for malformed in (original[:-2], original + lines[0], "".join(lines[2:]),
+                      original.replace(archive[:64], "0" * 64, 1),
+                      "".join(lines[2:] + lines[2:4]), "x" * 65537,
+                      original.replace(path, "target/../record.txt"),
+                      original.replace(path, "target/bundles/unknown", 1),
+                      original.replace(lines[0][:64], "F" * 64),
+                      original.replace(lines[1].split()[0] + " bytes", "0 bytes"),
+                      original.replace(lines[-2][:64] + ".", "0" * 64 + ".")):
+        record.write_text(malformed)
+        run(staging / "rust", "--language", "rust")
+    record.write_bytes(original.replace("\n", "\r\n").encode())
+    run(full, count=20)
+    record.write_text(original)
+
+    single = staging / "rust"
+    args = ["--language", "rust"]
+    extra = single / ".extra"
+    extra.mkdir()
+    run(single, *args)
+    extra.rmdir()
+    for path in (single / "metadata/1.root.json", next((single / "targets").iterdir()),
+                 full / "bundles/python/provider.wasm"):
+        case = (single, *args) if single in path.parents else (full,)
+        data = path.read_bytes()
+        path.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+        run(*case)
+        path.write_bytes(data[:-1])
+        run(*case)
+        path.unlink()
+        run(*case)
+        path.write_bytes(data)
+    linked = staging / "linked"
+    linked.hardlink_to(single / "metadata/timestamp.json")
+    run(single, *args)
+    linked.unlink()
+    for path in (single / "metadata/timestamp.json", single / "targets", single, record):
+        moved = path.rename(staging / "saved")
+        try:
+            path.symlink_to(moved, target_is_directory=moved.is_dir())
+            run(single, *args)
+            path.unlink()
+        except OSError as error:
+            if getattr(error, "winerror", None) != 1314:
+                raise
+        moved.rename(path)
+    run(single, *args, count=6)
 
 
 def check_notices():
@@ -383,6 +466,7 @@ def run(root, temp):
         else:
             raise ValueError(f"accepted missing or mixed {name}")
         path.write_bytes(original)
+    check_downloads(root, signed, temp)
     check_upload_record(root, signed, temp)
 
 
