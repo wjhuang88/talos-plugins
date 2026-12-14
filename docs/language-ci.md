@@ -20,6 +20,14 @@ Check the **Language candidate build** and **Checked language candidate files** 
 
 [The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. Match the relative names after removing the corresponding prefix. To check a single language, compare its six files with that attempt's rows, then follow the [signed verification steps](#signed-test-repository). The Actions download wrapper has its own digest. A build record does not authenticate a publisher or establish release approval.
 
+## macOS producer
+
+The [language workflow](../.github/workflows/language.yml) requires both `build` on Linux and **macOS language producer** on `macos-15` whenever it selects a full build. Only a documentation-only pull request may skip both. Check **Language delivery** before using any download, even if Linux has uploaded its files.
+
+The macOS job runs the [author checks](../README.md#build-the-language-guests) with the pinned Rust toolchain, Homebrew LLVM and Python 3.14. It builds the guests separately, reproduces both archives, checks the packaged modules against Cargo output and records compiler versions and SHA-256 values in the job log. The archive suite uses disposable signing fixtures and a Kit stand-in. A toolchain change can produce different bytes across systems. Compare each platform's outputs with its own inputs.
+
+Only the Linux job uploads candidates and runs the optional published Linux Kit check. The [host checks](#host-baseline) and the released Kit handoff remain separate.
+
 ## Host baseline
 
 Source inventory at [Talos e9c764d81](https://github.com/wjhuang88/talos/tree/e9c764d81dd6195fef8597853d329159ce305e4e). The existing macOS language job runs on macos-15 after governance and full-validation classification, with a 35-minute acceptance step. It pins Rust 1.99.0, installs the wasm32-unknown-unknown target and LLVM tools, and selects Homebrew LLVM clang and llvm-ar for the guest target. Its registry-only cache saves on main pushes.

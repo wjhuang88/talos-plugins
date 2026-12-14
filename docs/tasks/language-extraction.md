@@ -72,6 +72,12 @@ The root Cargo workspace, lockfile, languages and package trees originate in plu
 
 On 2026-12-14 at `a731e7d9`, all 11 workspace tests passed. Testing the shared guest with Python alone failed two Rust-specific fixtures. [The individual checks](../../README.md#build-the-language-guests) exercise one grammar per Cargo invocation, including highlighting, four source queries, rejection of the other language and the parse depth limit. Keep the workspace check for the combined feature set. The [archive checks](../../scripts/test_language_archive.py) inspect the two WASM dependency trees separately before combining the notice inventory. These native tests exercise the guest response code. The standalone Kit and host still need to exercise the actual packaged modules.
 
+## macOS producer coverage
+
+[Claim #6](https://github.com/wjhuang88/talos-plugins/pull/6) covers the [macOS producer job](../language-ci.md#macos-producer). Check the job at the same commit as the Linux downloads. Run the [author commands](../../README.md#build-the-language-guests) with Homebrew LLVM to repeat the build. Retain the run, compiler versions and provider and TBND digests with the candidate evidence. Linux supplies the three downloads. The host retains its installed-session, tool, TUI and permission checks through [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
+
+At `dbe33b02`, a linked `TMPDIR` reproduced an unexpected Kit input error on Linux. The test resolved the recorded paths but kept the temporary directory alias in the expected paths. Resolve the test root before creating fixtures and repeat this case in macOS CI. Keep the link checks on the packages themselves.
+
 ## Receiving build evidence
 
 [Source PR #7](https://github.com/wjhuang88/talos-plugins/pull/7) merged as `84c1b84b4d51aa83e40d53d12b1bacfb2d4b5f6c`. A fresh HTTPS clone of this revision in an isolated directory passed governance, format, offline locked workspace tests, strict Clippy and the README packaging command. Offline checks used the machine's populated Cargo registry. The working tree remained clean after producing both bundles.

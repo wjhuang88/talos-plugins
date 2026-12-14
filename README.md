@@ -21,7 +21,16 @@ The schema 1 manifest binds the digest of the WebAssembly text file. This ABI 2 
 
 ## Build the language guests
 
-Use the pinned Rust toolchain, install its wasm32-unknown-unknown target, and provide a WASM-capable clang and llvm-ar. On macOS select Homebrew LLVM with CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown. The independent checks use Python 3.14 with `compression.zstd`. Run the following commands at the repository root.
+Use the pinned Rust toolchain, a WASM-capable clang and llvm-ar, and Python 3.14 with `compression.zstd`. On macOS, install Homebrew LLVM and select its tools for the WASM target as in [macOS CI](docs/language-ci.md#macos-producer). Leave the native Rust build on its default compiler.
+
+```sh
+llvm=$(brew --prefix llvm)
+export CC_wasm32_unknown_unknown="$llvm/bin/clang"
+export AR_wasm32_unknown_unknown="$llvm/bin/llvm-ar"
+"$CC_wasm32_unknown_unknown" --print-targets | grep wasm32
+```
+
+On Linux or macOS, run the following commands at the repository root.
 
 ```sh
 rustup target add wasm32-unknown-unknown

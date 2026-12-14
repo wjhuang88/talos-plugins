@@ -171,9 +171,58 @@ jobs:
             target/signed/talos-language-python/metadata/timestamp.json
             target/signed/talos-language-python/targets/*.tbnd
           if-no-files-found: error
+  macos:
+    name: macOS language producer
+    needs: [governance, scope]
+    if: needs.scope.outputs.build == 'true'
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Test and package both guests with Homebrew LLVM
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE" ]]
+          rustup target add wasm32-unknown-unknown
+          if ! brew list --versions llvm >/dev/null 2>&1; then
+            brew install llvm
+          fi
+          llvm=$(brew --prefix llvm)
+          export CC_wasm32_unknown_unknown="$llvm/bin/clang"
+          export AR_wasm32_unknown_unknown="$llvm/bin/llvm-ar"
+          "$CC_wasm32_unknown_unknown" --print-targets | grep 'wasm32'
+          echo "Source $SOURCE"
+          rustc -Vv
+          cargo --version
+          "$CC_wasm32_unknown_unknown" --version
+          "$AR_wasm32_unknown_unknown" --version
+          cargo fmt --all -- --check
+          cargo test --locked -p talos-language-guest --features rust
+          cargo test --locked -p talos-language-guest --features python
+          cargo test --locked --workspace
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          scripts/build-language-guests.sh target/bundles
+          # Exercise a linked temporary directory, as with /tmp on macOS.
+          mkdir "$RUNNER_TEMP/archive tests"
+          ln -s "$RUNNER_TEMP/archive tests" "$RUNNER_TEMP/archive-link"
+          TMPDIR="$RUNNER_TEMP/archive-link" python3 -B scripts/test_language_archive.py target/bundles
+          for language in rust python; do
+            cmp "target/wasm32-unknown-unknown/release/talos_language_$language.wasm" "target/bundles/$language/provider.wasm"
+          done
+          shasum -a 256 Cargo.lock target/bundles/*/provider.wasm target/bundles/*.tbnd
+          git diff --quiet HEAD --
   gate:
     name: Language delivery
-    needs: [governance, scope, build]
+    needs: [governance, scope, build, macos]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -183,10 +232,11 @@ jobs:
           SCOPE: ${{ needs.scope.result }}
           REQUIRED: ${{ needs.scope.outputs.build }}
           BUILD: ${{ needs.build.result }}
+          MACOS: ${{ needs.macos.result }}
         run: |
-          echo "governance=$GOVERNANCE scope=$SCOPE required=$REQUIRED build=$BUILD"
+          echo "governance=$GOVERNANCE scope=$SCOPE required=$REQUIRED build=$BUILD macos=$MACOS"
           [[ "$GOVERNANCE" == success && "$SCOPE" == success ]] || exit 1
-          case "$GITHUB_EVENT_NAME:$REQUIRED:$BUILD" in
-            pull_request:false:skipped|*:true:success) exit 0 ;;
+          case "$GITHUB_EVENT_NAME:$REQUIRED:$BUILD:$MACOS" in
+            pull_request:false:skipped:skipped|*:true:success:success) exit 0 ;;
             *) exit 1 ;;
           esac
