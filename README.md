@@ -109,6 +109,8 @@ To check a downloaded executable against a version and SHA-256 obtained from a t
 
 Keep the inputs unchanged during verification. The script compares each successful `verify` report with the checked producer inputs. Expect one line per directory with the ID, version and provider SHA-256. For each TBND file, the first line covers its ID, version and complete file SHA-256. The second covers the component ID, language, ABI and provider SHA-256. A missing, extra or mismatched line stops the check, including for signed originals and upgrades.
 
+The wrapper allows 30 seconds per Kit invocation, including the version check. It stops at the first unexpected byte or timeout and terminates the current Kit process if it is still running. A timeout identifies the affected input or `--version`. Keep the same verified executable and inputs when investigating a failure.
+
 ```sh
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```

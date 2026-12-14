@@ -10,9 +10,11 @@ import sys
 from tempfile import TemporaryDirectory
 import struct
 import tomllib
+from unittest.mock import patch
 
 from check_language_set import LANGUAGES, REPO, archive_name, check
 from record_language_files import write_record
+import verify_language_bundles as wrapper
 
 
 def check_build_flags(temp):
@@ -268,6 +270,27 @@ def check_one(root, temp, language, other):
     index.write_bytes(original_index)
 
 
+def check_kit_limits():
+    # Exercise both pipe EOF and process exit with a real child and short test deadline.
+    prefix = "import os,time; os.write(1, b'abc'); "
+    command = [sys.executable, "-c"]
+    wrapper.require_output(command + [prefix + "os.write(1, b'd')"], "abcd", "wrong report")
+    with patch.object(wrapper, "KIT_TIMEOUT", 1):
+        for action, reason in (
+            ("", "timed out"),
+            ("os.close(1); ", "timed out"),
+            ("os.write(1, b'x'); ", "wrong report"),
+        ):
+            try:
+                wrapper.require_output(command + [prefix + action + "time.sleep(5)", "test.tbnd"],
+                                       "abc", "wrong report")
+            except ValueError as error:
+                if reason not in str(error) or (not action and "test.tbnd" not in str(error)):
+                    raise
+            else:
+                raise ValueError(f"accepted stalled or oversized Test Kit output: {action}")
+
+
 def check_kit_inputs(root, signed, temp):
     # Simulate the Kit from the actual manifests, independently of the producer checker.
     kit = temp / "test kit"
@@ -407,6 +430,7 @@ print(*lines, sep="\n")
 
 
 def run(root, temp):
+    check_kit_limits()
     check_build_flags(temp)
     check_notices()
     check(root)
