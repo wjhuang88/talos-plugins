@@ -8,7 +8,7 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 ## Current language handoff
 
-[Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. The Talos TUI can use both explicit development directories together in either order. The signed installation tests left the packages inactive. A session using both installed providers still needs separate host authorization and verification.
+[Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
 ### Candidate checks on 2026-12-14
 
@@ -23,11 +23,19 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 In a clean plugin checkout with the candidate executable and downloaded files, each isolated language passed three Kit inputs and five with its signed targets. The combined checks passed five and nine respectively. The decoder rejected both a root from the other language and a root from the same language's archive regression test for each download. Use the [upload record and signing step](../language-ci.md#signed-test-repository) to select the correct fingerprint. The CI target compiler and archiver were 21.1.8. Keep the local 23.1.7 results below separate.
 
+### Installed language sessions on 2026-12-14
+
+[Talos #1320](https://github.com/wjhuang88/talos/pull/1320) merged `3b8367d694c6cf4d32753a65eb699f0f76ca2767` at `a7e654679054986ecb16bab7eeb6fd1f04b9a059`. [Producer run 49216046638](https://github.com/wjhuang88/talos-plugins/actions/runs/49216046638) on `6cd4ceacecb9c5f7c9e2cf00346620f21fe7c3ec` used the four original and upgrade TBND digests in the [independent rebuild](#independent-rebuild-and-version-checks-on-2026-12-14). Verify the roots from this attempt separately. A later signature over identical files can use a different chain.
+
+The [host evidence](https://github.com/wjhuang88/talos/issues/616#issuecomment-7701983053) covers installed packages in two argument orders without the source mirrors or development directories. On Linux, the host recorded 192 guest operations across 20 print, pipe, inline and RPC runs, plus 145 tool calls across five TUI configurations. It observed both highlight routes and no guest dispatch for 56 denied tool requests. An upgraded Rust selection left the old session bound to 0.3.0. A stale choice could not replace it. After rollback a fresh session worked. Clearing a removal decision left the retired Rust handle unusable while Python continued to serve individual files.
+
+The [downloaded candidate Kit](https://github.com/wjhuang88/talos/pull/1320#issuecomment-7701772137) came from Linux x86_64 musl [artifact 16756575353](https://github.com/wjhuang88/talos/actions/runs/49295007679/artifacts/16756575353) with executable SHA-256 `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23`. It verified each language alone and both together. All three commands also passed separately on all four signed targets. The published v0.11.7 predates this candidate. Keep the release pin open.
+
 ### Resume from this repository
 
 Start with `python3 scripts/governance.py` and the [single-language commands](../../README.md#build-and-check-one-language). For downloaded files, check the [matching attempt](../language-ci.md#candidate-build-record). Run `scripts/check_language_set.py` with Python 3.14 and the selected language's `--language`, `--signed` and `--root-sha256` arguments as shown in the [signed test procedure](../language-ci.md#signed-test-repository). Use a fresh private store. To check both languages together, verify each root separately and run the [five-argument Kit command](../../README.md#generate-a-signed-test-repository) on the matching development and signed downloads. When the downloads or metadata expire, record a fresh build and new fingerprints. Never reuse the old approval or store.
 
-After a compatible Kit is released, pin its version and digest in the [manual workflow](../language-ci.md#receiving-checks). Keep [first-release recovery](../proposals/language-releases.md#open-decisions), signed publication, regional delivery including mainland China and [installed-session verification](https://github.com/wjhuang88/talos/issues/616) open. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns the final switch and retirement of the old producer and CI.
+After a compatible Kit is released, pin its version and digest in the [manual workflow](../language-ci.md#receiving-checks). Keep [first-release recovery](../proposals/language-releases.md#open-decisions), signed publication, regional delivery including mainland China and [installed-session verification with released packages](https://github.com/wjhuang88/talos/issues/616) open. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns the final switch and retirement of the old producer and CI.
 
 ## Handoff after Talos #1308
 
