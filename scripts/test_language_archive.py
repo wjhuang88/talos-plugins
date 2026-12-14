@@ -269,16 +269,48 @@ def check_one(root, temp, language, other):
 
 
 def check_kit_inputs(root, signed, temp):
-    # Record the wrapper's calls without requiring a published Kit in producer CI.
+    # Simulate the Kit from the actual manifests, independently of the producer checker.
     kit = temp / "test kit"
-    kit.write_text("""#!/bin/sh
-if [ "$1" = --version ]; then
-  echo 'talos-plugin-testkit 1.2.3'
-  exit 0
-fi
-[ "$#" = 2 ] && [ "$1" = verify ] || exit 2
-printf '%s\\n' "$2" >> "$CALLS"
-[ "$2" != "$REJECT" ]
+    kit.write_text(r"""#!/usr/bin/env python3
+import hashlib, os, sys, tomllib
+from pathlib import Path
+
+if sys.argv[1:] == ["--version"]:
+    Path(os.environ["CALLS"]).with_suffix(".version").write_text(sys.argv[0])
+    print("talos-plugin-testkit 1.2.3")
+    sys.exit(0)
+if len(sys.argv) != 3 or sys.argv[1] != "verify":
+    sys.exit(2)
+path = Path(sys.argv[2]).resolve()
+with open(os.environ["CALLS"], "a") as log:
+    print(path, file=log)
+if path.is_dir():
+    bundle = tomllib.loads((path / "manifest.toml").read_text())["bundle"]
+    lines = [f"{bundle['name']} {bundle['version']} {bundle['digest']}"]
+else:
+    wire = path.read_bytes()
+    manifest = tomllib.loads(wire[16:16 + int.from_bytes(wire[8:12], 'little')].decode())
+    bundle = manifest["bundle"]
+    component, = manifest["components"]
+    lines = [f"{bundle['id']} {bundle['version']} sha256:{hashlib.sha256(wire).hexdigest()}",
+             f"{component['id']} {component['capability']} ABI {component['abi']} {component['digest']}"]
+if str(path) == os.environ["REJECT"]:
+    fault = os.environ["FAULT"]
+    if fault == "exit":
+        print(*lines, sep="\n")
+        sys.exit(1)
+    if fault == "empty":
+        sys.exit(0)
+    if fault == "missing":
+        lines.pop()
+    elif fault == "extra":
+        lines.append("")
+    else:
+        row, field = map(int, fault.split())
+        fields = lines[row].split()
+        fields[field] = "wrong"
+        lines[row] = " ".join(fields)
+print(*lines, sep="\n")
 """)
     log = temp / "calls"
     command = [REPO / "scripts/verify-language-bundles.sh", kit, "1.2.3",
@@ -291,21 +323,40 @@ printf '%s\\n' "$2" >> "$CALLS"
     if len(targets) != 4:
         raise ValueError("expected two signed targets per language")
 
-    def verify(extra, files, reject="", *, incomplete=False, bundles=root):
+    def verify(extra, files, reject="", *, fault="exit", incomplete=False, bundles=root):
         log.write_text("")
         result = subprocess.run(command + [bundles] + extra, capture_output=True, text=True,
-                                env=os.environ | {"CALLS": str(log), "REJECT": str(reject)})
+                                env=os.environ | {"CALLS": str(log), "REJECT": str(reject), "FAULT": fault})
         if (result.returncode != 0) != bool(reject or incomplete):
             raise ValueError(f"unexpected Kit wrapper result: {result}")
         actual = [Path(line).resolve() for line in log.read_text().splitlines()]
         if reject:
+            if fault != "exit" and f"Test Kit report mismatch for {reject}" not in result.stderr:
+                raise ValueError(f"expected report rejection at {reject}: {result.stderr}")
             if not actual or actual[-1] != reject:
                 raise ValueError(f"Kit did not stop at {reject}: {actual}")
         elif sorted(actual) != sorted(files):
             raise ValueError(f"unexpected Kit inputs: {actual}")
 
+    checked_kit = log.with_suffix(".version")
+    for version, pin, message in (("1.2.3", "0"*64, "SHA-256"), ("1.2.4", command[3], "version")):
+        result = subprocess.run(command[:2] + [version, pin, root], capture_output=True, text=True,
+                                env=os.environ | {"CALLS": str(log)})
+        if (not result.returncode or f"Test Kit {message} mismatch" not in result.stderr
+                or log.exists() or checked_kit.exists() != (message == "version")):
+            raise ValueError(f"unexpected pin check: {result}")
+    if Path(checked_kit.read_text()).resolve() == kit.resolve():
+        raise ValueError("ran the supplied executable directly")
+
     verify([], expected)
     verify([signed], expected + targets)
+    verify([], [], expected[0], fault="empty")
+    for field in range(3):
+        verify([], [], expected[1], fault=f"0 {field}")
+    for fault in ("missing", "extra", "0 0", "0 1", "0 2", "1 0", "1 1", "1 3", "1 4"):
+        verify([], [], expected[2], fault=fault)
+    for target in targets:
+        verify([signed], [], target, fault="0 1")
     for language in LANGUAGES:
         single = temp / language / "single language"
         one_signed = temp / language / "signed"
@@ -319,6 +370,7 @@ printf '%s\\n' "$2" >> "$CALLS"
         verify(selected, inputs, bundles=single)
         verify([one_signed] + selected, inputs + isolated, bundles=single)
         verify([one_signed] + selected, [], isolated[-1], bundles=single)
+        verify([one_signed] + selected, [], isolated[0], fault="1 4", bundles=single)
         verify([one_signed], [], incomplete=True, bundles=single)
         verify([signed] + selected, [expected[0], root / language, root / archive_name(language)]
                + releases)

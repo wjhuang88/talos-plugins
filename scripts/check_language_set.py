@@ -77,10 +77,13 @@ def check_archive(root, version, language, archive):
         if plain[offset:end] != source.read_bytes():
             raise ValueError(f"{entry}: TBND payload differs from producer input")
         offset = end
-    print(f"{hashlib.sha256(wire).hexdigest()}  {archive.name}")
+    digest = hashlib.sha256(wire).hexdigest()
+    print(f"{digest}  {archive.name}")
+    return (f"{plugin} {version} sha256:{digest}\n"
+            f"{plugin} {component['capability']} ABI {component['abi']} {component['digest']}\n")
 
 
-def check_signed(root, version, language, directory, archive, root_sha256):
+def check_signed(root, version, language, directory, archive, root_sha256, reports):
     """Independently check the public inventory and the two producer inputs."""
     metadata = directory / "metadata"
     targets = directory / "targets"
@@ -122,13 +125,14 @@ def check_signed(root, version, language, directory, archive, root_sha256):
                 raise ValueError("target digest mismatch")
         if release == version and path.read_bytes() != archive.read_bytes():
             raise ValueError("original TBND changed during signing")
-        check_archive(root, release, language, path)
+        reports[path] = check_archive(root, release, language, path)
         expected.add(path)
     if len(index) != 2 or set(targets.iterdir()) != expected:
         raise ValueError("unexpected signed targets")
 
 
 def check(root, archive=None, signed=None, selected=None, root_sha256=None):
+    """Validate all inputs before returning the expected Kit reports in verification order."""
     languages = [selected] if selected else LANGUAGES
     if archive and not selected:
         raise ValueError("select one language for an alternate file")
@@ -160,14 +164,17 @@ def check(root, archive=None, signed=None, selected=None, root_sha256=None):
                 raise ValueError(f"{path}: unexpected {language} package identity")
             if data["language_provider"] != dict(language=language, artifact="provider.wasm"):
                 raise ValueError(f"{path}: unexpected {language} provider")
+    reports = {}
+    signed_reports = {}
     keys = set()
     for language in languages:
         version = bundle_version(language)
+        reports[root / language] = f"talos-language-{language} {version} {providers[language]}\n"
         path = archive or root / archive_name(language)
-        check_archive(root, version, language, path)
+        reports[path] = check_archive(root, version, language, path)
         if signed is not None:
             directory = signed / f"talos-language-{language}"
-            check_signed(root, version, language, directory, path, root_sha256)
+            check_signed(root, version, language, directory, path, root_sha256, signed_reports)
             role_keys = set(json.loads((directory / "metadata/1.root.json").read_bytes())["signed"]["keys"])
             if len(role_keys) != 4 or keys & role_keys:
                 raise ValueError("missing or shared candidate keys")
@@ -177,6 +184,7 @@ def check(root, archive=None, signed=None, selected=None, root_sha256=None):
             raise ValueError("unexpected language archive inventory")
         if signed is not None and set(signed.iterdir()) != {signed / f"talos-language-{lang}" for lang in languages}:
             raise ValueError("unexpected signed repository inventory")
+    return reports | signed_reports
 
 
 if __name__ == "__main__":
