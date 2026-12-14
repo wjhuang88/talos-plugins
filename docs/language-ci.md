@@ -36,6 +36,8 @@ The Talos release workflow accepts a version tag or a manual dispatch, runs its 
 
 ## Signed test repository
 
+Select the exact run and attempt in **Language bundles**. In **Sign offline test candidates with disposable keys**, find the chosen language's `disposable test root SHA-256` line. Match it to the SHA-256 for `target/signed/<id>/metadata/1.root.json` in **Checked language candidate files** before checking the download. Stop if either record is absent or they disagree. The earlier archive regression step creates separate temporary repositories and prints fingerprints for them. Those roots cannot authenticate the upload.
+
 The read-only workflow verifies both providers against their own locked Cargo builds before signing. Choose `talos-language-rust` or `talos-language-python` in the run artifacts. Each is retained for seven days. Record the run, exact revision, target digest and the selected root SHA-256 independently from the workflow log. Only unpack the Actions wrapper into a fresh directory such as `target/signed/talos-language-rust`. Expect four JSON files under `metadata/` and two hash-prefixed files under `targets/`. Compare every digest with the same run's summary. Neither file requires the other language.
 
 For an author check with matching development inputs and the recorded Rust fingerprint, run
