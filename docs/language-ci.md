@@ -8,6 +8,12 @@ The build compares each packaged provider with its Cargo output and rejects dupl
 
 The `language-development-bundles` artifact contains the directories and unsigned individual files for author checks. To test one installation, download only the corresponding signed artifact below. Keep the hash-prefixed TBND intact. Publisher signing, regional replication and rollback remain [release work](releases/distribution-options.md).
 
+## Candidate build record
+
+Check the **Language candidate build** and **Checked language candidate files** sections in the build summary or the corresponding step logs. Match the exact commit, run and attempt before comparing files. The job checks the tracked checkout and reports the Cargo.lock SHA-256, Rust, Cargo, Clang and target archiver versions. For the two locked release builds in [the guest script](../scripts/build-language-guests.sh), Ubuntu uses Clang and its resolved `llvm-ar`, falling back to the system `ar` if unavailable. Keep the build script, release profile and compiler versions with the source revision when investigating different bytes.
+
+[The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. Match the relative names after removing the corresponding prefix. To check a single language, compare its six files with that attempt's rows, then follow the [signed verification steps](#signed-test-repository). The Actions download wrapper has its own digest. A build record does not authenticate a publisher or establish release approval.
+
 ## Host baseline
 
 Source inventory at [Talos e9c764d81](https://github.com/wjhuang88/talos/tree/e9c764d81dd6195fef8597853d329159ce305e4e). The existing macOS language job runs on macos-15 after governance and full-validation classification, with a 35-minute acceptance step. It pins Rust 1.99.0, installs the wasm32-unknown-unknown target and LLVM tools, and selects Homebrew LLVM clang and llvm-ar for the guest target. Its registry-only cache saves on main pushes.

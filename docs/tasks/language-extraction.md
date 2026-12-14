@@ -27,6 +27,10 @@ Talos host examples verify_language_guests and verify_installed_languages consum
 
 Keep [#4](https://github.com/wjhuang88/talos-plugins/issues/4) open. Qualify the [individual packages](#per-language-packages) with the released Kit, record the signed index and [regional delivery evidence](../releases/distribution-options.md#mainland-china-access), then link the installed session and rollback results from Talos.
 
+## Trace a candidate build
+
+Keep the source revision, compiler versions and uploaded file inventory together in the [producer job](../language-ci.md#candidate-build-record). For each new CI candidate check the two compiled modules and both archives against the recorded lengths and digests, then verify each downloaded signed directory independently. The host retains the installation and session evidence. Preserve the existing task and claim until all cutover checks pass.
+
 ## Portable archive candidate
 
 The following ZIP checks are historical evidence. Use the [TBND task](tbnd.md) and [current commands](../../README.md#build-the-language-guests) for new artifacts.
