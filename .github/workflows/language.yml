@@ -77,6 +77,9 @@ jobs:
           archiver=$("$CC_wasm32_unknown_unknown" --print-prog-name=llvm-ar)
           AR_wasm32_unknown_unknown=$(command -v "$archiver" || command -v ar)
           export CC_wasm32_unknown_unknown AR_wasm32_unknown_unknown
+          # Rebuild each package with the same tools in the archive regression step.
+          echo "CC_wasm32_unknown_unknown=$CC_wasm32_unknown_unknown" >> "$GITHUB_ENV"
+          echo "AR_wasm32_unknown_unknown=$AR_wasm32_unknown_unknown" >> "$GITHUB_ENV"
           {
             echo '### Language candidate build'
             echo '```text'

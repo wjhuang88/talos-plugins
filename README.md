@@ -59,6 +59,31 @@ python3 scripts/check_language_set.py target/bundles --language rust --archive t
 
 The printed SHA-256 identifies a local candidate. See the [source transfer record](docs/tasks/language-extraction.md) for outstanding publisher and installed-host checks.
 
+## Build and check one language
+
+Use the toolchain above and a new output directory. Set `language` to `rust` or `python`. The build writes one development directory and one portable file. The decoder compares the file with the guest, license and notices.
+
+```sh
+language=rust
+out="target/only-$language"
+scripts/build-language-guests.sh "$out" --language "$language"
+python3 scripts/check_language_set.py "$out" --language "$language"
+```
+
+To check the guest with a [pinned Test Kit](#check-the-packaged-language-guests), add the same selection at the end of the command. For a disposable signing rehearsal, create a private parent and pass it before `--language`. Stop on any failure. Use the actual Cargo output path if you changed `CARGO_TARGET_DIR`.
+
+```sh
+scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" "$out" --language "$language"
+signed="target/test-$language"
+mkdir -m 700 "$signed"
+cargo run --locked -p talos-plugin-package -- sign-candidate "$language" \
+  "$out" target/wasm32-unknown-unknown/release "$signed/talos-language-$language"
+scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" \
+  "$out" "$signed" --language "$language"
+```
+
+The selected checks need no files from the other language's build. They also work in a directory containing both packages. To check both together, omit `--language` and use the full build above. The archive regression suite and CI upload inventory require both. Follow the [signed test procedure](docs/language-ci.md#signed-test-repository) for host verification. The test keys establish no production trust.
+
 ## Check the packaged language guests
 
 For the stage 1 development workflow, put the standalone `talos-plugin-testkit` executable on your PATH. The [Talos Test Kit implementation](https://github.com/wjhuang88/talos/pull/1282) provides the source and locked build instructions. Run these commands from the plugin repository after building the bundles above.

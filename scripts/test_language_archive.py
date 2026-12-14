@@ -126,6 +126,14 @@ def package(language, guest, output, failure=None):
 
 def check_one(root, temp, language, other):
     temp.mkdir()
+    single = temp / "single language"
+    subprocess.run([REPO / "scripts/build-language-guests.sh", single, "--language", language],
+                   cwd=REPO, check=True)
+    if set(single.iterdir()) != {single / language, single / archive_name(language)}:
+        raise ValueError(f"unexpected output for {language} alone")
+    check(single, selected=language)
+    if (single / archive_name(language)).read_bytes() != (root / archive_name(language)).read_bytes():
+        raise ValueError(f"single-language build changed the {language} archive")
     path = temp / archive_name(language)
     guest = root / language / "provider.wasm"
     cargo_home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
@@ -274,7 +282,7 @@ printf '%s\\n' "$2" >> "$CALLS"
 """)
     log = temp / "calls"
     command = [REPO / "scripts/verify-language-bundles.sh", kit, "1.2.3",
-               hashlib.sha256(kit.read_bytes()).hexdigest(), root]
+               hashlib.sha256(kit.read_bytes()).hexdigest()]
     expected = [REPO / "examples/plain-text"]
     for language in LANGUAGES:
         expected.extend([root / language, root / archive_name(language)])
@@ -283,9 +291,9 @@ printf '%s\\n' "$2" >> "$CALLS"
     if len(targets) != 4:
         raise ValueError("expected two signed targets per language")
 
-    def verify(extra, files, reject="", *, incomplete=False):
+    def verify(extra, files, reject="", *, incomplete=False, bundles=root):
         log.write_text("")
-        result = subprocess.run(command + extra, capture_output=True, text=True,
+        result = subprocess.run(command + [bundles] + extra, capture_output=True, text=True,
                                 env=os.environ | {"CALLS": str(log), "REJECT": str(reject)})
         if (result.returncode != 0) != bool(reject or incomplete):
             raise ValueError(f"unexpected Kit wrapper result: {result}")
@@ -298,6 +306,39 @@ printf '%s\\n' "$2" >> "$CALLS"
 
     verify([], expected)
     verify([signed], expected + targets)
+    for language in LANGUAGES:
+        single = temp / language / "single language"
+        one_signed = temp / language / "signed"
+        name = f"talos-language-{language}"
+        selected = ["--language", language]
+        inputs = [expected[0], single / language, single / archive_name(language)]
+        releases = sorted((signed / name / "targets").glob("*.tbnd"))
+        # Prove that the other development package and repository can both be absent.
+        shutil.copytree(signed / name, one_signed / name)
+        isolated = [one_signed / name / "targets" / path.name for path in releases]
+        verify(selected, inputs, bundles=single)
+        verify([one_signed] + selected, inputs + isolated, bundles=single)
+        verify([one_signed] + selected, [], isolated[-1], bundles=single)
+        verify([one_signed], [], incomplete=True, bundles=single)
+        verify([signed] + selected, [expected[0], root / language, root / archive_name(language)]
+               + releases)
+    for extra in (["--language"], ["--language", ""], ["--language", "go"],
+                  ["--language", "rust", "python"], ["--language", "rust", "--language", "python"],
+                  ["--language=rust"]):
+        verify(extra, [], incomplete=True)
+        unused = temp / "invalid"
+        result = subprocess.run([REPO / "scripts/build-language-guests.sh", unused, *extra],
+                                cwd=REPO, capture_output=True)
+        if result.returncode == 0 or unused.exists():
+            raise ValueError(f"accepted invalid build selection {extra}")
+    for args in ([], ["--language"], ["--language", "rust"], ["--language=python"],
+                 ["", "--language", "python"]):
+        for script in ([REPO / "scripts/build-language-guests.sh"], command):
+            result = subprocess.run(script + args, cwd=temp, capture_output=True)
+            if result.returncode == 0 or b"usage:" not in result.stderr:
+                raise ValueError(f"expected usage for missing directory: {script + args}")
+    verify([""], [], incomplete=True)
+    verify([signed, "--language", "go"], [], incomplete=True)
     upgrade = next(path for path in targets if "talos-language-python-" in path.name
                    and not path.name.endswith(archive_name("python")))
     verify([signed], [], upgrade)
@@ -305,6 +346,10 @@ printf '%s\\n' "$2" >> "$CALLS"
     upgrade.rename(missing)
     try:
         verify([signed], [], incomplete=True)
+        verify([signed, "--language", "python"], [], incomplete=True)
+        verify([signed, "--language", "rust"],
+               [expected[0], root / "rust", root / archive_name("rust")]
+               + sorted((signed / "talos-language-rust/targets").glob("*.tbnd")))
     finally:
         missing.rename(upgrade)
 
