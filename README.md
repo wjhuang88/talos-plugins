@@ -26,11 +26,15 @@ Use the pinned Rust toolchain, install its wasm32-unknown-unknown target, and pr
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo fmt --all -- --check
+cargo test --locked -p talos-language-guest --features rust
+cargo test --locked -p talos-language-guest --features python
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 scripts/build-language-guests.sh target/bundles
 python3 scripts/test_language_archive.py target/bundles
 ```
+
+Run the two guest tests separately. Cargo enables both grammars in a workspace test. Each individual run checks [language requests](languages/guest/tests/requests.rs) with just the requested grammar. The archive checks also verify that each WASM dependency tree selects its own grammar and excludes the other.
 
 Choose a fresh output directory. The script remaps the Cargo home to `cargo` in WASM builds. Run the archive checks in the same environment before sharing either package. The packager and archive checks reject an embedded path to that local Cargo registry. Different toolchains, flags and native tools can still change the bytes. Use the digest of the actual file.
 
