@@ -8,6 +8,12 @@ The build compares each packaged provider with its Cargo output and rejects dupl
 
 The `language-development-bundles` artifact contains the directories and unsigned individual files for author checks. To test one installation, download only the corresponding signed artifact below. Keep the hash-prefixed TBND intact. Publisher signing, regional replication and rollback remain [release work](releases/distribution-options.md).
 
+## Single-language checks
+
+Use the [one-language commands](../README.md#build-and-check-one-language) to work on Rust or Python independently. The Kit checks the plain-text example, the selected development directory and its TBND. Supplying the parent of the selected signed repository adds its original and synthetic upgrade, for five inputs in total. Missing selected files or a failed probe stop verification. Files belonging to an unselected language are outside this check.
+
+CI still requires both languages. It passes the same target compiler and archiver to the [archive tests](../scripts/test_language_archive.py) as to the original build. Each isolated build must produce just one directory and one TBND, and its archive must match the corresponding original byte for byte. A recording stand-in checks which inputs the wrapper sends to the Kit and how it handles failures. Only the manual workflow runs a published Kit. Keep all nine inputs in that workflow and the full twenty-file inventory for upload.
+
 ## Candidate build record
 
 Check the **Language candidate build** and **Checked language candidate files** sections in the build summary or the corresponding step logs. Match the exact commit, run and attempt before comparing files. The job checks the tracked checkout and reports the Cargo.lock SHA-256, Rust, Cargo, Clang and target archiver versions. For the two locked release builds in [the guest script](../scripts/build-language-guests.sh), Ubuntu uses Clang and its resolved `llvm-ar`, falling back to the system `ar` if unavailable. Keep the build script, release profile and compiler versions with the source revision when investigating different bytes.

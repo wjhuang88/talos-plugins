@@ -22,6 +22,21 @@ The two independent checks and all nine Kit inputs passed. All four original and
 
 Next qualify a published Kit by version and digest in the [manual workflow](../language-ci.md#receiving-checks). Require independent signed releases, regional evidence including mainland China, and an installed two-language session from [Talos #616](https://github.com/wjhuang88/talos/issues/616). [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains activation and the final decision to retire the host producer and CI.
 
+## Single-language author checks on 2026-12-14
+
+The build script at [#46](https://github.com/wjhuang88/talos-plugins/pull/46) ignored a trailing language selection and produced both packages. The Kit wrapper required both even when the author had built just one. The [single-language procedure](../../README.md#build-and-check-one-language) adds a final `--language rust` or `--language python` to each script. Omitting it preserves the two-language checks. Keep this change in Review under #4 and #6.
+
+From a standalone checkout based on `12cc4f02fb1d030ab55cbd0784c43e1edb8ac141`, each language used an empty Cargo target directory, Rust 1.99.0, Clang and LLVM archiver 23.1.7 and the locked dependencies. Each build produced only the requested guest. Both development manifests, the module and the TBND matched the same language in the default local build byte for byte.
+
+| Local 0.3.0 | TBND bytes | TBND SHA-256 |
+|---|---:|---|
+| Rust | 535948 | `61563d1c72179a275d9f6d4fe7bf8cc6dfb86e27686fe6ae95d1c8cf685c8870` |
+| Python | 428168 | `4bc715ca4bb83c5ffbbc1db7538ec02376be1c13940dc1bef0327182df08c04f` |
+
+The [Talos #1310 Linux x86_64 musl candidate](https://github.com/wjhuang88/talos/pull/1310#issuecomment-7686698262) reported 0.11.7 with SHA-256 `8cdef9013dffb833e6c3c5ed54c825dacfd4006bc293915fd5a3b871dcd9f5d1`. The Kit checked three development inputs and five inputs including the two signed targets for each language. The default verification still covered nine inputs. With separate disposable roots, the [host candidate](https://github.com/wjhuang88/talos/tree/9ff47f8fb903eb6ada770b15fd11ff7591d6699e) passed loopback HTTPS in both installation orders. Offline installation, synthetic upgrade to 0.3.1 and rollback to 0.3.0 left the other language's file hashes and modification times unchanged. Both selections remained inactive.
+
+Check the PR downloads against their own build record. Require independent security and API review and a separate merge decision. Keep the published Kit, signed releases, regional delivery, authorized installed-session checks and producer retirement open. [Talos #616](https://github.com/wjhuang88/talos/issues/616#issuecomment-7686853513) records the separate explicit-directory rehearsal.
+
 ## Imported source
 
 The root Cargo workspace, lockfile, languages and package trees originate in plugins/ at the source revision above. The pinned toolchain comes from the host root. The two shared source files originally at crates/talos-text/src/symbol.rs and symbol_queries.rs now compile from languages/guest/src/ in the standalone guest. The host retains its built-in source analyzer. Source is Apache-2.0 under the repository license; locked third-party dependencies retain their licenses. Build both development bundles with scripts/build-language-guests.sh as documented in README.

@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-output=${1:?usage: scripts/build-language-guests.sh OUTPUT_DIRECTORY}
+usage() {
+  echo "usage: scripts/build-language-guests.sh OUTPUT_DIRECTORY [--language rust|python]" >&2
+  exit 1
+}
+[[ -n ${1:-} && $1 != --* ]] || usage
+output=$1
+shift
+languages=(rust python)
+if (( $# )); then
+  [[ $# == 2 && $1 == --language && ( $2 == rust || $2 == python ) ]] || usage
+  languages=("$2")
+fi
 target_dir=${CARGO_TARGET_DIR:-target}
 cargo_home=${CARGO_HOME:-"$HOME/.cargo"}
 [[ "$cargo_home" == /* ]] || cargo_home="$PWD/$cargo_home"
@@ -33,7 +44,7 @@ build_guest() (
 )
 
 mkdir -p -- "$output"
-for language in rust python; do
+for language in "${languages[@]}"; do
   build_guest "$language"
   cargo run --locked -p talos-plugin-package -- \
     "$language" "$target_dir/wasm32-unknown-unknown/release/talos_language_$language.wasm" "$output/$language"
