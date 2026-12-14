@@ -1,6 +1,8 @@
 # Independent author delivery
 
-Status: Intake
+Status: In Progress
+
+[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) assigns step 1 to maintainer @wjhuang88 and Codex / GPT-6 on 2026-12-15. The assignment and decision take effect together on main. The implementation PR has not started. Require independent security and API review and a separate maintainer merge decision. Release the archive assignment after the tested unsigned file, documentation and CI evidence reach main. Keep signing and final acceptance open.
 
 [Receiving #50](https://github.com/wjhuang88/talos-plugins/issues/50) follows [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). An author needs a portable TBND with their own ID, module and notices. Operators must be able to authenticate the author's repository with the author's own keys and no Talos account.
 

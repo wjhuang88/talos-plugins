@@ -1,6 +1,6 @@
 # 005 Portable TBND files for independent authors
 
-Status: Proposed under [#50](https://github.com/wjhuang88/talos-plugins/issues/50). Effective only after independent review and the receiving claim merge.
+Status: Accepted for [#50](https://github.com/wjhuang88/talos-plugins/issues/50) upon independent review and merge of [#51](https://github.com/wjhuang88/talos-plugins/pull/51).
 
 ## Decision
 
