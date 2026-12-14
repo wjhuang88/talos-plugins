@@ -101,7 +101,7 @@ jobs:
           asset=talos-plugin-testkit-x86_64-unknown-linux-musl
           url="https://github.com/wjhuang88/talos/releases/download/v$KIT_VERSION/$asset"
           curl --fail --location --proto '=https' --retry 3 --output "$RUNNER_TEMP/kit" "$url"
-          scripts/verify-language-bundles.sh "$RUNNER_TEMP/kit" "$KIT_VERSION" "$KIT_SHA256" target/bundles
+          scripts/verify-language-bundles.sh "$RUNNER_TEMP/kit" "$KIT_VERSION" "$KIT_SHA256" target/bundles target/signed
           echo "Verified with $asset $KIT_VERSION SHA-256 $KIT_SHA256" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

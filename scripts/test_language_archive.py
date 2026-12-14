@@ -1,5 +1,6 @@
 """Regression checks using the two actual wasm32 build outputs."""
 from compression import zstd
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -209,6 +210,55 @@ def check_one(root, temp, language, other):
     index.write_bytes(original_index)
 
 
+def check_kit_inputs(root, signed, temp):
+    # Record the wrapper's calls without requiring a published Kit in producer CI.
+    kit = temp / "test kit"
+    kit.write_text("""#!/bin/sh
+if [ "$1" = --version ]; then
+  echo 'talos-plugin-testkit 1.2.3'
+  exit 0
+fi
+[ "$#" = 2 ] && [ "$1" = verify ] || exit 2
+printf '%s\\n' "$2" >> "$CALLS"
+[ "$2" != "$REJECT" ]
+""")
+    log = temp / "calls"
+    command = [REPO / "scripts/verify-language-bundles.sh", kit, "1.2.3",
+               hashlib.sha256(kit.read_bytes()).hexdigest(), root]
+    expected = [REPO / "examples/plain-text"]
+    for language in LANGUAGES:
+        expected.extend([root / language, root / archive_name(language)])
+    signed = signed.resolve()
+    targets = sorted(signed.glob("*/targets/*.tbnd"))
+    if len(targets) != 4:
+        raise ValueError("expected two signed targets per language")
+
+    def verify(extra, files, reject="", *, incomplete=False):
+        log.write_text("")
+        result = subprocess.run(command + extra, capture_output=True, text=True,
+                                env=os.environ | {"CALLS": str(log), "REJECT": str(reject)})
+        if (result.returncode != 0) != bool(reject or incomplete):
+            raise ValueError(f"unexpected Kit wrapper result: {result}")
+        actual = [Path(line).resolve() for line in log.read_text().splitlines()]
+        if reject:
+            if not actual or actual[-1] != reject:
+                raise ValueError(f"Kit did not stop at {reject}: {actual}")
+        elif sorted(actual) != sorted(files):
+            raise ValueError(f"unexpected Kit inputs: {actual}")
+
+    verify([], expected)
+    verify([signed], expected + targets)
+    upgrade = next(path for path in targets if "talos-language-python-" in path.name
+                   and not path.name.endswith(archive_name("python")))
+    verify([signed], [], upgrade)
+    missing = temp / "missing.tbnd"
+    upgrade.rename(missing)
+    try:
+        verify([signed], [], incomplete=True)
+    finally:
+        missing.rename(upgrade)
+
+
 def run(root, temp):
     check_build_flags(temp)
     check_notices()
@@ -221,6 +271,7 @@ def run(root, temp):
         name = f"talos-language-{language}"
         (temp / language / "signed" / name).rename(signed / name)
     check(root, signed=signed)
+    check_kit_inputs(root, signed, temp)
     rust = signed / "talos-language-rust/metadata"
     python = signed / "talos-language-python/metadata"
     for name in ("1.targets.json", "1.root.json", "timestamp.json"):

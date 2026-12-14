@@ -82,7 +82,7 @@ To check a downloaded executable against a version and SHA-256 obtained from a t
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```
 
-To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow downloads that release asset, verifies all packaged inputs and records the pin in the run summary before uploading the directories and both TBND files. Push and pull-request builds continue to check the producer independently.
+To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow checks the release asset against the supplied pin. It verifies the development inputs and all four TBND files in the two signed repositories before upload. The summary records the Kit version and digest. Push and pull-request builds continue to check the producer independently.
 
 ## Generate a signed test repository
 
@@ -99,4 +99,10 @@ python3 scripts/check_language_set.py target/bundles --signed target/signed
 
 Each invocation checks the development module against its exact Cargo build, reconstructs the corresponding TBND and compares all bytes before signing. A single invocation needs only its own language inputs. Use the actual build directory if you set `CARGO_TARGET_DIR`. Each test repository has its own four disposable keys, one initial root and two eligible files. The first rehearsal uses 0.3.0 and synthetic 0.3.1. Its target names are `<sha256>.talos-language-<language>-<version>-portable.tbnd`. Never reuse a destination, a previous combined root or another language's approval.
 
-Follow the [CI handoff](docs/language-ci.md#signed-test-repository) to check one download. The independent decoder checks inventory and payloads. The signer verifies each signature before export. Use Talos to authenticate downloaded metadata against a separately recorded root. Keep the private test store isolated. Keys are discarded and signatures expire in seven days. No release or official trust is established.
+To include both original files and both synthetic upgrades in the Kit check, pass the parent of the two signed repositories as the fifth argument. The four-argument form checks development inputs only.
+
+```sh
+scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles target/signed
+```
+
+The Kit checks the TBND contents and the guest contract. Follow the [CI handoff](docs/language-ci.md#signed-test-repository) to check one download. The independent decoder checks inventory and payloads. The signer verifies each signature before export. Use Talos to authenticate downloaded metadata against a separately recorded root. Keep the private test store isolated. Keys are discarded and signatures expire in seven days. No release or official trust is established.
