@@ -111,7 +111,7 @@ To check a downloaded executable against a version and SHA-256 obtained from a t
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```
 
-To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow checks the release asset against the supplied pin. It verifies the development inputs and all four TBND files in the two signed repositories before upload. The summary records the Kit version and digest. Push and pull-request builds continue to check the producer independently.
+To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. The workflow checks the [binary and its JSON record](docs/language-ci.md#published-kit-record) before execution. It verifies the development inputs and all four TBND files in the two signed repositories before upload. Compare the reported source commit in the summary with the reviewed release tag. Push and pull-request builds test the record checker without downloading a Kit.
 
 ## Generate a signed test repository
 
