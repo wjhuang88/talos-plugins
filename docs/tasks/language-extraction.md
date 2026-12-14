@@ -6,6 +6,22 @@ The receiving slice covers the two language guests, shared guest library, packag
 
 Host trust, discovery, Test Kit publication, product composition and final source removal retain their separate acceptance gates. Keep the host producer until replacement coverage passes. Release the claim after the receiving source and CI evidence are merged or explicitly handed off.
 
+## Handoff after Talos #1308
+
+Keep [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and the [#6 assignment](https://github.com/wjhuang88/talos-plugins/pull/6) open. The independent producer is ready for candidate testing. The host can discover both installed languages offline. An authorized session using both installed providers is still pending.
+
+| Checkpoint on 2026-12-14 | Evidence |
+|---|---|
+| Producer | [Main run 49189135959](https://github.com/wjhuang88/talos-plugins/actions/runs/49189135959) at `d8b67a68eafc2ad91cd2af7e2a330ae377ccf100`. The [integration record](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7684268419) links #41 through #45, their decisions and the build used to check twenty files across three downloads. |
+| Consumer | [Talos #1308](https://github.com/wjhuang88/talos/pull/1308) merged `d7aadbd97948bb712fc2bbe265c160455b9ba23d` into [main](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7684907347) at `bd79e39e08c9915116fc7cc78b4519f791abf0a4`. The earlier `88decc6a` results below apply only to the superseded candidate. |
+| Test Kit | [Five-platform run 49190487630](https://github.com/wjhuang88/talos/actions/runs/49190487630) built the reviewed host commit `d7aadbd9`. [Download verification](https://github.com/wjhuang88/talos/pull/1308#issuecomment-7684651575) recorded Linux x86_64 musl artifact `16708171311`, executable version `0.11.7`, SHA-256 `f2ba862018d102aa630f75d0263863da405c431215ee325a14afe5e863fd1249`. The published v0.11.7 release predates this Kit. |
+
+For a fresh rehearsal, follow the [candidate build record](../language-ci.md#candidate-build-record) and the [signed test procedure](../language-ci.md#signed-test-repository). Take both root fingerprints from the matching build log. Check each signed repository independently with `scripts/check_language_set.py` and its own `--language` and `--root-sha256`. Use new private stores. Never carry a test root or an approval across runs. Then run the [five-argument Kit command](../../README.md#generate-a-signed-test-repository) on the matching development and signed downloads. If the artifacts have expired, record the new revision, run, tool versions and digests before testing.
+
+The two independent checks and all nine Kit inputs passed. All four original and synthetic upgrade TBND files also passed validate, test and verify. With the host producer directory absent, the host exercised explicit guest behavior, permission denial and loopback installation in both orders, upgrade and offline rollback. Signed installation left the packages inactive. The [terminal comparison](https://github.com/wjhuang88/talos/issues/616#issuecomment-7684711925) showed both explicit directories in the diagnostics, but reversing them changed which language worked.
+
+Next qualify a published Kit by version and digest in the [manual workflow](../language-ci.md#receiving-checks). Require independent signed releases, regional evidence including mainland China, and an installed two-language session from [Talos #616](https://github.com/wjhuang88/talos/issues/616). [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains activation and the final decision to retire the host producer and CI.
+
 ## Imported source
 
 The root Cargo workspace, lockfile, languages and package trees originate in plugins/ at the source revision above. The pinned toolchain comes from the host root. The two shared source files originally at crates/talos-text/src/symbol.rs and symbol_queries.rs now compile from languages/guest/src/ in the standalone guest. The host retains its built-in source analyzer. Source is Apache-2.0 under the repository license; locked third-party dependencies retain their licenses. Build both development bundles with scripts/build-language-guests.sh as documented in README.
