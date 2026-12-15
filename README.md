@@ -36,6 +36,8 @@ python3 scripts/test_language_archive.py target/bundles
 
 Run the two guest tests separately. Cargo enables both grammars in a workspace test. Each individual run checks [language requests](languages/guest/tests/requests.rs) with just the requested grammar. The archive checks also verify that each WASM dependency tree selects its own grammar and excludes the other.
 
+The workspace tests also call the [Rust](languages/rust/src/lib.rs) and [Python](languages/python/src/lib.rs) highlighters passed to the WASM exports. To check one callback with its own grammar, run `cargo test --locked -p talos-language-rust` or `cargo test --locked -p talos-language-python`. Each must identify the complete function name after a comment. These tests run natively. Use the [Test Kit](#check-the-packaged-language-guests) for the packaged ABI probe and Talos for real WASM highlighting and symbol requests.
+
 Choose a fresh output directory. The script remaps the Cargo home to `cargo` in WASM builds. Run the archive checks in the same environment before sharing either package. The packager and archive checks reject an embedded path to that local Cargo registry. Different toolchains, flags and native tools can still change the bytes. Use the digest of the actual file.
 
 For custom flags use an array in `[build] rustflags`, `CARGO_BUILD_RUSTFLAGS`, `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS`, `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS`. Cargo cannot merge a string setting with the remapping array. Target flags in a config file can override the mapping. On a merge error or a local registry path error, move those options to the corresponding environment variable for the build and retry in a new output directory. Preserve all intended flags when using a global override.
