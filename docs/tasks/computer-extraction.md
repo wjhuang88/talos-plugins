@@ -15,3 +15,44 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 | qualification/semantic/ | Keep the replay harness with backend qualification. Compare outcomes with versioned host fixtures. |
 
 After an effective receiving claim, verify the exported tree in isolation with `cargo test --locked --no-default-features` and `cargo run --locked --quiet < v1/request.json` from the helper root. The prior Linux export passed 13 fixture tests. Native platform receipts, signed artifacts and host recovery remain open. The host must independently read the target after a lost write receipt, observe one dispatch across reconnect, reject stale references and run a delivered-receipt control. Link both source revisions and the verified rollback release before retiring the previous producer.
+
+## Recheck the 53 source paths
+
+At [Talos 3f654982](https://github.com/wjhuang88/talos/tree/3f65498286add0d4b50859c1edcde2fa65a74a46/plugins/computer) the tree still matches the baseline above. Replace only the prefix `plugins/computer/` with `computer/`. Each row lists the files directly in that directory. Check the unmodified tree before adapting the README.
+
+| Relative directory | Files |
+|---|---|
+| `.` | `.gitignore`, `Cargo.lock`, `Cargo.toml`, `README.md`, `rust-toolchain.toml` |
+| `examples/` | `niri_inventory.rs`, `qualify_x11_capture.rs` |
+| `qualification/linux/atspi/` | `ancestry-niri.sh`, `ancestry.py`, `ancestry.sh`, `probe.rs`, `replay.sh`, `same-app.py` |
+| `qualification/linux/` | `capture.c`, `capture.sh`, `listener.c`, `niri.sh`, `probe.py`, `replay-helper-capture.sh`, `replay.sh`, `run.sh` |
+| `qualification/macos/` | `README.md`, `check-ax.swift`, `paired_pixels.rs`, `replace-ax.swift`, `replay-ax.swift`, `replay-window.swift` |
+| `qualification/semantic/` | `replay.py` |
+| `qualification/windows/` | `replay-wgc.ps1`, `wgc_pixels.manifest`, `wgc_pixels.rs`, `xcap-0.9.11.lock` |
+| `qualification/windows/uia/` | `Cargo.lock`, `Cargo.toml`, `README.md`, `replay-uia.ps1` |
+| `qualification/windows/uia/src/` | `main.rs` |
+| `src/` | `atspi.rs`, `lib.rs`, `macos.rs`, `main.rs`, `native_session.rs`, `niri.rs`, `semantic_binding.rs`, `windows.rs`, `x11.rs` |
+| `src/atspi/` | `inventory.rs` |
+| `src/x11/` | `bounded_stream.rs`, `connection.rs`, `target.rs` |
+| `v1/` | `error.json`, `request.json`, `success.json` |
+
+Run these read-only checks from the Talos checkout. The first line of output must match the source tree above. The two v1 trees must both be `972c36d882dee84dec060ce4f8ca3f3f613b1f21` for executor protocol `talos.computer.executor/v1`. Stop and reconcile changes with [#1192](https://github.com/wjhuang88/talos/issues/1192) before importing a newer revision.
+
+```sh
+git rev-parse HEAD:plugins/computer HEAD:plugins/computer/v1 HEAD:crates/talos-core/tests/fixtures/computer/v1
+git ls-tree -r HEAD:plugins/computer
+```
+
+Keep Rust 1.99.0 and the [three recorded lockfile digests](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7710813824). The macOS and Windows capture probes use the same xcap 0.9.11 qualification lock. Review the [dependency inventory](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7739319523) under [decision 001](../decisions/001-project-license.md). Confirm the historical MIT notices for `block 0.1.6` and `malloc_buf 0.0.6` before distribution. Preserve the project license alongside the standalone source.
+
+## Native evidence to carry forward
+
+The [host CI step](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/.github/workflows/ci.yml#L155) compiles changed Swift probes on pull requests. Keep that check until a receiving run demonstrates equivalent coverage. For each advertised operation record the source revision, binary digest, platform, session, target identity, permission state and independent result. Use disposable consenting sessions.
+
+| Platform | Standalone results and limits | Required at handoff |
+|---|---|---|
+| [Linux](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/backlog/active/COMPUTER-001-F-linux-backend.md) | The [support matrix](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/plugins/computer/README.md#linux-qualification-matrix) records Xvfb capture and nested niri focus. The niri capture attempt delivered no frame. | Retain the two-window focus race and GTK AT-SPI controls. Record actual compositor and session versions. Full GNOME Shell, Plasma and COSMIC Wayland sessions remain untested. |
+| [macOS](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/backlog/active/COMPUTER-001-E-cua-backend.md) | [Accessibility withdrawal](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7608101396) refused the pending write. [Screen Recording withdrawal](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7580039595) stopped at window revalidation before a second capture. | Record launcher identity, scale and both grants separately. Preserve the [logout control](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7611866321) and distinguish zero new images from a measured capture API refusal. |
+| Windows | [UIA](https://github.com/wjhuang88/talos/pull/1264#issuecomment-7592235975) reproduced a completed write with a lost receipt. The [cross-integrity test](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614530102) stopped before SetValue. [WGC](https://github.com/wjhuang88/talos/issues/1192#issuecomment-7614329210) exercised two overlapping windows. | Record build, DPI, session and process integrity. Preserve the unrelated window's unchanged value. Real logoff and cross-session cleanup remain deferred under [#1267](https://github.com/wjhuang88/talos/issues/1267). |
+
+[Host composition](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/backlog/active/COMPUTER-001-G-product-composition.md) still needs installed execution through the reviewed carrier. Preserve [the recovery control](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7591964538) when repeating these tests with signed platform artifacts.
