@@ -89,6 +89,19 @@ Talos host examples verify_language_guests and verify_installed_languages consum
 
 Keep [#4](https://github.com/wjhuang88/talos-plugins/issues/4) open. Qualify the [individual packages](#per-language-packages) with the released Kit, record the signed index and [regional delivery evidence](../releases/distribution-options.md#mainland-china-access), then link the installed session and rollback results from Talos.
 
+### Two copies of one language repository on 2026-12-15
+
+Two builds produced identical archives for Rust and Python at 0.3.0 and synthetic 0.3.1. All four metadata files per language differed. Use the [same approved inventory at both sites](../releases/README.md#compare-two-language-repositories). The two runs used independent disposable roots.
+
+| Producer run | SHA-256 of the 40 lines in the [build record](../language-ci.md#candidate-build-record), LF terminated |
+|---|---|
+| [49477609321](https://github.com/wjhuang88/talos-plugins/actions/runs/49477609321) | `29935d417797143dcf8e5491e6fcc808b55594c5e7eaa79dc8eb3bca7056319d` |
+| [49505566794](https://github.com/wjhuang88/talos-plugins/actions/runs/49505566794) | `f607e4f80111701147c8c26d1d9b327fd9dad16a6e310d751e7c8904c42d9c7f` |
+
+On Linux x86_64 with Python 3.14 and networking disabled, the [candidate checker from #52](https://github.com/wjhuang88/talos-plugins/blob/dd4876fba3e9a6da2f176ed4b9239a0c4dd9cfe6/scripts/verify_language_downloads.py) matched both 20-file downloads against their own records. For each language, check two copies from the second run with `--language` and its record. In a scratch copy, omit each of the six files in turn, then change one byte in each, restoring it between trials. Substitute each metadata file from the other run in turn. Finally check each complete signed directory from both runs against the other run's record. All 36 mismatches were rejected.
+
+The [Talos candidate](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7733558904) separately verified both versions on both copies for each language with `bundle verify`. It rejected four foreign pins, four damaged targets and two expired local fixtures. A separate third-party fixture with two numbered roots showed why local rollback alone cannot qualify a mirror. The host could reuse a retained previous archive even after that archive was removed from the copy. An empty store could no longer verify that version there. These offline checks leave published host, actual HTTPS sites and [mainland access](../releases/distribution-options.md#mainland-china-access) open.
+
 ## Trace a candidate build
 
 Keep the source revision, compiler versions and uploaded file inventory together in the [producer job](../language-ci.md#candidate-build-record). For each new CI candidate check the two compiled modules and both archives against the recorded lengths and digests, then verify each downloaded signed directory independently. The host retains the installation and session evidence. Preserve the existing task and claim until all cutover checks pass.

@@ -22,6 +22,16 @@ Provide an unambiguous target-to-archive mapping in the signed release index. Ta
 
 For each advertised region, record the approved endpoints, operator, release and previous eligible version, trust metadata revisions, signed index digest, archive digests and publication order. Retain evidence that the regional origin can serve a cold request without the global origin. Verify fresh installation, upgrade, failure recovery and explicit rollback. Link [mainland network samples](distribution-options.md#mainland-china-access) before claiming mainland availability. The first regional qualification is pending.
 
+### Compare two language repositories
+
+For one Bundle ID, take the approved file list, lengths, SHA-256 values and initial root fingerprint from the publisher's independent records. Compare each origin with that record. Two sites can agree on the same stale files. Never regenerate the signatures separately at each site.
+
+1. Before publishing the timestamp, verify the immutable files at both sites. Include every numbered root from 1 through the approved root, the versioned snapshot and targets metadata, and every referenced archive including the prior eligible release. The [six-file CI example](../language-ci.md#signed-test-repository) has only one root and a synthetic update. Use the actual release inventory after rotation.
+2. Publish the same signed `metadata/timestamp.json` last. Fetch it and repeat the checks from each [direct HTTPS base](free-hosting.md). Record the exact paths, status codes, byte counts, digests and time. Require a 404 for the absent next root. Stop the rollout if either site is incomplete, stale or inconsistent.
+3. With the independently confirmed initial fingerprint, run [host verification](https://github.com/wjhuang88/talos/blob/9dbc268340fac9d9578d0c2659f16d2f987d0502/docs/reference/OFFLINE-BUNDLES.md) on each downloaded copy. Use empty private stores to check the current and previous eligible versions separately. Then test upgrade and explicit rollback in a retained store. Rollback can use local bytes even when the site lacks the previous file. Keep the two results separate.
+
+See the [offline rehearsal](../tasks/language-extraction.md#two-copies-of-one-language-repository-on-2026-12-15). Attach the independent carrier results to the regional qualification record.
+
 ## Disposable signing qualification
 
 Use the [candidate procedure](../../README.md#generate-a-signed-test-repository) and [CI handoff](../language-ci.md#signed-test-repository) to exercise offline compatibility before release. A test root has no recoverable signing keys. A candidate's synthetic upgrade version has no release standing. Preserve the failed evidence and regenerate in a new directory. Keep prior stores intact. Fall back to explicit development directories if necessary.
