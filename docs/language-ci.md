@@ -22,6 +22,12 @@ Check the **Language candidate build** and **Checked language candidate files** 
 
 [The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. Match the relative names after removing the corresponding prefix. To check a single language, compare its six files with that attempt's rows, then follow the [signed verification steps](#signed-test-repository). The Actions download wrapper has its own digest. A build record does not authenticate a publisher or establish release approval.
 
+## Compare rebuilt files
+
+For an independent Linux rebuild, start each toolchain pair in a clean checkout with an empty target directory. Match the recorded source, lockfile, Rust toolchain and target. Set `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` to the absolute paths of the chosen Clang and archiver. Export both for the [guest build](../README.md#build-the-language-guests) and the [disposable signing step](#signed-test-repository). Run `python3 scripts/record_language_files.py` once after both languages are ready.
+
+Compare the eight development files by relative path. Match the four targets by language, version and platform after verifying each filename's digest prefix against its own bytes. Compare lengths and SHA-256 before checking byte equality. Inspect the [compiler comparison](tasks/language-extraction.md#reproducing-the-ci-files-on-2026-12-15) if the same version yields different bytes. Check each run's signed metadata against its own independently verified roots. Replicate the complete signed repository from one approved build at every site.
+
 ## Host baseline
 
 Source inventory at [Talos e9c764d81](https://github.com/wjhuang88/talos/tree/e9c764d81dd6195fef8597853d329159ce305e4e). The existing macOS language job runs on macos-15 after governance and full-validation classification, with a 35-minute acceptance step. It pins Rust 1.99.0, installs the wasm32-unknown-unknown target and LLVM tools, and selects Homebrew LLVM clang and llvm-ar for the guest target. Its registry-only cache saves on main pushes.
