@@ -1,6 +1,6 @@
 # 006 External signatures for independent authors
 
-Status: Proposed under [#50](../tasks/independent-authors.md#external-signing-assignment). Require independent security and API review and a separate maintainer decision. Only the merged decision and assignment authorize implementation.
+Status: Effective for [#50](../tasks/independent-authors.md#external-signing-assignment) upon independent security and API review, a separate maintainer decision and merge of [#60](https://github.com/wjhuang88/talos-plugins/pull/60).
 
 ## Outcome and scope
 
