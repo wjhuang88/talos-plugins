@@ -26,18 +26,20 @@ def archive_name(language):
 
 
 def check_archive(root, version, language, archive):
-    plugin = f"talos-language-{language}"
+    return check_contents(archive, f"talos-language-{language}", version, language,
+                          root / language / "provider.wasm", REPO / "LICENSE", REPO / "THIRD-PARTY-NOTICES.txt")
+
+
+def check_contents(archive, plugin, version, language, provider, license_path, notices_path):
+    """Check the exact envelope, metadata and original bytes with an independent decoder."""
     entry = f"plugins/{plugin}/provider.wasm"
-    provider = root / language / "provider.wasm"
     expected = {entry: provider}
     component = dict(id=plugin, capability=f"language.{language}", capability_version="1.0.0",
                      carrier="wasm", abi=2, target="portable", entry=entry,
                      size=provider.stat().st_size, digest="sha256:" + hashlib.sha256(provider.read_bytes()).hexdigest())
     manifest = dict(schema_version=3, bundle=dict(id=plugin, version=version,
                     host_protocol_min=1, host_protocol_max=1), components=[component], assets=[])
-    for source in ("LICENSE", "THIRD-PARTY-NOTICES.txt"):
-        path = REPO / source
-        entry = "assets/" + source.lower()
+    for entry, path in (("assets/license", license_path), ("assets/third-party-notices.txt", notices_path)):
         expected[entry] = path
         digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
         manifest["assets"].append(dict(entry=entry, size=path.stat().st_size, digest=digest))

@@ -2,7 +2,7 @@
 
 Status: In Progress
 
-[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) assigns step 1 to maintainer @wjhuang88 and Codex / GPT-6 on 2026-12-15. The assignment and decision take effect together on main. The implementation PR has not started. Require independent security and API review and a separate maintainer merge decision. Release the archive assignment after the tested unsigned file, documentation and CI evidence reach main. Keep signing and final acceptance open.
+[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) assigns step 1 to maintainer @wjhuang88 and Codex / GPT-6 on 2026-12-15. The assignment and decision took effect at [bcc0170b](https://github.com/wjhuang88/talos-plugins/commit/bcc0170bbce5068cfdc4ff3b7fa7051f77f4e79d) after [review](https://github.com/wjhuang88/talos-plugins/pull/51#issuecomment-7708248992) and a [maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/51#issuecomment-7720503568). The [unsigned command](../../README.md#package-your-own-language) is in review. Require independent security and API review and a separate maintainer merge decision. Release the archive assignment after the tested unsigned file, documentation and CI evidence reach main. Keep signing and final acceptance open.
 
 [Receiving #50](https://github.com/wjhuang88/talos-plugins/issues/50) follows [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). An author needs a portable TBND with their own ID, module and notices. Operators must be able to authenticate the author's repository with the author's own keys and no Talos account.
 
@@ -23,6 +23,20 @@ From a full clone, refresh main and run `python3 -B scripts/governance.py --base
 - Inspect the header, exact length, schema, entry order, digests and all three file contents with an independent decoder. Exercise identical inputs in different paths. Reject malformed identities, incompatible modules, invalid versions, unsafe file inputs, oversized or missing assets and existing destinations. Check that rejected calls leave the source and prior output unchanged.
 - Exercise the documented commands from a fresh directory with the built tool and author inputs. Run the standalone Kit's `validate`, `test` and `verify` on the resulting TBND. Include a changed input and a damaged archive. Verify unchanged Rust and Python release candidates from the same build. Check uploaded CI inputs by digest. Keep the Kit release gate open when testing a candidate.
 - Update the [README](../../README.md), example instructions, [CI handoff](../language-ci.md) and this record. Require independent security and API review, applicable checks and a separate maintainer decision on the exact implementation. No official trust, signature service, production keys, publication, activation or main repository source retirement.
+
+## Unsigned archive candidate on 2026-12-15
+
+The original command rejected the new arguments with exit 1. Both positive integration tests failed before implementation. The [walkthrough](../../examples/plain-text/README.md) now builds the example with the locked `wat` development dependency. In a new directory the Linux x86_64 binary produced `example-solo` 1.0.0 in 4,594 bytes with SHA-256 `2992bd609aca76356329a65319f9077aba7353b71269dc0a0132ca2ec2d9267f`. Inputs were the example module below, this repository's LICENSE and the walkthrough notice. The [candidate Kit](https://github.com/wjhuang88/talos/pull/1329#issuecomment-7719147874) passed `validate`, `test` and `verify`. The executable reports 0.11.7 with SHA-256 `5cf465d7c71ef9b6b7e4724610aacc5607dc9b00e29ff9b3209695eb9e350c23`. The existing v0.11.7 release has no Kit.
+
+Another run without network or project checkouts used the built tool, Kit and explicit inputs. Three successful files at version 1.0.0 are listed below. Each passed all three commands. Truncating any file caused all three to return 1. Changing the notice produced a new digest. Each invalid module and overwrite attempt failed. The Rust and Python examples use this repository's actual guest inputs and notices for compatibility testing only.
+
+| Test ID | Binary module SHA-256 | Unsigned TBND SHA-256 |
+|---|---|---|
+| example-example | `715304242308b344b1c33cc787e03f5261f3f843299f6fe99fc0060b8aac7358` | `46038657035726c72eb68abb481997108387998de8deb4195679f3811e3c26e0` |
+| example-rust | `9ab01b7e0c55b2d53af7c905fbae5889d04882a4bc043344b78c62d5a52008ac` | `e218b2daaea88af6eb4b6060f60b3138835e1eb3181d135dcd5e8ee33fcbd5e8` |
+| example-python | `ad9fea22d443b32494dcaab9ecdb15fa2295200378af6de481f002afefd73692` | `de976a54eede53a1cdbb1a1ab797a62442ba4c5fe364d02479f2c2db087ce019` |
+
+Rust 1.99.0, Clang 23.1.7 and Python 3.14.10 passed the locked build, grammar tests, workspace tests, strict Clippy and archive regression checks. The official eight development files and four candidate target files matched a fresh isolated build from `0d3c3fb5`. Compare disposable roots separately. [Main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/49442511800) at `bcc0170b` used a different compiler environment. All twenty downloaded files matched that run's own inventory. Keep the implementation's CI and review with its PR. Signing, published Kit verification, host acceptance and closure of #50 remain open.
 
 ## Feasibility on 2026-12-15
 

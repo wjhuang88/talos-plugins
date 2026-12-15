@@ -10,4 +10,4 @@ The [signing rehearsal](../tasks/signed-candidates.md#cross-repository-qualifica
 
 [TBND #31](../tasks/tbnd.md#cross-repository-qualification) completed its combined rehearsal in #34. [#4](../tasks/language-extraction.md#per-language-packages) now covers separate language candidates under [decision 004](../decisions/004-language-packages.md), accepted in #36. The [installed-session candidate](../tasks/language-extraction.md#installed-language-sessions-on-2026-12-14) passed explicit host dispatch. Keep the published Kit pin and released-host acceptance open.
 
-[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) covers only [portable author packaging](../tasks/independent-authors.md#archive-acceptance) upon merge. Keep signing and published qualification separate under #50.
+[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) took effect at `bcc0170b`. The [portable author packaging candidate](../tasks/independent-authors.md#archive-acceptance) is in review. Keep signing and published qualification separate under #50.

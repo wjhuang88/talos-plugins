@@ -14,6 +14,11 @@ fn bundle_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
         _ => return Err("expected rust or python".into()),
     }
     .trim();
+    check_version(version)?;
+    Ok(version)
+}
+
+fn check_version(version: &str) -> Result<(), Box<dyn Error>> {
     let mut parts = version.split('.');
     for _ in 0..3 {
         let part = parts.next().ok_or("incomplete bundle version")?;
@@ -24,7 +29,7 @@ fn bundle_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
     if parts.next().is_some() {
         return Err("invalid bundle version".into());
     }
-    Ok(version)
+    Ok(())
 }
 
 fn verify(bytes: &[u8]) -> Result<(), Box<dyn Error>> {
@@ -131,20 +136,30 @@ fn verify(bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn read_guest(artifact: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
-    if !artifact.symlink_metadata()?.is_file() {
-        return Err("expected a regular WASM file".into());
+fn read_input(path: &Path, limit_mib: u64) -> Result<Vec<u8>, Box<dyn Error>> {
+    if !path.symlink_metadata()?.is_file() {
+        return Err(format!("expected a regular file at {}", path.display()).into());
     }
-    let input = fs::File::open(artifact)?;
+    let limit = limit_mib * 1024 * 1024;
+    let input = fs::File::open(path)?;
     let metadata = input.metadata()?;
-    if !metadata.is_file() || metadata.len() > 16 * 1024 * 1024 {
-        return Err("artifact exceeds 16 MiB packaging limit".into());
+    if !metadata.is_file() || !(1..=limit).contains(&metadata.len()) {
+        return Err(format!(
+            "expected a nonempty file up to {limit_mib} MiB at {}",
+            path.display()
+        )
+        .into());
     }
     let mut bytes = Vec::new();
-    input.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > 16 * 1024 * 1024 {
-        return Err("artifact grew beyond packaging limit".into());
+    input.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 != metadata.len() {
+        return Err(format!("input length changed while reading {}", path.display()).into());
     }
+    Ok(bytes)
+}
+
+fn read_guest(artifact: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
+    let bytes = read_input(artifact, 16)?;
     // Target-specific Cargo settings may take precedence over path remapping.
     if let Some(home) = std::env::var_os("CARGO_HOME") {
         let registry = std::path::absolute(home)?.join("registry").join("src");
@@ -171,6 +186,28 @@ fn digest(bytes: &[u8]) -> String {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [
+        command,
+        id,
+        language,
+        version,
+        module,
+        license,
+        notices,
+        output,
+    ] = args.as_slice()
+        && command == "author-archive"
+    {
+        return archive::author_archive(
+            id.to_str().ok_or("invalid bundle ID")?,
+            language.to_str().ok_or("invalid language")?,
+            version.to_str().ok_or("invalid version")?,
+            Path::new(module),
+            Path::new(license),
+            Path::new(notices),
+            Path::new(output),
+        );
+    }
     if let [command, language, bundles, build, output] = args.as_slice()
         && command == "sign-candidate"
     {
@@ -195,7 +232,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import struct
 import tomllib
 
-from check_language_set import LANGUAGES, REPO, archive_name, check
+from check_language_set import LANGUAGES, REPO, archive_name, check, check_contents
 from record_language_files import write_record
 
 
@@ -122,6 +122,26 @@ def package(language, guest, output, failure=None):
         result.check_returncode()
     elif result.returncode == 0 or failure not in result.stderr:
         raise ValueError(f"expected {failure}, got {result}")
+
+
+def check_author(root, temp, language):
+    work = temp / f"author {language}"
+    work.mkdir()
+    guest = root / language / "provider.wasm"
+    license_path, notices = work / "license", work / "notices"
+    license_path.write_bytes((REPO / "LICENSE").read_bytes() + b"\r\n")
+    notices.write_bytes(b"Example build\n" + (REPO / "THIRD-PARTY-NOTICES.txt").read_bytes())
+    plugin = f"example-{language}"
+    version = "1.2.3"
+    output = work / "example.tbnd"
+    command = ["cargo", "run", "--quiet", "--locked", "-p", "talos-plugin-package", "--",
+               "author-archive", plugin, language, version, guest, license_path, notices]
+    subprocess.run([*command, output], cwd=REPO, check=True)
+    check_contents(output, plugin, version, language, guest, license_path, notices)
+    wrong = work / "example.zip"
+    result = subprocess.run([*command, wrong], cwd=REPO, capture_output=True)
+    if result.returncode != 1 or wrong.exists() or result.stdout:
+        raise ValueError("accepted a non-TBND author destination")
 
 
 def check_one(root, temp, language, other):
@@ -359,6 +379,7 @@ def run(root, temp):
     check_notices()
     check(root)
     for language, other in (LANGUAGES, LANGUAGES[::-1]):
+        check_author(root, temp, language)
         check_one(root, temp / language, language, other)
     signed = temp / "signed"
     signed.mkdir()
