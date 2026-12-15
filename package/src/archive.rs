@@ -28,7 +28,7 @@ pub(super) fn author_identity(id: &str, language: &str) -> Result<(), Box<dyn Er
     if !valid_id(id)
         || matches!(
             id,
-            "talos-language-rust" | "talos-language-python" | "talos-languages"
+            "com0" | "lpt0" | "talos-language-rust" | "talos-language-python" | "talos-languages"
         )
     {
         return Err("invalid or reserved author bundle ID".into());

@@ -478,3 +478,32 @@ fn public_key_encodings_must_match_the_host_profile() {
         p.denied(REQUEST);
     }
 }
+
+#[test]
+fn reserved_store_ids_cannot_request_or_publish_even_an_empty_repository() {
+    let mut p = Project::new();
+    fs::remove_file(p.path("files").join(NAME)).unwrap();
+    p.plan["versions"] = json!({});
+    // An empty target set makes all four role bodies independent of the ID.
+    p.sign_roles(0);
+    success(p.invoke(EXPORT, "control"));
+    let sigs = p.path("sigs");
+    let withheld = p.path("withheld");
+    for reserved in [
+        "com0",
+        "lpt0",
+        "com9",
+        "lpt9",
+        "talos-language-rust",
+        "talos-language-python",
+        "talos-languages",
+    ] {
+        p.plan["bundle_id"] = json!(reserved);
+        p.denied(EXPORT);
+        fs::rename(&sigs, &withheld).unwrap();
+        fs::create_dir(&sigs).unwrap();
+        p.denied(REQUEST);
+        fs::remove_dir(&sigs).unwrap();
+        fs::rename(&withheld, &sigs).unwrap();
+    }
+}

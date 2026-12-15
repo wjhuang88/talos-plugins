@@ -99,4 +99,6 @@ With networking and both checkouts absent, an independent Python driver reconstr
 
 In a separate run an interrupted write exposed no export and preserved prior files. With both old and new two-of-three root quorums the author reached root 33 and refused root 34. Renewing at root 33 worked with a new operator starting from root 1. Synthetic author states exercised metadata version exhaustion and the limit of 4,096 release identities. These producer limits keep the history bounded and preserve the host's bootstrap window.
 
+An independent review found that the [signed store](https://github.com/wjhuang88/talos/blob/507ae02e617cf272a2abf61f50ad32f2ffe9145a/crates/talos-plugin/src/signed/mod.rs#L321) reserves `com0` and `lpt0` in addition to the archive rules. A fully signed empty target set reproduced the mismatch without relying on a filename. The shared author identity check now rejects both IDs during packaging, request and export. The regression test checks an accepted control and verifies that rejection leaves no output.
+
 Keep the assignment open through exact implementation review, producer CI, a clean clone, download verification, independent host checks and a separate maintainer decision. Retain #50 for the released Kit even after candidate acceptance. No new trust is installed on a user's machine.
