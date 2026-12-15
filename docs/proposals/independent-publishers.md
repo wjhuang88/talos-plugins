@@ -1,6 +1,6 @@
 # Offline signing by independent publishers
 
-Proposed under [#50](../tasks/independent-authors.md). [Decision 005](../decisions/005-independent-author-archives.md) covers unsigned files. This proposal defines the next review and test cases. The [official rehearsal](../decisions/002-ephemeral-signing.md) discards its keys after each run. It cannot renew a repository.
+Proposed under [#50](../tasks/independent-authors.md). [Decision 005](../decisions/005-independent-author-archives.md) covers unsigned files. [Decision 006](../decisions/006-external-author-signing.md) selects the external interface for these cases. Implementation requires the [assignment](../tasks/independent-authors.md#external-signing-assignment) on main. The [official rehearsal](../decisions/002-ephemeral-signing.md) discards its keys after each run. It cannot renew a repository.
 
 ## First distribution
 
