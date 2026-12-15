@@ -57,6 +57,27 @@ python3 scripts/check_language_set.py target/bundles --language rust \
 
 This checks the chosen initial digest, file inventory and both payloads against the build. For signature verification use [Talos offline verification](https://github.com/wjhuang88/talos/blob/a7e654679054986ecb16bab7eeb6fd1f04b9a059/docs/reference/OFFLINE-BUNDLES.md) with that fingerprint, the selected repository and a private disposable store. Verify an original file, its synthetic patch update and an explicit rollback. Check both installation orders in one test store, unchanged files for the other ID, denied cross-ID approvals, wrong roots, changed signatures and incomplete downloads. A fresh run requires new test stores. Record results under [#4](tasks/language-extraction.md#per-language-packages). Preserve [#31](tasks/tbnd.md) as historical combined-format evidence. Keep published Kit pinning, actual production trust, automatic startup and session routing separate.
 
+### Check one download with the standalone Kit
+
+With only a signed download, use the Kit directly. The producer scripts also compare against a development build. First follow the [download checks](#signed-test-repository) above. Check all six names, lengths and SHA-256 values against the selected run and attempt. Keep the files in a private directory and leave the hash prefixes intact.
+
+Use a separately verified Kit supporting TBND v1, manifest schema 3 and language ABI 2. Match its executable digest, platform and source revision to the reviewed [Kit record](https://github.com/wjhuang88/talos/blob/09a04dafbe5cce7eb0418259660e4b99decd14ca/crates/talos-plugin-testkit/README.md#release-binaries). Set `KIT_PATH` to its absolute path and `DOWNLOAD` to the directory containing `metadata/` and `targets/`. Run this Bash snippet for either language.
+
+```bash
+(
+  set -eu
+  targets=("${DOWNLOAD:?}"/targets/*.tbnd)
+  [[ ${#targets[@]} == 2 ]] || exit 1
+  for target in "${targets[@]}"; do
+    "${KIT_PATH:?}" verify "$target"
+  done
+)
+```
+
+For each file, match the first line to the expected Bundle ID, version and full TBND SHA-256 from **Checked language candidate files**. The second line must name the same ID, `language.rust` or `language.python` as selected, ABI 2 and the digest recorded for `target/bundles/<language>/provider.wasm`. Both versions in this rehearsal use the same module. Stop on any mismatch. A successful probe checks the guest contract. Use the [host procedure](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/reference/OFFLINE-BUNDLES.md) with the independently checked test root to verify the publisher and test installation separately.
+
+In a fresh private store, run `bundle verify` before installing the original and again before the upgrade. Check each installation preview and approve it separately. After each change, restart the CLI and run `bundle list` with the same store. Expect the selected ID to show `verified` and the other language to show `missing`. With no earlier version, a rollback preview can exit successfully with a reason in `preview.blocked`. Leave that preview unapproved. After the upgrade, use `bundle rollback` to preview restoration of the retained original. Check that `blocked` is null and review the proposed version and digest before approving. Asking `bundle verify` for the older version at this point triggers the downgrade check.
+
 ## Check an installed session
 
 Use the [host procedure](https://github.com/wjhuang88/talos/blob/a7e654679054986ecb16bab7eeb6fd1f04b9a059/docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language) in the same private test store. Review each publisher fingerprint, version and module digest using `talos bundle session rust` and `talos bundle session python`. For a custom store, add `--root "$STORE"` to each preview. Supply the separately reviewed session approvals in a new invocation.

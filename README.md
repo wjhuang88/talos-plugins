@@ -2,7 +2,7 @@
 
 This repository receives the official language guests, Browser and Computer executors, their backend tests, packaging and signed Bundle releases. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
 
-This repository builds the Rust and Python language guests independently and packages each in its own portable `.tbnd` file. Download only the language you request. The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
+This repository builds the Rust and Python language guests independently and packages each in its own portable `.tbnd` file. Download only the language you request. With one signed CI artifact, [check both versions using the standalone Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit). The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
 
 [Project documentation](docs/README.md) lists the accountable maintainer and the entry point for each record.
 
