@@ -24,7 +24,7 @@ Check the **Language candidate build** and **Checked language candidate files** 
 
 ## Compare rebuilt files
 
-For an independent Linux rebuild, start each toolchain pair in a clean checkout with an empty target directory. Match the recorded source, lockfile, Rust toolchain and target. Set `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` to the absolute paths of the chosen Clang and archiver. Export both for the [guest build](../README.md#build-the-language-guests) and the [disposable signing step](#signed-test-repository). Run `python3 scripts/record_language_files.py` once after both languages are ready.
+For an independent Linux rebuild, start each toolchain pair in a clean checkout with an empty target directory. Match the recorded source, lockfile, Rust toolchain and target. Set `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` to the absolute paths of the chosen Clang and archiver. Export both for the [guest build](../README.md#build-the-language-guests) and the [disposable signing step](../README.md#generate-a-signed-test-repository). Run `python3 scripts/record_language_files.py` once after both languages are ready.
 
 Compare the eight development files by relative path. Match the four targets by language, version and platform after verifying each filename's digest prefix against its own bytes. Compare lengths and SHA-256 before checking byte equality. Inspect the [compiler comparison](tasks/language-extraction.md#reproducing-the-ci-files-on-2026-12-15) if the same version yields different bytes. Check each run's signed metadata against its own independently verified roots. Replicate the complete signed repository from one approved build at every site.
 
