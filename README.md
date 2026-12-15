@@ -19,7 +19,23 @@ talos-plugin-testkit verify .
 
 The schema 1 manifest binds the digest of the WebAssembly text file. This ABI 2 example reserves a small input region and returns the JSON string `"PlainText"` for the probe. Both commands print the bundle name, version and digest on success. After editing the guest, refresh the manifest digest with `sha256sum provider.wat` or `shasum -a 256 provider.wat`. The Rust and Python guests below demonstrate actual syntax analysis.
 
-For your own ID, license and notices, follow the [independent author task](docs/tasks/independent-authors.md). The current packager accepts the two project languages only. Its temporary signer cannot renew your repository. See the [proposed signing workflow](docs/proposals/independent-publishers.md) before choosing a root.
+## Package your own language
+
+Build the tool once with the pinned Rust toolchain using `cargo build --locked -p talos-plugin-package`. Use the resulting `target/debug/talos-plugin-package` executable in your own directory. The [plain-text walkthrough](examples/plain-text/README.md) builds an example from source and checks it outside this checkout.
+
+```sh
+talos-plugin-package author-archive example-solo example 1.0.0 \
+  provider.wasm LICENSE NOTICES example-solo-1.0.0.tbnd
+talos-plugin-testkit verify example-solo-1.0.0.tbnd
+```
+
+Provide your Bundle ID, canonical language, version, binary module, license, notices and a **new** output path, in that order. Use a directory you control and keep inputs stable. The packager preserves the two attribution files byte for byte. It prints the length and SHA-256 after writing and syncing the file. Discard any incomplete output after an error. Use a fresh path to retry.
+
+- Use 1 to 64 lowercase ASCII letters, digits, underscores or hyphens for each ID. Start with a letter or digit. Avoid Windows device names. The IDs `talos-language-rust`, `talos-language-python` and `talos-languages` are reserved by this tool. Use `rust` or `python` in place of `rs` or `py`. A new language such as `example` is allowed.
+- Use three decimal version fields, each from 0 to 4294967295, with no leading zeroes. Use regular nonempty files. The module must be ABI 2 binary WASM up to 16 MiB. License and notices may each use up to 64 MiB. The final portable TBND must fit in 128 MiB.
+- This file is **unsigned**. The packager does not execute the guest. Run a separately verified Kit with TBND support before signing and test real language behavior independently. The Kit checks the guest contract. It grants no publisher trust or installation permission.
+
+See the [author task](docs/tasks/independent-authors.md) for the signing and release work still open. The official `sign-candidate` command uses disposable keys for the two project languages.
 
 ## Build the language guests
 

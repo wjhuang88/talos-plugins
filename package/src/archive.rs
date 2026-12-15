@@ -1,4 +1,4 @@
-//! Official portable distribution of one independently built guest (ADR-118).
+//! Portable distribution of one independently built guest (ADR-118).
 
 use super::digest;
 use std::error::Error;
@@ -10,18 +10,86 @@ use zstd_pure_rs::prelude::{ERR_isError, ZSTD_compress, ZSTD_compressBound};
 const LICENSE: &[u8] = include_bytes!("../../LICENSE");
 const NOTICES: &[u8] = include_bytes!("../../THIRD-PARTY-NOTICES.txt");
 
+fn valid_id(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() <= 64
+        && bytes.first().is_some_and(u8::is_ascii_alphanumeric)
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_".contains(b))
+        && !matches!(value, "con" | "prn" | "aux" | "nul")
+        && !matches!(
+            bytes,
+            [b'c', b'o', b'm', b'1'..=b'9'] | [b'l', b'p', b't', b'1'..=b'9']
+        )
+}
+
+pub(super) fn author_archive(
+    id: &str,
+    language: &str,
+    version: &str,
+    module: &Path,
+    license: &Path,
+    notices: &Path,
+    output: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if !valid_id(id)
+        || matches!(
+            id,
+            "talos-language-rust" | "talos-language-python" | "talos-languages"
+        )
+    {
+        return Err("invalid or reserved author bundle ID".into());
+    }
+    // Decision 005 pins the host's LanguageId aliases. Unknown canonical IDs are valid.
+    if !valid_id(language)
+        || matches!(
+            language,
+            "sh" | "zsh"
+                | "cs"
+                | "cc"
+                | "cxx"
+                | "js"
+                | "jsx"
+                | "md"
+                | "py"
+                | "rs"
+                | "ts"
+                | "tsx"
+                | "yml"
+        )
+    {
+        return Err("expected a canonical language ID".into());
+    }
+    super::check_version(version)?;
+    write_archive(output, || {
+        let guest = super::read_guest(module)?;
+        let license = super::read_input(license, 64)?;
+        let notices = super::read_input(notices, 64)?;
+        encode_archive(id, language, &guest, version, &license, &notices)
+    })
+}
+
 pub(super) fn package(
     language: &str,
     artifact: &Path,
     output: &Path,
 ) -> Result<(), Box<dyn Error>> {
+    let version = super::bundle_version(language)?;
+    write_archive(output, || {
+        let guest = super::read_guest(artifact).map_err(|e| format!("{language}: {e}"))?;
+        encode(language, &guest, version)
+    })
+}
+
+fn write_archive(
+    output: &Path,
+    build: impl FnOnce() -> Result<Vec<u8>, Box<dyn Error>> + std::panic::UnwindSafe,
+) -> Result<(), Box<dyn Error>> {
     if output.extension().is_none_or(|s| s != "tbnd") {
         return Err("expected a new .tbnd file".into());
     }
-    let version = super::bundle_version(language)?;
-    let guest = super::read_guest(artifact).map_err(|e| format!("{language}: {e}"))?;
-    let bytes = std::panic::catch_unwind(|| encode(language, &guest, version))
-        .map_err(|_| "TBND packaging panicked")??;
+    let bytes = std::panic::catch_unwind(build).map_err(|_| "TBND packaging panicked")??;
     let digest = digest(&bytes);
     let mut file = File::create_new(output)?;
     file.write_all(&bytes)
@@ -37,6 +105,17 @@ pub(super) fn encode(
     version: &str,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let id = format!("talos-language-{language}");
+    encode_archive(&id, language, bytes, version, LICENSE, NOTICES)
+}
+
+fn encode_archive(
+    id: &str,
+    language: &str,
+    bytes: &[u8],
+    version: &str,
+    license: &[u8],
+    notices: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let entry = format!("plugins/{id}/provider.wasm");
     let mut manifest = format!(
         r#"schema_version = 3
@@ -63,8 +142,8 @@ digest = "{}"
     );
     let mut entries = vec![(entry, bytes)];
     for (entry, bytes) in [
-        ("assets/license", LICENSE),
-        ("assets/third-party-notices.txt", NOTICES),
+        ("assets/license", license),
+        ("assets/third-party-notices.txt", notices),
     ] {
         manifest.push_str(&format!(
             "\n[[assets]]\nentry = \"{entry}\"\nsize = {}\ndigest = \"{}\"\n",
