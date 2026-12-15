@@ -12,15 +12,17 @@ The `language-development-bundles` artifact contains the directories and unsigne
 
 For a manual run, obtain the version and Linux x86_64 musl executable SHA-256 from a trusted Talos release. Leave off the leading `v`. Use the executable digest for the pin. Keep the Actions ZIP digest and the JSON digest separate.
 
-The workflow downloads `talos-plugin-testkit-x86_64-unknown-linux-musl` and its matching `.json` file from that release. To check an existing pair without executing it, keep both original names in the same directory and run
+The manual job uses `git ls-remote` to read the commit behind the annotated `v$KIT_VERSION` tag from the public Talos repository. A missing, lightweight or ambiguous tag, or a failed lookup, stops the job. It downloads `talos-plugin-testkit-x86_64-unknown-linux-musl` and its matching `.json` file from that release. The job compares `source_commit` with the tag commit before executing the Kit.
+
+For an offline check, set `KIT_COMMIT` to the full 40-character commit ID from your reviewed release record. Keep both original file names in the same directory and run
 
 ```sh
-python3 scripts/check_testkit_release.py "$KIT_DIR" "$KIT_VERSION" "$KIT_SHA256"
+python3 scripts/check_testkit_release.py "$KIT_DIR" "$KIT_VERSION" "$KIT_SHA256" "$KIT_COMMIT"
 ```
 
 The [consumer check](../scripts/check_testkit_release.py) requires the Linux file name and target, matching version, byte count, pinned digest and the exact [host qualification fields](https://github.com/wjhuang88/talos/blob/f19d5125fc15c42a24a5992dce2f10d62bb91513/scripts/verify_plugin_testkit_release.py). This profile supports directory schema 1, TBND v1, manifest schema 3, language ABI 1 and 2, and the validate, test and verify commands. Review changes to this profile before using a new Kit. A missing, inconsistent or oversized record (over 64 KiB) stops the manual job before execution.
 
-The wrapper rechecks a private copy and its reported version. After all nine probes succeed, the job summary records the binary pin, raw JSON SHA-256 and the source commit reported in the JSON. Compare that commit with the reviewed release tag before accepting the handoff. The JSON alone cannot authenticate the source or establish the expected executable digest.
+The wrapper rechecks a private copy and its reported version. After all nine probes succeed, the job summary records the binary pin, raw JSON SHA-256 and the matching source commit. Compare the summary with the reviewed release record before accepting the handoff. The JSON alone cannot authenticate the source or establish the expected executable digest.
 
 ## Single-language checks
 

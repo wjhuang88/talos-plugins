@@ -12,7 +12,7 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 ### Published Kit record
 
-Under #4 and claim #6, check the [release pair](../language-ci.md#published-kit-record) before running a published Linux Kit in the manual workflow. Run `python3 -B scripts/test_testkit_release.py` without a release or network access. For the first published run, record the Talos tag and commit, executable and JSON digests, consumer run and attempt, and the signed candidate files. Compare the reported source with the reviewed tag commit. Leave the published pin and real consumer run open until those assets exist.
+Under #4 and claim #6, check the [release pair](../language-ci.md#published-kit-record) before running a published Linux Kit in the manual workflow. Run `python3 -B scripts/test_testkit_release.py` without a release or network access. For the first published run, record the Talos tag and commit, executable and JSON digests, consumer run and attempt, and the signed candidate files. Require the JSON source to match the commit behind the annotated Talos release tag before execution. [Talos #1350](https://github.com/wjhuang88/talos/actions/runs/49526256622) and [Talos #1328](https://github.com/wjhuang88/talos/actions/runs/49566448526) produced identical Linux executables from different commits. The executable pin alone cannot distinguish their records. Leave the published pin and real consumer run open until those assets exist.
 
 ### Candidate checks on 2026-12-14
 

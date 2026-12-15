@@ -29,7 +29,7 @@ class TestKitRelease(unittest.TestCase):
             "commands": ["validate", "test", "verify"],
         }
         self.metadata.write_text(json.dumps(self.record, indent=2) + "\n", encoding="utf-8")
-        self.inputs = self.root, self.record["version"], self.digest
+        self.inputs = self.root, self.record["version"], self.digest, self.record["source_commit"]
 
     def test_record_digest_covers_downloaded_bytes(self):
         expected = hashlib.sha256(self.metadata.read_bytes()).hexdigest()
@@ -38,7 +38,16 @@ class TestKitRelease(unittest.TestCase):
     def test_input_pins(self):
         for version, digest in (("v1.2.3-rc.1", self.digest), ("1.2.3", "x" * 64)):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "invalid Test Kit"):
-                check(self.root, version, digest)
+                check(self.root, version, digest, self.record["source_commit"])
+
+    def test_same_executable_from_another_revision(self):
+        with self.assertRaisesRegex(ValueError, "record mismatch for source_commit"):
+            check(self.root, self.record["version"], self.digest, "b" * 40)
+
+    def test_invalid_release_commit(self):
+        for commit in ("", "a" * 39, "x" * 40, "a" * 40 + "\n"):
+            with self.subTest(commit=commit), self.assertRaisesRegex(ValueError, "invalid Test Kit source commit"):
+                check(self.root, self.record["version"], self.digest, commit)
 
     def test_incompatible_record(self):
         for key, bad in (

@@ -19,11 +19,13 @@ def unique_fields(pairs):
     return fields
 
 
-def check(directory, version, digest):
+def check(directory, version, digest, commit):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?", version):
         raise ValueError("invalid Test Kit version")
     if not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError("invalid Test Kit SHA-256")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("invalid Test Kit source commit")
     binary = directory / ASSET
     metadata = directory / f"{ASSET}.json"
     if not all(path.is_file() and not path.is_symlink() for path in (binary, metadata)):
@@ -35,9 +37,6 @@ def check(directory, version, digest):
     record = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
     if not isinstance(record, dict):
         raise ValueError("expected a Test Kit record object")
-    commit = record.get("source_commit")
-    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
-        raise ValueError("invalid Test Kit source commit")
     expected = {
         "file": ASSET,
         "target": TARGET,
@@ -66,9 +65,10 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("version")
     parser.add_argument("sha256")
+    parser.add_argument("commit", help="full commit ID of the reviewed Talos release tag")
     args = parser.parse_args()
     try:
-        source, checksum = check(args.directory, args.version, args.sha256)
+        source, checksum = check(args.directory, args.version, args.sha256, args.commit)
     except (OSError, ValueError, RecursionError) as error:
         sys.exit(f"Test Kit release rejected: {error}")
-    print(f"Test Kit record SHA-256 {checksum}, reported source commit {source}")
+    print(f"Test Kit record SHA-256 {checksum}, source commit {source}")
