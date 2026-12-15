@@ -34,6 +34,15 @@ actor = "wjhuang88 / Codex"
 claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/33"
 
 [[claims]]
+slice = "independent-authors"
+owner = "docs/tasks/independent-authors.md"
+source = "https://github.com/wjhuang88/talos/issues/1189"
+receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/50"
+state = "Claimed"
+actor = "wjhuang88 / Codex"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/51"
+
+[[claims]]
 slice = "browser"
 owner = "docs/tasks/browser-extraction.md"
 source = "https://github.com/wjhuang88/talos/issues/452"

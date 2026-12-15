@@ -11,3 +11,5 @@ Host-owned contract proposals remain under [Talos #1189](https://github.com/wjhu
 [Decision 003](003-tbnd.md) pins the TBND producer contract for [#31](../tasks/tbnd.md).
 
 [Decision 004](004-language-packages.md) defines separate Rust and Python TBND files under [#4](../tasks/language-extraction.md#per-language-packages).
+
+[Decision 005](005-independent-author-archives.md) covers portable TBND packaging for [independent authors](../tasks/independent-authors.md).

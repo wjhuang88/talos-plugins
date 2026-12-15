@@ -7,3 +7,5 @@ For each candidate name the source, receiving owner, dependencies, acceptance an
 The [migration register](../migration.md) tracks [language extraction](../tasks/language-extraction.md) under claim #6. See the [signing receipt](../tasks/signed-candidates.md#cross-repository-qualification) for the initial candidate. [TBND #31](../tasks/tbnd.md) tracks its replacement. Browser and Computer remain at intake.
 
 [TBND #31](../tasks/tbnd.md#cross-repository-qualification) is complete. Next qualify [individual language packages](../tasks/language-extraction.md#per-language-packages) under #4 and decision 004.
+
+[Issue #50](../tasks/independent-authors.md) starts with packaging an author's own module and notices. Offline signing and release qualification follow separately.

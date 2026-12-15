@@ -23,3 +23,7 @@ At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo 
 ## Next language delivery
 
 [TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. Continue with [per-language packages](language-extraction.md#per-language-packages) under #4. Decision 004 took effect in #36. Check each downloaded CI artifact and run the README checks from a clean checkout. The host owns user-facing on-demand retrieval.
+
+## Independent authors
+
+[Issue #50](independent-authors.md) records the offline experiments, packaging acceptance and handoff to the host. Read [decision 005](../decisions/005-independent-author-archives.md) before changing the packager.

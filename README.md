@@ -19,6 +19,8 @@ talos-plugin-testkit verify .
 
 The schema 1 manifest binds the digest of the WebAssembly text file. This ABI 2 example reserves a small input region and returns the JSON string `"PlainText"` for the probe. Both commands print the bundle name, version and digest on success. After editing the guest, refresh the manifest digest with `sha256sum provider.wat` or `shasum -a 256 provider.wat`. The Rust and Python guests below demonstrate actual syntax analysis.
 
+For your own ID, license and notices, follow the [independent author task](docs/tasks/independent-authors.md). The current packager accepts the two project languages only. Its temporary signer cannot renew your repository. See the [proposed signing workflow](docs/proposals/independent-publishers.md) before choosing a root.
+
 ## Build the language guests
 
 Use the pinned Rust toolchain, install its wasm32-unknown-unknown target, and provide a WASM-capable clang and llvm-ar. On macOS select Homebrew LLVM with CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown. The independent checks use Python 3.14 with `compression.zstd`. Run the following commands at the repository root.
