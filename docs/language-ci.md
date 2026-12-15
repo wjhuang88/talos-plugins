@@ -16,17 +16,17 @@ Use the [one-language commands](../README.md#build-and-check-one-language) to wo
 
 CI still requires both languages. It passes the same target compiler and archiver to the [archive tests](../scripts/test_language_archive.py) as to the original build. Each isolated build must produce just one directory and one TBND, and its archive must match the corresponding original byte for byte. A recording stand-in checks which inputs the wrapper sends to the Kit and how it handles failures. Only the manual workflow runs a published Kit. Keep all nine inputs in that workflow and the full twenty-file inventory for upload.
 
-## Candidate build record
-
-Check the **Language candidate build** and **Checked language candidate files** sections in the build summary or the corresponding step logs. Match the exact commit, run and attempt before comparing files. The job checks the tracked checkout and reports the Cargo.lock SHA-256, Rust, Cargo, Clang and target archiver versions. For the two locked release builds in [the guest script](../scripts/build-language-guests.sh), Ubuntu uses Clang and its resolved `llvm-ar`, falling back to the system `ar` if unavailable. Keep the build script, release profile and compiler versions with the source revision when investigating different bytes.
-
-[The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. Match the relative names after removing the corresponding prefix. To check a single language, compare its six files with that attempt's rows, then follow the [signed verification steps](#signed-test-repository). The Actions download wrapper has its own digest. A build record does not authenticate a publisher or establish release approval.
-
 ## Compare rebuilt files
 
 For an independent Linux rebuild, start each toolchain pair in a clean checkout with an empty target directory. Match the recorded source, lockfile, Rust toolchain and target. Set `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` to the absolute paths of the chosen Clang and archiver. Export both for the [guest build](../README.md#build-the-language-guests) and the [disposable signing step](../README.md#generate-a-signed-test-repository). Run `python3 scripts/record_language_files.py` once after both languages are ready.
 
 Compare the eight development files by relative path. Match the four targets by language, version and platform after verifying each filename's digest prefix against its own bytes. Compare lengths and SHA-256 before checking byte equality. Inspect the [compiler comparison](tasks/language-extraction.md#reproducing-the-ci-files-on-2026-12-15) if the same version yields different bytes. Check each run's signed metadata against its own independently verified roots. Replicate the complete signed repository from one approved build at every site.
+
+## Candidate build record
+
+Check the **Language candidate build** and **Checked language candidate files** sections in the build summary or the corresponding step logs. Match the exact commit, run and attempt before comparing files. The job checks the tracked checkout and reports the Cargo.lock SHA-256, Rust, Cargo, Clang and target archiver versions. For the two locked release builds in [the guest script](../scripts/build-language-guests.sh), Ubuntu uses Clang and its resolved `llvm-ar`, falling back to the system `ar` if unavailable. Keep the build script, release profile and compiler versions with the source revision when investigating different bytes.
+
+[The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. Match the relative names after removing the corresponding prefix. To check a single language, compare its six files with that attempt's rows, then follow the [signed verification steps](#signed-test-repository). The Actions download wrapper has its own digest. A build record does not authenticate a publisher or establish release approval.
 
 ## Host baseline
 
