@@ -5,6 +5,7 @@ use std::{error::Error, fs, io::Read, path::Path};
 use wasmparser::{ExternalKind, Operator, Parser, Payload, ValType, Validator};
 
 mod archive;
+mod author;
 mod candidate;
 
 fn bundle_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
@@ -186,6 +187,15 @@ fn digest(bytes: &[u8]) -> String {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let Some(command) = args.first()
+        && (command == "author-request" || command == "author-export")
+    {
+        let report =
+            std::panic::catch_unwind(|| author::run(command == "author-export", &args[1..]))
+                .map_err(|_| "offline repository preparation failed")??;
+        println!("{report}");
+        return Ok(());
+    }
     if let [
         command,
         id,
@@ -232,7 +242,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());

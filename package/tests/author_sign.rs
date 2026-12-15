@@ -1,0 +1,480 @@
+//! Black-box operation with ephemeral keys kept outside the packaging process.
+use ed25519_dalek::{Signer, SigningKey};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
+
+const TOOL: &str = env!("CARGO_BIN_EXE_talos-plugin-package");
+const ROLES: [&str; 4] = ["root", "targets", "snapshot", "timestamp"];
+const NAME: &str = "example-solo-1.0.0-portable.tbnd";
+const REQUEST: &str = "author-request";
+const EXPORT: &str = "author-export";
+
+fn sha(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+fn fresh() -> SigningKey {
+    let mut seed = [0; 32];
+    getrandom::fill(&mut seed).expect("test entropy");
+    SigningKey::from_bytes(&seed)
+}
+fn public(k: &SigningKey) -> String {
+    hex::encode(k.verifying_key().to_bytes())
+}
+fn id(k: &SigningKey) -> String {
+    sha(
+        json!({"keytype":"ed25519","keyval":{"public":public(k)},"scheme":"ed25519"})
+            .to_string()
+            .as_bytes(),
+    )
+}
+fn read(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+fn success(out: Output) -> Value {
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+struct Project {
+    dir: tempfile::TempDir,
+    keys: Vec<SigningKey>,
+    plan: Value,
+    previous: Option<(String, String)>,
+}
+impl Project {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path();
+        for name in ["files", "sigs"] {
+            fs::create_dir(p.join(name)).unwrap();
+        }
+        fs::write(
+            p.join("guest"),
+            wat::parse_str(include_str!("../../examples/plain-text/provider.wat")).unwrap(),
+        )
+        .unwrap();
+        fs::write(p.join("license"), b"license").unwrap();
+        fs::write(p.join("notice"), b"attribution").unwrap();
+        let status = Command::new(TOOL)
+            .current_dir(p)
+            .args([
+                "author-archive",
+                "example-solo",
+                "example",
+                "1.0.0",
+                "guest",
+                "license",
+                "notice",
+                &format!("files/{NAME}"),
+            ])
+            .output()
+            .unwrap();
+        assert!(status.status.success());
+        let keys: Vec<_> = (0..4).map(|_| fresh()).collect();
+        let mut roles = json!({});
+        for (name, k) in ROLES.iter().zip(&keys) {
+            roles[name] =
+                json!({"keys":[public(k)],"threshold":1,"expires":"2098-01-01T00:00:00Z"});
+        }
+        let plan = json!({"bundle_id":"example-solo","language":"example","previous":null,"roles":roles,"versions":{"1.0.0":sha(&fs::read(p.join("files").join(NAME)).unwrap())}});
+        Self {
+            dir,
+            keys,
+            plan,
+            previous: None,
+        }
+    }
+    fn path(&self, s: &str) -> std::path::PathBuf {
+        self.dir.path().join(s)
+    }
+    fn invoke(&self, kind: &str, to: &str) -> Output {
+        fs::write(self.path("plan.json"), self.plan.to_string()).unwrap();
+        self.invoke_saved(kind, to)
+    }
+    fn invoke_saved(&self, kind: &str, to: &str) -> Output {
+        let mut cmd = Command::new(TOOL);
+        cmd.current_dir(self.dir.path())
+            .args([kind, "plan.json", "files", "sigs", to]);
+        if let Some((p, digest)) = &self.previous {
+            cmd.args([p, digest]);
+        }
+        cmd.output().unwrap()
+    }
+    fn denied(&self, kind: &str) {
+        let out = self.invoke(kind, "reject");
+        assert_eq!(out.status.code(), Some(1), "{:?}", out);
+        assert!(!out.stderr.is_empty() && out.stdout.is_empty() && !self.path("reject").exists());
+        assert!(!String::from_utf8_lossy(&out.stderr).contains("panicked"));
+    }
+    fn request(&self, role: &str) -> Vec<u8> {
+        let summary = success(self.invoke(REQUEST, "body"));
+        let b = fs::read(self.path("body")).unwrap();
+        fs::remove_file(self.path("body")).unwrap();
+        assert_eq!(summary["role"], role);
+        assert_eq!(summary["sha256"], sha(&b));
+        let parsed: Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(parsed["_type"], role);
+        assert_eq!(b, parsed.to_string().as_bytes());
+        assert_eq!(parsed["expires"], self.plan["roles"][role]["expires"]);
+        b
+    }
+    fn sign(&self, r: &str, key: &SigningKey, data: &[u8]) {
+        fs::write(
+            self.path(&format!("sigs/{r}.{}.sig", id(key))),
+            key.sign(data).to_bytes(),
+        )
+        .unwrap();
+    }
+    fn sign_roles(&self, from: usize) {
+        for (i, r) in ROLES.iter().enumerate().skip(from) {
+            let body = self.request(r);
+            self.sign(r, &self.keys[i], &body);
+        }
+    }
+    fn advance(&mut self, dir: &str) {
+        let report = success(self.invoke(EXPORT, dir));
+        let sha = sha(&fs::read(self.path(dir).join("state.json")).unwrap());
+        assert_eq!(report["state_sha256"], sha);
+        assert_eq!(
+            report["root_sha256"],
+            crate::sha(&fs::read(self.path(dir).join("repository/metadata/1.root.json")).unwrap())
+        );
+        self.previous = Some((dir.to_owned(), sha.clone()));
+        self.plan["previous"] = json!(sha);
+        for e in fs::read_dir(self.path("sigs")).unwrap() {
+            fs::remove_file(e.unwrap().path()).unwrap();
+        }
+    }
+}
+#[test]
+fn reproducible_export_with_no_signing_credentials() {
+    let mut p = Project::new();
+    let root = p.request("root");
+    assert_eq!(root, p.request("root"));
+    p.denied(EXPORT);
+    p.sign_roles(0);
+    let first = success(p.invoke(EXPORT, "out"));
+    assert_eq!(success(p.invoke(EXPORT, "again")), first);
+    assert!(!p.invoke(EXPORT, "out").status.success());
+    let m = p.path("out/repository/metadata");
+    assert_eq!(fs::read_dir(&m).unwrap().count(), 4);
+    assert_eq!(fs::read_dir(p.path("out/repository")).unwrap().count(), 2);
+    for (idx, role) in ROLES.iter().enumerate() {
+        let file = if *role == "timestamp" {
+            "timestamp.json".into()
+        } else {
+            format!("1.{role}.json")
+        };
+        let doc = read(&m.join(&file));
+        assert_eq!(doc["signed"]["version"], 1);
+        assert_eq!(doc["signatures"][0]["keyid"], id(&p.keys[idx]));
+        let key = p.keys[idx].verifying_key();
+        let sig = ed25519_dalek::Signature::from_slice(
+            &hex::decode(doc["signatures"][0]["sig"].as_str().unwrap()).unwrap(),
+        )
+        .unwrap();
+        key.verify_strict(doc["signed"].to_string().as_bytes(), &sig)
+            .unwrap();
+        if idx > 1 {
+            let child = ROLES[idx - 1];
+            let bytes = fs::read(m.join(format!("1.{child}.json"))).unwrap();
+            assert_eq!(
+                doc["signed"]["meta"][format!("{child}.json")],
+                json!({"version":1,"length":bytes.len(),"hashes":{"sha256":sha(&bytes)}})
+            );
+        }
+    }
+    let a = fs::read(p.path("files").join(NAME)).unwrap();
+    assert_eq!(
+        a,
+        fs::read(
+            p.path("out/repository/targets")
+                .join(format!("{}.{NAME}", sha(&a)))
+        )
+        .unwrap()
+    );
+    p.advance("initial");
+    p.sign_roles(1);
+    p.advance("renew");
+    assert_eq!(
+        fs::read(m.join("1.root.json")).unwrap(),
+        fs::read(p.path("renew/repository/metadata/1.root.json")).unwrap()
+    );
+    assert_eq!(
+        read(&p.path("renew/repository/metadata/timestamp.json"))["signed"]["version"],
+        2
+    );
+}
+#[test]
+fn rotation_requires_old_and_new_thresholds_and_preserves_withdrawn_bytes() {
+    let mut p = Project::new();
+    p.sign_roles(0);
+    p.advance("a");
+    let old = std::mem::replace(&mut p.keys[0], fresh());
+    let extra = fresh();
+    p.plan["roles"]["root"]["keys"] = json!([public(&p.keys[0]), public(&extra)]);
+    p.plan["roles"]["root"]["threshold"] = json!(2);
+    let b = p.request("root");
+    p.sign("root", &p.keys[0], &b);
+    assert_eq!(p.request("root"), b);
+    p.sign("root", &extra, &b);
+    assert_eq!(p.request("root"), b);
+    p.sign("root", &old, &b);
+    p.sign_roles(1);
+    p.advance("b");
+    let rotated = read(&p.path("b/repository/metadata/2.root.json"));
+    assert_eq!(rotated["signatures"].as_array().unwrap().len(), 3);
+    let old_digest = p.plan["versions"].take();
+    p.plan["versions"] = json!({});
+    fs::rename(p.path("files").join(NAME), p.path("preserved")).unwrap();
+    p.sign_roles(1);
+    p.advance("withdrawn");
+    assert_eq!(
+        fs::read_dir(p.path("withdrawn/repository/targets"))
+            .unwrap()
+            .count(),
+        0
+    );
+    let mut changed = fs::read(p.path("preserved")).unwrap();
+    *changed.last_mut().unwrap() ^= 1;
+    fs::write(p.path("files").join(NAME), &changed).unwrap();
+    p.plan["versions"] = json!({"1.0.0":sha(&changed)});
+    p.denied(REQUEST);
+    fs::copy(p.path("preserved"), p.path("files").join(NAME)).unwrap();
+    p.plan["versions"] = old_digest;
+    p.sign_roles(1);
+    p.advance("restore");
+    assert!(
+        p.path("restore/repository/metadata/4.targets.json")
+            .is_file()
+    );
+}
+#[test]
+fn export_rechecks_signatures_files_and_predecessor() {
+    let mut p = Project::new();
+    p.sign_roles(0);
+    let f = p.path("files").join(NAME);
+    let bytes = fs::read(&f).unwrap();
+    fs::write(&f, b"changed").unwrap();
+    p.denied(EXPORT);
+    fs::write(&f, bytes).unwrap();
+    let sig = p.path(&format!("sigs/targets.{}.sig", id(&p.keys[1])));
+    let original = fs::read(&sig).unwrap();
+    fs::write(&sig, [0; 64]).unwrap();
+    p.denied(EXPORT);
+    fs::write(&sig, &original).unwrap();
+    p.plan["roles"]["targets"]["expires"] = json!("2099-01-01T00:00:00Z");
+    p.denied(EXPORT);
+    p.plan["roles"]["targets"]["expires"] = json!("2098-01-01T00:00:00Z");
+    p.advance("one");
+    let state = p.path("one/state.json");
+    let trusted = fs::read(&state).unwrap();
+    fs::write(&state, b"{}").unwrap();
+    p.denied(REQUEST);
+    fs::write(&state, trusted).unwrap();
+    fs::write(p.path("one/repository/metadata/1.root.json"), b"changed").unwrap();
+    p.denied(REQUEST);
+}
+
+#[test]
+fn rejects_ambiguous_plans_unsupported_keys_and_expirations() {
+    let mut p = Project::new();
+    let initial = p.plan.clone();
+    for (field, value) in [
+        ("/bundle_id", json!("talos-language-rust")),
+        ("/bundle_id", json!("../other")),
+        ("/language", json!("rust")),
+        ("/previous", json!(sha(b"unknown state"))),
+        ("/roles/root/keys/0", json!("00".repeat(32))),
+        ("/roles/root/keys/0", json!(public(&p.keys[2]))),
+        (
+            "/roles/root/keys",
+            json!([public(&p.keys[0]), public(&p.keys[0])]),
+        ),
+        (
+            "/roles/targets/keys",
+            json!((0..9).map(|_| public(&fresh())).collect::<Vec<_>>()),
+        ),
+        ("/roles/root/threshold", json!(0)),
+        ("/roles/targets/threshold", json!(2)),
+        ("/roles/snapshot/expires", json!("2000-01-01T00:00:00Z")),
+        (
+            "/roles/timestamp/expires",
+            json!("2098-01-01T00:00:00+00:00"),
+        ),
+        ("/versions/1.0.0", json!("AB".repeat(32))),
+        ("/versions", json!({"1.00.0":sha(b"file")})),
+    ] {
+        *p.plan.pointer_mut(field).unwrap() = value;
+        p.denied(REQUEST);
+        p.plan = initial.clone();
+    }
+    let raw = initial.to_string();
+    for invalid in [
+        raw.replace("\"versions\":{", "\"versions\":{\"1.0.0\":\"duplicate\","),
+        raw.replace("\"previous\":null,", ""),
+        raw.replace("\"previous\":null,", "\"previous\":null,\"previous\":null,"),
+        raw.replace(
+            "\"previous\":null,",
+            "\"extra\":\"private-text\",\"previous\":null,",
+        ),
+        raw.replace("\"roles\":{", "\"roles\":{\"unknown\":{},"),
+        " ".repeat(1024 * 1024 + 1),
+    ] {
+        fs::write(p.path("plan.json"), invalid).unwrap();
+        let out = p.invoke_saved(REQUEST, "reject");
+        assert_eq!(out.status.code(), Some(1));
+        assert!(!p.path("reject").exists());
+        assert!(!String::from_utf8_lossy(&out.stderr).contains("private-text"));
+    }
+}
+
+#[test]
+fn rejects_foreign_wrong_role_and_premature_signatures_and_changed_children() {
+    let mut p = Project::new();
+    let root = p.request("root");
+    for (role, key) in [
+        ("root", fresh()),
+        ("root", p.keys[1].clone()),
+        ("targets", p.keys[1].clone()),
+    ] {
+        p.sign(role, &key, &root);
+        p.denied(REQUEST);
+        p.denied(EXPORT);
+        fs::remove_file(p.path(&format!("sigs/{role}.{}.sig", id(&key)))).unwrap();
+    }
+    let extra = fresh();
+    p.plan["roles"]["targets"]["keys"] = json!([public(&p.keys[1]), public(&extra)]);
+    p.sign("root", &p.keys[0], &p.request("root"));
+    let body = p.request("targets");
+    p.sign_roles(1);
+    // A second valid signature changes the child envelope under a signed snapshot.
+    p.sign("targets", &extra, &body);
+    p.denied(EXPORT);
+    p.denied(REQUEST);
+    fs::remove_file(p.path(&format!("sigs/targets.{}.sig", id(&extra)))).unwrap();
+    fs::write(p.path("sigs/unrelated"), b"unrelated").unwrap();
+    p.denied(EXPORT);
+    fs::remove_file(p.path("sigs/unrelated")).unwrap();
+    p.denied(REQUEST);
+    p.advance("good");
+    let state = p.path("good/state.json");
+    let saved = fs::read(&state).unwrap();
+    p.plan["previous"] = json!(sha(b"stale digest"));
+    p.denied(REQUEST);
+    p.previous = Some(("good".into(), sha(b"stale digest")));
+    p.denied(REQUEST);
+    assert_eq!(fs::read(&state).unwrap(), saved);
+}
+
+#[test]
+fn exact_input_inventory_and_supported_tbnd_profile_are_required() {
+    let mut p = Project::new();
+    let f = p.path("files").join(NAME);
+    let valid = fs::read(&f).unwrap();
+    let start = 16 + u32::from_le_bytes(valid[8..12].try_into().unwrap()) as usize;
+    let mut twice = valid.clone();
+    twice.extend_from_slice(&valid[start..]);
+    twice[12..16].copy_from_slice(&((valid.len() - start) as u32 * 2).to_le_bytes());
+    let mut bad = vec![vec![0; 15], valid[..start].to_vec(), twice];
+    for idx in [0, 4, 8, 12, 16, start, start + 4] {
+        let mut copy = valid.clone();
+        copy[idx] ^= 1;
+        bad.push(copy);
+    }
+    for bytes in bad {
+        fs::write(&f, &bytes).unwrap();
+        p.plan["versions"]["1.0.0"] = json!(sha(&bytes));
+        p.denied(REQUEST);
+    }
+    fs::write(&f, &valid).unwrap();
+    p.plan["versions"]["1.0.0"] = json!(sha(&valid));
+    fs::write(p.path("files/extra"), b"hidden").unwrap();
+    p.denied(REQUEST);
+    fs::remove_file(p.path("files/extra")).unwrap();
+    for dest in ["sigs/body", "files/body", "guest", "absent/body"] {
+        assert_eq!(p.invoke(REQUEST, dest).status.code(), Some(1));
+    }
+    p.sign_roles(0);
+    fs::create_dir(p.path("reject")).unwrap();
+    assert_eq!(p.invoke(EXPORT, "reject").status.code(), Some(1));
+    assert_eq!(fs::read_dir(p.path("reject")).unwrap().count(), 0);
+    fs::write(p.path("reject/marker"), b"preserve").unwrap();
+    assert_eq!(p.invoke(EXPORT, "reject").status.code(), Some(1));
+    assert_eq!(fs::read(p.path("reject/marker")).unwrap(), b"preserve");
+    assert_eq!(fs::read(&f).unwrap(), valid);
+    p.advance("accepted");
+    assert_eq!(
+        p.invoke(REQUEST, "accepted/repository/body").status.code(),
+        Some(1)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_linked_inputs_and_destinations() {
+    use std::os::unix::fs::symlink;
+    let p = Project::new();
+    let f = p.path("files").join(NAME);
+    fs::rename(&f, p.path("original")).unwrap();
+    symlink(p.path("original"), &f).unwrap();
+    p.denied(REQUEST);
+    fs::remove_file(&f).unwrap();
+    fs::rename(p.path("original"), &f).unwrap();
+    symlink("missing", p.path("dest")).unwrap();
+    assert_eq!(p.invoke(REQUEST, "dest").status.code(), Some(1));
+    p.sign_roles(0);
+    let sig = p.path(&format!("sigs/root.{}.sig", id(&p.keys[0])));
+    fs::rename(&sig, p.path("original")).unwrap();
+    symlink(p.path("original"), &sig).unwrap();
+    p.denied(EXPORT);
+    fs::rename(p.path("files"), p.path("backing")).unwrap();
+    symlink("backing", p.path("files")).unwrap();
+    fs::remove_file(&sig).unwrap();
+    fs::rename(p.path("original"), &sig).unwrap();
+    p.denied(EXPORT);
+}
+
+#[test]
+fn public_key_encodings_must_match_the_host_profile() {
+    use ed25519_dalek::VerifyingKey;
+    let mut p = Project::new();
+    // Exercise public encodings that decode as points yet are outside the
+    // host's canonical prime-order profile. No key material is imported.
+    let mut noncanonical = None;
+    let mut mixed_order = None;
+    for offset in 0..19 {
+        let mut alias = [0xff; 32];
+        alias[31] = 0x7f;
+        alias[0] = 0xed + offset;
+        if let Ok(key) = VerifyingKey::from_bytes(&alias)
+            && !key.is_weak()
+            && key.to_edwards().compress().to_bytes() != alias
+        {
+            noncanonical = Some(alias);
+        }
+        let mut point = [0; 32];
+        point[0] = offset;
+        if let Ok(key) = VerifyingKey::from_bytes(&point)
+            && !key.is_weak()
+            && !key.to_edwards().is_torsion_free()
+        {
+            mixed_order = Some(point);
+        }
+    }
+    for key in [
+        noncanonical.expect("noncanonical encoding"),
+        mixed_order.expect("mixed order"),
+    ] {
+        p.plan["roles"]["root"]["keys"][0] = json!(hex::encode(key));
+        p.denied(REQUEST);
+    }
+}
