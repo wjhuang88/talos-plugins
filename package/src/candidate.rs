@@ -1,4 +1,4 @@
-//! Disposable ADR-117 repositories. Only public bytes leave this process.
+//! Shared public repository primitives and the disposable ADR-117 rehearsal.
 
 use super::{archive, read_guest};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
@@ -18,9 +18,9 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 #[cfg(test)]
 mod tests;
 
-const ROLES: [&str; 4] = ["root", "targets", "snapshot", "timestamp"];
+pub(super) const ROLES: [&str; 4] = ["root", "targets", "snapshot", "timestamp"];
 
-fn hash(bytes: &[u8]) -> String {
+pub(super) fn hash(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
@@ -30,30 +30,30 @@ fn key() -> Result<SigningKey> {
     Ok(SigningKey::from_bytes(&seed))
 }
 
-fn public(key: &VerifyingKey) -> Value {
+pub(super) fn public(key: &VerifyingKey) -> Value {
     json!({"keytype":"ed25519","scheme":"ed25519","keyval":{"public":hex::encode(key.as_bytes())}})
 }
 
-fn key_id(key: &VerifyingKey) -> String {
+pub(super) fn key_id(key: &VerifyingKey) -> String {
     hash(&canonical(&public(key)))
 }
 
 // This producer constructs only printable ASCII strings and integers. Sort explicitly
 // so feature unification with serde_json/preserve_order cannot change signed bytes.
-fn canonical(value: &Value) -> Vec<u8> {
+pub(super) fn canonical(value: &Value) -> Vec<u8> {
     let mut sorted = value.clone();
     sorted.sort_all_objects();
     sorted.to_string().into_bytes()
 }
 
-struct Artifact {
-    name: String,
-    bytes: Vec<u8>,
-    record: Value,
+pub(super) struct Artifact {
+    pub(super) name: String,
+    pub(super) bytes: Vec<u8>,
+    pub(super) record: Value,
 }
 
 impl Artifact {
-    fn new(id: &str, version: &str, bytes: Vec<u8>) -> Self {
+    pub(super) fn new(id: &str, version: &str, bytes: Vec<u8>) -> Self {
         Self {
             name: format!("{id}-{version}-portable.tbnd"),
             record: json!({
@@ -64,7 +64,7 @@ impl Artifact {
         }
     }
 
-    fn filename(&self) -> String {
+    pub(super) fn filename(&self) -> String {
         format!("{}.{}", hash(&self.bytes), self.name)
     }
 }
@@ -94,7 +94,7 @@ fn artifacts(language: &str, bundles: &Path, build: &Path) -> Result<[Artifact; 
     ])
 }
 
-fn identical(path: &Path, expected: &[u8]) -> Result<()> {
+pub(super) fn identical(path: &Path, expected: &[u8]) -> Result<()> {
     let info = path.symlink_metadata()?;
     if !info.is_file() || info.len() != expected.len() as u64 {
         return Err("unexpected file type or length".into());
@@ -204,7 +204,7 @@ fn roles(files: &[Artifact; 2], expires: Timestamp) -> Result<[Role; 4]> {
     Ok([root, targets, snapshot, timestamp])
 }
 
-fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut file = File::create_new(path)?;
     file.write_all(bytes)?;
     file.sync_all()?;
@@ -260,7 +260,7 @@ fn export(dir: &Path, files: &[Artifact; 2], roles: &[Role; 4]) -> Result<()> {
     inventory(&targets, files.iter().map(Artifact::filename))
 }
 
-fn require_new(output: &Path) -> Result<()> {
+pub(super) fn require_new(output: &Path) -> Result<()> {
     match output.symlink_metadata() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.into()),

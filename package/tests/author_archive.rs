@@ -90,6 +90,8 @@ fn invalid_identity_and_version_leave_no_output() {
         reject("example-solo", bad, "0.0.1");
     }
     for id in [
+        "com0",
+        "lpt0",
         "talos-languages",
         "talos-language-rust",
         "talos-language-python",

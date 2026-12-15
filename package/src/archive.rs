@@ -24,19 +24,11 @@ fn valid_id(value: &str) -> bool {
         )
 }
 
-pub(super) fn author_archive(
-    id: &str,
-    language: &str,
-    version: &str,
-    module: &Path,
-    license: &Path,
-    notices: &Path,
-    output: &Path,
-) -> Result<(), Box<dyn Error>> {
+pub(super) fn author_identity(id: &str, language: &str) -> Result<(), Box<dyn Error>> {
     if !valid_id(id)
         || matches!(
             id,
-            "talos-language-rust" | "talos-language-python" | "talos-languages"
+            "com0" | "lpt0" | "talos-language-rust" | "talos-language-python" | "talos-languages"
         )
     {
         return Err("invalid or reserved author bundle ID".into());
@@ -61,6 +53,19 @@ pub(super) fn author_archive(
     {
         return Err("expected a canonical language ID".into());
     }
+    Ok(())
+}
+
+pub(super) fn author_archive(
+    id: &str,
+    language: &str,
+    version: &str,
+    module: &Path,
+    license: &Path,
+    notices: &Path,
+    output: &Path,
+) -> Result<(), Box<dyn Error>> {
+    author_identity(id, language)?;
     super::check_version(version)?;
     write_archive(output, || {
         let guest = super::read_guest(module)?;
@@ -116,42 +121,18 @@ fn encode_archive(
     license: &[u8],
     notices: &[u8],
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-    let entry = format!("plugins/{id}/provider.wasm");
-    let mut manifest = format!(
-        r#"schema_version = 3
-
-[bundle]
-id = "{id}"
-version = "{version}"
-host_protocol_min = 1
-host_protocol_max = 1
-
-[[components]]
-id = "{id}"
-capability = "language.{language}"
-capability_version = "1.0.0"
-carrier = "wasm"
-abi = 2
-target = "portable"
-entry = "{entry}"
-size = {}
-digest = "{}"
-"#,
-        bytes.len(),
-        digest(bytes)
+    let info = |b: &[u8]| (b.len(), digest(b));
+    let manifest = author_manifest(
+        id,
+        language,
+        version,
+        [info(bytes), info(license), info(notices)],
     );
-    let mut entries = vec![(entry, bytes)];
-    for (entry, bytes) in [
-        ("assets/license", license),
-        ("assets/third-party-notices.txt", notices),
-    ] {
-        manifest.push_str(&format!(
-            "\n[[assets]]\nentry = \"{entry}\"\nsize = {}\ndigest = \"{}\"\n",
-            bytes.len(),
-            digest(bytes)
-        ));
-        entries.push((entry.to_owned(), bytes));
-    }
+    let mut entries = [
+        (format!("plugins/{id}/provider.wasm"), bytes),
+        ("assets/license".to_owned(), license),
+        ("assets/third-party-notices.txt".to_owned(), notices),
+    ];
 
     // Paths are fixed ASCII. Payload order is independent of declaration order.
     entries.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -189,4 +170,47 @@ digest = "{}"
     file.truncate(start + length);
     file[12..16].copy_from_slice(&u32::try_from(length)?.to_le_bytes());
     Ok(file)
+}
+
+// A signing request accepts the exact manifest emitted by this producer.
+pub(super) fn author_manifest(
+    id: &str,
+    language: &str,
+    version: &str,
+    [guest, license, notices]: [(usize, String); 3],
+) -> String {
+    let entry = format!("plugins/{id}/provider.wasm");
+    let mut manifest = format!(
+        r#"schema_version = 3
+
+[bundle]
+id = "{id}"
+version = "{version}"
+host_protocol_min = 1
+host_protocol_max = 1
+
+[[components]]
+id = "{id}"
+capability = "language.{language}"
+capability_version = "1.0.0"
+carrier = "wasm"
+abi = 2
+target = "portable"
+entry = "{entry}"
+size = {}
+digest = "{}"
+"#,
+        guest.0, guest.1
+    );
+    for (entry, (size, hash)) in [
+        ("assets/license", license),
+        ("assets/third-party-notices.txt", notices),
+    ] {
+        manifest.push_str(&format!(
+            "\n[[assets]]\nentry = \"{entry}\"\nsize = {}\ndigest = \"{}\"\n",
+            size, hash
+        ));
+    }
+
+    manifest
 }

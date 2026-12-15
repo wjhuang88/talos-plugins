@@ -617,6 +617,7 @@ dependencies = [
  "getrandom",
  "hex",
  "jiff",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",
