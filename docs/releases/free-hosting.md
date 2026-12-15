@@ -46,7 +46,30 @@ The [CNB plugin README pinned by commit](https://cnb.cool/cnb/plugins/cnbcool/at
 
 On 2026-12-13, a client without GitLab credentials fetched the [GitLab CLI 1.138.0 checksums](https://gitlab.com/api/v4/projects/34675721/packages/generic/glab/1.138.0/checksums.txt) by project number and by the project path linked from the [release](https://gitlab.com/gitlab-org/cli/-/releases/v1.138.0). Both returned HTTP 200 with zero redirects and the same 3,391 bytes. The [source archive](https://gitlab.com/api/v4/projects/34675721/packages/generic/glab/1.138.0/glab_1.138.0_source.tar.gz) also returned HTTP 200 with zero redirects. Its 37,525,207 bytes matched the listed SHA-256, `9d94035b8f2e40c7a43bedc31db30ca35f3e7b46d59e19969c82ffc0716b8fda`. This checks public transport on one connection. It establishes neither Talos publisher trust nor mainland reachability. No Talos file was uploaded.
 
-On 2026-12-13 at 17:42 UTC, anonymous HTTP/1.1 requests over TLS with `Accept-Encoding: identity` returned 200 for the GitLab checksums by numeric project ID and the pinned CNB README. Neither response carried a redirect, Content-Encoding or Content-Range. The checksums file measured 3,391 bytes with SHA-256 `65dcee643adc3b583a57915204f75e890cfe5147fa15a82344d05933d2a7fdb9`. The CNB file matched its earlier digest. These samples do not cover a complete signed repository, the absent-root response, anonymous Release attachments or mainland carrier access.
+On 2026-12-13 at 17:42 UTC, anonymous HTTP/1.1 requests over TLS with `Accept-Encoding: identity` returned 200 for the GitLab checksums by numeric project ID and the pinned CNB README. Neither response carried a redirect, Content-Encoding or Content-Range. The checksums file measured 3,391 bytes with SHA-256 `65dcee643adc3b583a57915204f75e890cfe5147fa15a82344d05933d2a7fdb9`. The CNB file matched its earlier digest. These samples covered existing files only.
+
+### Missing root response
+
+On 2026-12-15 around 08:30 UTC, both public directories served the existing file with its recorded SHA-256 and returned a complete 404 for `metadata/2.root.json` relative to the same directory. None of the four responses redirected or included Content-Encoding or Content-Range.
+
+| Public directory | Existing file | Missing path |
+|---|---|---|
+| GitLab Generic Packages, project 34675721, glab 1.138.0 | 200, 3,391 bytes | 404, 27 bytes |
+| CNB raw files, commit `326a9dbc` | 200, 13,630 bytes | 404, 39 bytes |
+
+Set `FILE` to the numeric GitLab checksums URL or the pinned CNB README URL above. This Bash example measures both responses without following redirects. To compare SHA-256, save the first response in a fresh private directory. Count the 404 body toward the metadata budget.
+
+```bash
+for url in "$FILE" "${FILE%/*}/metadata/2.root.json"
+do
+  curl --disable --silent --show-error --http1.1 --noproxy '*' --proto '=https' \
+    --no-location --connect-timeout 5 --max-time 12 --max-filesize 1048576 \
+    --header 'Accept-Encoding: identity' --user-agent '' --output /dev/null \
+    --write-out '%{http_code} bytes=%{size_download} encoding=%header{content-encoding} range=%header{content-range}\n' "$url"
+done
+```
+
+The check used curl 8.24.0 on one Linux client. Before selecting a service, verify direct access to real nested metadata and signed TBND files, then repeat installation and recovery across the three mainland carriers. CNB Release attachments require separate testing.
 
 ## Per-language request and transfer estimates
 
@@ -57,7 +80,7 @@ The [producer run](https://github.com/wjhuang88/talos-plugins/actions/runs/49123
 | Rust | 3,341 | 535,922 | 545,945 | 10,023 | 54.59 GB |
 | Python | 3,349 | 430,942 | 440,989 | 10,047 | 44.10 GB |
 
-Budget 1.6 million requests for 100,000 cold installs of either language alone, including 300,000 missing-root probes. Installing both takes 32 requests and 986,934 response bytes in this example. These decimal totals exclude HTTP headers, TLS, retries and discovery. If a provider returns a fixed-size 404 body, add three copies per install in this layout. Measure provider billing separately, including operations on missing objects and extra roots after a rotation. Keep the [mainland qualification](distribution-options.md#mainland-china-access) open until all three carriers have real receipts.
+Budget 1.6 million requests for 100,000 cold installs of either language alone, including 300,000 missing-root probes. Installing both takes 32 requests and 986,934 response bytes in this example. These decimal totals exclude HTTP headers, TLS, retries and discovery. If the [observed 404 sizes](#missing-root-response) stay constant, add 81 bytes per language on GitLab or 117 on CNB for these three probes. Measure provider billing separately, including operations on missing objects and extra roots after a rotation. Keep the [mainland qualification](distribution-options.md#mainland-china-access) open until all three carriers have real receipts.
 
 ### Historical combined candidate
 
