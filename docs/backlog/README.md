@@ -8,4 +8,4 @@ The [migration register](../migration.md) tracks [language extraction](../tasks/
 
 [TBND #31](../tasks/tbnd.md#cross-repository-qualification) is complete. Next qualify [individual language packages](../tasks/language-extraction.md#per-language-packages) under #4 and decision 004.
 
-[Issue #50](../tasks/independent-authors.md) starts with packaging an author's own module and notices. Offline signing and release qualification follow separately.
+[Issue #50](../tasks/independent-authors.md) delivered unsigned packaging in #58. The [next assignment](../tasks/independent-authors.md#external-signing-assignment) covers offline signing and verified export. Qualify with the released Kit separately.

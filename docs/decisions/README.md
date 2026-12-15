@@ -13,3 +13,5 @@ Host-owned contract proposals remain under [Talos #1189](https://github.com/wjhu
 [Decision 004](004-language-packages.md) defines separate Rust and Python TBND files under [#4](../tasks/language-extraction.md#per-language-packages).
 
 [Decision 005](005-independent-author-archives.md) covers portable TBND packaging for [independent authors](../tasks/independent-authors.md).
+
+[Decision 006](006-external-author-signing.md) defines external signing and verified offline export for [#50](../tasks/independent-authors.md#external-signing-assignment).
