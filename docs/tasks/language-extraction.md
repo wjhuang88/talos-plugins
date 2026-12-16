@@ -12,6 +12,10 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 ### Published Kit record
 
+Claim [#6](https://github.com/wjhuang88/talos-plugins/pull/6) covers repeatable consumer CI under #4. The [reviewed pin](../../.github/testkit-release.json) is pending. Talos v0.11.7 has no Kit assets. Follow the [release handoff](../language-ci.md#published-kit-record) with the first eligible Linux record, then capture the first full PR and main runs. Keep the candidate checks separate from published compatibility.
+
+A Linux rehearsal used a [candidate Kit](https://github.com/wjhuang88/talos/actions/runs/49700819543) and [the two guest downloads](https://github.com/wjhuang88/talos-plugins/actions/runs/49690339755). With simulated tag and download responses, the push, PR and manual paths each checked nine inputs using the executable. Changing the tag commit, record bytes or executable stopped the run. The actual v0.11.7 JSON request returned HTTP 404. These checks leave the first release pin open.
+
 Under #4 and claim #6, check the [release pair](../language-ci.md#published-kit-record) before running a published Linux Kit in the manual workflow. Run `python3 -B scripts/test_testkit_release.py` without a release or network access. For the first published run, record the Talos tag and commit, executable and JSON digests, consumer run and attempt, and the signed candidate files. Require the JSON source to match the commit behind the annotated Talos release tag before execution. [Talos #1350](https://github.com/wjhuang88/talos/actions/runs/49526256622) and [Talos #1328](https://github.com/wjhuang88/talos/actions/runs/49566448526) produced identical Linux executables from different commits. The executable pin alone cannot distinguish their records. Leave the published pin and real consumer run open until those assets exist.
 
 ### Candidate checks on 2026-12-14

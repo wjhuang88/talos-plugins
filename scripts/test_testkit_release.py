@@ -2,10 +2,13 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from check_testkit_release import check
+from verify_published_kit import verify
 
 
 class TestKitRelease(unittest.TestCase):
@@ -88,6 +91,94 @@ class TestKitRelease(unittest.TestCase):
         self.metadata.write_text(json.dumps(self.record), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "record mismatch for sha256"):
             check(*self.inputs)
+
+    def simulate(self, *, manual=None, tag=None, record=None, program=None, fail_probe=False):
+        version = self.record["version"]
+        tag = tag if tag is not None else f"{'a' * 40}\trefs/tags/v{version}^{{}}\n"
+        self.fetched = []
+        self.probes = []
+
+        def download(directory, name, requested, limit):
+            self.assertEqual(requested, version)
+            self.fetched.append(name)
+            if name == self.metadata.name:
+                data = record if record is not None else self.metadata.read_bytes()
+            else:
+                self.assertEqual(name, self.binary.name)
+                data = program if program is not None else self.binary.read_bytes()
+            (directory / name).write_bytes(data)
+
+        def probe(command, **kwargs):
+            self.probes.append(command)
+            self.assertEqual(Path(command[1]).read_bytes(), self.binary.read_bytes())
+            self.assertEqual(command[2:], [version, self.digest, "target/bundles", "target/signed"])
+            if fail_probe:
+                raise subprocess.CalledProcessError(1, command)
+
+        with patch("verify_published_kit.subprocess.check_output", return_value=tag), \
+                patch("verify_published_kit.download", side_effect=download), \
+                patch("verify_published_kit.subprocess.run", side_effect=probe):
+            return verify(self.metadata, manual)
+
+    def test_pinned_and_manual_release(self):
+        for manual in (None, (self.record["version"], self.digest)):
+            with self.subTest(manual=manual):
+                result = self.simulate(manual=manual)
+                self.assertEqual(self.fetched, [self.metadata.name, self.binary.name])
+                self.assertEqual(len(self.probes), 1)
+                self.assertIn(self.digest, result)
+                self.assertIn(hashlib.sha256(self.metadata.read_bytes()).hexdigest(), result)
+                self.assertIn(self.record["source_commit"], result)
+
+    def test_only_explicit_pending_state_skips_automatic_download(self):
+        with patch("verify_published_kit.subprocess.check_output") as lookup:
+            self.metadata.write_bytes(b"null\n")
+            self.assertIn("pending", verify(self.metadata))
+            for data in (b"", b"{}", b"[]", b"false", b"null" + b" " * 65536):
+                self.metadata.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    verify(self.metadata)
+            self.metadata.unlink()
+            with self.assertRaises(ValueError):
+                verify(self.metadata)
+            lookup.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.simulate(manual=("", ""))
+
+    def test_reject_linked_pending_file(self):
+        other = self.root / "other.json"
+        other.write_bytes(b"null")
+        self.metadata.unlink()
+        self.metadata.symlink_to(other)
+        with self.assertRaisesRegex(ValueError, "regular Test Kit record"):
+            verify(self.metadata)
+
+    def test_bad_tag_stops_before_download(self):
+        ref = "refs/tags/v1.2.3-rc.1"
+        for tag in ("", "a" * 40 + "\t" + ref + "\n", "x" * 40 + "\t" + ref + "^{}\n",
+                    ("a" * 40 + "\t" + ref + "^{}\n") * 2):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                self.simulate(tag=tag)
+            self.assertFalse(self.fetched)
+            self.assertFalse(self.probes)
+
+    def test_tag_source_and_raw_pin_before_executable_download(self):
+        for case in ({"record": self.metadata.read_bytes() + b" "},
+                     {"tag": "b" * 40 + "\trefs/tags/v1.2.3-rc.1^{}\n"},
+                     {"record": json.dumps(self.record | {"sha256": "0" * 64}).encode()},
+                     {"record": json.dumps(self.record | {"bytes": 0}).encode()}):
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                self.simulate(**case)
+            self.assertEqual(self.fetched, [self.metadata.name])
+            self.assertFalse(self.probes)
+
+    def test_tampered_program_and_failed_bundle_probe(self):
+        for program in (b"", b"fake executable"):
+            with self.assertRaises(ValueError):
+                self.simulate(program=program)
+            self.assertFalse(self.probes)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.simulate(fail_probe=True)
 
 
 if __name__ == "__main__":

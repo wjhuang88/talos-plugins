@@ -19,31 +19,43 @@ def unique_fields(pairs):
     return fields
 
 
-def check(directory, version, digest, commit):
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?", version):
-        raise ValueError("invalid Test Kit version")
-    if not re.fullmatch(r"[0-9a-f]{64}", digest):
-        raise ValueError("invalid Test Kit SHA-256")
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        raise ValueError("invalid Test Kit source commit")
-    binary = directory / ASSET
-    metadata = directory / f"{ASSET}.json"
-    if not all(path.is_file() and not path.is_symlink() for path in (binary, metadata)):
-        raise ValueError("expected a Test Kit executable and its JSON record")
+def read_record(metadata):
+    if not metadata.is_file() or metadata.is_symlink():
+        raise ValueError("expected a regular Test Kit record")
     with metadata.open("rb") as stream:
         raw = stream.read(MAX_RECORD_BYTES + 1)
     if len(raw) > MAX_RECORD_BYTES:
         raise ValueError("oversized Test Kit record")
     record = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    return raw, record
+
+
+def validate_pins(version, digest):
+    if not isinstance(version, str) or not isinstance(digest, str):
+        raise ValueError("invalid Test Kit pins")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?", version):
+        raise ValueError("invalid Test Kit version")
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("invalid Test Kit SHA-256")
+
+
+def check_record(metadata, version, digest, commit):
+    validate_pins(version, digest)
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("invalid Test Kit source commit")
+    raw, record = read_record(metadata)
     if not isinstance(record, dict):
         raise ValueError("expected a Test Kit record object")
+    size = record.get("bytes")
+    if type(size) is not int or size <= 0:
+        raise ValueError("invalid Test Kit executable length")
     expected = {
         "file": ASSET,
         "target": TARGET,
         "version": version,
         "source_commit": commit,
         "sha256": digest,
-        "bytes": binary.stat().st_size,
+        "bytes": size,
         "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3},
         "language_abi": [1, 2],
         "commands": ["validate", "test", "verify"],
@@ -54,9 +66,20 @@ def check(directory, version, digest, commit):
         # JSON booleans and floating point values cannot stand in for integers.
         if json.dumps(record.get(key), sort_keys=True) != json.dumps(value, sort_keys=True):
             raise ValueError(f"Test Kit record mismatch for {key}")
+    return raw, size
+
+
+def check_binary(binary, size, digest):
+    if not binary.is_file() or binary.is_symlink() or binary.stat().st_size != size:
+        raise ValueError("missing Test Kit executable or incorrect length")
     with binary.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
             raise ValueError("Test Kit executable SHA-256 mismatch")
+
+
+def check(directory, version, digest, commit):
+    raw, size = check_record(directory / f"{ASSET}.json", version, digest, commit)
+    check_binary(directory / ASSET, size, digest)
     return commit, hashlib.sha256(raw).hexdigest()
 
 
