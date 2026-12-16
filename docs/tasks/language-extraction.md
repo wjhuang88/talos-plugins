@@ -10,6 +10,10 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Candidate metadata before upload
+
+Under #4 and claim #6, preserve the four public roles from one signing run per language. In copies of [main 636f206e](https://github.com/wjhuang88/talos-plugins/actions/runs/49726720383) and [PR 69a50cca](https://github.com/wjhuang88/talos-plugins/actions/runs/49787895990), swapping the snapshot, timestamp or both with the other language passed the previous upload check in all twelve cases. The [updated check](../language-ci.md#candidate-build-record) rejected each mixed copy both for a single language and before writing a full upload record. Both original downloads passed. Repeat the [archive regression](../../scripts/test_language_archive.py) on the actual guest builds. Keep host signature verification and the published Kit handoff separate.
+
 ### Published Kit record
 
 Claim [#6](https://github.com/wjhuang88/talos-plugins/pull/6) covers repeatable consumer CI under #4. The [reviewed pin](../../.github/testkit-release.json) is pending. Talos v0.11.7 has no Kit assets. Follow the [release handoff](../language-ci.md#published-kit-record) with the first eligible Linux record, then capture the first full PR and main runs. Keep the candidate checks separate from published compatibility.

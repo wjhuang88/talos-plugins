@@ -53,6 +53,8 @@ Check the **Language candidate build** and **Checked language candidate files** 
 
 [The upload check](../scripts/record_language_files.py) verifies the full inventory and reports the SHA-256 and byte length of each file. The development download has eight files under `target/bundles`. Each separate signed download has six under `target/signed/<id>`. The Actions wrapper has its own digest.
 
+For each disposable candidate, the [producer check](../scripts/check_language_set.py) matches all four signing key IDs to the root's role assignments. It compares the version, length and SHA-256 in the snapshot and timestamp with the actual targets and snapshot files, respectively. If metadata from another build or language was mixed in, recover the complete set from one attempt or regenerate it. These checks apply to the initial test repositories produced by `sign-candidate`. Talos verifies signatures, freshness and publisher trust separately.
+
 ### Check a download offline
 
 In a checkout of the reviewed build revision, use Python 3.14. Save just the 40 lines under **Checked language candidate files** as `record.txt` outside the download. Copy both lines per file, without headings, timestamps or fences. Get the record from the build independently of the downloaded files. Check the [signing fingerprints](#signed-test-repository) for the same attempt.
