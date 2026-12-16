@@ -10,6 +10,10 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Published Kit record
+
+Under #4 and claim #6, check the [release pair](../language-ci.md#published-kit-record) before running a published Linux Kit in the manual workflow. Run `python3 -B scripts/test_testkit_release.py` without a release or network access. For the first published run, record the Talos tag and commit, executable and JSON digests, consumer run and attempt, and the signed candidate files. Require the JSON source to match the commit behind the annotated Talos release tag before execution. [Talos #1350](https://github.com/wjhuang88/talos/actions/runs/49526256622) and [Talos #1328](https://github.com/wjhuang88/talos/actions/runs/49566448526) produced identical Linux executables from different commits. The executable pin alone cannot distinguish their records. Leave the published pin and real consumer run open until those assets exist.
+
 ### Candidate checks on 2026-12-14
 
 - [Producer #47](https://github.com/wjhuang88/talos-plugins/pull/47) merged `ec30155deb1e416139c033af79995b2e0d133b60` at `c70e361f53ab98d0b0f27bf7a831b0a06076dc79`. The [handoff](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7687425435) links the review and maintainer decision. [Main run 49210510124](https://github.com/wjhuang88/talos-plugins/actions/runs/49210510124), attempt 1, passed four jobs. The three downloads matched all twenty listed files. The eight development files and four signed targets matched the PR downloads byte for byte. Verify each build's disposable roots independently.

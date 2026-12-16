@@ -1,0 +1,94 @@
+"""Exercise the published Kit consumer without downloading or running a Kit."""
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from check_testkit_release import check
+
+
+class TestKitRelease(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.binary = self.root / "talos-plugin-testkit-x86_64-unknown-linux-musl"
+        self.metadata = self.binary.with_suffix(".json")
+        self.binary.write_bytes(b"test executable")
+        self.digest = hashlib.sha256(self.binary.read_bytes()).hexdigest()
+        self.record = {
+            "file": self.binary.name,
+            "version": "1.2.3-rc.1",
+            "source_commit": "a" * 40,
+            "target": "x86_64-unknown-linux-musl",
+            "bytes": 15,
+            "sha256": self.digest,
+            "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3},
+            "language_abi": [1, 2],
+            "commands": ["validate", "test", "verify"],
+        }
+        self.metadata.write_text(json.dumps(self.record, indent=2) + "\n", encoding="utf-8")
+        self.inputs = self.root, self.record["version"], self.digest, self.record["source_commit"]
+
+    def test_record_digest_covers_downloaded_bytes(self):
+        expected = hashlib.sha256(self.metadata.read_bytes()).hexdigest()
+        self.assertEqual(check(*self.inputs), ("a" * 40, expected))
+
+    def test_input_pins(self):
+        for version, digest in (("v1.2.3-rc.1", self.digest), ("1.2.3", "x" * 64)):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "invalid Test Kit"):
+                check(self.root, version, digest, self.record["source_commit"])
+
+    def test_same_executable_from_another_revision(self):
+        with self.assertRaisesRegex(ValueError, "record mismatch for source_commit"):
+            check(self.root, self.record["version"], self.digest, "b" * 40)
+
+    def test_invalid_release_commit(self):
+        for commit in ("", "a" * 39, "x" * 40, "a" * 40 + "\n"):
+            with self.subTest(commit=commit), self.assertRaisesRegex(ValueError, "invalid Test Kit source commit"):
+                check(self.root, self.record["version"], self.digest, commit)
+
+    def test_incompatible_record(self):
+        for key, bad in (
+            ("file", "kit.zip"), ("target", "aarch64-unknown-linux-musl"),
+            ("bytes", 16), ("bytes", 15.0), ("sha256", "b" * 64), ("version", "1.2.3"),
+            ("source_commit", None), ("source_commit", "a" * 39 + "\n"),
+            ("bundle_schemas", {"directory": 1, "portable_zip": 2}),
+            ("bundle_schemas", {"directory": 1, "tbnd": True, "manifest": 3}),
+            ("bundle_schemas", {"directory": 1, "tbnd": 1, "manifest": 2}),
+            ("commands", ["validate", "test"]), ("language_abi", [1]),
+        ):
+            with self.subTest(key=key, value=bad), self.assertRaises(ValueError):
+                self.metadata.write_text(json.dumps(self.record | {key: bad}), encoding="utf-8")
+                check(*self.inputs)
+
+    def test_missing_or_malformed_record(self):
+        self.metadata.unlink()
+        with self.assertRaises(ValueError):
+            check(*self.inputs)
+        original = json.dumps(self.record)
+        for text in ("[]", "{", " " * 65536 + original,
+                     json.dumps(self.record | {"unknown": 1}),
+                     json.dumps({k: v for k, v in self.record.items() if k != "target"}),
+                     '{"sha256":"wrong",' + original[1:],
+                     original.replace('"tbnd": 1', '"tbnd": 2, "tbnd": 1')):
+            with self.subTest(prefix=text[:25]), self.assertRaises(ValueError):
+                self.metadata.write_text(text, encoding="utf-8")
+                check(*self.inputs)
+
+    def test_missing_or_changed_executable(self):
+        self.binary.unlink()
+        with self.assertRaises(ValueError):
+            check(*self.inputs)
+        self.binary.write_bytes(b"fake executable")
+        with self.assertRaisesRegex(ValueError, "executable SHA-256 mismatch"):
+            check(*self.inputs)
+        self.record["sha256"] = hashlib.sha256(self.binary.read_bytes()).hexdigest()
+        self.metadata.write_text(json.dumps(self.record), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "record mismatch for sha256"):
+            check(*self.inputs)
+
+
+if __name__ == "__main__":
+    unittest.main()
