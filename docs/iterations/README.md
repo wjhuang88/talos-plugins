@@ -2,7 +2,11 @@
 
 Owner: wjhuang88
 
-Activation requires a bounded deliverable, effective claim, test command, documentation target and prior iteration disposition. Close with an existing implementation SHA and acceptance evidence.
+Activation requires a bounded deliverable, effective claim, test command, documentation target and prior iteration disposition. Close with an existing implementation SHA and acceptance evidence. Check the [Board](../BOARD.md) for the current claims.
+
+No numbered iteration is active, in review, planned or blocked. The [Computer workspace](../tasks/computer-extraction.md#standalone-workspace-and-ci) has [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) for source import, independent CI, developer instructions and SDK interoperability. Browser #9 stays at intake. The language assignment under #6 continues. #26 and #31 are complete. #50 awaits a released Test Kit and a new assignment.
+
+## Inventory before the Computer assignment
 
 No numbered receiving iteration is active. The [language task](../tasks/language-extraction.md#per-language-packages) is claimed under [#6](https://github.com/wjhuang88/talos-plugins/pull/6). Source and independent producer CI have landed. Qualify both individual packages with the first released Test Kit supporting them. Keep both native tasks at intake. A future [Browser iteration](../tasks/browser-extraction.md#handoff-on-2026-12-16) selects and builds the executor here. [Computer](../tasks/computer-extraction.md#handoff-on-2026-12-16) starts from an existing workspace. Each needs its own claim.
 
