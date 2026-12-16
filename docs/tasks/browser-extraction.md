@@ -1,12 +1,18 @@
 # Browser receiving inventory
 
-[Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. Backend selection remains with [WEB-007](https://github.com/wjhuang88/talos/issues/452).
+[Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. [WEB-007](https://github.com/wjhuang88/talos/issues/452) owns the host contract and installed integration. This repository owns selection and implementation of the official backend.
+
+## Handoff on 2026-12-16
+
+At [Talos 41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins) there is still no interactive backend to copy. Hand off the requirements and links now. Keep #9 at intake for a separate plugin iteration. The [read-only HTTP reader](https://github.com/wjhuang88/talos/blob/4175582024f80c38d0de94694a6c115e71fcaf8b/crates/talos-tools/src/browser_page.rs) and the external BrowserHost example stay with Talos. Neither demonstrates an action in a real browser.
+
+Start the future iteration here after a receiving claim. Record the browser and backend choice, supported targets, license, dependencies, pinned host contract and test instructions. Build the executor and its backend tests from a clean plugin checkout, then package it here. Coordinate contract changes with WEB-007. The host team can develop the shared carrier independently. Stage 5 still requires both sides to verify an installed package against a real browser.
 
 | Talos source | Owner and disposition |
 |---|---|
 | crates/talos-core/src/tool/browser_arguments.rs and crates/talos-tools/src/browser_executor.rs with its submodules | Talos retains the invocation contract, frame and origin admission, authorization, cancellation and output projection. |
 | crates/talos-tools/examples/i295_browser_host.rs, crates/talos-runtime/tests/i295_browser_host.rs and tests/fixtures/browser-host-external/ | Keep SDK compatibility and fixture coverage with the host. |
 | [Read-only connector #508](https://github.com/wjhuang88/talos/issues/508) | Retain its separate scope in Talos. |
-| Selected interactive backend | Record source revision, license and notices, dependencies, backend tests and supported targets before importing into this repository. |
+| Future interactive backend | Develop it in this repository under #9. Track upstream source revisions and notices for any imported components. |
 
 Before implementation, check the effective claim, [frame-aware contract](https://github.com/wjhuang88/talos/blob/684383238176d6879dea38f87c019bf8aba11663/docs/decisions/086-frame-aware-browser-invocation-boundary.md) and approved [shared carrier](https://github.com/wjhuang88/talos/issues/1189) decisions. The receiving owner must record the independent locked build and packaged digest. Integrated acceptance requires an installed official Bundle executing an authorized operation in a real browser, plus frame changes, disconnected targets and stale-reference handling. Record the browser version and link the corresponding host and plugin results.

@@ -4,6 +4,12 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. Recheck the tree against the current domain owner before import. The proposed receiving prefix is `computer/` with its own Cargo workspace. Preserve relative paths within that prefix.
 
+## Handoff on 2026-12-16
+
+At [Talos 41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins/computer), all 53 paths still match the source tree above. The helper and host v1 fixture trees both match `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. Start #10 from this existing implementation after a receiving claim. The default helper runs a deterministic desktop. A passing fixture establishes protocol compatibility only.
+
+This repository takes ownership of the helper, private platform adapters, backend tests, native qualification, build CI and per-target release artifacts. Talos keeps the public SDK and wire contract, permission checks, process supervision, session recovery and installed application tests. Agree on the source revision with [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) before export. Switch the producer once, after equivalent CI and device results, installed recovery and a verified rollback release. Retire the old helper and duplicate producer jobs together.
+
 | Source under Talos plugins/computer | Receiving disposition and acceptance |
 |---|---|
 | Cargo.toml, Cargo.lock, rust-toolchain.toml, .gitignore, README.md | Keep the pinned workspace and original qualification history. Adapt the README to distinguish standalone commands from the host SDK example. |
