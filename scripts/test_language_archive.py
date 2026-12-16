@@ -569,5 +569,6 @@ def run(root, temp):
 
 if __name__ == "__main__":
     with TemporaryDirectory() as work:
-        run(Path(sys.argv[1]).resolve(), Path(work))
+        # Match the resolved Kit paths when the system temp directory is a symlink.
+        run(Path(sys.argv[1]).resolve(), Path(work).resolve())
     print("Archive reproduction, rejection and notice checks passed")
