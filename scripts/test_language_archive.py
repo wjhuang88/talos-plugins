@@ -82,6 +82,32 @@ def check_upload_record(root, signed, temp):
         extra.write_text("unexpected")
         reject()
         extra.unlink()
+    rust = signed / "talos-language-rust/metadata"
+    python = signed / "talos-language-python/metadata"
+    for name in ("1.root.json", "1.targets.json", "1.snapshot.json", "timestamp.json"):
+        path = rust / name
+        original = path.read_bytes()
+        path.write_bytes((python / name).read_bytes())
+        reject()
+        try:
+            check(development, signed=signed, selected="rust")
+        except ValueError:
+            pass
+        else:
+            raise ValueError(f"accepted mixed {name} for Rust alone")
+        path.write_bytes(original)
+    for name in ("1.snapshot.json", "timestamp.json"):
+        path = rust / name
+        original = path.read_bytes()
+        path.unlink()
+        reject()
+        for field, value in (("length", 1), ("version", True), ("hashes", {"sha256": "0" * 64})):
+            envelope = json.loads(original)
+            link, = envelope["signed"]["meta"].values()
+            link[field] = value
+            path.write_bytes(json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode())
+            reject()
+        path.write_bytes(original)
     manifest = development / "rust/manifest.toml"
     manifest.unlink()
     reject()
@@ -547,22 +573,6 @@ def run(root, temp):
         (temp / language / "signed" / name).rename(signed / name)
     check(root, signed=signed)
     check_kit_inputs(root, signed, temp)
-    rust = signed / "talos-language-rust/metadata"
-    python = signed / "talos-language-python/metadata"
-    for name in ("1.targets.json", "1.root.json", "timestamp.json"):
-        path = rust / name
-        original = path.read_bytes()
-        if name == "timestamp.json":
-            path.unlink()
-        else:
-            path.write_bytes((python / name).read_bytes())
-        try:
-            check(root, signed=signed)
-        except ValueError:
-            pass
-        else:
-            raise ValueError(f"accepted missing or mixed {name}")
-        path.write_bytes(original)
     check_downloads(root, signed, temp)
     check_upload_record(root, signed, temp)
 

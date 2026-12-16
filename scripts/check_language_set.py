@@ -91,6 +91,41 @@ def check_contents(archive, plugin, version, language, provider, license_path, n
             f"{plugin} {component['capability']} ABI {component['abi']} {component['digest']}\n")
 
 
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def check_roles(files):
+    """Check the disposable producer's role assignments and links. Talos verifies signatures."""
+    roles = {}
+    assignments = {}
+    for name, raw in files.items():
+        role = name.removeprefix("1.").removesuffix(".json")
+        try:
+            envelope = json.loads(raw.decode("utf-8"))
+            body = envelope["signed"]
+            signatures = envelope["signatures"]
+            if (canonical(envelope) != raw or set(envelope) != {"signed", "signatures"}
+                    or body["_type"] != role or type(body["version"]) is not int or body["version"] != 1
+                    or not isinstance(signatures, list) or len(signatures) != 1
+                    or not re.fullmatch("[0-9a-f]{64}", signatures[0]["keyid"])
+                    or not re.fullmatch("[0-9a-f]{128}", signatures[0]["sig"])):
+                raise ValueError
+            assignments[role] = {"keyids": [signatures[0]["keyid"]], "threshold": 1}
+            roles[role] = body
+        except (KeyError, TypeError, ValueError, RecursionError) as error:
+            raise ValueError(f"invalid candidate metadata in {name}") from error
+
+    root = roles["root"]
+    keys = root.get("keys")
+    if (not isinstance(keys, dict) or len(keys) != 4
+            or canonical(root.get("roles")) != canonical(assignments)
+            or {a["keyids"][0] for a in assignments.values()} != set(keys)
+            or any(hashlib.sha256(canonical(key)).hexdigest() != kid for kid, key in keys.items())):
+        raise ValueError("inconsistent candidate role keys")
+    return roles, set(keys)
+
+
 def check_signed(root, version, language, directory, archive, root_sha256, reports):
     """Independently check the public inventory and the two producer inputs."""
     metadata = directory / "metadata"
@@ -102,13 +137,11 @@ def check_signed(root, version, language, directory, archive, root_sha256, repor
     for path in metadata.iterdir():
         if not path.is_file() or not 0 < path.stat().st_size <= 1024**2:
             raise ValueError("unexpected metadata file")
-    if root_sha256 is not None and hashlib.sha256((metadata / "1.root.json").read_bytes()).hexdigest() != root_sha256:
+    files = {name: (metadata / name).read_bytes() for name in METADATA}
+    if root_sha256 is not None and hashlib.sha256(files["1.root.json"]).hexdigest() != root_sha256:
         raise ValueError("unexpected root digest")
-    raw = (metadata / "1.targets.json").read_bytes()
-    envelope = json.loads(raw)
-    if json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() != raw:
-        raise ValueError("non-canonical targets metadata")
-    index = envelope["signed"]["targets"]
+    roles, keys = check_roles(files)
+    index = roles["targets"]["targets"]
     expected = set()
     for release in candidate_versions(version):
         name = f"talos-language-{language}-{release}-portable.tbnd"
@@ -135,6 +168,12 @@ def check_signed(root, version, language, directory, archive, root_sha256, repor
         expected.add(path)
     if len(index) != 2 or set(targets.iterdir()) != expected:
         raise ValueError("unexpected signed targets")
+    for parent, child in (("snapshot", "targets"), ("timestamp", "snapshot")):
+        raw = files[f"1.{child}.json"]
+        link = {"version": 1, "length": len(raw), "hashes": {"sha256": hashlib.sha256(raw).hexdigest()}}
+        if canonical(roles[parent].get("meta")) != canonical({f"{child}.json": link}):
+            raise ValueError(f"{parent} does not match {child} metadata")
+    return keys
 
 
 def check(root, archive=None, signed=None, selected=None, root_sha256=None):
@@ -180,9 +219,8 @@ def check(root, archive=None, signed=None, selected=None, root_sha256=None):
         reports[path] = check_archive(root, version, language, path)
         if signed is not None:
             directory = signed / f"talos-language-{language}"
-            check_signed(root, version, language, directory, path, root_sha256, signed_reports)
-            role_keys = set(json.loads((directory / "metadata/1.root.json").read_bytes())["signed"]["keys"])
-            if len(role_keys) != 4 or keys & role_keys:
+            role_keys = check_signed(root, version, language, directory, path, root_sha256, signed_reports)
+            if keys & role_keys:
                 raise ValueError("missing or shared candidate keys")
             keys.update(role_keys)
     if selected is None:
