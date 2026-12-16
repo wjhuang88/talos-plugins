@@ -124,28 +124,16 @@ jobs:
           done
           python3 scripts/check_language_set.py target/bundles --signed target/signed
       - name: Verify packaged guests with a published Test Kit
-        if: github.event_name == 'workflow_dispatch'
         env:
           KIT_VERSION: ${{ inputs.kit_version }}
           KIT_SHA256: ${{ inputs.kit_sha256 }}
         run: |
           set -euo pipefail
-          [[ "$KIT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
-          [[ "$KIT_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          # Use the commit behind the annotated Talos tag, independently of the JSON.
-          ref="refs/tags/v$KIT_VERSION^{}"
-          tag=$(git ls-remote --exit-code --tags https://github.com/wjhuang88/talos.git "$ref")
-          commit=${tag%%$'\t'*}
-          [[ "$commit" =~ ^[0-9a-f]{40}$ && "$tag" == "$commit"$'\t'"$ref" ]]
-          asset=talos-plugin-testkit-x86_64-unknown-linux-musl
-          url="https://github.com/wjhuang88/talos/releases/download/v$KIT_VERSION/$asset"
-          kit_dir=$(mktemp -d "$RUNNER_TEMP/testkit.XXXXXXXX")
-          curl --fail --location --proto '=https' --retry 3 --max-filesize 65536 --output "$kit_dir/$asset.json" "$url.json"
-          curl --fail --location --proto '=https' --retry 3 --output "$kit_dir/$asset" "$url"
-          record=$(python3 scripts/check_testkit_release.py "$kit_dir" "$KIT_VERSION" "$KIT_SHA256" "$commit")
-          scripts/verify-language-bundles.sh "$kit_dir/$asset" "$KIT_VERSION" "$KIT_SHA256" target/bundles target/signed
-          echo "Verified with $asset $KIT_VERSION SHA-256 $KIT_SHA256" >> "$GITHUB_STEP_SUMMARY"
-          echo "$record" >> "$GITHUB_STEP_SUMMARY"
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            args=(--manual "$KIT_VERSION" "$KIT_SHA256")
+          fi
+          python3 -B scripts/verify_published_kit.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Record the checked files before upload
         run: |
           set -euo pipefail
