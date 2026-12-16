@@ -41,3 +41,5 @@ For a production repository the authorized publisher must retain the versioned r
 ## Language release units
 
 [Decision 004](../decisions/004-language-packages.md) defines independent Rust and Python packages. The [language release proposal](../proposals/language-releases.md) describes a tag per ID and version, the compatibility matrix and the open first-release rollback decision. Keep each signed repository complete on both global and mainland endpoints. Verify each ID's current and previous eligible target independently before any release. The earlier combined candidate remains [historical evidence](../tasks/tbnd.md#cross-repository-qualification).
+
+If there is no previous eligible version, keep publication blocked and review the [proposed recovery procedure](../proposals/language-releases.md#recovery-before-a-previous-release-exists). Record the affected ID, withdrawal and replacement evidence, outstanding offline exposure and the maintainer's decision separately from any release approval.
