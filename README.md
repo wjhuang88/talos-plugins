@@ -8,6 +8,18 @@ This repository builds the Rust and Python language guests independently and pac
 
 Original project work is licensed under [Apache-2.0](LICENSE). Imported components retain their applicable licenses and notices.
 
+## Build the Computer helper
+
+From a fresh checkout, run the fixture in its own Rust workspace. It uses a simulated desktop and needs no Talos checkout or desktop permission.
+
+```sh
+cd computer
+cargo test --locked --no-default-features
+cargo run --locked --quiet < v1/request.json
+```
+
+Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native checks and the separate host SDK test. The [receiving task](docs/tasks/computer-extraction.md) tracks platform qualification and the remaining steps before users can install a signed helper.
+
 ## Try a minimal language Bundle
 
 Copy [examples/plain-text](examples/plain-text) to an empty directory. With the verified standalone Test Kit on PATH, run these commands from the copied directory.

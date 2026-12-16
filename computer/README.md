@@ -1,4 +1,4 @@
-# Desktop helper fixture
+# Computer helper
 
 This standalone Rust workspace exercises the v1 window inventory and focus contracts against
 a deterministic in-process desktop. It requires no display server or desktop
@@ -6,7 +6,7 @@ permission. Run these commands from this directory or an exported copy.
 
 ```sh
 cargo build --locked
-cargo test --locked
+cargo test --locked --no-default-features
 cargo run --locked --quiet < v1/request.json
 ```
 
@@ -14,15 +14,24 @@ The fixture recognizes session UUID 1 and window UUID 2 (in full UUID form).
 The sample prints `{"completed":{}}`. An unknown window prints `"stale_target"`.
 Malformed input exits unsuccessfully before dispatch.
 
-To enumerate the fixture window, focus its returned token, and check stale-target refusal with the Talos SDK, run from the Talos repository root:
+The [Computer workflow](../.github/workflows/computer.yml) repeats this check on Linux, Windows and macOS. Run the commands below on the corresponding platform from this directory. They check the adapters and probes without interacting with a live desktop. The device qualification tools are for developers only.
+
+| Platform | Commands |
+|---|---|
+| Linux | `cargo test --locked --features x11,atspi --lib` and `cargo check --locked --features x11,atspi --all-targets` |
+| Windows MSVC | `cargo check --locked --features windows-uia --all-targets` and `cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets` |
+| macOS | `cargo check --locked --features macos-ax --all-targets` and compile each [Swift probe](qualification/macos/README.md) with `swiftc` |
+
+## Check the host SDK separately
+
+After the default build, pass the absolute path of `target/debug/talos-computer-helper` (with `.exe` on Windows) to the [SDK example](https://github.com/wjhuang88/talos/blob/83223fceeb02e70bb338ec3d0901547ad38af40f/crates/talos-core/examples/computer_helper_interop.rs) from a separate Talos checkout. Run this command at the Talos root with the path to your fixture binary.
 
 ```sh
-cargo build --locked --manifest-path plugins/computer/Cargo.toml
-cargo run --locked -p talos-core --example computer_helper_interop -- plugins/computer/target/debug/talos-computer-helper
+cargo run --locked -p talos-core --example computer_helper_interop -- /absolute/path/to/talos-computer-helper
 ```
 
 The example serializes SDK requests, starts the fixture and decodes its output
-with the public success and failure types. Successful validation exits zero.
+with the public success and failure types. It checks enumeration, focus and stale-target refusal. Successful validation exits zero.
 The stdin/stdout interface is a development harness. Production transport,
 installation and signing belong to PLUGIN-002.
 

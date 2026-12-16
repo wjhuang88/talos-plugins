@@ -1,0 +1,61 @@
+name: Computer helper
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'computer/**'
+      - '.github/workflows/computer.yml'
+  pull_request:
+    paths:
+      - 'computer/**'
+      - '.github/workflows/computer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, windows-latest, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: computer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Test the v1 fixture without a desktop
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          rustc -Vv
+          cargo test --locked --no-default-features
+          cargo run --locked --quiet --no-default-features < v1/request.json > "$RUNNER_TEMP/focus.json"
+          jq -es 'length == 2 and .[0] == .[1]' v1/success.json "$RUNNER_TEMP/focus.json"
+      - name: Test Linux adapters and check the probes
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --locked --features x11,atspi --lib
+          cargo check --locked --features x11,atspi --all-targets
+      - name: Check Windows UI Automation and the standalone probe
+        if: runner.os == 'Windows'
+        run: |
+          cargo check --locked --features windows-uia --all-targets
+          cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets
+      - name: Check macOS Accessibility and compile Swift probes
+        if: runner.os == 'macOS'
+        run: |
+          cargo check --locked --features macos-ax --all-targets
+          for source in qualification/macos/*.swift; do
+            swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
+          done
+      - name: Check the tracked workspace
+        run: git diff --exit-code HEAD -- .

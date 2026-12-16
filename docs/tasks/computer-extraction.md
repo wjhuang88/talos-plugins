@@ -4,6 +4,12 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. Recheck the tree against the current domain owner before import. The proposed receiving prefix is `computer/` with its own Cargo workspace. Preserve relative paths within that prefix.
 
+## Standalone import on 2026-12-17
+
+Claim [#72](https://github.com/wjhuang88/talos-plugins/pull/72) took effect at `c3c310bc`. The [import](https://github.com/wjhuang88/talos-plugins/commit/f384938dd0d56d62cc81e238a8a7a9c2a1ed9293) preserves the 53 file paths, modes and blobs from [Talos 41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins/computer). [Talos 83223fce](https://github.com/wjhuang88/talos/tree/83223fceeb02e70bb338ec3d0901547ad38af40f/plugins/computer) has the same tree and v1 fixtures. The project licenses match. Only the [guide](../../computer/README.md) inside that tree changes after import. The [workflow](../../.github/workflows/computer.yml) uses a separate locked workspace.
+
+On Linux x86_64 GNU with Rust 1.99.0 and dev debug information disabled, the fixture SHA-256 was `7c42d947ba20e7cf7feb666e312c42b33a975d963fdabbbf0fe219e1f3b734e0`. With no network, display or tools on PATH, the Talos SDK example at `83223fce` enumerated the fixture, focused window 2 and rejected window 3 as stale. Thirteen default tests and ten Linux adapter tests passed. Windows MSVC UIA and macOS ARM64 AX cross-checks passed. The AX graph includes both historical dependencies through `accessibility 0.2.0`. Rust reported a future compatibility warning for `block 0.1.6`. The [notice review](#recheck-the-53-source-paths), native CI, device evidence, installed recovery and rollback remain open. Keep the host producer.
+
 ## Handoff on 2026-12-16
 
 At [Talos 41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins/computer), all 53 paths still match the source tree above. The helper and host v1 fixture trees both match `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. Start #10 from this existing implementation after a receiving claim. The default helper runs a deterministic desktop. A passing fixture establishes protocol compatibility only.
