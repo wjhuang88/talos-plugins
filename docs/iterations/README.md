@@ -4,7 +4,7 @@ Owner: wjhuang88
 
 Activation requires a bounded deliverable, effective claim, test command, documentation target and prior iteration disposition. Close with an existing implementation SHA and acceptance evidence. Check the [Board](../BOARD.md) for the current claims.
 
-No numbered iteration is active, in review, planned or blocked. The [Computer workspace](../tasks/computer-extraction.md#standalone-workspace-and-ci) has [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) for source import, independent CI, developer instructions and SDK interoperability. Browser #9 stays at intake. The language assignment under #6 continues. #26 and #31 are complete. #50 awaits a released Test Kit and a new assignment.
+No numbered iteration is active, in review, planned or blocked. The [Computer import](../tasks/computer-extraction.md#standalone-import-on-2026-12-17) landed in [#74](https://github.com/wjhuang88/talos-plugins/pull/74). Claim #72 is released. Device qualification needs a new assignment under #10. Browser #9 stays at intake. The language assignment under #6 continues. #26 and #31 are complete. #50 awaits a released Test Kit and a new assignment.
 
 ## Inventory before the Computer assignment
 
