@@ -1,6 +1,6 @@
 # Migration register
 
-The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88/talos/issues/1189). The [language source and CI](tasks/language-extraction.md) are here. The final producer switch awaits release and host acceptance. Browser and Computer each require a receiving claim before source transfer.
+The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88/talos/issues/1189). The [language source and CI](tasks/language-extraction.md) are here. The final producer switch awaits release and host acceptance. Browser has a task handoff and a future implementation here. Computer has an existing workspace to import. Each needs a receiving claim before implementation.
 
 | Candidate | Host owner | Plugin deliverable | Acceptance before cutover |
 |---|---|---|---|
@@ -8,8 +8,8 @@ The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88
 | [Signed candidates](tasks/signed-candidates.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [Publisher #26](https://github.com/wjhuang88/talos-plugins/issues/26), metadata and candidate CI | Pin the host contract, qualify the exact bytes and verify recovery before official release |
 | [TBND producer](tasks/tbnd.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [TBND #31](https://github.com/wjhuang88/talos-plugins/issues/31), single distribution format, signing and CI | Fresh contract pin, deterministic output and signed host round trip |
 | [Independent authors](tasks/independent-authors.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [Author tools #50](https://github.com/wjhuang88/talos-plugins/issues/50), portable TBND packaging and a separate signing workflow | Reproducible third-party guest, pinned Kit, independent root lifecycle and isolated host acceptance |
-| [Browser](tasks/browser-extraction.md) | [WEB-007](https://github.com/wjhuang88/talos/issues/452) | [Browser extraction #9](https://github.com/wjhuang88/talos-plugins/issues/9), interactive executor and backend tests | Authorized real browser operation through production carrier |
-| [Computer](tasks/computer-extraction.md) | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | [Computer extraction #10](https://github.com/wjhuang88/talos-plugins/issues/10), native backends, probes and device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
+| [Browser](tasks/browser-extraction.md) | [WEB-007](https://github.com/wjhuang88/talos/issues/452) | [Browser extraction #9](https://github.com/wjhuang88/talos-plugins/issues/9), backend selection, new executor and tests in a separate plugin iteration | Authorized real browser operation through production carrier |
+| [Computer](tasks/computer-extraction.md) | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | [Computer extraction #10](https://github.com/wjhuang88/talos-plugins/issues/10), import the existing helper, native backends, probes and device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
 
 The [license decision](decisions/001-project-license.md) applies to original work. Preserve applicable upstream notices at import. At transfer, link the plugin-side owner and host evidence, then update both registers.
 

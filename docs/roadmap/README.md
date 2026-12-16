@@ -4,4 +4,4 @@ Owner: wjhuang88
 
 Coordinate release milestones with the host owner and record external dependencies before activating work.
 
-First extract and qualify the two language guests. Browser depends on the approved carrier. Computer depends on that carrier and native receipts for all three platforms. Final acceptance uses published artifacts.
+First extract and qualify the two language guests. [Browser](../tasks/browser-extraction.md#handoff-on-2026-12-16) can take the requirements now and develop its backend here in a later iteration. [Computer](../tasks/computer-extraction.md#handoff-on-2026-12-16) can receive its existing backend after assignment. Both need the approved carrier for installed acceptance. Computer also needs native receipts for all three platforms. Final acceptance uses published artifacts.
