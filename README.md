@@ -138,7 +138,7 @@ done
 
 Keep each unpacked directory stable while checking it. The first command checks the manifest and provider digest. The second runs a bounded language probe through the Talos WASM runtime. Each command exits nonzero on failure. Record the executable revision and the reported artifact digests in the receiving task when collecting conformance evidence.
 
-Use a Test Kit whose qualification record specifies `bundle_schemas` as `{"directory": 1, "tbnd": 1, "manifest": 3}`. Earlier candidates cannot check the file.
+Use a Test Kit whose [qualification record](docs/language-ci.md#published-kit-record) specifies `bundle_schemas` as `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`. The two language packages still use manifest schema 3. The native field describes a separate offline check in the same Kit.
 
 ```sh
 talos-plugin-testkit validate target/bundles/talos-language-rust-0.3.0-portable.tbnd

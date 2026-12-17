@@ -56,9 +56,9 @@ def check_record(metadata, version, digest, commit):
         "source_commit": commit,
         "sha256": digest,
         "bytes": size,
-        "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3},
+        "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
         "language_abi": [1, 2],
-        "commands": ["validate", "test", "verify"],
+        "commands": ["validate", "test", "verify", "inspect-native"],
     }
     if record.keys() != expected.keys():
         raise ValueError("missing or unexpected Test Kit record fields")

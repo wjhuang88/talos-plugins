@@ -27,9 +27,9 @@ class TestKitRelease(unittest.TestCase):
             "target": "x86_64-unknown-linux-musl",
             "bytes": 15,
             "sha256": self.digest,
-            "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3},
+            "bundle_schemas": {"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4},
             "language_abi": [1, 2],
-            "commands": ["validate", "test", "verify"],
+            "commands": ["validate", "test", "verify", "inspect-native"],
         }
         self.metadata.write_text(json.dumps(self.record, indent=2) + "\n", encoding="utf-8")
         self.inputs = self.root, self.record["version"], self.digest, self.record["source_commit"]
@@ -58,9 +58,15 @@ class TestKitRelease(unittest.TestCase):
             ("bytes", 16), ("bytes", 15.0), ("sha256", "b" * 64), ("version", "1.2.3"),
             ("source_commit", None), ("source_commit", "a" * 39 + "\n"),
             ("bundle_schemas", {"directory": 1, "portable_zip": 2}),
-            ("bundle_schemas", {"directory": 1, "tbnd": True, "manifest": 3}),
-            ("bundle_schemas", {"directory": 1, "tbnd": 1, "manifest": 2}),
-            ("commands", ["validate", "test"]), ("language_abi", [1]),
+            ("bundle_schemas", {"directory": 1, "tbnd": 1, "manifest": 3}),
+            ("bundle_schemas", dict(self.record["bundle_schemas"], tbnd=True)),
+            ("bundle_schemas", dict(self.record["bundle_schemas"], manifest=2)),
+            ("bundle_schemas", dict(self.record["bundle_schemas"], native_manifest=3)),
+            ("bundle_schemas", dict(self.record["bundle_schemas"], native_manifest=4.0)),
+            ("commands", ["validate", "test", "verify"]),
+            ("commands", ["inspect-native", "validate", "test", "verify"]),
+            ("commands", ["validate", "test", "verify", "inspect-native", "run"]),
+            ("language_abi", [1]),
         ):
             with self.subTest(key=key, value=bad), self.assertRaises(ValueError):
                 self.metadata.write_text(json.dumps(self.record | {key: bad}), encoding="utf-8")
