@@ -1,13 +1,15 @@
-"""Compare an unpacked CI download with the checked files from one build attempt."""
+"""Check one build attempt's CI downloads or flat GitHub rehearsal assets."""
 import argparse
 import hashlib
 import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import sys
 
 from check_language_set import LANGUAGES, METADATA, archive_name, bundle_version, candidate_versions
+from verify_language_bundles import pinned_kit, require_output
 
 
 def inventory():
@@ -72,6 +74,29 @@ def under(rows, prefix):
     return {name[len(prefix):]: value for name, value in rows.items() if name.startswith(prefix)}
 
 
+def release_files(language, chosen, directory):
+    _, upgrade = candidate_versions(bundle_version(language))
+    if directory.name != f"bundle-talos-language-{language}-v{upgrade}":
+        raise ValueError("expected this language's synthetic upgrade tag")
+    assets = {Path(name).name: details for name, details in chosen.items()}
+    if len(assets) != len(chosen) or len(assets) != 6:
+        raise ValueError("ambiguous candidate inventory")
+    return assets
+
+
+def verify_targets(directory, language, chosen, module, kit_args):
+    """Match both Kit reports to independent values from the checked build record."""
+    plugin = f"talos-language-{language}"
+    with pinned_kit(*kit_args) as kit:
+        for version in candidate_versions(bundle_version(language)):
+            suffix = f".{plugin}-{version}-portable.tbnd"
+            name, = (key for key in chosen if key.endswith(suffix))
+            path = directory / name
+            expected = (f"{plugin} {version} sha256:{chosen[name][0]}\n"
+                        f"{plugin} language.{language} ABI 2 sha256:{module}\n")
+            require_output([kit, "verify", path.absolute()], expected, f"Test Kit report mismatch for {path}")
+
+
 def compare(directory, rows):
     if directory.is_symlink() or directory.is_junction() or not directory.is_dir():
         raise ValueError(f"expected a directory at {directory}")
@@ -100,14 +125,29 @@ if __name__ == "__main__":
     parser.add_argument("record", type=Path, help="all 40 lines from Checked language candidate files")
     parser.add_argument("directory", type=Path, help="parent of bundles/ and signed/ or one signed download")
     parser.add_argument("--language", choices=LANGUAGES, action="append", help="check one signed download")
+    parser.add_argument("--github-assets", action="store_true", help="check a flat rehearsal tag directory")
+    parser.add_argument("--kit", nargs=3, metavar=("EXECUTABLE", "VERSION", "SHA256"), action="append",
+                        help="verify both targets with a separately pinned Test Kit")
     args = parser.parse_args()
     if args.language and len(args.language) != 1:
         parser.error("choose one language")
+    if (args.github_assets or args.kit) and not args.language:
+        parser.error("--github-assets and --kit require --language")
+    if args.kit and len(args.kit) != 1:
+        parser.error("choose one Test Kit")
     try:
         rows = read_record(args.record)
+        chosen = rows
         if args.language:
-            rows = under(rows, f"signed/talos-language-{args.language[0]}/")
-        compare(args.directory, rows)
-    except (ValueError, OSError) as error:
+            language = args.language[0]
+            chosen = under(rows, f"signed/talos-language-{language}/")
+            if args.github_assets:
+                chosen = release_files(language, chosen, args.directory)
+        compare(args.directory, chosen)
+        if args.kit:
+            verify_targets(args.directory, language, chosen, rows[f"bundles/{language}/provider.wasm"][0],
+                           args.kit[0])
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(f"download rejected: {error}")
-    print(f"{len(rows)} files match the build record. Use Talos to verify signatures.")
+    result = " Both Test Kit reports match." if args.kit else ""
+    print(f"{len(chosen)} files match the build record.{result} Use Talos to verify signatures.")

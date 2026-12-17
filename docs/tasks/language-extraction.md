@@ -10,6 +10,12 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Check downloaded language packages
+
+Under #4 and claim #6, use [the download verifier](../language-ci.md#check-one-download-with-the-standalone-kit) with the 40-line record from the selected build. At `eb4fb6de` the verifier accepted the six Rust files from [the Actions run](https://github.com/wjhuang88/talos-plugins/actions/runs/50019071013) but rejected the same files in the flat [GitHub rehearsal](github-releases.md). Comparing Kit reports without the development outputs required a manual check.
+
+On Linux the [candidate Kit](https://github.com/wjhuang88/talos/actions/runs/50074035982) with SHA-256 `a5cd2b7804a7fcc6bd855c39d869b2a08a32510008e6222736ad3c7f49bed182` verified the original and synthetic upgrade in each layout for both languages. Three independent build records gave 12 successful offline checks. All 30 controls failed as expected with the wrong module digest, wrong Kit digest or modified flat timestamp. Each check received one language download, the record, Kit and verifier files. The published Kit pin and real release acceptance remain open.
+
 ### Candidate metadata before upload
 
 Under #4 and claim #6, preserve the four public roles from one signing run per language. In copies of [main 636f206e](https://github.com/wjhuang88/talos-plugins/actions/runs/49726720383) and [PR 69a50cca](https://github.com/wjhuang88/talos-plugins/actions/runs/49787895990), swapping the snapshot, timestamp or both with the other language passed the previous upload check in all twelve cases. The [updated check](../language-ci.md#candidate-build-record) rejected each mixed copy both for a single language and before writing a full upload record. Both original downloads passed. Repeat the [archive regression](../../scripts/test_language_archive.py) on the actual guest builds. Keep host signature verification and the published Kit handoff separate.

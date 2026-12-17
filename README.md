@@ -208,4 +208,4 @@ python3 -B scripts/stage_github_release.py python target/language-files.txt targ
   target/bundle-talos-language-python-v0.3.1
 ```
 
-Each directory contains four metadata files and two hash-prefixed TBND files. These are disposable rehearsal assets. Never publish them. The command works offline, creates no Git tag and uses no release credentials. Python 3.14 is a build requirement only. See [how to verify a round trip](docs/language-ci.md#offline-release-rehearsal) and the [publication requirements](docs/releases/README.md).
+Each directory contains four metadata files and two hash-prefixed TBND files. [Check one directory with the Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit) using `--github-assets` and the matching build record. These are disposable rehearsal assets. Never publish them. The command works offline, creates no Git tag and uses no release credentials. Python 3.14 is a build requirement only. See [how to verify a round trip](docs/language-ci.md#offline-release-rehearsal) and the [publication requirements](docs/releases/README.md).
