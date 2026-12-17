@@ -6,7 +6,7 @@ Status: In Progress
 
 ## First delivery
 
-[Claim #82](https://github.com/wjhuang88/talos-plugins/pull/82) assigns offline staging to wjhuang88 / Codex on the reviewed merge. Start from that merge or a later main. Release the assignment after acceptance of the checked candidate assets and host receipt. Keep formal publication separate.
+[Claim #82](https://github.com/wjhuang88/talos-plugins/pull/82) assigned offline staging to wjhuang88 / Codex. The [acceptance record](#offline-acceptance-on-2026-12-17) releases that assignment. Keep formal publication separate.
 
 Prepare one flat GitHub Release directory for one language from a verified signed candidate. Match the tag to the ID and version. Include the metadata, exact archive and eligible rollback targets. Exercise Rust and Python separately with the existing disposable CI inputs. Keep the synthetic higher version visibly test-only. The release pipeline must never publish these files as production.
 
@@ -22,7 +22,16 @@ The [claim](https://github.com/wjhuang88/talos-plugins/pull/82) reached main at 
 
 Tested the clean local build and the three [main downloads](https://github.com/wjhuang88/talos-plugins/actions/runs/50012948364) separately. The latter matched the 20 checked files with build record SHA-256 `df7a3d8999ec72b36da1135ce6530aa8aa71bf266a71214f56ae876e07ab86e2`. For each build, both flat directories reconstructed the signed repositories byte for byte. The [candidate Linux x86_64 musl Kit](https://github.com/wjhuang88/talos/actions/runs/50009967798) with digest `a5cd2b7804a7fcc6bd855c39d869b2a08a32510008e6222736ad3c7f49bed182` passed nine inputs. The locked Linux x86_64 GNU [Talos build](https://github.com/wjhuang88/talos/commit/13230ee8a4d7da797b7b8bf21bd2c7f24c138886) used an empty PATH, no network and separate private stores. It rejected a wrong root before writing, verified and installed each 0.3.0 inactive, upgraded to the synthetic 0.3.1 and returned to the original digest after fresh approval. The downloaded originals were `c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210` for Rust and `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` for Python.
 
-Repeat with the reviewed implementation's own CI downloads before releasing this assignment. No production trust, remote asset download or published Kit is implied.
+## Offline acceptance on 2026-12-17
+
+[#83](https://github.com/wjhuang88/talos-plugins/pull/83) merged [e2b9f329](https://github.com/wjhuang88/talos-plugins/commit/e2b9f3299b39fb725309310ed575c91a0c5644f8) at [2f32e709](https://github.com/wjhuang88/talos-plugins/commit/2f32e709b6c89da6862a39a98a39e32ab73aa181) after [independent review](https://github.com/wjhuang88/talos-plugins/pull/83#issuecomment-7801038898) and a [separate maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/83#issuecomment-7801206697). Five checks passed on each commit, including the seven staging tests in the build job.
+
+| CI run | SHA-256 of the 40-line record with LF endings |
+|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50017749500) | `077472b153aa53fc5f0bec3504021e5ebb5d13197d014ac66cc10db8d414a55d` |
+| [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/50019071013) | `798b69e96a74d2b9ab52fef4c89b01a2b591f10a1fd5e37374e7fc791b063fb7` |
+
+For each run, the three downloads matched all 20 entries. Check the two root fingerprints against the signing step of the same run. The eight development files and four targets matched the earlier main build. The disposable keys and metadata change between builds. Both language directories each reconstructed six files exactly. The same Kit and Talos builds passed all nine Kit inputs and repeated the isolated wrong-pin, install, upgrade and rollback checks on both runs. No release attachment, startup request or production trust was tested. Keep #80 open.
 
 ## Release handoff
 
