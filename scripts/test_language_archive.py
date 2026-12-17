@@ -13,7 +13,7 @@ import struct
 import tomllib
 from unittest.mock import patch
 
-from check_language_set import LANGUAGES, REPO, archive_name, check, check_contents
+from check_language_set import LANGUAGES, REPO, archive_name, bundle_version, candidate_versions, check, check_contents
 from record_language_files import write_record
 import verify_language_bundles as wrapper
 
@@ -129,16 +129,25 @@ def check_downloads(root, signed, temp):
     with chdir(staging):
         write_record(Path("target/bundles"), Path("target/signed"), record)
 
-    def run(directory, *args, count=None):
+    def run(directory, *args, count=None, reject="", fault="exit"):
         result = subprocess.run(
             [sys.executable, "-B", REPO / "scripts/verify_language_downloads.py", record, directory, *args],
-            cwd=staging, text=True, capture_output=True)
+            cwd=staging, text=True, capture_output=True,
+            env=os.environ | {"CALLS": str(log), "REJECT": str(reject), "FAULT": fault})
         if count is None:
             if result.returncode == 0 or "Traceback" in result.stderr or result.stdout:
                 raise ValueError(f"expected download rejection: {result}")
         elif result.returncode or f"{count} files" not in result.stdout:
             raise ValueError(f"failed download verification: {result}")
+        elif ("--kit" in args) != ("Both Test Kit reports match." in result.stdout):
+            raise ValueError(f"unexpected Kit result: {result}")
 
+    # Reuse the recording Kit from check_kit_inputs. No development directory is passed.
+    log = staging / "calls"
+    kit = temp / "test kit"
+    pin = ["--kit", kit, "1.2.3", hashlib.sha256(kit.read_bytes()).hexdigest()]
+    run(full, "--github-assets")
+    run(full, *pin)
     run(full, count=20)
     for language, other in (LANGUAGES, LANGUAGES[::-1]):
         single = staging / language
@@ -148,6 +157,31 @@ def check_downloads(root, signed, temp):
         run(single)
         run(full, "--language", language)
         run(single, "--language", other, "--language", language)
+        _, upgrade = candidate_versions(bundle_version(language))
+        flat = staging / f"bundle-talos-language-{language}-v{upgrade}"
+        flat.mkdir()
+        for asset in single.glob("*/*"):
+            shutil.copyfile(asset, flat / asset.name)
+        args = ["--language", language]
+        run(flat, *args)
+        run(flat, "--github-assets", "--language", other)
+        run(flat, *args, "--github-assets", count=6)
+        for path, flags in ((single, []), (flat, ["--github-assets"])):
+            files = sorted(path.rglob("*.tbnd"))
+            log.write_text("")
+            run(path, *args, *flags, *pin, count=6)
+            if sorted(log.read_text().splitlines()) != list(map(str, files)):
+                raise ValueError("Kit must check exactly the two downloaded targets")
+            for target in files:
+                run(path, *args, *flags, *pin, reject=target, fault="1 4")
+            run(path, *args, *flags, *pin, reject=files[0])
+        log.with_suffix(".version").unlink()
+        run(flat, *args, "--github-assets", *pin, *pin)
+        run(flat, *args, "--github-assets", *pin[:-1], "0" * 64)
+        (flat / "timestamp.json").unlink()
+        run(flat, *args, "--github-assets", *pin)
+        if log.with_suffix(".version").exists():
+            raise ValueError("Kit ran before inventory and digest validation")
     run(full, "--language", "go")
 
     original = record.read_text()

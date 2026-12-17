@@ -126,9 +126,23 @@ This checks the chosen initial digest, file inventory and both payloads against 
 
 ### Check one download with the standalone Kit
 
-With only a signed download, use the Kit directly. The producer scripts also compare against a development build. First follow the [download checks](#signed-test-repository) above. Check all six names, lengths and SHA-256 values against the selected run and attempt. Keep the files in a private directory and leave the hash prefixes intact.
+Use the [40-line build record](#check-a-download-offline) from the same commit, run and attempt. Keep the six files in a private directory without concurrent writers. Obtain the Kit executable, version and SHA-256 independently from a trusted source. On Linux or macOS, set `KIT_PATH`, `KIT_VERSION` and `KIT_SHA256` to those values. Use Python 3.14 in the plugin checkout. Choose the command that matches your download.
 
-Use a separately verified Kit supporting TBND v1, manifest schema 3 and language ABI 2. Match its executable digest, platform and source revision to the reviewed [Kit record](https://github.com/wjhuang88/talos/blob/09a04dafbe5cce7eb0418259660e4b99decd14ca/crates/talos-plugin-testkit/README.md#release-binaries). Set `KIT_PATH` to its absolute path and `DOWNLOAD` to the directory containing `metadata/` and `targets/`. Run this Bash snippet for either language.
+```sh
+# One Actions download with metadata/ and targets/
+python3 -B scripts/verify_language_downloads.py record.txt rust-download \
+  --language rust --kit "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256"
+
+# The same six files in a flat rehearsal directory
+python3 -B scripts/verify_language_downloads.py record.txt bundle-talos-language-rust-v0.3.1 \
+  --language rust --github-assets --kit "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256"
+```
+
+For Python, change the language and directory together. The flat directory name must match the [rehearsal tag](#offline-release-rehearsal) for the synthetic upgrade. Both layouts use the same signed bytes. Omit `--kit` and its three arguments for an inventory check only.
+
+The verifier checks all six names, lengths and SHA-256 values before running a private copy of the pinned Kit. It compares both complete reports against the expected package ID, version, TBND digest, language capability, ABI and module digest. Each invocation has a 30-second limit. Expect `Both Test Kit reports match.` only after both versions pass. The check needs no development outputs or other language download. Use Talos for signature verification with an independent root.
+
+To inspect the two reports manually, use a Kit supporting TBND v1, manifest schema 3 and language ABI 2. Match its executable digest, platform and source revision to the reviewed [Kit record](https://github.com/wjhuang88/talos/blob/09a04dafbe5cce7eb0418259660e4b99decd14ca/crates/talos-plugin-testkit/README.md#release-binaries). Set `KIT_PATH` to its absolute path and `DOWNLOAD` to the directory containing `metadata/` and `targets/`. Run this Bash snippet for either language.
 
 ```bash
 (

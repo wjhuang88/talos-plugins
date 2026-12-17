@@ -8,8 +8,8 @@ import struct
 import sys
 from tempfile import TemporaryDirectory
 
-from check_language_set import LANGUAGES, bundle_version, candidate_versions, check
-from verify_language_downloads import compare, read_record, under
+from check_language_set import LANGUAGES, check
+from verify_language_downloads import compare, read_record, release_files, under
 
 
 def stage(language, record, source, destination):
@@ -17,9 +17,6 @@ def stage(language, record, source, destination):
     if language not in LANGUAGES:
         raise ValueError("choose one language")
     plugin = f"talos-language-{language}"
-    _, upgrade = candidate_versions(bundle_version(language))
-    if destination.name != f"bundle-{plugin}-v{upgrade}":
-        raise ValueError("expected this language's synthetic upgrade tag")
 
     for path in (record, source, destination):
         if any(p.is_symlink() or p.is_junction() for p in (path, *path.parents)):
@@ -36,9 +33,7 @@ def stage(language, record, source, destination):
     compare(signed, under(rows, "signed/"))
     check(bundles, signed=signed)
     chosen = under(rows, f"signed/{plugin}/")
-    assets = {Path(name).name: details for name, details in chosen.items()}
-    if len(assets) != len(chosen) or len(assets) != 6:
-        raise ValueError("ambiguous candidate inventory")
+    assets = release_files(language, chosen, destination)
 
     with TemporaryDirectory(dir=parent, prefix=".rehearsal-") as temp:
         output = Path(temp) / "assets"

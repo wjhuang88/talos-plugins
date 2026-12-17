@@ -1,5 +1,6 @@
 """Verify producer inputs and compare each pinned Test Kit report with the checked bytes."""
 from compression import zstd
+from contextlib import contextmanager
 import hashlib
 from pathlib import Path
 import re
@@ -53,9 +54,9 @@ def verify(kit, path, expected):
     print(expected, end="")
 
 
-def main(executable, version, sha256, bundles, signed, language):
-    if language and language not in LANGUAGES:
-        raise ValueError("invalid language")
+@contextmanager
+def pinned_kit(executable, version, sha256):
+    """Run only a private copy matching the operator's digest and version."""
     if not re.fullmatch("[0-9a-f]{64}", sha256):
         raise ValueError("invalid Test Kit SHA-256")
 
@@ -67,7 +68,13 @@ def main(executable, version, sha256, bundles, signed, language):
                 raise ValueError("Test Kit SHA-256 mismatch")
         kit.chmod(0o700)
         require_output([kit, "--version"], f"talos-plugin-testkit {version}\n", "Test Kit version mismatch")
+        yield kit
 
+
+def main(executable, version, sha256, bundles, signed, language):
+    if language and language not in LANGUAGES:
+        raise ValueError("invalid language")
+    with pinned_kit(executable, version, sha256) as kit:
         reports = check(Path(bundles), signed=Path(signed) if signed else None,
                         selected=language or None)
         example = REPO / "examples/plain-text"
