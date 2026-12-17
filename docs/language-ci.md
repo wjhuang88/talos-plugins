@@ -168,3 +168,14 @@ talos --tui --bundle-root "$STORE" --use-language rust="$RUST_SHA" --use-languag
 ```
 
 Check `/plugins` for the two bound versions. Exercise both highlighters and symbol tools and capture guest dispatch separately from matching output. Repeat with the arguments reversed. Retain the control without either choice. Neither installation nor the Kit authorizes execution. Record the [host evidence](tasks/language-extraction.md#installed-language-sessions-on-2026-12-14) alongside the exact producer revision. Keep the guest build and Kit workflow independent of a Talos checkout.
+
+## Check saved choices across restarts
+
+Use the [host from #1402](https://github.com/wjhuang88/talos/blob/08d64ff0bf2eccaf629e10ed114affa4a3266038/docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language) or a compatible build for this optional host check. Start with the independently verified test roots and both installed 0.3.0 packages in **a disposable user's default store**. A saved choice applies across workspaces, including scripted runs. Upgrade all clients sharing the store first. Older clients can reject the entire inventory after migration. Keep publisher evidence and approvals private.
+
+1. For an older selection run `talos bundle prepare-choice rust`. Review the migration and repeat with `--approve` and that preview's `approval_sha256`. Skip preparation if the selection already has a generation. Check that preparation alone leaves the guest inactive.
+2. Run `talos bundle remember rust`. Check the publisher pin, version, expiry, hashes and source access. If accepted, repeat with `--approve` and the new digest. Repeat both steps independently for `python`.
+3. Check `talos bundle list`, restart with `talos --tui` and inspect `/plugins` before and after a permitted symbol query for each language. Verify independent first use. Restart with `talos --tui --no-saved-languages` and check that neither guest is bound. The saved records should survive this run.
+4. Review `talos bundle forget rust` and repeat with its own approval. On restart only the Python choice should remain. Rust should still be installed. Upgrade Python to the signed 0.3.1 candidate. Check that the previous choice is gone. A rollback also requires a fresh decision.
+
+Record the host and build identifiers with the [observations](tasks/language-extraction.md#saved-choices-on-2026-12-18). Keep this separate from standalone guest builds. The Test Kit checks package compatibility. Only a host session can establish which guest actually handled a request.
