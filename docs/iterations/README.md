@@ -4,7 +4,7 @@ Owner: wjhuang88
 
 ## Inventory before Computer fixture signing
 
-At `eb4fb6de` there are no active, review, planned or blocked numbered iterations. Keep language #4 with claim #6, #26 and #31 closed, #9 and #81 unclaimed and #50 and #80 released. The unsigned assignment for #10 ended in #79. [#85](../tasks/computer-extraction.md#disposable-fixture-signing) covers only the disposable test repository on merge. No other open PR has this scope.
+At `eb4fb6de` there are no active, review, planned or blocked numbered iterations. Keep language #4 with claim #6, #26 and #31 closed, #9 and #81 unclaimed and #50 and #80 released. The unsigned assignment for #10 ended in #79. [#85](../tasks/computer-extraction.md#disposable-fixture-signing) covered only the disposable test repository. [PR #87](../tasks/computer-extraction.md#signed-fixture-receipts-on-2026-12-18) delivered the signed fixtures. Claim #85 is released.
 
 ## Inventory before GitHub staging
 
