@@ -31,7 +31,9 @@ For an offline check, set `KIT_COMMIT` to the full 40-character commit ID from y
 python3 scripts/check_testkit_release.py "$KIT_DIR" "$KIT_VERSION" "$KIT_SHA256" "$KIT_COMMIT"
 ```
 
-The [consumer check](../scripts/check_testkit_release.py) requires the Linux file name and target, matching version, byte count, pinned digest and the exact [host qualification fields](https://github.com/wjhuang88/talos/blob/f19d5125fc15c42a24a5992dce2f10d62bb91513/scripts/verify_plugin_testkit_release.py). This profile supports directory schema 1, TBND v1, manifest schema 3, language ABI 1 and 2, and the validate, test and verify commands. Review changes to this profile before using a new Kit. A missing, inconsistent or oversized record (over 64 KiB) stops the job before execution.
+The [consumer check](../scripts/check_testkit_release.py) requires the Linux file name and target, matching version, byte count, pinned digest and the exact [ADR-136 qualification fields](https://github.com/wjhuang88/talos/blob/332d34a3ce3eff4d8534cf11f513f0619a44fca9/docs/decisions/136-native-tbnd-inspection.md#commands-and-compatibility). Require `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`, `language_abi` equal to `[1, 2]` and `commands` equal to `["validate", "test", "verify", "inspect-native"]`. A missing, inconsistent or oversized record (over 64 KiB) stops the job before execution.
+
+Keep using the three language commands for portable files. The fourth command describes offline inspection of native files by the same binary. It cannot qualify a device or authorize execution. An older candidate that lacks either new field fails the release check. Review future contract changes before replacing a pin.
 
 The wrapper rechecks a private copy and its reported version. After all nine probes succeed, the job summary records the binary pin, raw JSON SHA-256 and the matching source commit. Compare the summary with the reviewed release record before accepting the handoff. The JSON alone cannot authenticate the source or establish the expected executable digest.
 
