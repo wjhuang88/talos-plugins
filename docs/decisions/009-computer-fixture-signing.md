@@ -1,6 +1,6 @@
 # 009 Disposable signatures for Computer test packages
 
-Status: Draft for [Computer #10](../tasks/computer-extraction.md). No implementation authority.
+Status: Accepted on the reviewed merge of [#85](https://github.com/wjhuang88/talos-plugins/pull/85) for [Computer #10](../tasks/computer-extraction.md#disposable-fixture-signing).
 
 ## Scope and ownership
 
