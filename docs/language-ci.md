@@ -10,6 +10,16 @@ The build compares each packaged provider with its Cargo output and rejects dupl
 
 The `language-development-bundles` artifact contains the directories and unsigned individual files for author checks. To test one installation, download only the corresponding signed artifact below. Keep the hash-prefixed TBND intact. Publisher signing, regional replication and rollback remain [release work](releases/distribution-options.md).
 
+## Offline release rehearsal
+
+The [staging command](../README.md#rehearse-github-release-assets) uses both development directories, both signed repositories and the complete 40-line file record from a single attempt. Use clean private input and output paths without links or concurrent writers. In a CI download, point the source at the parent of `bundles/` and `signed/` and supply the separately recorded file list. The output parent must exist. The tag directory must be absent.
+
+The command checks all 20 inputs and their metadata relationships, then copies only the selected repository into a private temporary directory. It checks lengths, digests and basenames before renaming that directory into place. On failure leave the input unchanged and retry in a new directory after correcting the source. The check assumes a trusted build record. Use Talos with an independent pin to verify actual signatures.
+
+Run `python3 -B scripts/test_github_release.py -v` from a checkout with both signed candidates and `target/language-files.txt`. The read-only CI job uses this test before uploading the three existing artifacts. It restores each flat directory into a new repository, puts the four JSON files under `metadata/` and the two hash-prefixed packages under `targets/`, and compares all six files byte for byte with their originals. The flat directories are never uploaded. The tests also cover mixed keys, changed files, bad tags, linked paths, interrupted writes and existing destinations.
+
+For host acceptance use the [signed repository procedure](#signed-test-repository) with the reconstructed files. Use a fresh store for each language, reject a wrong root, verify and approve the original and synthetic upgrade separately, then approve rollback and check the selected digest. Record the actual host, candidate Kit, inputs and result in [#80](tasks/github-releases.md).
+
 ## Published Kit record
 
 The Linux job reads [.github/testkit-release.json](../.github/testkit-release.json) on a main push or a PR that builds the guests. An explicit `null` means the first published Kit is pending. The job reports producer checks only and skips the download. A missing, unreadable or malformed file fails the job.
