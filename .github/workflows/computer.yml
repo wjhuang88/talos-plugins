@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           echo "Source $SOURCE"
-          cargo test --locked -p talos-plugin-package --test computer_fixture
+          cargo test --locked -p talos-plugin-package --test computer_fixture --test computer_signing
           python -B scripts/test_computer_fixture.py "$TARGET"
           git diff --exit-code HEAD --
       - uses: actions/upload-artifact@v4

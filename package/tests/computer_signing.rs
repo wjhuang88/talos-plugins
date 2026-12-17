@@ -223,7 +223,11 @@ fn rejects_extra_and_linked_inputs() {
             fs::remove_file(path).unwrap();
             fs::rename(&moved, path).unwrap();
         }
-        fs::hard_link(first, moved).unwrap();
+    }
+    for input in [first, root.join("record")] {
+        let alias = root.join("second-link");
+        fs::hard_link(input, &alias).unwrap();
         sign(root, "rejected", false);
+        fs::remove_file(alias).unwrap();
     }
 }
