@@ -1,10 +1,12 @@
 # Prepare official Bundle assets for GitHub Releases
 
-Status: Intake
+Status: In Progress on merge of #82
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
 ## First delivery
+
+[Claim #82](https://github.com/wjhuang88/talos-plugins/pull/82) assigns offline staging to wjhuang88 / Codex on the reviewed merge. Start from that merge or a later main. Release the assignment after acceptance of the checked candidate assets and host receipt. Keep formal publication separate.
 
 Prepare one flat GitHub Release directory for one language from a verified signed candidate. Match the tag to the ID and version. Include the metadata, exact archive and eligible rollback targets. Exercise Rust and Python separately with the existing disposable CI inputs. Keep the synthetic higher version visibly test-only. The release pipeline must never publish these files as production.
 
