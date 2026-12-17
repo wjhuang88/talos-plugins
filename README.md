@@ -20,6 +20,21 @@ cargo run --locked --quiet < v1/request.json
 
 Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native checks and the separate host SDK test. The [receiving task](docs/tasks/computer-extraction.md) tracks platform qualification and the remaining steps before users can install a signed helper.
 
+### Package the simulated Computer helper
+
+Use this Linux x86_64 GNU example from the repository root with Rust 1.99.0. Use only your own local build. Check for `{"completed":{}}` before packaging.
+
+```sh
+target=x86_64-unknown-linux-gnu
+cargo build --manifest-path computer/Cargo.toml --locked --release --no-default-features --target "$target"
+helper="computer/target/$target/release/talos-computer-helper"
+"$helper" < computer/v1/request.json
+cargo run --locked -p talos-plugin-package -- computer-fixture "$target" "$helper" fixture.tbnd
+talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
+```
+
+The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). The release pin is still empty. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [three target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
+
 ## Try a minimal language Bundle
 
 Copy [examples/plain-text](examples/plain-text) to an empty directory. With the verified standalone Test Kit on PATH, run these commands from the copied directory.

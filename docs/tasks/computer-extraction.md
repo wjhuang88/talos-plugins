@@ -15,6 +15,14 @@ Under [claim #77](https://github.com/wjhuang88/talos-plugins/pull/77), wjhuang88
 
 Keep #10 open for the actual platform features and their notices, signing, device receipts, installation, recovery, rollback and the coordinated switch. On regression withdraw the test artifact and revert the packaging change. Keep the [Talos producer](https://github.com/wjhuang88/talos/tree/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/plugins/computer) and both repositories' existing checks.
 
+### Local packaging checks on 2026-12-17
+
+[Claim #77](https://github.com/wjhuang88/talos-plugins/pull/77) took effect at [631fcf8c](https://github.com/wjhuang88/talos-plugins/commit/631fcf8cbc4fb183653cced903788ba596c286bd) after [independent review](https://github.com/wjhuang88/talos-plugins/pull/77#issuecomment-7797681558) and a [maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/77#issuecomment-7797778724). The [producer](../../README.md#package-the-simulated-computer-helper) shares TBND framing with the language packager. Its test identity, helper and notices are separate. The [CI script](../../scripts/test_computer_fixture.py) tests the compiled bytes and checks the resulting file against the no-default-features inputs.
+
+On Linux x86_64 GNU, the v1 release fixture and its archive matched across two checkout and Cargo cache paths with Rust 1.99.0. The 664,680-byte helper had SHA-256 `cf5e8ce34959824ffd178581907af30eda6d1b3296832abb106e19579eb60def`. The 278,767-byte TBND had SHA-256 `b9939e1dce98806a84356278303acc661aba640b4c2f2b1895bab90ba5e39327`. The seven normal dependencies excluding procedural macros matched across the three target graphs. The [notices](../../package/COMPUTER-FIXTURE-NOTICES.txt) use the MIT texts from their locked crate archives.
+
+The CLI built at [Talos 986fa070](https://github.com/wjhuang88/talos/commit/986fa0705bb1e0eb3ede31fc63028ba314099e66) and the [Linux musl candidate Kit](https://github.com/wjhuang88/talos/actions/runs/49974894120/artifacts/17080835527) gave identical static reports offline with an empty PATH. Both refused mismatched targets, corruption and trailing bytes. The language commands refused the native file. The three runner downloads still need their own checks before acceptance. See the [operator procedure](../../computer/README.md#package-the-fixture).
+
 ## Standalone import on 2026-12-17
 
 [PR #74](https://github.com/wjhuang88/talos-plugins/pull/74) merged as [ca68be18](https://github.com/wjhuang88/talos-plugins/commit/ca68be18b7d2865a30cc546200601f490fb2a280) after [independent review](https://github.com/wjhuang88/talos-plugins/pull/74#issuecomment-7777842572) and a [maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/74#issuecomment-7778364958). The merge preserved the reviewed tree of `b8d756da`. A fresh clone without a Talos checkout passed the Linux workflow commands and the independent language workspace tests.

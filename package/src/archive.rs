@@ -1,4 +1,4 @@
-//! Portable distribution of one independently built guest (ADR-118).
+//! One independently built guest or simulated Computer helper per TBND.
 
 use super::digest;
 use std::error::Error;
@@ -87,6 +87,54 @@ pub(super) fn package(
     })
 }
 
+/// Package previously tested bytes. The Kit checks the executable header.
+pub(super) fn computer_fixture(
+    target: &str,
+    input: &Path,
+    output: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let suffix = match target {
+        "x86_64-unknown-linux-gnu" | "aarch64-apple-darwin" => "",
+        "x86_64-pc-windows-msvc" => ".exe",
+        _ => return Err("unsupported Computer fixture target".into()),
+    };
+    const FIXTURE_NOTICES: &[u8] = include_bytes!("../COMPUTER-FIXTURE-NOTICES.txt");
+    write_archive(output, || {
+        let bytes = super::read_input(input, 64)?;
+        let entry = format!("plugins/talos-computer-fixture/helper{suffix}");
+        let mut manifest = format!(
+            r#"schema_version = 4
+
+[bundle]
+id = "talos-computer-fixture"
+version = "0.1.0"
+host_protocol_min = 1
+host_protocol_max = 1
+target = "{target}"
+
+[[components]]
+id = "talos-computer-fixture"
+capability = "test.computer"
+capability_version = "1.0.0"
+carrier = "helper"
+abi = 1
+target = "{target}"
+entry = "{entry}"
+size = {}
+digest = "{}"
+"#,
+            bytes.len(),
+            digest(&bytes)
+        );
+        append_assets(
+            &mut manifest,
+            (LICENSE.len(), digest(LICENSE)),
+            (FIXTURE_NOTICES.len(), digest(FIXTURE_NOTICES)),
+        );
+        encode_tbnd(&manifest, entry, &bytes, LICENSE, FIXTURE_NOTICES)
+    })
+}
+
 fn write_archive(
     output: &Path,
     build: impl FnOnce() -> Result<Vec<u8>, Box<dyn Error>> + std::panic::UnwindSafe,
@@ -128,8 +176,24 @@ fn encode_archive(
         version,
         [info(bytes), info(license), info(notices)],
     );
+    encode_tbnd(
+        &manifest,
+        format!("plugins/{id}/provider.wasm"),
+        bytes,
+        license,
+        notices,
+    )
+}
+
+fn encode_tbnd(
+    manifest: &str,
+    entry: String,
+    bytes: &[u8],
+    license: &[u8],
+    notices: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut entries = [
-        (format!("plugins/{id}/provider.wasm"), bytes),
+        (entry, bytes),
         ("assets/license".to_owned(), license),
         ("assets/third-party-notices.txt".to_owned(), notices),
     ];
@@ -202,6 +266,11 @@ digest = "{}"
 "#,
         guest.0, guest.1
     );
+    append_assets(&mut manifest, license, notices);
+    manifest
+}
+
+fn append_assets(manifest: &mut String, license: (usize, String), notices: (usize, String)) {
     for (entry, (size, hash)) in [
         ("assets/license", license),
         ("assets/third-party-notices.txt", notices),
@@ -211,6 +280,4 @@ digest = "{}"
             size, hash
         ));
     }
-
-    manifest
 }

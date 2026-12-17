@@ -4,6 +4,10 @@ Owner: wjhuang88
 
 Record the observed failure, its cause, correction and a regression check that would have detected it.
 
+## Computer fixture build paths
+
+The [Computer fixture](../tasks/computer-extraction.md#fixture-packaging) first embedded absolute registry paths. With both checkout and Cargo paths remapped, moving the cache inside the checkout still changed the executable and TBND. The registry appeared under `source/isolated cargo/`. Rust applies the [last matching prefix](https://doc.rust-lang.org/rustc/remap-source-paths.html#--remap-path-prefix). Map the checkout first and Cargo home last in the [CI build](../../scripts/test_computer_fixture.py). Rebuilding from a clean export with a nested cache containing a space then matched both Linux digests. Compare the executable before investigating compression differences.
+
 Stage 0 initially verified the migration Board while documentation categories were missing. The governance check now verifies each required index and its registration in the documentation router.
 
 ## Grammar features in guest tests

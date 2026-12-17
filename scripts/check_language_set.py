@@ -49,6 +49,14 @@ def check_contents(archive, plugin, version, language, provider, license_path, n
         expected[entry] = path
         digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
         manifest["assets"].append(dict(entry=entry, size=path.stat().st_size, digest=digest))
+    digest = check_tbnd(archive, manifest, expected)
+    print(f"{digest}  {archive.name}")
+    return (f"{plugin} {version} sha256:{digest}\n"
+            f"{plugin} {component['capability']} ABI {component['abi']} {component['digest']}\n")
+
+
+def check_tbnd(archive, manifest, expected):
+    """Check a single component and its assets against independently selected inputs."""
     if (archive.suffix != ".tbnd" or archive.is_symlink() or not archive.is_file()
             or not 16 <= archive.stat().st_size <= 128 * 1024**2):
         raise ValueError("expected a bounded regular .tbnd file")
@@ -85,10 +93,7 @@ def check_contents(archive, plugin, version, language, provider, license_path, n
         if plain[offset:end] != source.read_bytes():
             raise ValueError(f"{entry}: TBND payload differs from producer input")
         offset = end
-    digest = hashlib.sha256(wire).hexdigest()
-    print(f"{digest}  {archive.name}")
-    return (f"{plugin} {version} sha256:{digest}\n"
-            f"{plugin} {component['capability']} ABI {component['abi']} {component['digest']}\n")
+    return hashlib.sha256(wire).hexdigest()
 
 
 def canonical(value):

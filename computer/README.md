@@ -22,6 +22,32 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 | Windows MSVC | `cargo check --locked --features windows-uia --all-targets` and `cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets` |
 | macOS | `cargo check --locked --features macos-ax --all-targets` and compile each [Swift probe](qualification/macos/README.md) with `swiftc` |
 
+## Package the fixture
+
+Use a clean plugin repository for this step. The helper itself still builds independently. From the repository root, set the target to the native host in `rustc -vV`. The [Computer workflow](../.github/workflows/computer.yml) checks these builds.
+
+| Runner | Target | Helper name |
+|---|---|---|
+| Linux x86_64 GNU | `x86_64-unknown-linux-gnu` | `talos-computer-helper` |
+| macOS ARM64 | `aarch64-apple-darwin` | `talos-computer-helper` |
+| Windows x86_64 MSVC | `x86_64-pc-windows-msvc` | `talos-computer-helper.exe` |
+
+For example, in Bash on macOS ARM64 run the local build and confirm it prints `{"completed":{}}`.
+
+```sh
+target=aarch64-apple-darwin
+cargo build --manifest-path computer/Cargo.toml --locked --release --no-default-features --target "$target"
+helper="computer/target/$target/release/talos-computer-helper"
+"$helper" < computer/v1/request.json
+cargo run --locked -p talos-plugin-package -- computer-fixture "$target" "$helper" fixture.tbnd
+talos bundle inspect-native --target "$target" fixture.tbnd
+talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
+```
+
+Use a new output name. The packager treats its input as data. The two inspection commands require independently verified builds supporting [ADR-136](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). For a CI download, compare the outer artifact digest with the CI record, then compare the same `.tbnd` file against the job's `Checked archive` and `Checked fixture` sizes and SHA-256 values. Both commands must report the same target, unsigned test identity, component, [project license](../LICENSE) and [fixture notices](../package/COMPUTER-FIXTURE-NOTICES.txt). A different target must fail. Leave downloaded bytes inert.
+
+To repeat the [CI check](../scripts/test_computer_fixture.py) in a fresh checkout with Python 3.14, run `python3 -B scripts/test_computer_fixture.py "$target"` from the root. It remaps build paths, runs the local fixture, compares two packages, decodes the archive independently and checks the dependency inventory. Python is only for build verification. This unsigned test file cannot authorize installation, prove device access or exercise a native backend. See [remaining work](../docs/tasks/computer-extraction.md#fixture-packaging).
+
 ## Check the host SDK separately
 
 After the default build, pass the absolute path of `target/debug/talos-computer-helper` (with `.exe` on Windows) to the [SDK example](https://github.com/wjhuang88/talos/blob/83223fceeb02e70bb338ec3d0901547ad38af40f/crates/talos-core/examples/computer_helper_interop.rs) from a separate Talos checkout. Run this command at the Talos root with the path to your fixture binary.
