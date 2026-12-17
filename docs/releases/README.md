@@ -6,6 +6,8 @@ For each candidate record immutable tag, source SHA, host protocol and Test Kit 
 
 No official Bundle release has been published. Obtain a separate maintainer decision after all required checks pass on the candidate bytes. PR jobs have read-only credentials.
 
+Use [GitHub Releases](../decisions/008-github-releases.md) first, including official packages for initial setup. [#80](../tasks/github-releases.md) owns the asset layout and publication evidence. The regional checks below apply to [later distribution work](../tasks/distribution-followup.md). An initial GitHub release leaves mainland coverage unverified.
+
 ## Platform archives
 
 The [TBND producer](../tasks/tbnd.md) owns signing test metadata for the exact `.tbnd` bytes under target custom schema 2. Official releases require separate key custody and authorization.

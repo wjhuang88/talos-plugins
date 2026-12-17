@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before GitHub staging
+
+At `fb7ea5ed` there are no active, review, planned or blocked numbered iterations. Keep language #4 with claim #6, #26 and #31 closed, Browser #9 at intake and #10 and #50 released. [#80](../tasks/github-releases.md) covers staging and byte comparison only in its first assignment. [#81](../tasks/distribution-followup.md) remains unassigned.
+
 Activation requires a bounded deliverable, effective claim, test command, documentation target and prior iteration disposition. Close with an existing implementation SHA and acceptance evidence. Check the [Board](../BOARD.md) for the current claims.
 
 No numbered iteration is active, in review, planned or blocked. The [Computer import](../tasks/computer-extraction.md#standalone-import-on-2026-12-17) landed in [#74](https://github.com/wjhuang88/talos-plugins/pull/74). Claim #72 is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered [fixture packaging](../tasks/computer-extraction.md#fixture-receipts-on-2026-12-17). Claim [#77](https://github.com/wjhuang88/talos-plugins/pull/77) is released. Device qualification needs a new assignment under #10. Browser #9 stays at intake. The language assignment under #6 continues. #26 and #31 are complete. #50 awaits a released Test Kit and a new assignment.

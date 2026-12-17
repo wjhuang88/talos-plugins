@@ -4,6 +4,8 @@ The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88
 
 | Candidate | Host owner | Plugin deliverable | Acceptance before cutover |
 |---|---|---|---|
+| [GitHub Releases](tasks/github-releases.md) | [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) | [#80](https://github.com/wjhuang88/talos-plugins/issues/80) prepares official assets for signed packages and first setup | Verify the exact released bytes in Talos using a separate root pin |
+| [Additional channels](tasks/distribution-followup.md) | [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) | [#81](https://github.com/wjhuang88/talos-plugins/issues/81) defers platform selection | Document mainland measurements, compare costs and demonstrate recovery |
 | [Rust and Python](tasks/language-extraction.md) | [Language composition](https://github.com/wjhuang88/talos/issues/616) | [Language extraction #4](https://github.com/wjhuang88/talos-plugins/issues/4), portable guests, examples, [independent packages](tasks/language-extraction.md#per-language-packages) | Clean independent build, pinned Test Kit pass, same-session requests from installed host |
 | [Signed candidates](tasks/signed-candidates.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [Publisher #26](https://github.com/wjhuang88/talos-plugins/issues/26), metadata and candidate CI | Pin the host contract, qualify the exact bytes and verify recovery before official release |
 | [TBND producer](tasks/tbnd.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [TBND #31](https://github.com/wjhuang88/talos-plugins/issues/31), single distribution format, signing and CI | Fresh contract pin, deterministic output and signed host round trip |
