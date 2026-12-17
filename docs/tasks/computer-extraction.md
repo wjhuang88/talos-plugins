@@ -4,6 +4,15 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
 
+## Disposable fixture signing
+
+[Claim #85](https://github.com/wjhuang88/talos-plugins/pull/85) assigns only [decision 009](../decisions/009-computer-fixture-signing.md) to wjhuang88 / Codex on its reviewed merge. Start the implementation at that merge or later. Retain [#77's unsigned evidence](#fixture-receipts-on-2026-12-17), all three native build jobs and the original [ownership split](#handoff-on-2026-12-16).
+
+1. Provide a locked Rust packaging command and a read-only CI job that consume the three tested fixture builds from one commit. Verify each original TBND against its tested inputs. Generate the matching synthetic upgrade and one disposable, four-role repository. Document the exact command, inputs, expiry, file set and failure recovery in [the README](../../README.md) and [the helper guide](../../computer/README.md).
+2. Exercise missing and changed inputs, substituted build or target, wrong versions, file limits, malformed metadata, incorrect signatures, expired roles and existing output. Include positive checks for all targets, independent fresh roots, deterministic package bytes and coexistence with the language and author tools. Run pinned format, strict Clippy, locked tests, governance and its fixtures. Review changes to the common package path for regressions.
+3. Download the three unsigned and six signed packages from CI. Verify run, commit and digests. Compare the three originals. Require offline checks by Talos and the candidate Test Kit. Use an isolated matching host for inactive installation, upgrade and rollback. Record the verified revisions, root digest, package digests and platform limits. Obtain independent security, technical and API review, CI and a separate maintainer decision before merging the implementation.
+4. Release this assignment after recording the result. Leave #10 open for platform-specific backends, device and recovery receipts, production signing and release, and the coordinated producer switch. No packaged executable may run in this rehearsal. Keep the official download route with [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
+
 ## Fixture packaging
 
 Under [claim #77](https://github.com/wjhuang88/talos-plugins/pull/77), wjhuang88 / Codex delivered the [test-only producer](../decisions/007-computer-fixture-package.md), its CI and documentation. The [import](#standalone-import-on-2026-12-17) was the starting point. Preserve the standalone helper, protocol fixtures and all existing checks.
