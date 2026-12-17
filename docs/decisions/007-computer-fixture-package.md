@@ -1,6 +1,6 @@
 # 007 Package the Computer fixture for static inspection
 
-Status: Effective only on the reviewed merge of [#77](https://github.com/wjhuang88/talos-plugins/pull/77) under [#10](../tasks/computer-extraction.md#fixture-packaging).
+Status: Accepted on the reviewed merge of [#77](https://github.com/wjhuang88/talos-plugins/pull/77) under [#10](../tasks/computer-extraction.md#fixture-packaging).
 
 ## Scope
 
