@@ -1,6 +1,6 @@
 # Use GitHub Releases for official Bundles
 
-Status: Proposed under [#80](https://github.com/wjhuang88/talos-plugins/issues/80). Effective after review and maintainer acceptance on main.
+Status: Accepted under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) in [#82](https://github.com/wjhuang88/talos-plugins/pull/82) at [941a3959](https://github.com/wjhuang88/talos-plugins/commit/941a3959c35ffe2ea877bc8a6afad9c96b60e815). Publication requires a separate decision.
 
 ## Channel and ownership
 
