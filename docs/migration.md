@@ -1,6 +1,6 @@
 # Migration register
 
-The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88/talos/issues/1189). The [language source and CI](tasks/language-extraction.md) are here. The final producer switch awaits release and host acceptance. Browser has a task handoff and a future implementation here. Computer has an existing workspace to import. Each needs a receiving claim before implementation.
+The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88/talos/issues/1189). The [language source and CI](tasks/language-extraction.md) are here. The final producer switch awaits release and host acceptance. Browser has a task handoff and a future implementation here. The [Computer workspace and CI](tasks/computer-extraction.md#standalone-import-on-2026-12-17) landed in #74. Further native work needs a new receiving claim.
 
 | Candidate | Host owner | Plugin deliverable | Acceptance before cutover |
 |---|---|---|---|
@@ -9,7 +9,7 @@ The cross-repository delivery owner is [PLUGIN-002](https://github.com/wjhuang88
 | [TBND producer](tasks/tbnd.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [TBND #31](https://github.com/wjhuang88/talos-plugins/issues/31), single distribution format, signing and CI | Fresh contract pin, deterministic output and signed host round trip |
 | [Independent authors](tasks/independent-authors.md) | [Official delivery](https://github.com/wjhuang88/talos/issues/1189) | [Author tools #50](https://github.com/wjhuang88/talos-plugins/issues/50), portable TBND packaging and a separate signing workflow | Reproducible third-party guest, pinned Kit, independent root lifecycle and isolated host acceptance |
 | [Browser](tasks/browser-extraction.md) | [WEB-007](https://github.com/wjhuang88/talos/issues/452) | [Browser extraction #9](https://github.com/wjhuang88/talos-plugins/issues/9), backend selection, new executor and tests in a separate plugin iteration | Authorized real browser operation through production carrier |
-| [Computer](tasks/computer-extraction.md) | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | [Computer extraction #10](https://github.com/wjhuang88/talos-plugins/issues/10), import the existing helper, native backends, probes and device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
+| [Computer](tasks/computer-extraction.md) | [COMPUTER-001](https://github.com/wjhuang88/talos/issues/1192) | [Computer extraction #10](https://github.com/wjhuang88/talos-plugins/issues/10), maintain the imported helper, native backends and probes, then collect device receipts | Linux, macOS and Windows evidence, reconnect recovery and [Windows cleanup](https://github.com/wjhuang88/talos/issues/1267) |
 
 The [license decision](decisions/001-project-license.md) applies to original work. Preserve applicable upstream notices at import. At transfer, link the plugin-side owner and host evidence, then update both registers.
 
@@ -17,6 +17,6 @@ The [language CI handoff](language-ci.md) maps producer, consumer and host-relea
 
 ## Computer source inventory
 
-At Talos commit `006684546dcaa94bdb82ec92811c3a6df20177b4`, export the tracked `plugins/computer` subtree for the receiving candidate. Its locked workspace includes the helper under src, two examples, local v1 fixtures, and qualification directories for Linux, macOS, Windows and shared semantic replay. Preserve the nested Windows UIA workspace lockfile and the WGC qualification inputs. The fixture includes and Windows replay driver resolve inside the subtree. The domain owner retains the host contract vectors and associated acceptance records in Talos.
+The [import](tasks/computer-extraction.md#standalone-import-on-2026-12-17) matches the tracked `plugins/computer` subtree at Talos commit `006684546dcaa94bdb82ec92811c3a6df20177b4`. Its locked workspace includes the helper under src, two examples, local v1 fixtures, and qualification directories for Linux, macOS, Windows and shared semantic replay. Preserve the nested Windows UIA workspace lockfile and the WGC qualification inputs. The fixture includes and Windows replay driver resolve inside the subtree. The domain owner retains the host contract vectors and associated acceptance records in Talos.
 
 From this exported subtree alone, `cargo metadata --locked --offline --no-deps --format-version 1` succeeded and `cargo test --locked --offline --no-default-features` passed 13 tests on Linux using a populated registry. Native features and interactions require separate platform qualification. Record those device receipts and backend selection before source cutover.
