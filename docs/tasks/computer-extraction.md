@@ -4,6 +4,10 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
 
+## Fixture packaging
+
+Propose one unsigned, test-only Computer TBND per build target using the [static host contract](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). The default helper uses a simulated desktop. Keep production identities, signing, installation, launch and device acceptance separate. Await a reviewed assignment on main before implementation.
+
 ## Standalone import on 2026-12-17
 
 [PR #74](https://github.com/wjhuang88/talos-plugins/pull/74) merged as [ca68be18](https://github.com/wjhuang88/talos-plugins/commit/ca68be18b7d2865a30cc546200601f490fb2a280) after [independent review](https://github.com/wjhuang88/talos-plugins/pull/74#issuecomment-7777842572) and a [maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/74#issuecomment-7778364958). The merge preserved the reviewed tree of `b8d756da`. A fresh clone without a Talos checkout passed the Linux workflow commands and the independent language workspace tests.
