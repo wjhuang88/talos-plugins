@@ -4,10 +4,24 @@ on:
     branches: [main]
     paths:
       - 'computer/**'
+      - 'package/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'LICENSE'
+      - '.gitattributes'
+      - 'scripts/check_language_set.py'
+      - 'scripts/test_computer_fixture.py'
       - '.github/workflows/computer.yml'
   pull_request:
     paths:
       - 'computer/**'
+      - 'package/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'LICENSE'
+      - '.gitattributes'
+      - 'scripts/check_language_set.py'
+      - 'scripts/test_computer_fixture.py'
       - '.github/workflows/computer.yml'
 
 permissions:
@@ -18,7 +32,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, windows-latest, macos-15]
+        include:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15
+            target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     defaults:
@@ -57,5 +77,24 @@ jobs:
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
-      - name: Check the tracked workspace
-        run: git diff --exit-code HEAD -- .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Check the exact release fixture and its unsigned package
+        working-directory: .
+        env:
+          TARGET: ${{ matrix.target }}
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          echo "Source $SOURCE"
+          cargo test --locked -p talos-plugin-package --test computer_fixture
+          python -B scripts/test_computer_fixture.py "$TARGET"
+          git diff --exit-code HEAD --
+      - uses: actions/upload-artifact@v4
+        with:
+          name: computer-fixture-${{ matrix.target }}
+          path: target/talos-computer-fixture-0.1.0-${{ matrix.target }}.tbnd
+          if-no-files-found: error
+          compression-level: 0
