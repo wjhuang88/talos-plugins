@@ -15,3 +15,5 @@ Host-owned contract proposals remain under [Talos #1189](https://github.com/wjhu
 [Decision 005](005-independent-author-archives.md) covers portable TBND packaging for [independent authors](../tasks/independent-authors.md).
 
 [Decision 006](006-external-author-signing.md) defines external signing and verified offline export for [#50](../tasks/independent-authors.md#external-signing-assignment).
+
+[Decision 007](007-computer-fixture-package.md) defines test-only per-target packaging for the [Computer fixture](../tasks/computer-extraction.md#fixture-packaging).

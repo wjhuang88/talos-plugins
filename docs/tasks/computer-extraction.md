@@ -1,8 +1,19 @@
 # Computer receiving inventory
 
-[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. Claim the next part of #10 separately. The [host domain owner](https://github.com/wjhuang88/talos/issues/1192) owns the public contracts and integrated device acceptance. The [delivery owner](https://github.com/wjhuang88/talos/issues/1189) owns the common process carrier and verified installation.
+[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. The [fixture packaging assignment](#fixture-packaging) takes effect only when [#77](https://github.com/wjhuang88/talos-plugins/pull/77) reaches main. The [host domain owner](https://github.com/wjhuang88/talos/issues/1192) owns the public contracts and integrated device acceptance. The [delivery owner](https://github.com/wjhuang88/talos/issues/1189) owns the common process carrier and verified installation.
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
+
+## Fixture packaging
+
+Under [claim #77](https://github.com/wjhuang88/talos-plugins/pull/77), wjhuang88 / Codex owns the [test-only producer](../decisions/007-computer-fixture-package.md), its CI and documentation. Check the merged claim on main before creating the implementation branch. The [import](#standalone-import-on-2026-12-17) is the starting point. Preserve the standalone helper, protocol fixtures and all existing checks.
+
+1. In a clean checkout build the [helper](../../computer/) with Rust 1.99.0 and `cargo build --locked --release --no-default-features` in its workspace. Verify that exact executable against `v1/request.json` and `v1/success.json` before packaging. This test may run the local build only. Keep device access out of CI.
+2. Add `cargo run --locked -p talos-plugin-package -- computer-fixture TARGET HELPER OUTPUT.tbnd` at the repository root. Produce a deterministic archive for the exact runner target, include the applicable license and notices, and report its byte count and SHA-256. Reject an unsupported target, empty or oversized input, link, non-file, invalid extension and existing destination. Test that packaging reads the helper as data. Document the complete commands in both [README](../../README.md) and [helper guide](../../computer/README.md).
+3. On Linux, Windows and macOS, compare two fresh packages of the same input. Independently check the frame, manifest, paths and bytes against the tested binary and license sources before uploading a test artifact. Include mismatched bytes, target, trailing data and damaged archive controls. Record the source commit, toolchain, target, helper and package digests. Exercise the producer and locked tests when packaging inputs change. Retain the portable language checks.
+4. Download each CI artifact, check the reported digests and compare the complete reports from Talos and the standalone Kit in isolation. Reject a different target and preserve refusal by the portable commands. Record both tool revisions and the actual result for each target here. Require independent technical and security review and a separate maintainer decision for the implementation. Release only this assignment after acceptance.
+
+Keep #10 open for the actual platform features and their notices, signing, device receipts, installation, recovery, rollback and the coordinated switch. On regression withdraw the test artifact and revert the packaging change. Keep the [Talos producer](https://github.com/wjhuang88/talos/tree/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/plugins/computer) and both repositories' existing checks.
 
 ## Standalone import on 2026-12-17
 
@@ -75,7 +86,7 @@ The [host CI step](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b5085
 
 ## Standalone workspace and CI
 
-The [manifest](../../.agent-governance/manifest.toml) retains wjhuang88 / Codex and #72 for the released assignment. The following acceptance criteria apply to the [import above](#standalone-import-on-2026-12-17).
+The [manifest at the handoff](https://github.com/wjhuang88/talos-plugins/blob/7a2bd277229ae7e69a054e6024a6811cd134199d/.agent-governance/manifest.toml) records wjhuang88 / Codex and #72 for the released assignment. The following acceptance criteria apply to the [import above](#standalone-import-on-2026-12-17).
 
 Start from [Talos 41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins/computer). A clean checkout of this repository must build the helper and answer a fixture request without a Talos checkout, display or desktop grant. The [isolated export](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7768128656) establishes a baseline for comparison.
 
