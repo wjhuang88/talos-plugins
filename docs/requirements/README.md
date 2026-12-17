@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+The initial channel for official packages, including first setup, is [GitHub Releases](../tasks/github-releases.md). The [regional requirement](../tasks/distribution-followup.md) is deferred and does not gate the initial GitHub channel.
+
 Register each request with its source, user-visible outcome and acceptance before assigning a delivery slice.
 
 Official delivery is tracked in [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). First user outcome: Rust and Python requests both succeed in one installed session.

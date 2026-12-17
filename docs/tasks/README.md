@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+Use [#80](github-releases.md) to prepare GitHub Release files for official downloads and initial setup. Keep [#81](distribution-followup.md) for later platform selection and mainland measurements.
+
 At each handoff record revisions in both repositories, completed validation, remaining dependencies, next command and accountable actor.
 
 ## Resume language delivery

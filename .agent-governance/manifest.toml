@@ -58,6 +58,22 @@ state = "Released"
 actor = "wjhuang88 / Codex"
 claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/77"
 
+[[claims]]
+slice = "github-releases"
+owner = "docs/tasks/github-releases.md"
+source = "https://github.com/wjhuang88/talos/issues/1189"
+receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/80"
+state = "Claimed"
+actor = "wjhuang88 / Codex"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/82"
+
+[[claims]]
+slice = "distribution-followup"
+owner = "docs/tasks/distribution-followup.md"
+source = "https://github.com/wjhuang88/talos/issues/1189"
+receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/81"
+state = "Unclaimed"
+
 [indexes]
 requirements = "docs/requirements/README.md"
 backlog = "docs/backlog/README.md"

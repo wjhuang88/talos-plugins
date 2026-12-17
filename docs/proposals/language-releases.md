@@ -2,6 +2,8 @@
 
 Proposed for [language extraction #4](../tasks/language-extraction.md) under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). [Decision 004](../decisions/004-language-packages.md) already separates the packages. This proposal covers tag naming and release evidence. It grants no publication or signing authority. The [current workflow](../../.github/workflows/language.yml) produces disposable test candidates.
 
+The maintainer selected [GitHub Releases](../decisions/008-github-releases.md) for the initial channel. Regional verification in the original proposal below belongs to [#81](../tasks/distribution-followup.md) and can follow the first release. Keep trust, recovery and release authorization checks.
+
 ## One tag per Bundle ID and version
 
 Use `bundle-<id>-v<version>` in this repository. A release of one language must leave the other language's version, files and trust history unchanged. Two IDs may use the same reviewed source commit. Each needs its own tag, artifact, approval and rollback record.
