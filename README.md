@@ -35,6 +35,17 @@ talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
 
 The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). The release pin is still empty. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [three target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
 
+### Sign the three test packages together
+
+Use the [three separate runner records and unsigned packages](computer/README.md#sign-a-test-repository) from one successful Computer workflow attempt. From a private directory in a clean checkout at the tested commit with locked dependencies cached, run
+
+```sh
+cargo run --offline --locked -p talos-plugin-package -- sign-computer-fixtures \
+  "$source_sha" "$run_id" "$attempt" fixture-record.txt fixture-inputs signed
+```
+
+The command checks the original bytes and makes a synthetic 0.1.1 for each 0.1.0. The new `signed` directory contains four public metadata files and six hash-prefixed targets. Save the printed root SHA-256 separately. Each test root expires after seven days. If a check fails or a root expires, recheck the inputs and start in a fresh directory. Never run the downloaded helpers. Use Talos for verification and inactive installation.
+
 ## Try a minimal language Bundle
 
 Copy [examples/plain-text](examples/plain-text) to an empty directory. With the verified standalone Test Kit on PATH, run these commands from the copied directory.

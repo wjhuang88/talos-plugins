@@ -187,6 +187,21 @@ fn digest(bytes: &[u8]) -> String {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [command, source, run, attempt, record, inputs, output] = args.as_slice()
+        && command == "sign-computer-fixtures"
+    {
+        return std::panic::catch_unwind(|| {
+            candidate::computer::publish(
+                source.to_str().ok_or("invalid source")?,
+                run.to_str().ok_or("invalid run")?,
+                attempt.to_str().ok_or("invalid attempt")?,
+                Path::new(record),
+                Path::new(inputs),
+                Path::new(output),
+            )
+        })
+        .map_err(|_| "Computer fixture signing failed")?;
+    }
     if let [command, target, helper, output] = args.as_slice()
         && command == "computer-fixture"
     {
@@ -251,7 +266,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package computer-fixture TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package computer-fixture TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package sign-computer-fixtures SOURCE RUN ATTEMPT RECORD INPUTS NEW_REPOSITORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());

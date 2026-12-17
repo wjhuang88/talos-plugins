@@ -15,6 +15,7 @@ use std::{
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+pub(super) mod computer;
 #[cfg(test)]
 mod tests;
 
@@ -54,11 +55,15 @@ pub(super) struct Artifact {
 
 impl Artifact {
     pub(super) fn new(id: &str, version: &str, bytes: Vec<u8>) -> Self {
+        Self::for_target(id, version, "portable", bytes)
+    }
+
+    fn for_target(id: &str, version: &str, target: &str, bytes: Vec<u8>) -> Self {
         Self {
-            name: format!("{id}-{version}-portable.tbnd"),
+            name: format!("{id}-{version}-{target}.tbnd"),
             record: json!({
                 "length":bytes.len(),"hashes":{"sha256":hash(&bytes)},
-                "custom":{"bundle_id":id,"schema_version":2,"target":"portable","version":version}
+                "custom":{"bundle_id":id,"schema_version":2,"target":target,"version":version}
             }),
             bytes,
         }
@@ -168,7 +173,7 @@ impl Role {
     }
 }
 
-fn roles(files: &[Artifact; 2], expires: Timestamp) -> Result<[Role; 4]> {
+fn roles(files: &[Artifact], expires: Timestamp) -> Result<[Role; 4]> {
     let keys = [key()?, key()?, key()?, key()?];
     let mut root = json!({"consistent_snapshot":true,"keys":{},"roles":{}});
     for (name, key) in ROLES.into_iter().zip(&keys) {
@@ -183,7 +188,7 @@ fn roles(files: &[Artifact; 2], expires: Timestamp) -> Result<[Role; 4]> {
     let mut index = json!({"targets":{}});
     for item in files {
         if !index["targets"][&item.name].is_null() {
-            return Err("duplicate language target".into());
+            return Err("duplicate signing target".into());
         }
         index["targets"][&item.name] = item.record.clone();
     }
@@ -212,16 +217,22 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 fn inventory(dir: &Path, expected: impl IntoIterator<Item = String>) -> Result<()> {
-    let names = fs::read_dir(dir)?
-        .map(|entry| entry.map(|e| e.file_name()))
-        .collect::<std::io::Result<BTreeSet<_>>>()?;
-    if names != expected.into_iter().map(Into::into).collect() {
+    if !dir.symlink_metadata()?.is_dir() {
+        return Err("expected a regular directory".into());
+    }
+    let mut names: BTreeSet<_> = expected.into_iter().map(std::ffi::OsString::from).collect();
+    for entry in fs::read_dir(dir)? {
+        if !names.remove(&entry?.file_name()) {
+            return Err("unexpected file in directory".into());
+        }
+    }
+    if !names.is_empty() {
         return Err("unexpected public repository contents".into());
     }
     Ok(())
 }
 
-fn export(dir: &Path, files: &[Artifact; 2], roles: &[Role; 4]) -> Result<()> {
+fn export(dir: &Path, files: &[Artifact], roles: &[Role; 4]) -> Result<()> {
     let targets = dir.join("targets");
     let metadata = dir.join("metadata");
     fs::create_dir(&targets)?;
@@ -271,8 +282,12 @@ pub(super) fn require_new(output: &Path) -> Result<()> {
 pub(super) fn publish(language: &str, bundles: &Path, build: &Path, output: &Path) -> Result<()> {
     require_new(output)?;
     let files = artifacts(language, bundles, build)?;
+    publish_files(language, &files, output)
+}
+
+fn publish_files(label: &str, files: &[Artifact], output: &Path) -> Result<()> {
     let expires = Timestamp::from_second(Timestamp::now().as_second() + 7 * 86400)?;
-    let metadata = roles(&files, expires)?;
+    let metadata = roles(files, expires)?;
     let parent = output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -284,12 +299,12 @@ pub(super) fn publish(language: &str, bundles: &Path, build: &Path, output: &Pat
         builder.permissions(fs::Permissions::from_mode(0o700));
     }
     let stage = builder.prefix(".candidate-").tempdir_in(parent)?;
-    export(stage.path(), &files, &metadata)?;
+    export(stage.path(), files, &metadata)?;
     require_new(output)?;
     fs::rename(stage.path(), output)?;
     let _ = stage.keep();
     println!(
-        "{language} disposable test root SHA-256 {} expires {expires}",
+        "{label} disposable test root SHA-256 {} expires {expires}",
         hash(&metadata[0].envelope)
     );
     for item in files {
