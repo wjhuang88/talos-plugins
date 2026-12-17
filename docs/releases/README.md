@@ -8,6 +8,8 @@ No official Bundle release has been published. Obtain a separate maintainer deci
 
 Use [GitHub Releases](../decisions/008-github-releases.md) first, including official packages for initial setup. [#80](../tasks/github-releases.md) owns the asset layout and publication evidence. The regional checks below apply to [later distribution work](../tasks/distribution-followup.md). An initial GitHub release leaves mainland coverage unverified.
 
+The [offline rehearsal](../language-ci.md#offline-release-rehearsal) checks only the disposable two-version language layout. Never publish its synthetic upgrade, temporary signatures or build record. A production draft needs an independently approved root, signed target history, first-release recovery plan and a qualified Kit. Verify the [exact names and bytes](../decisions/008-github-releases.md#file-mapping) before and after publication with the signed timestamp uploaded last. Preserve previous tags. The rehearsal has no publish step.
+
 ## Platform archives
 
 The [TBND producer](../tasks/tbnd.md) owns signing test metadata for the exact `.tbnd` bytes under target custom schema 2. Official releases require separate key custody and authorization.

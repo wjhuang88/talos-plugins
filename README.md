@@ -195,3 +195,17 @@ scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" targ
 ```
 
 The Kit checks the TBND contents and the guest contract. Follow the [CI handoff](docs/language-ci.md#signed-test-repository) to check one download. The independent decoder checks inventory and payloads. The signer verifies each signature before export. Use Talos to authenticate downloaded metadata against a separately recorded root. Keep the private test store isolated. Keys are discarded and signatures expire in seven days. No release or official trust is established.
+
+## Rehearse GitHub Release assets
+
+After generating both test repositories, create one build record and choose a new directory per tag. For the current 0.3.0 inputs, 0.3.1 is a synthetic upgrade. Run this in a private checkout with no concurrent writers.
+
+```sh
+python3 -B scripts/record_language_files.py
+python3 -B scripts/stage_github_release.py rust target/language-files.txt target \
+  target/bundle-talos-language-rust-v0.3.1
+python3 -B scripts/stage_github_release.py python target/language-files.txt target \
+  target/bundle-talos-language-python-v0.3.1
+```
+
+Each directory contains four metadata files and two hash-prefixed TBND files. These are disposable rehearsal assets. Never publish them. The command works offline, creates no Git tag and uses no release credentials. Python 3.14 is a build requirement only. See [how to verify a round trip](docs/language-ci.md#offline-release-rehearsal) and the [publication requirements](docs/releases/README.md).
