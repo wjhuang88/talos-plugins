@@ -4,6 +4,10 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
 
+## Disposable signature proposal
+
+[Decision 009](../decisions/009-computer-fixture-signing.md) proposes a signed test repository for the three simulated Computer packages. Keep the [unsigned evidence](#fixture-receipts-on-2026-12-17) and [source ownership](#handoff-on-2026-12-16) intact. No assignment takes effect from this draft.
+
 ## Fixture packaging
 
 Under [claim #77](https://github.com/wjhuang88/talos-plugins/pull/77), wjhuang88 / Codex delivered the [test-only producer](../decisions/007-computer-fixture-package.md), its CI and documentation. The [import](#standalone-import-on-2026-12-17) was the starting point. Preserve the standalone helper, protocol fixtures and all existing checks.
