@@ -94,6 +94,14 @@ def qualify(target):
             raise ValueError("accepted an invalid fixture")
     print(f"Checked fixture {target} {tested} {helper.stat().st_size} bytes")
     print(f"Checked archive {archive.name} {digest} {len(wire)} bytes")
+    if "GITHUB_OUTPUT" in os.environ:
+        # Send the tested digests independently of the archive download.
+        row = " ".join([os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"],
+                        os.environ["GITHUB_RUN_ATTEMPT"], target, tested,
+                        str(helper.stat().st_size), digest, str(len(wire))])
+        print("Fixture record " + row)
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print(f"{os.environ['RUNNER_OS'].lower()}_record={row}", file=output)
 
 
 if __name__ == "__main__":

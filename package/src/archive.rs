@@ -8,6 +8,8 @@ use std::path::Path;
 use zstd_pure_rs::prelude::{ERR_isError, ZSTD_compress, ZSTD_compressBound};
 
 const LICENSE: &[u8] = include_bytes!("../../LICENSE");
+const FIXTURE_NOTICES: &[u8] = include_bytes!("../COMPUTER-FIXTURE-NOTICES.txt");
+pub(super) const FIXTURE_ASSETS_LEN: usize = LICENSE.len() + FIXTURE_NOTICES.len();
 const NOTICES: &[u8] = include_bytes!("../../THIRD-PARTY-NOTICES.txt");
 
 fn valid_id(value: &str) -> bool {
@@ -93,21 +95,28 @@ pub(super) fn computer_fixture(
     input: &Path,
     output: &Path,
 ) -> Result<(), Box<dyn Error>> {
+    write_archive(output, || {
+        encode_fixture(target, &super::read_input(input, 64)?, "0.1.0")
+    })
+}
+
+pub(super) fn encode_fixture(
+    target: &str,
+    bytes: &[u8],
+    version: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let suffix = match target {
         "x86_64-unknown-linux-gnu" | "aarch64-apple-darwin" => "",
         "x86_64-pc-windows-msvc" => ".exe",
         _ => return Err("unsupported Computer fixture target".into()),
     };
-    const FIXTURE_NOTICES: &[u8] = include_bytes!("../COMPUTER-FIXTURE-NOTICES.txt");
-    write_archive(output, || {
-        let bytes = super::read_input(input, 64)?;
-        let entry = format!("plugins/talos-computer-fixture/helper{suffix}");
-        let mut manifest = format!(
-            r#"schema_version = 4
+    let entry = format!("plugins/talos-computer-fixture/helper{suffix}");
+    let mut manifest = format!(
+        r#"schema_version = 4
 
 [bundle]
 id = "talos-computer-fixture"
-version = "0.1.0"
+version = "{version}"
 host_protocol_min = 1
 host_protocol_max = 1
 target = "{target}"
@@ -123,16 +132,15 @@ entry = "{entry}"
 size = {}
 digest = "{}"
 "#,
-            bytes.len(),
-            digest(&bytes)
-        );
-        append_assets(
-            &mut manifest,
-            (LICENSE.len(), digest(LICENSE)),
-            (FIXTURE_NOTICES.len(), digest(FIXTURE_NOTICES)),
-        );
-        encode_tbnd(&manifest, entry, &bytes, LICENSE, FIXTURE_NOTICES)
-    })
+        bytes.len(),
+        digest(bytes)
+    );
+    append_assets(
+        &mut manifest,
+        (LICENSE.len(), digest(LICENSE)),
+        (FIXTURE_NOTICES.len(), digest(FIXTURE_NOTICES)),
+    );
+    encode_tbnd(&manifest, entry, bytes, LICENSE, FIXTURE_NOTICES)
 }
 
 fn write_archive(
