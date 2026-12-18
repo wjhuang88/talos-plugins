@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before testing the published hosts
+
+At `8ed4f608` there are no numbered iterations in progress, under review, planned or blocked. Keep #4 under claim #6, #26, #31 and #50 closed, #9 and #81 at intake and #80 released. On merge [#106](../tasks/computer-extraction.md#check-the-published-hosts) takes up #10 after #94 to test the signed simulated packages with five released CLI downloads.
+
 ## Renewable asset handoff
 
 [PR #103](../tasks/github-releases.md#renewable-asset-acceptance-on-2026-12-18) completed the offline assignment from #102. Keep #80 open for production decisions, protected delivery and verification of published downloads. Language #4 retains claim #6.
