@@ -1,39 +1,14 @@
 //! Rehearse a single native repository from the six tested, unsigned packages.
+use super::read_unlinked as read;
 use super::{Artifact, Result, hash, inventory, publish_files, require_new};
 use crate::archive::{self, COMPUTER_TARGETS as TARGETS};
-use std::{fs::File, io::Read, path::Path};
+use std::path::Path;
 use zstd_pure_rs::prelude::{
     ZSTD_FrameHeader, ZSTD_decompress, ZSTD_findFrameCompressedSize, ZSTD_getFrameHeader,
 };
 
 const ID: &str = "talos-computer-fixture";
 const MIB: usize = 1024 * 1024;
-
-fn read(path: &Path, limit: usize) -> Result<Vec<u8>> {
-    if !path.symlink_metadata()?.is_file() {
-        return Err("expected a regular fixture input".into());
-    }
-    let file = File::open(path)?;
-    let info = file.metadata()?;
-    if !info.is_file() || !(1..=limit as u64).contains(&info.len()) {
-        return Err("invalid fixture input".into());
-    }
-    #[cfg(unix)]
-    let links = std::os::unix::fs::MetadataExt::nlink(&info);
-    #[cfg(windows)]
-    let links = winapi_util::file::information(&file)?.number_of_links();
-    #[cfg(not(any(unix, windows)))]
-    let links = 0;
-    if links != 1 {
-        return Err("expected a single link to the fixture input".into());
-    }
-    let mut bytes = Vec::with_capacity(info.len() as usize);
-    file.take(info.len() + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 != info.len() {
-        return Err("fixture input size changed".into());
-    }
-    Ok(bytes)
-}
 
 // The encoder always writes both fixed assets before the helper. Limit the frame
 // before decoding, then compare a complete re-encoding including those assets.

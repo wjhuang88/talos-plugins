@@ -15,6 +15,8 @@ use zstd_pure_rs::prelude::{
 pub(super) const MIB: usize = 1024 * 1024;
 pub(super) const HISTORY: usize = 4096;
 
+pub(super) type Reader = fn(&Path, usize) -> Result<Vec<u8>>;
+
 pub(super) fn regular(path: &Path, max: usize) -> Result<Vec<u8>> {
     if !path.symlink_metadata()?.is_file() {
         return Err("expected a regular input file".into());
@@ -89,6 +91,7 @@ pub(super) fn versions(versions: &BTreeMap<String, String>, limit: usize) -> Res
 }
 
 pub(super) fn artifacts(
+    read: Reader,
     publisher: Publisher,
     plan: &Plan,
     dir: &Path,
@@ -104,7 +107,7 @@ pub(super) fn artifacts(
         if !entries.remove(&name) {
             return Err("missing eligible file".into());
         }
-        let bytes = regular(&dir.join(name), remaining.min(128 * MIB))?;
+        let bytes = read(&dir.join(name), remaining.min(128 * MIB))?;
         remaining -= bytes.len();
         let file = Artifact::new(id, version, bytes);
         if file.record["hashes"]["sha256"] != *sha {
