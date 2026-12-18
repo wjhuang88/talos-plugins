@@ -4,6 +4,12 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
 
+## Record local Computer replies
+
+[Claim #113](https://github.com/wjhuang88/talos-plugins/pull/113) assigns wjhuang88 / Codex the offline protocol examples for [#10](https://github.com/wjhuang88/talos-plugins/issues/10) on merge. [Claim #106](#published-cli-receipts-on-2026-12-18) ended after the five published host checks. Follow [decision 014](../decisions/014-computer-recordings.md). The [domain owner](https://github.com/wjhuang88/talos/issues/1192) retains Computer v1 and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains the frame checker, process supervision and recovery.
+
+Extend the six fixture builds to compare the local simulator's success and stale target replies with the v1 vectors. Produce deterministic examples for a complete exchange, a missing reply and a late reply after cancellation. Include a local reproduction command and expected diagnostics in the author instructions. Verify byte identity across targets, reject changed replies, check the three examples with a reviewed candidate Kit and Talos offline, and preserve the published preview checks and package receipts. Record the exact inputs, CI, independent review and maintainer decision here before releasing this assignment. Leave the actual device and installed execution work open.
+
 ## Check the published hosts
 
 [Claim #106](https://github.com/wjhuang88/talos-plugins/pull/106) assigns wjhuang88 / Codex a producer compatibility check on merge under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Follow [decision 012](../decisions/012-computer-host-checks.md) and the [native installation contract](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle). The previous assignment ended in [#96](https://github.com/wjhuang88/talos-plugins/pull/96).

@@ -54,9 +54,9 @@ slice = "computer"
 owner = "docs/tasks/computer-extraction.md"
 source = "https://github.com/wjhuang88/talos/issues/1192"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/10"
-state = "Released"
+state = "Claimed"
 actor = "wjhuang88 / Codex"
-claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/106"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/113"
 
 [[claims]]
 slice = "github-releases"
