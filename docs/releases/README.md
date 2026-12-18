@@ -12,6 +12,8 @@ The [offline rehearsal](../language-ci.md#offline-release-rehearsal) checks only
 
 ## Prepare a renewable language candidate
 
+For the [single maintainer trial](../tasks/github-releases.md#single-maintainer-trial), use [the role schedule](../proposals/official-language-signing.md#who-signs-and-who-renews) and rehearse each language independently. Check the three 30-day expirations and next 14-day renewal separately from the root deadline. The packager checks future UTC dates at export. Record the deadlines and the alert owner outside the release site.
+
 Use [decision 011](../decisions/011-language-release-signatures.md) to rehearse an update offline with disposable external signers. The request and export commands use the same repository layout as the [independent author workflow](../author-signing.md). They require the reserved ID and a specific signing policy. Publisher recognition requires a separately authenticated initial root and host approval.
 
 1. Work in a private, single-writer directory. Copy in the locked build of `talos-plugin-package`. Review the source revision, version file, notices, build record and [pinned Kit](../../.github/testkit-release.json) results. Verify the exact unsigned file with `validate`, `test` and `verify`. Confirm that the module provides the selected language. The packager checks the WASM interface and reproduces new archives byte for byte. It cannot establish the source revision or tell whether an upgrade was synthesized. Never promote a disposable CI upgrade.
@@ -37,7 +39,7 @@ For renewal set `previous` to the retained state digest. Supply the previous exp
 ./talos-plugin-package release-export next.json next-files next-signatures second first "$STATE_SHA256"
 ```
 
-Retain an eligible predecessor by supplying its exact bytes. An archived version must match the authenticated history, including its original notices. A changed release requires a new version. To withdraw the last target, sign an empty `versions` object with an empty file directory after the initial export. Review and confirm the update on the host before relying on it. A disconnected host can keep earlier metadata until expiry. Qualify a correction under a new version and verify exclusions and stale-copy rejection. Roll back only to a retained eligible target. Follow the [first-release recovery proposal](../proposals/language-releases.md#recovery-before-a-previous-release-exists) before seeking publication approval.
+Retain an eligible predecessor by supplying its exact bytes. An archived version must match the authenticated history, including its original notices. A changed release requires a new version. To withdraw the last target, sign an empty `versions` object with an empty file directory after the initial export. Review and confirm the update on the host before relying on it. A disconnected host can keep earlier metadata until expiry. Qualify a correction under a new version and verify exclusions and stale-copy rejection. Roll back only to a retained eligible target. Follow the [first-release recovery procedure](../proposals/language-releases.md#recovery-before-a-previous-release-exists) before seeking publication approval.
 
 ## Stage and restore renewable assets
 

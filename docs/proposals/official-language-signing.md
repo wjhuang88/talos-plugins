@@ -18,31 +18,26 @@ Talos owns admission. For a first version, propose distributing the reviewed map
 
 ## Who signs and who renews
 
-Use distinct Ed25519 keys for every role and language. The following thresholds and lifetimes are proposals for a rehearsal with temporary keys.
+On 2026-12-18 the maintainer selected a one-person custody review for both languages. Use disposable keys for this trial. [Decision 011](../decisions/011-language-release-signatures.md) already supports the key counts. One person controlling all the keys can authorize a release alone. Two signatures protect against loss or compromise of a single key only if their storage and recovery paths are independent.
 
-| Role | Proposed custody | Validity and renewal |
+| Role per language | Ed25519 keys needed | Trial schedule in UTC |
 |---|---|---|
-| Root | Two of three independent offline signers approve role and key changes | 365 days, begin renewal 90 days before expiry |
-| Targets | Two of three separate offline signers approve the exact release list, including withdrawals | 90 days, begin renewal 30 days before expiry |
-| Snapshot | One dedicated signer binds the approved targets metadata | 30 days, renew at least weekly and on every targets change |
-| Timestamp | One separate signer points to a verified snapshot | 7 days, renew daily and on every snapshot change |
+| Root | Two of three offline keys | Retain the proposed 365 days and start renewal 90 days before expiry |
+| Targets | Two of three other offline keys | Valid for 30 days, renew every 14 days and on every change |
+| Snapshot | One dedicated key | Same expiry and schedule as targets |
+| Timestamp | One further key | Same expiry and schedule as targets |
 
-Confirm actual operators, independent storage and protected backups before adopting thresholds. Three files held by one operator still have a single custodian. Rehearse recovery with one signer unavailable. Keep private keys outside source, build jobs, artifacts and mirrors. Each signer should reproduce the canonical role body from approved public inputs and return only a detached signature. Verify both identity and threshold before publishing. PR jobs retain read access only. Approve the signer and publishing path separately. No hosting provider or signing service has been selected.
+Use sixteen distinct keys across Rust and Python. Compare all public key IDs across both plans before each change. Keep each root key on a separate offline device and use separate devices for targets. Never allow one machine, account or recovery passphrase to unlock two keys for either threshold. Keep snapshot and timestamp keys separate from each other and from the offline roles. Exclude private material from source, build hosts, CI, the packager and the publication account. Keep encrypted backups off site with separate unlock paths. Test recovery on clean devices before approval.
 
-Publish versioned files first and timestamp last. Record the latest public bytes, versions and hashes independently of the sites. Check every advertised site after renewal. Alert the responsible operator on the first missed renewal or a mismatch. Test a complete interruption and recovery before depending on this schedule.
-
-An offline client uses the earliest expiration of its accepted roles. Even daily publication leaves a disconnected client with its previous timestamp. Under this proposal a client with a trusted clock can keep accepting the last seven-day timestamp until expiry if it misses a withdrawal. Someone installing near expiry may get much less offline time. The [host](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/decisions/125-managed-language-session.md) checks local eligibility before new calls. Operators need an explicit refresh path and a fresh session choice after retirement. Decide the acceptable offline interval and how users will obtain renewals before adoption.
+Review the independent source commit, build record, notices, Kit report, archive digest and prior state before signing. Reconstruct and compare each canonical body on the signing device. Transfer public bodies and detached signatures only. Keep the initial root fingerprint, latest state digest, UTC deadlines and immutable tag history independently of GitHub. If the publishing account is lost, stop distribution, verify the latest state independently and announce the affected tags through a separate authenticated channel. An attacker controlling the site can withhold updates or serve older unexpired files.
 
 ## Decisions for a first GitHub release
 
-The [offline release tools](../decisions/011-language-release-signatures.md) implement the proposed thresholds. A pair of language repositories would use sixteen distinct keys in total. Before appointing signers, decide the following for each ID. Keep production approval separate from a rehearsal or a merge.
+Budget six signatures per ID at first export. Ordinary renewals, withdrawals and fixes each require four per affected ID. Sign targets twice, then snapshot and timestamp once each. Reserve a new [snapshot tag](language-releases.md#renew-or-withdraw-without-a-new-package) for every update. Publish versioned files before the timestamp. Immediately verify downloads against the approved inventory. Track each language separately. Alert the maintainer on the first missed renewal or mismatch. At day 14 there are normally 16 days left. If the maintainer is unavailable, stop and let the metadata expire. There is no second operator.
 
-1. Identify three independent custodians for each two-of-three role. Record who can renew, who handles absence and who can recover an encrypted backup. Rehearse with one custodian unavailable. One maintainer holding several keys cannot demonstrate independent custody.
-2. Choose the offline interval and staff the renewal schedule. A seven-day timestamp renewed daily requires a new reviewed [snapshot tag](language-releases.md#renew-or-withdraw-without-a-new-package) daily for each ID. A disconnected host can miss a withdrawal until its accepted timestamp expires. A manual pilot could instead use a 30-day timestamp and snapshot renewed every 14 days. That allows up to 30 days of stale acceptance and leaves 16 days to recover a missed renewal when the other roles remain valid. An earlier role expiry shortens both intervals.
-3. Confirm the actual signing workload. The current exporter advances targets, snapshot and timestamp together on each update. Even a metadata-only renewal requires two targets signatures plus a snapshot and a timestamp signature for each ID. Verify the ability to deliver emergency withdrawals under the same threshold. Keep private material with the signers.
-4. Confirm [recovery without a predecessor](language-releases.md#recovery-before-a-previous-release-exists) for Rust and Python separately. Verify an empty index, exclusion retention, replacement and old-index rejection. Record how users learn the current tag and original pin independently, including users holding an older, unexpired index.
+A disconnected client with a trusted clock can keep using a previous index until the earliest accepted role expires, up to 30 days from signing. A late installation can have much less time. Publishing a renewal does not refresh that client. Give users the latest tag and original root fingerprint through an independently authenticated channel. Rehearse loss of one key, restore an encrypted backup, and replace affected keys under the surviving root quorum. Loss of two root keys without backups blocks ordinary recovery. Stop and seek a separate host trust decision.
 
-Keep production on hold if any of these arrangements is missing. Record the approved plan with [#80](../tasks/github-releases.md). Later regional verification belongs to [#81](../tasks/distribution-followup.md).
+For either language follow [withdrawal before repair](language-releases.md#recovery-before-a-previous-release-exists). The [trial evidence](../tasks/github-releases.md#single-maintainer-trial) covers signing and recovery behavior. Before production, record the actual custodian, storage separation, successful restore, absence response, authenticated notices and approved host mapping. Obtain protected delivery and a separate publication decision. Later regional verification belongs to [#81](../tasks/distribution-followup.md).
 
 ## Rotation and recovery
 
