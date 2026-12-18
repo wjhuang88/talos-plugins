@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before Computer target expansion
+
+At `78c4f4a0` there are no active, review, planned or blocked numbered iterations. Language #4 retains claim #6, #26 and #31 are closed, #9 and #81 are unclaimed and #50 and #80 are released. Computer #10 released claim #85 in #88. [Claim #94](../tasks/computer-extraction.md#matching-the-published-cli-targets) covers only the six-target test repository on merge.
+
 ## Inventory before Computer fixture signing
 
 At `eb4fb6de` there are no active, review, planned or blocked numbered iterations. Keep language #4 with claim #6, #26 and #31 closed, #9 and #81 unclaimed and #50 and #80 released. The unsigned assignment for #10 ended in #79. [#85](../tasks/computer-extraction.md#disposable-fixture-signing) covered only the disposable test repository. [PR #87](../tasks/computer-extraction.md#signed-fixture-receipts-on-2026-12-18) delivered the signed fixtures. Claim #85 is released.
