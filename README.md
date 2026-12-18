@@ -75,7 +75,7 @@ Provide your Bundle ID, canonical language, version, binary module, license, not
 - Use three decimal version fields, each from 0 to 4294967295, with no leading zeroes. Use regular nonempty files. The module must be ABI 2 binary WASM up to 16 MiB. License and notices may each use up to 64 MiB. The final portable TBND must fit in 128 MiB.
 - This file is **unsigned**. The packager does not execute the guest. Run a separately verified Kit with TBND support before signing and test real language behavior independently. The Kit checks the guest contract. It grants no publisher trust or installation permission.
 
-Follow the [offline signing guide](docs/author-signing.md) to generate exact role bodies with `author-request`, collect detached Ed25519 signatures outside the packager and verify the complete repository with `author-export`. Keep `state.json` private and deliver the initial root fingerprint to operators independently. The official `sign-candidate` command uses disposable keys for the two project languages. The [author task](docs/tasks/independent-authors.md) tracks released Kit qualification.
+Follow the [offline signing guide](docs/author-signing.md) to generate exact role bodies with `author-request`, collect detached Ed25519 signatures outside the packager and verify the complete repository with `author-export`. Keep `state.json` private and deliver the initial root fingerprint to operators independently. The official `sign-candidate` command uses disposable keys for the two project languages. See the [offline results with the published Kit and CLI](docs/tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18) for tested versions, digests and recovery checks.
 
 ## Build the language guests
 

@@ -10,4 +10,4 @@ The [migration register](../migration.md) tracks [language extraction](../tasks/
 
 [TBND #31](../tasks/tbnd.md#cross-repository-qualification) is complete. Next qualify [individual language packages](../tasks/language-extraction.md#per-language-packages) under #4 and decision 004.
 
-[Issue #50](../tasks/independent-authors.md) delivered unsigned packaging in #58. [#61](https://github.com/wjhuang88/talos-plugins/pull/61) added requests for external signatures and verified offline export. [Claim #100](../tasks/independent-authors.md#published-kit-assignment-on-2026-12-18) covers verification with the published Test Kit on merge.
+[Issue #50](../tasks/independent-authors.md) delivered unsigned packaging in #58. [#61](https://github.com/wjhuang88/talos-plugins/pull/61) added requests for external signatures and verified offline export. [Published Kit and CLI qualification](../tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18) completed #50 under #100.

@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Offline author handoff
+
+[Published Kit acceptance](../tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18) completes #50 and closes claim #100. Official language builds remain under #4 with claim #6.
+
 ## Inventory before published author qualification
 
 At `9ccb8f4b` there are no active, review, planned or blocked numbered iterations. Keep #4 with claim #6, #26 and #31 closed, #9 and #81 at intake, and #10 and #80 released. [Claim #100](../tasks/independent-authors.md#published-kit-assignment-on-2026-12-18) takes up the released author work under #50 for offline qualification on merge.

@@ -1,8 +1,10 @@
 # Independent author delivery
 
-Status: In Progress
+Status: Complete
 
-[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) assigned unsigned packaging to maintainer @wjhuang88 and Codex / GPT-6 on 2026-12-15. The assignment and decision took effect at [bcc0170b](https://github.com/wjhuang88/talos-plugins/commit/bcc0170bbce5068cfdc4ff3b7fa7051f77f4e79d) after [review](https://github.com/wjhuang88/talos-plugins/pull/51#issuecomment-7708248992) and a [maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/51#issuecomment-7720503568). The unsigned assignment ended with [archive acceptance](#archive-acceptance-on-2026-12-15). [Signing acceptance](#external-signing-acceptance-on-2026-12-15) releases the separate #60 assignment. Keep #50 in progress for published qualification.
+Completion Commit: 76cbbf5686f0248250e9a09cf572272963656869
+
+[Claim #51](https://github.com/wjhuang88/talos-plugins/pull/51) assigned unsigned packaging to maintainer @wjhuang88 and Codex / GPT-6 on 2026-12-15. The assignment and decision took effect at [bcc0170b](https://github.com/wjhuang88/talos-plugins/commit/bcc0170bbce5068cfdc4ff3b7fa7051f77f4e79d) after [review](https://github.com/wjhuang88/talos-plugins/pull/51#issuecomment-7708248992) and a [maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/51#issuecomment-7720503568). The unsigned assignment ended with [archive acceptance](#archive-acceptance-on-2026-12-15). [Signing acceptance](#external-signing-acceptance-on-2026-12-15) releases the separate #60 assignment. [Published Kit acceptance](#published-kit-acceptance-on-2026-12-18) completes #50.
 
 [Receiving #50](https://github.com/wjhuang88/talos-plugins/issues/50) follows [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). An author needs a portable TBND with their own ID, module and notices. Operators must be able to authenticate the author's repository with the author's own keys and no Talos account.
 
@@ -122,3 +124,27 @@ Release the #60 assignment here. Keep #50 open. The next maintainer must establi
 3. Record commands, source revisions, input and output digests, CI, Kit compatibility, review and host results here. Refresh the [CI guide](../language-ci.md), task index and migration register. Close this assignment only after independent review, maintainer approval and passing checks, citing already merged evidence. On failure retain the previous verified export and keep #50 open. Changes to author commands require a separate scope review.
 
 This qualification covers the offline author workflow only. Delivery services, production credentials, official releases, user stores, automatic activation and device access stay outside #50.
+
+## Published Kit acceptance on 2026-12-18
+
+[Claim #100](https://github.com/wjhuang88/talos-plugins/pull/100) took effect at [75defc7c](https://github.com/wjhuang88/talos-plugins/commit/75defc7c5b8b91d8e51577a5600bd1fdf43afe3f) after independent review and maintainer approval. The [unsigned packager](#archive-acceptance-on-2026-12-15) and [signing commands](#external-signing-acceptance-on-2026-12-15) now have a public consumer. The PR and merge trees matched. All five checks passed on both commits. Each run supplied twenty verified files across three downloads.
+
+| Language workflow | SHA-256 of the build record with LF endings |
+|---|---|
+| [PR d112c33e](https://github.com/wjhuang88/talos-plugins/actions/runs/50280297390) | `c9bb70cd00aedfd79b1bde4c4026efefda945dac4608957f46e9de20604533ee` |
+| [Main 75defc7c](https://github.com/wjhuang88/talos-plugins/actions/runs/50280912506) | `ec426f5f0ac5a271ef5ae108edfeef3033dd7fae2f3b690164893ea0af3be512` |
+
+### Reproduce the author checks
+
+1. Start from a clean clone of the plugin merge above. With cached dependencies, Rust 1.99.0 and `Cargo.lock` SHA-256 `1d28e47dd8bea89182a617f223c4c972af4751d0eccbb8c66c7232e3c95076b2`, format, `cargo test --locked --offline --workspace` (36 tests) and strict Clippy passed. Use the [plain-text walkthrough](../../examples/plain-text/README.md) and copy the packager immediately after the package build. The Linux x86_64 copy had SHA-256 `d786fa910527250cc5d3f0360e836dc0abc8b163b38ecb139b3be466af8403c9`.
+2. Check [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) against commit `bd9248f79a5dab4fd004543553781aefd23b33de`. The [Linux x86_64 musl record](../../.github/testkit-release.json) matched SHA-256 `0ffdd42c0cc38899287f86c259def2794d9a6e8947e31d3d01527500b1ff344b`. Its Kit matched `005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f`. It supports directory and TBND schema 1, portable manifest 3 and language ABI 1 and 2.
+3. Run `author-archive` and the three Kit commands with only author inputs and the tools in the working environment. Both batches reproduced all six [TBND digests](#external-signing-candidate-on-2026-12-15) and the same Rust and Python module digests listed there. The compiled example module matched `715304242308b344b1c33cc787e03f5261f3f843299f6fe99fc0060b8aac7358`. The separate walkthrough ID `example-solo` at 1.0.0 produced `2992bd609aca76356329a65319f9077aba7353b71269dc0a0132ca2ec2d9267f`. Each archive reproduced in a new directory. Notice changes altered its digest. Overwrites and invalid modules failed. Each Kit command rejected each truncated archive. The isolated author check had no checkout, Talos executable, user configuration or network.
+
+### Publisher and operator checks
+
+Follow the [signing procedure](../author-signing.md) with disposable Ed25519 signers. For each batch, 33 exports matched independent reconstruction of the requests, signatures, metadata, repository inventory and private state. The [published CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) for Linux x86_64 musl matched SHA-256 `cf3f43247927003433ae56a7e833f5a215ca8c90757b13b73321c360759a5a5c`. In isolated offline stores it verified and installed the same bytes. Follow the [operator steps](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/docs/reference/OFFLINE-BUNDLES.md#independent-publishers) with the original pin and separate approval for each change.
+
+- Each ID rejected another publisher after installation. Renewal rejected stale copies. Fresh and existing operators followed two consecutive rotations from the original pin. Upgrade, explicit rollback, withdrawal, uninstall and reinstall preserved trust and the removal choice. Installing two unrelated authors in either order and rotating or withdrawing one left the other's files intact.
+- With the example, losing either root quorum or the targets quorum prevented export. The CLI refused both incomplete root changes. A correctly signed expired timestamp failed verification. Installation returned a blocked preview and failed on approval without changing the store. A current timestamp passed. Restoring the signatures allowed the upgrade. Interrupted export preserved the inputs. A new operator followed all 32 root changes and the publisher refused root 34.
+
+Close the offline author assignment with these results. Independent publishers retain custody of their own keys. Keep official delivery under [#80](github-releases.md), other channels under [#81](distribution-followup.md), and host trust and execution under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
