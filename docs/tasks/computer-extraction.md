@@ -16,6 +16,28 @@ Extend the Computer workflow with an isolated install, upgrade and rollback chec
 
 On Linux x86_64, the [replay procedure](../../README.md#check-inactive-installation-on-a-matching-runner) with the archived and freshly downloaded GitHub preview accepted [run 50287063315](https://github.com/wjhuang88/talos-plugins/actions/runs/50287063315). Talos selected musl, rejected the wrong root and a modified package, and stored 0.1.0 inactive. The upgrade selected 0.1.1. Rollback restored the original digest `87ac98c566bb516a8f91e09b384a8e91dbad9944fde62fbc692b349ef411b197`. Require CI on all matching hosts, review and the merged revision before releasing the assignment. Keep #10 open for native and integrated acceptance.
 
+### Published CLI receipts on 2026-12-18
+
+[PR #107](https://github.com/wjhuang88/talos-plugins/pull/107) merged `210e56f3cd1c80732e0eee02f9347a988bf19e71` at [`b037e4102d1788486bf4814624bb1e99d2f2f6bb`](https://github.com/wjhuang88/talos-plugins/commit/b037e4102d1788486bf4814624bb1e99d2f2f6bb). Independent technical, security and API review found no blockers in digest checks, build identity, the root handoff or inactive installation. The maintainer authorized the merge separately after all 17 checks passed. This releases [claim #106](https://github.com/wjhuang88/talos-plugins/pull/106). Keep #10 open for real devices, backend notices, recovery, production signing, publication and the coordinated producer switch.
+
+The [pinned release](../../.github/computer-hosts.json) records both archive and executable SHA-256 values for Talos 0.12.0-preview.2 at `bd9248f79a5dab4fd004543553781aefd23b33de`. Each runner rejected a wrong pin and changed bytes, stored 0.1.0 inactive, upgraded to 0.1.1 and restored the original archive. Each version retained only its archive and receipt. Follow the linked jobs to compare each executable digest and package with the corresponding run.
+
+| Attempt 1 | Disposable root SHA-256 | Six build records SHA-256 |
+|---|---|---|
+| [50309445794](https://github.com/wjhuang88/talos-plugins/actions/runs/50309445794) | `e6911342eb61548aab48aca8a95b4afce73471fc536f6e28316e60cd601fbfc7` | `b0602c0dba6092ef8450037f0359a7cc9cb200c05f002bd558bfc05b323c0270` |
+| [50310739195](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739195) | `7057798ab99c9a6193221e79bf8f1870b2f9f780c4b8d19a7e1cadff17f7e85d` | `8b9bc49bb97181d97b6bb4f799fc1653fa704cbe578e3d30f15ab1f32727fcac` |
+
+| CLI target | Jobs | Install and rollback SHA-256 | Upgrade SHA-256 |
+|---|---|---|---|
+| `aarch64-apple-darwin` | [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50309445794/job/155186430261) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739195/job/155190079585) | `f5442d2ede34acaf752d99078e8b88a822e3491df14ea019026608e197cbf676` | `349e39545997a3a197429c033763f32cb4159965958f9f1ffe47ed23ebd024bf` |
+| `aarch64-unknown-linux-musl` | [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50309445794/job/155186430310) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739195/job/155190079573) | `e580812cc7cbec8831dfa0c360400722a539e8d5bd3d3917787846870e8a8925` | `572f7600fcf4b634f3d1ea77ef4f5d181ae3b1036b2c73720567edf5cde5117f` |
+| `x86_64-apple-darwin` | [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50309445794/job/155186430318) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739195/job/155190079591) | `207a52764414b3aa15afefd1d34631e09e258a69c385f36fe3bf1f7ed1df55bc` | `16e5553f0c0ab5278d20e7939f041b707c3d46eb00bb99fb2c7431a2b54f1a7d` |
+| `x86_64-unknown-linux-musl` | [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50309445794/job/155186430287) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739195/job/155190079680) | `87ac98c566bb516a8f91e09b384a8e91dbad9944fde62fbc692b349ef411b197` | `c6a4c41fa262f13c7e757a9423fd5675e55039b94aba84a390fd22807e25c2ac` |
+| `x86_64-pc-windows-msvc` | [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50309445794/job/155186430288) | `9ab985178515e0618715b4a1ed801e41fc7a13acab7f90ae00068a3f567fcb4e` | `1fa4c578be18505e4c806445839ca1b180cb7fdba02dd2f81770157ebc8cfd8f` |
+| `x86_64-pc-windows-msvc` | [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739195/job/155190079943) | `5831e2e17e6bf62876a2789ea8c084b8a3393ff9965794bcb372463d221b26d1` | `65f71c42e906d3cb2d308d3960b04588b81b561c37830207d3236f2f23159be7` |
+
+For both runs, all seven downloads matched the GitHub digests. We checked each build record, four signatures, all twelve signed archives and five CLI logs against that run. On isolated Linux x86_64 both published Kits and both hosts inspected every archive. The crates.io GNU and GitHub musl hosts also completed the offline install, upgrade and rollback checks. No downloaded helper ran. Discard these roots after testing. Repeat the whole Computer workflow if another attempt is needed.
+
 ## Matching the published CLI targets
 
 The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) uses musl for both Linux downloads. The [existing signed rehearsal](https://github.com/wjhuang88/talos-plugins/actions/runs/50105636574) offers Linux x86_64 GNU, Windows x86_64 MSVC and macOS arm64. With that rehearsal, the published Linux x86_64 CLI correctly refused the GNU archive. The GNU CLI built from crates.io completed inactive installation, upgrade and rollback. Both Kits inspected all six archives. A local experiment with temporary GNU and musl samples confirmed that each CLI chose its own ABI. That run covered the original three targets.

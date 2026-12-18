@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Published host results
+
+[PR #107](../tasks/computer-extraction.md#published-cli-receipts-on-2026-12-18) verified inactive installation, upgrade and rollback with all five released CLI archives. Claim #106 is released. Keep #10 open for native device qualification, recovery and the producer switch.
+
 ## Inventory before testing the published hosts
 
 At `8ed4f608` there are no numbered iterations in progress, under review, planned or blocked. Keep #4 under claim #6, #26, #31 and #50 closed, #9 and #81 at intake and #80 released. On merge [#106](../tasks/computer-extraction.md#check-the-published-hosts) takes up #10 after #94 to test the signed simulated packages with five released CLI downloads.
