@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 014](014-computer-recordings.md) defines offline examples from the local Computer simulator.
+
 [Decision 013](013-language-trial.md) covers public key separation and renewal dates in the two language plans.
 
 [Decision 012](012-computer-host-checks.md) covers checking signed simulated Computer packages with each Talos preview download.

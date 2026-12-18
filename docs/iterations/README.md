@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before recording Computer replies
+
+At `29562d9a` no numbered iteration is active, in review, planned or blocked. Keep #4 with #6, #26, #31 and #50 closed, #9 and #81 at intake and #80 with #111 until its acceptance is recorded. [Claim #113](../tasks/computer-extraction.md#record-local-computer-replies) takes up #10 after #106 on merge for offline examples from the simulated helper.
+
 ## Inventory before comparing the language plans
 
 At `52c4cc96` there are no active, review, planned or blocked numbered iterations. Keep #4 under #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. On merge [#111](../tasks/github-releases.md#review-both-language-plans) takes up the released #80 assignment to check both public signing plans offline. Preserve the [published Kit pin](../../.github/testkit-release.json).
