@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before comparing the language plans
+
+At `52c4cc96` there are no active, review, planned or blocked numbered iterations. Keep #4 under #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. On merge [#111](../tasks/github-releases.md#review-both-language-plans) takes up the released #80 assignment to check both public signing plans offline. Preserve the [published Kit pin](../../.github/testkit-release.json).
+
 ## Published host results
 
 [PR #107](../tasks/computer-extraction.md#published-cli-receipts-on-2026-12-18) verified inactive installation, upgrade and rollback with all five released CLI archives. Claim #106 is released. Keep #10 open for native device qualification, recovery and the producer switch.

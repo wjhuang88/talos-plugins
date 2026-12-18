@@ -6,7 +6,7 @@ Status: In Progress
 
 ## Review both language plans
 
-The next assignment will cover offline comparison of the Rust and Python trial plans under [#80](https://github.com/wjhuang88/talos-plugins/issues/80). The comparison will check the two public plans, key separation and renewal dates. Claim #102 ended with the [asset handoff](#renewable-asset-acceptance-on-2026-12-18).
+[Claim #111](https://github.com/wjhuang88/talos-plugins/pull/111) assigns wjhuang88 / Codex the offline comparison of the Rust and Python trial plans under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 013](../decisions/013-language-trial.md) defines the input, clock and limits. Claim #102 ended with the [asset handoff](#renewable-asset-acceptance-on-2026-12-18).
 
 Add the comparison to the existing Rust packager. Document the command in the README and [release procedure](../releases/README.md). Use disposable inputs to test separate signing dates, renewal and root preparation boundaries, crossed keys and roles, malformed plans, links, expiry, withdrawal, repair and rotation. Verify the digests against the actual plans. Show that the individual signing and recovery commands remain usable. Run locked tests and Clippy, formatting, governance checks, the relevant CI and download acceptance. Record the implementation, review, checks and limits here before releasing the claim.
 

@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 013](013-language-trial.md) covers public key separation and renewal dates in the two language plans.
+
 [Decision 012](012-computer-host-checks.md) covers checking signed simulated Computer packages with each Talos preview download.
 
 [Decision 011](011-language-release-signatures.md) defines offline signing for one official language candidate at a time.
