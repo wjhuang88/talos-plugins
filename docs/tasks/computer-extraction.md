@@ -4,6 +4,12 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
 
+## Matching the published CLI targets
+
+The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) uses musl for both Linux downloads. The [existing signed rehearsal](https://github.com/wjhuang88/talos-plugins/actions/runs/50105636574) offers Linux x86_64 GNU, Windows x86_64 MSVC and macOS arm64. With that rehearsal, the published Linux x86_64 CLI correctly refused the GNU archive. The GNU CLI built from crates.io completed inactive installation, upgrade and rollback. Both Kits inspected all six archives. A local experiment with temporary GNU and musl samples confirmed that each CLI chose its own ABI. Only the three existing targets have producer evidence at this point.
+
+Propose adding both Linux musl targets and Intel macOS under [#10](https://github.com/wjhuang88/talos-plugins/issues/10). Keep GNU support and qualify one disposable signed repository with all six builds against the released [Test Kit](../../.github/testkit-release.json). Assignment takes effect after review and merge of the governance PR.
+
 ## Disposable fixture signing
 
 [Claim #85](https://github.com/wjhuang88/talos-plugins/pull/85) assigned [decision 009](../decisions/009-computer-fixture-signing.md) to wjhuang88 / Codex. The [signed fixture receipts](#signed-fixture-receipts-on-2026-12-18) release this assignment. Retain [#77's unsigned evidence](#fixture-receipts-on-2026-12-17), all three native build jobs and the original [ownership split](#handoff-on-2026-12-16).
