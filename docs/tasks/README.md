@@ -30,4 +30,4 @@ At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo 
 
 [Issue #50](independent-authors.md#archive-acceptance-on-2026-12-15) records the unsigned author command delivered in #58. Repeat the [walkthrough](../../examples/plain-text/README.md) and check [decision 005](../decisions/005-independent-author-archives.md) before changing the packager. Follow [decision 006](../decisions/006-external-author-signing.md) and the [offline signing guide](../author-signing.md) to prepare signing requests and export the verified repository.
 
-The [signing acceptance](independent-authors.md#external-signing-acceptance-on-2026-12-15) released claim #60. To finish #50, establish a new assignment, pin a released Test Kit by version and SHA-256, then repeat the author and installed-host checks from a clean checkout.
+The [signing acceptance](independent-authors.md#external-signing-acceptance-on-2026-12-15) released claim #60. Follow the [published Kit assignment](independent-authors.md#published-kit-assignment-on-2026-12-18) for #50 after merge. Use the pinned Kit and repeat the author and installed-host checks from a clean checkout.

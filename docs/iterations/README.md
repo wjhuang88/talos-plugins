@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before published author qualification
+
+At `9ccb8f4b` there are no active, review, planned or blocked numbered iterations. Keep #4 with claim #6, #26 and #31 closed, #9 and #81 at intake, and #10 and #80 released. [Claim #100](../tasks/independent-authors.md#published-kit-assignment-on-2026-12-18) takes up the released author work under #50 for offline qualification on merge.
+
 ## Offline signing handoff
 
 [PR #98](../tasks/github-releases.md#offline-signing-acceptance-on-2026-12-18) delivered renewal and recovery for individual language candidates. Claim #97 is released. Keep #80 open for GitHub assets and publication. Language #4 retains #6.
