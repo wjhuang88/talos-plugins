@@ -4,6 +4,14 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Review both language plans
+
+[Claim #111](https://github.com/wjhuang88/talos-plugins/pull/111) assigns wjhuang88 / Codex the offline comparison of the Rust and Python trial plans under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 013](../decisions/013-language-trial.md) defines the input, clock and limits. Claim #102 ended with the [asset handoff](#renewable-asset-acceptance-on-2026-12-18).
+
+Add the comparison to the existing Rust packager. Document the command in the README and [release procedure](../releases/README.md). Use disposable inputs to test separate signing dates, renewal and root preparation boundaries, crossed keys and roles, malformed plans, links, expiry, withdrawal, repair and rotation. Verify the digests against the actual plans. Show that the individual signing and recovery commands remain usable. Run locked tests and Clippy, formatting, governance checks, the relevant CI and download acceptance. Record the implementation, review, checks and limits here before releasing the claim.
+
+Keep [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) responsible for installation and trust. Keep #80 open for real custody, protected publication and acceptance of published downloads.
+
 ## Single maintainer trial
 
 On 2026-12-18 the maintainer requested a [one-person custody review](../proposals/official-language-signing.md#who-signs-and-who-renews), selected 30-day metadata with renewal every 14 days for the trial and chose [withdrawal before repair](../proposals/language-releases.md#recovery-before-a-previous-release-exists) for both languages. Keep #80 open. The release tools check roles and signatures. The operator must verify the calendar, independent storage and separation across IDs.
