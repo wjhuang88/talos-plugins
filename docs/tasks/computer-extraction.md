@@ -4,6 +4,12 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
 
+## Check the published hosts
+
+[Claim #106](https://github.com/wjhuang88/talos-plugins/pull/106) assigns wjhuang88 / Codex a producer compatibility check on merge under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Follow [decision 012](../decisions/012-computer-host-checks.md) and the [native installation contract](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle). The previous assignment ended in [#96](https://github.com/wjhuang88/talos-plugins/pull/96).
+
+Extend the Computer workflow with an isolated install, upgrade and rollback check for each of the five pinned preview downloads on the matching runner. Bind each check to the signed output and build evidence from the same run. Exercise rejection controls and document how to reproduce the check. Preserve the existing producer jobs, Kit validation and GNU coverage. Record exact inputs, reviewer findings, CI runs and remaining platform gaps before releasing the assignment. Keep real device acceptance and the producer switch open.
+
 ## Matching the published CLI targets
 
 The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) uses musl for both Linux downloads. The [existing signed rehearsal](https://github.com/wjhuang88/talos-plugins/actions/runs/50105636574) offers Linux x86_64 GNU, Windows x86_64 MSVC and macOS arm64. With that rehearsal, the published Linux x86_64 CLI correctly refused the GNU archive. The GNU CLI built from crates.io completed inactive installation, upgrade and rollback. Both Kits inspected all six archives. A local experiment with temporary GNU and musl samples confirmed that each CLI chose its own ABI. That run covered the original three targets.

@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 012](012-computer-host-checks.md) proposes checking signed simulated Computer packages with each Talos preview download.
+
 [Decision 011](011-language-release-signatures.md) defines offline signing for one official language candidate at a time.
 
 [Decision 010](010-computer-preview-targets.md) aligns simulated Computer packages with the Talos preview targets.
