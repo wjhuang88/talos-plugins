@@ -10,6 +10,20 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 
 Extend the six fixture builds to compare the local simulator's success and stale target replies with the v1 vectors. Produce deterministic examples for a complete exchange, a missing reply and a late reply after cancellation. Include a local reproduction command and expected diagnostics in the author instructions. Verify byte identity across targets, reject changed replies, check the three examples with a reviewed candidate Kit and Talos offline, and preserve the published preview checks and package receipts. Record the exact inputs, CI, independent review and maintainer decision here before releasing this assignment. Leave the actual device and installed execution work open.
 
+### Local recording checks on 2026-12-19
+
+[Claim #113](https://github.com/wjhuang88/talos-plugins/commit/1fd53aabb5c3ae5295baf6c2dcbf98c98c174994) reached main before implementation. The [author procedure](../../computer/README.md#record-computer-replies) on Linux x86_64 produced identical recordings with GNU and musl. The v1 tree matches [Talos](https://github.com/wjhuang88/talos/tree/4b02f1c30ac539d966f4655cb0101b28300cb747/crates/talos-core/tests/fixtures/computer/v1) at `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. Changing either reply, using an existing directory or selecting a symlink for output failed.
+
+| Example | SHA-256 | Talos and Kit result |
+|---|---|---|
+| `complete.bin` | `b67643ec90a4310a38d13380797bcd19e5bfcdd76ccd07db4fbb3df0873271d5` | One result and one error |
+| `missing.bin` | `ff455e67e594a5c4e34dd1b4147861d184d7443f2402feac36e06db0cf7f5af9` | Indeterminate |
+| `late.bin` | `24dae582a47fbe376626ff341b374d7d1f5366ad4ac67c0cfb9cab1fa452bf0c` | Indeterminate |
+
+The [Linux x86_64 musl Kit](https://github.com/wjhuang88/talos/actions/runs/50323146362) from `5022966ee3259cecbd1ff473954ce03d5589eada` matched SHA-256 `c85b0f0d57cf4f9cf62e6f4bd9791d589c27cd5a61bfdeb51956fc1a59521675`. Its output, errors and exit codes matched the local [Talos checker](https://github.com/wjhuang88/talos/pull/1422) offline with an empty PATH and private homes. The files and homes stayed unchanged.
+
+A local trial caught a recording digest replacing the package digest in the printed archive line. The recording check now keeps its digests local. Before accepting a run, compare the archive's SHA-256 and size with the printed archive line and the build record. Both Linux builds passed this check. Keep the published Kit pin and real device tests separate.
+
 ## Check the published hosts
 
 [Claim #106](https://github.com/wjhuang88/talos-plugins/pull/106) assigns wjhuang88 / Codex a producer compatibility check on merge under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Follow [decision 012](../decisions/012-computer-host-checks.md) and the [native installation contract](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle). The previous assignment ended in [#96](https://github.com/wjhuang88/talos-plugins/pull/96).

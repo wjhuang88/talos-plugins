@@ -51,6 +51,26 @@ Use a new output name. The packager treats its input as data. The two inspection
 
 To repeat the [CI check](../scripts/test_computer_fixture.py) in a fresh checkout with Python 3.14, run `python3 -B scripts/test_computer_fixture.py "$target"` from the root. It remaps build paths, runs the local fixture, compares two packages, decodes the archive independently and checks the dependency inventory. Python is only for build verification. This unsigned test file cannot authorize installation, prove device access or exercise a native backend. See [remaining work](../docs/tasks/computer-extraction.md#fixture-packaging).
 
+## Record Computer replies
+
+From the root of a trusted, clean checkout, choose a [matching target](#package-the-fixture). Use Python 3.14 for build verification and a new directory under a private, stable local parent. The following Linux x86_64 example runs a locally compiled simulator twice with device features off. It saves the recordings separately from packaging.
+
+```sh
+python3 -B scripts/test_computer_fixture.py x86_64-unknown-linux-gnu --recordings examples-local
+```
+
+Check the files with a separately [verified candidate Kit](../docs/language-ci.md#check-a-protocol-candidate-offline) that supports [recorded messages](https://github.com/wjhuang88/talos/blob/4b02f1c30ac539d966f4655cb0101b28300cb747/docs/reference/HELPER-PROTOCOL.md). The published v0.12.0-preview.2 predates this command. With the candidate on your path, run each command separately.
+
+```sh
+talos-plugin-testkit check-protocol --capability test.computer examples-local/complete.bin
+talos-plugin-testkit check-protocol --capability test.computer examples-local/missing.bin
+talos-plugin-testkit check-protocol --capability test.computer examples-local/late.bin
+```
+
+The first command prints `offline-only protocol=1.0 requests=2 results=1 errors=1`. The second request uses a stale window ID and the simulator returns `"stale_target"`. The other two commands must exit with failure and report `helper reply indeterminate`. The second reply is absent in one file and arrives after cancellation in the other. Do not replay a request based on these examples.
+
+For comparison with a matching Talos build, replace `talos-plugin-testkit` with `talos bundle`. Each CI runner checks the exact v1 replies and all three recording digests before packaging. The synthetic frames describe two independent simulator calls. They cannot prove a live session, a timeout interval or a device effect.
+
 ## Sign a test repository
 
 Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the six unsigned artifacts. It runs the verified public Test Kit to inspect the packages and never runs downloaded helpers. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.

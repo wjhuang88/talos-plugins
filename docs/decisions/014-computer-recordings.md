@@ -1,6 +1,6 @@
 # 014 Record simulated Computer exchanges for offline checks
 
-Status: Proposed for [#10](../tasks/computer-extraction.md#record-local-computer-replies), effective on merge of [#113](https://github.com/wjhuang88/talos-plugins/pull/113).
+Status: Accepted for [#10](../tasks/computer-extraction.md#record-local-computer-replies) in [#113](https://github.com/wjhuang88/talos-plugins/pull/113) at `1fd53aab`.
 
 The [published preview](../../.github/testkit-release.json) checks native archives. The new [offline format](https://github.com/wjhuang88/talos/blob/4b02f1c30ac539d966f4655cb0101b28300cb747/docs/decisions/146-helper-protocol.md) also lets authors check how a host would interpret a missing reply. Use the [existing fixture build](012-computer-host-checks.md) so that each runner exercises exactly the helper it packages. Keep the host as the sole interpreter of the framing rules.
 
