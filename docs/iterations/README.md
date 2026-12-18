@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Renewable asset handoff
+
+[PR #103](../tasks/github-releases.md#renewable-asset-acceptance-on-2026-12-18) completed the offline assignment from #102. Keep #80 open for production decisions, protected delivery and verification of published downloads. Language #4 retains claim #6.
+
 ## Inventory before renewable GitHub assets
 
 At `51bd1a23` no numbered iteration is active, in review, planned or blocked. Keep #4 with claim #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. [Claim #102](../tasks/github-releases.md#renewable-github-assets) takes up #80 after #97 for offline asset preparation and verification on merge.

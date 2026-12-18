@@ -22,6 +22,21 @@ The [language build](https://github.com/wjhuang88/talos-plugins/actions/runs/502
 
 With networking disabled and an empty PATH, the [pinned Kit](../../.github/testkit-release.json) checked both versions of each language. The [published Linux musl CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) used the restored repositories and temporary trust for installation, renewal, rotation, withdrawal, recovery and rollback. The higher version was synthetic. Keep #80 open for the release handoff.
 
+### Renewable asset acceptance on 2026-12-18
+
+[PR #103](https://github.com/wjhuang88/talos-plugins/pull/103) delivered [`release-stage` and `release-restore`](../releases/README.md#stage-and-restore-renewable-assets) at [baec36f4](https://github.com/wjhuang88/talos-plugins/commit/baec36f4acc22348ad7e2d4e8b18aa8e93099334). Independent technical, security and API review covered this commit against [#102](https://github.com/wjhuang88/talos-plugins/pull/102). The maintainer authorized the merge after checks and review. The [merge](https://github.com/wjhuang88/talos-plugins/commit/ab214889eda7de3065533a7f1cbad5ba9b281835) preserved the reviewed tree. All twelve checks passed on both revisions.
+
+| Revision | Language build | SHA-256 of the build record with LF endings | Computer regression |
+|---|---|---|---|
+| PR | [Language](https://github.com/wjhuang88/talos-plugins/actions/runs/50285714711) | `a18ac63e57f2019b4e921074c9fcef393b4364422cbbf2e786edb0989fd155de` | [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/50285714568) |
+| Main | [Language](https://github.com/wjhuang88/talos-plugins/actions/runs/50287063332) | `5789a574f575473f054766e1263ca268624e3f44371445e108a6bbaa0577ba57` | [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/50287063315) |
+
+Each build supplied twenty verified language files. Using disposable keys and the same [published Kit and CLI](#local-asset-checks-on-2026-12-18), we checked fourteen staged inventories and restored each repository byte for byte per build. Rust went first on the PR and Python first on main. Both languages passed renewal, dual-quorum rotation, withdrawal of the last target, recovery in new and existing stores, stale history rejection and rollback to a retained version. All seven Computer archives in each run matched the CI records. Linux x86_64 GNU and musl passed inactive installation and rollback without executing any downloaded helper. Five helper binaries matched across builds. The Windows binaries differed only in PE and debug timestamps and the CodeView GUID. Use the digest from the same run.
+
+An extra offline check on the PR requested an absent 0.3.1 after renewing 0.3.0 and an absent 0.3.2 after withdrawing all versions. Each preview reported a block and left the store intact. After explicit approval, both installs failed while advancing trusted metadata. For both languages `talos bundle status` showed 0.3.0 as eligible after renewal and withdrawn after withdrawal. Its stored bytes stayed identical. The host rejected the older metadata. This check used restored files and no public endpoint.
+
+Release claim #102. Keep #80 open. The [preview downloader](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/crates/talos-cli/src/bundle/transport/github.rs) derives the GitHub tag from the requested package version. Agree how clients obtain a new snapshot for an unchanged payload or a withdrawal before choosing production expiry times. Keep signing custody, first-release recovery approval, protected publishing and actual public download verification open.
+
 ## Renewable language candidates
 
 [Claim #97](https://github.com/wjhuang88/talos-plugins/pull/97) assigns wjhuang88 / Codex the offline signing commands in [decision 011](../decisions/011-language-release-signatures.md) on merge. This continues #80 after #82 and [the staging receipts](#offline-acceptance-on-2026-12-17). [Language #4](language-extraction.md) retains the guest builds under #6. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains initial trust, retrieval and installed acceptance.
