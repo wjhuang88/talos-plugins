@@ -89,6 +89,16 @@ pub(super) fn package(
     })
 }
 
+/// Supported Computer targets in the order of the signer's independent build records.
+pub(super) const COMPUTER_TARGETS: [&str; 6] = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+];
+
 /// Package previously tested bytes. The Kit checks the executable header.
 pub(super) fn computer_fixture(
     target: &str,
@@ -105,10 +115,13 @@ pub(super) fn encode_fixture(
     bytes: &[u8],
     version: &str,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-    let suffix = match target {
-        "x86_64-unknown-linux-gnu" | "aarch64-apple-darwin" => "",
-        "x86_64-pc-windows-msvc" => ".exe",
-        _ => return Err("unsupported Computer fixture target".into()),
+    if !COMPUTER_TARGETS.contains(&target) {
+        return Err("unsupported Computer fixture target".into());
+    }
+    let suffix = if target.ends_with("-msvc") {
+        ".exe"
+    } else {
+        ""
     };
     let entry = format!("plugins/talos-computer-fixture/helper{suffix}");
     let mut manifest = format!(

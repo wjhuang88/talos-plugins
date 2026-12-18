@@ -22,7 +22,9 @@ Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native 
 
 ### Package the simulated Computer helper
 
-Use this Linux x86_64 GNU example from the repository root with Rust 1.99.0. Use only your own local build. Check for `{"completed":{}}` before packaging.
+The prebuilt [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) selects musl on Linux. A GNU build from Cargo selects GNU on Linux x86_64. For the prebuilt CLI on Linux x86_64, run `rustup target add x86_64-unknown-linux-musl` and set `target=x86_64-unknown-linux-musl` in place of the first line below.
+
+Run this Linux x86_64 GNU example from the repository root with Rust 1.99.0. Use only your own local build. Check for `{"completed":{}}` before packaging.
 
 ```sh
 target=x86_64-unknown-linux-gnu
@@ -33,18 +35,18 @@ cargo run --locked -p talos-plugin-package -- computer-fixture "$target" "$helpe
 talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
 ```
 
-The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). Use the [Linux Kit record](.github/testkit-release.json) only on Linux x86_64. Check the corresponding release record for other targets. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [three target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
+The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). Use the [Linux Kit record](.github/testkit-release.json) only on Linux x86_64. Check the corresponding release record for other targets. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [six target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
 
-### Sign the three test packages together
+### Sign the six test packages together
 
-Use the [three separate runner records and unsigned packages](computer/README.md#sign-a-test-repository) from one successful Computer workflow attempt. From a private directory in a clean checkout at the tested commit with locked dependencies cached, run
+Use the [six separate runner records and unsigned packages](computer/README.md#sign-a-test-repository) from one successful Computer workflow attempt. From a private directory in a clean checkout at the tested commit with locked dependencies cached, run
 
 ```sh
 cargo run --offline --locked -p talos-plugin-package -- sign-computer-fixtures \
   "$source_sha" "$run_id" "$attempt" fixture-record.txt fixture-inputs signed
 ```
 
-The command checks the original bytes and makes a synthetic 0.1.1 for each 0.1.0. The new `signed` directory contains four public metadata files and six hash-prefixed targets. Save the printed root SHA-256 separately. Each test root expires after seven days. If a check fails or a root expires, recheck the inputs and start in a fresh directory. Never run the downloaded helpers. Use Talos for verification and inactive installation.
+The command checks the original bytes and makes a synthetic 0.1.1 for each 0.1.0. The new `signed` directory contains four public metadata files and twelve hash-prefixed targets. Save the printed root SHA-256 separately. Each test root expires after seven days. If a check fails or a root expires, recheck the inputs and start in a fresh directory. Never run the downloaded helpers. Use Talos for verification and inactive installation.
 
 ## Try a minimal language Bundle
 

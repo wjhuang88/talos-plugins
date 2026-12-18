@@ -1,4 +1,4 @@
-"""Run the published Linux Test Kit against this checkout's language candidates."""
+"""Run the published Linux Test Kit against language candidates or simulated Computer packages."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -21,10 +21,14 @@ def download(directory, name, version, limit):
                    check=True, timeout=180)
 
 
-def verify(pin, manual=None):
+def verify(pin, manual=None, *, computer=None):
+    if computer and manual:
+        raise ValueError("Computer checks require the pinned Kit")
     if manual is None:
         raw, record = read_record(pin)
         if record is None:
+            if computer:
+                raise ValueError("Computer checks require a published Kit")
             return "Published Test Kit pending. Only producer checks ran."
         if not isinstance(record, dict):
             raise ValueError("expected the reviewed Test Kit qualification record")
@@ -48,8 +52,14 @@ def verify(pin, manual=None):
             raise ValueError("downloaded Test Kit record differs from the reviewed file")
         download(directory, ASSET, version, size)
         check_binary(directory / ASSET, size, digest)
-        subprocess.run(["scripts/verify-language-bundles.sh", directory / ASSET, version, digest,
-                        "target/bundles", "target/signed"], check=True, stdout=sys.stderr, timeout=360)
+        if computer:
+            from test_computer_fixture import inspect_signed
+            from verify_language_bundles import pinned_kit
+            with pinned_kit(directory / ASSET, version, digest) as kit:
+                inspect_signed(kit, *computer)
+        else:
+            subprocess.run(["scripts/verify-language-bundles.sh", directory / ASSET, version, digest,
+                            "target/bundles", "target/signed"], check=True, stdout=sys.stderr, timeout=360)
     checksum = hashlib.sha256(metadata).hexdigest()
     mode = "Manual" if manual else "Pinned"
     return (f"{mode} verification with {ASSET} {version} SHA-256 {digest}\n\n"
@@ -58,9 +68,11 @@ def verify(pin, manual=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manual", nargs=2, metavar=("VERSION", "SHA256"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--computer", nargs=2, metavar=("RECORD", "SIGNED"), type=Path)
+    mode.add_argument("--manual", nargs=2, metavar=("VERSION", "SHA256"))
     args = parser.parse_args()
     try:
-        print(verify(PIN, args.manual))
+        print(verify(PIN, args.manual, computer=args.computer))
     except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
         sys.exit(f"Test Kit verification failed: {error}")

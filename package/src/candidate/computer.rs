@@ -1,16 +1,11 @@
-//! Rehearse a single native repository from the three tested, unsigned packages.
+//! Rehearse a single native repository from the six tested, unsigned packages.
 use super::{Artifact, Result, hash, inventory, publish_files, require_new};
-use crate::archive;
+use crate::archive::{self, COMPUTER_TARGETS as TARGETS};
 use std::{fs::File, io::Read, path::Path};
 use zstd_pure_rs::prelude::{
     ZSTD_FrameHeader, ZSTD_decompress, ZSTD_findFrameCompressedSize, ZSTD_getFrameHeader,
 };
 
-const TARGETS: [&str; 3] = [
-    "x86_64-unknown-linux-gnu",
-    "x86_64-pc-windows-msvc",
-    "aarch64-apple-darwin",
-];
 const ID: &str = "talos-computer-fixture";
 const MIB: usize = 1024 * 1024;
 
@@ -95,11 +90,11 @@ pub(crate) fn publish(
     {
         return Err("expected a commit SHA, workflow run and attempt".into());
     }
-    let rows = read(record, 1024)?;
+    let rows = read(record, 2 * 1024)?;
     let mut lines = std::str::from_utf8(&rows)?.split('\n');
     let folder = |target: &str| format!("computer-fixture-{target}");
     inventory(inputs, TARGETS.map(folder))?;
-    let mut files = Vec::with_capacity(6);
+    let mut files = Vec::with_capacity(2 * TARGETS.len());
     for target in TARGETS {
         let dir = inputs.join(folder(target));
         let name = format!("{ID}-0.1.0-{target}.tbnd");
@@ -140,7 +135,7 @@ pub(crate) fn publish(
         files.push(Artifact::for_target(ID, "0.1.1", target, upgrade));
     }
     if lines.next() != Some("") || lines.next().is_some() {
-        return Err("expected exactly three terminated build records".into());
+        return Err("expected exactly six terminated build records".into());
     }
     publish_files(ID, &files, output)
 }

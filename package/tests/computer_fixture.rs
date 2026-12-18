@@ -19,6 +19,9 @@ fn fixture_identity_target_and_digest_are_reproducible() {
     fs::write(root.join("fixture input"), b"test bytes").unwrap();
     for (target, suffix) in [
         (LINUX, ""),
+        ("x86_64-unknown-linux-musl", ""),
+        ("aarch64-unknown-linux-musl", ""),
+        ("x86_64-apple-darwin", ""),
         ("aarch64-apple-darwin", ""),
         ("x86_64-pc-windows-msvc", ".exe"),
     ] {
@@ -72,6 +75,8 @@ fn invalid_inputs_and_existing_outputs_are_left_alone() {
     };
     for target in [
         "portable",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-musl\n",
         "x86_64-pc-windows-gnu",
         "linux",
         "aarch64-apple-darwin\"",
