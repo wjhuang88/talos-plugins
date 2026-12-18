@@ -25,6 +25,19 @@ The [twenty downloaded files](https://github.com/wjhuang88/talos-plugins/actions
 
 Using disposable external signers, fourteen exports matched independent reconstruction and a second export each. Both languages passed initial install, renewal, dual-quorum rotation, withdrawal of the only version and recovery with the synthetic version from an empty and an existing store. Preview preserved the earlier selection. Confirming withdrawal made the older copy unusable. A different publisher and crossed approval failed. The other language stayed unchanged. A separate two-version history passed explicit rollback. A second Rust packager build with changed notices rejected an old file as new input but renewed its previously authenticated digest. This rehearsal establishes no production custody or publication authority.
 
+### Offline signing acceptance on 2026-12-18
+
+[PR #98](https://github.com/wjhuang88/talos-plugins/pull/98) delivered `release-request` and `release-export` at [409c1688](https://github.com/wjhuang88/talos-plugins/commit/409c1688a5744a3fe4fd6c524c0cc0513fda2b5f). Independent technical, security and API review and the maintainer's merge decision cover that commit. The [merge](https://github.com/wjhuang88/talos-plugins/commit/36ae8d00877e89c84e19c8b73dee8fd4ea9e3630) preserved the reviewed tree. All twelve checks passed on each revision.
+
+| Revision | Language build | SHA-256 of the build record with LF endings | Computer regression |
+|---|---|---|---|
+| PR | [Language](https://github.com/wjhuang88/talos-plugins/actions/runs/50277484401) | `c9d7a4ab65ec47cd8e0e7e3f7d7314bd9623941b07f340697630f5f7e16a61d6` | [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/50277484137) |
+| Main | [Language](https://github.com/wjhuang88/talos-plugins/actions/runs/50278561257) | `1623e9ffc1da97539d0d59aa231f748cd00e8b5ceefa4ed90cee08f022958810` | [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/50278561249) |
+
+For each revision, the three language downloads matched all twenty recorded files and the four TBND digests above. The same published Kit checked the four inputs. Fourteen exports per revision matched independent reconstruction and repeated export. The published CLI repeated the installation, renewal, rotation, withdrawal, correction and rollback checks above, starting with Rust on the PR and Python on main. The six Computer archives and the signed repository matched their respective jobs. Both Linux CLIs checked inactive installation and rollback without running downloaded helpers.
+
+Release the assignment from [#97](https://github.com/wjhuang88/talos-plugins/pull/97). Keep #80 open. Next, claim the mapping of renewable exports to [flat GitHub assets](../decisions/008-github-releases.md#file-mapping) and check the reverse mapping byte for byte, including numbered roots and withdrawal. The staging command for the disposable two-version rehearsal cannot qualify these exports. Production custody, protected publication, first-release recovery approval and acceptance of public downloads remain outstanding.
+
 ## First delivery
 
 [Claim #82](https://github.com/wjhuang88/talos-plugins/pull/82) assigned offline staging to wjhuang88 / Codex. The [acceptance record](#offline-acceptance-on-2026-12-17) releases that assignment. Keep formal publication separate.
