@@ -18,6 +18,7 @@ use std::{
 mod assets;
 mod input;
 mod signatures;
+mod trial;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 type Versions = BTreeMap<String, String>;
@@ -52,6 +53,7 @@ pub(super) enum Action {
     Export,
     Stage,
     Restore,
+    CheckPlans,
 }
 
 impl Publisher {
@@ -376,6 +378,9 @@ fn private_stage(parent: &Path) -> Result<tempfile::TempDir> {
 }
 
 pub(super) fn run(publisher: Publisher, action: Action, args: &[OsString]) -> Result<Value> {
+    if action == Action::CheckPlans {
+        return trial::check(args, Timestamp::now());
+    }
     if action == Action::Restore {
         return assets::restore(args);
     }

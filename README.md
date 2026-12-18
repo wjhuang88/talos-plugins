@@ -227,6 +227,8 @@ The Kit checks the TBND contents and the guest contract. Follow the [CI handoff]
 
 ## Renew an offline language repository
 
+Use [the trial plan check](docs/releases/README.md#compare-the-public-signing-plans) to compare Rust and Python before signing. `release-check-plans` rejects shared public keys and reports when each language needs renewal. The two signing workflows remain independent.
+
 For the Rust and Python release rehearsal, use [the release signing procedure](docs/releases/README.md#prepare-a-renewable-language-candidate). `release-request` prepares each role body. `release-export` verifies the external signatures and preserves the history needed for renewal, rotation and withdrawal. The independent author commands continue to reserve these two IDs. Keep the original root fingerprint and publisher state digest outside the public directory.
 
 Use [`release-stage` and `release-restore`](docs/releases/README.md#stage-and-restore-renewable-assets) for renewable GitHub assets. Stage one language, retain its inventory digest independently and restore from the flat files before Kit and host verification. The commands work offline with the Rust packager. Only files inside `assets/` belong in a draft.

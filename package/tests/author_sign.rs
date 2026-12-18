@@ -875,3 +875,141 @@ fn github_assets_reject_mixed_changed_and_linked_downloads() {
         original
     );
 }
+
+fn review_plan(language: &str, age_days: i64) -> (Value, String) {
+    let mut plan = Project::language_candidate(language).plan;
+    let origin = jiff::Timestamp::now().as_second() - 86400 * age_days;
+    let utc = |days: i64| {
+        jiff::Timestamp::from_second(origin + days * 86400)
+            .unwrap()
+            .to_string()
+    };
+    for role in ROLES {
+        plan["roles"][role]["expires"] = json!(utc(if role == "root" { 365 } else { 30 }));
+    }
+    (plan, utc(0))
+}
+
+#[test]
+fn trial_checks_both_public_plans_without_sharing_their_renewal_dates() {
+    let work = tempfile::tempdir().unwrap();
+    let rust_path = work.path().join("rust.json");
+    let python_path = work.path().join("python.json");
+    let (rust, rust_utc) = review_plan("rust", 15);
+    let (python, python_utc) = review_plan("python", 1);
+    let bytes = format!("{rust}\n");
+    fs::write(&rust_path, &bytes).unwrap();
+    let check = |plan: &Value| {
+        fs::write(&python_path, plan.to_string()).unwrap();
+        Command::new(TOOL)
+            .current_dir(work.path())
+            .args([
+                "release-check-plans",
+                "rust.json",
+                &rust_utc,
+                "python.json",
+                &python_utc,
+            ])
+            .output()
+            .unwrap()
+    };
+    let report = success(check(&python));
+    assert_eq!(report["rust"]["plan_sha256"], sha(bytes.as_bytes()));
+    assert_eq!(
+        report["python"]["plan_sha256"],
+        sha(python.to_string().as_bytes())
+    );
+    assert_eq!(report["rust"]["renewal_due"], true);
+    assert_eq!(report["python"]["renewal_due"], false);
+    assert_eq!(
+        report["python"]["effective_expiry"],
+        python["roles"]["timestamp"]["expires"]
+    );
+    assert_eq!(report["rust"]["bundle_id"], "talos-language-rust");
+    assert_eq!(report["python"]["bundle_id"], "talos-language-python");
+    for role in ROLES {
+        let mut crossed = python.clone();
+        crossed["roles"][role]["keys"][0] = rust["roles"]["targets"]["keys"][2].clone();
+        let output = check(&crossed);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("shared"));
+    }
+    assert_eq!(fs::read_to_string(&rust_path).unwrap(), bytes);
+    assert_eq!(fs::read_dir(work.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn trial_refuses_bad_dates_links_and_inconsistent_plan_inputs_without_partial_output() {
+    let work = tempfile::tempdir().unwrap();
+    let r = work.path().join("rust");
+    let p = work.path().join("python");
+    let (rust, rt) = review_plan("rust", 1);
+    let (python, pt) = review_plan("python", 2);
+    fs::write(&r, rust.to_string()).unwrap();
+    let check = |path: &Path, time: &str| {
+        Command::new(TOOL)
+            .current_dir(work.path())
+            .arg("release-check-plans")
+            .arg("rust")
+            .arg(&rt)
+            .arg(path.strip_prefix(work.path()).unwrap())
+            .arg(time)
+            .output()
+            .unwrap()
+    };
+    let reject = |path: &Path, time: &str| {
+        let out = check(path, time);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(out.stdout.is_empty());
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !error.is_empty() && !error.contains("private-marker") && !error.contains("panicked")
+        );
+    };
+    for role in ROLES {
+        let mut altered = python.clone();
+        altered["roles"][role]["expires"] = rust["roles"][role]["expires"].clone();
+        fs::write(&p, altered.to_string()).unwrap();
+        reject(&p, &pt);
+    }
+    for (field, invalid) in [
+        ("previous", json!("private-marker")),
+        ("language", json!("rust")),
+        ("versions", json!({})),
+        ("versions", json!({"0.0.1":"private-marker"})),
+        ("versions", json!({"private-marker":"a".repeat(64)})),
+    ] {
+        let mut altered = python.clone();
+        altered[field] = invalid;
+        fs::write(&p, altered.to_string()).unwrap();
+        reject(&p, &pt);
+    }
+    fs::write(
+        &p,
+        python.to_string().replacen('{', "{\"previous\":null,", 1),
+    )
+    .unwrap();
+    reject(&p, &pt);
+    fs::write(&p, python.to_string()).unwrap();
+    reject(&p, "private-marker");
+    reject(&p, &pt.replace('Z', "+00:00"));
+    let linked = work.path().join("hardlink");
+    fs::hard_link(&p, &linked).unwrap();
+    reject(&linked, &pt);
+    fs::remove_file(&linked).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&p, &linked).unwrap();
+        reject(&linked, &pt);
+    }
+    let mut withdrawal = python.clone();
+    withdrawal["versions"] = json!({});
+    withdrawal["previous"] = json!("b".repeat(64));
+    fs::write(&p, withdrawal.to_string()).unwrap();
+    let report = success(check(&p, &pt));
+    assert_eq!(
+        report["python"]["plan_sha256"],
+        sha(withdrawal.to_string().as_bytes())
+    );
+}

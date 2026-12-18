@@ -10,6 +10,22 @@ Use [GitHub Releases](../decisions/008-github-releases.md) first, including offi
 
 The [offline rehearsal](../language-ci.md#offline-release-rehearsal) checks only the disposable two-version language layout. Never publish its synthetic upgrade, temporary signatures or build record. A production draft needs an independently approved root, signed target history, first-release recovery plan and a qualified Kit. Verify the [exact names and bytes](../decisions/008-github-releases.md#file-mapping) before and after publication with the signed timestamp uploaded last. Preserve previous tags. The rehearsal has no publish step.
 
+## Compare the public signing plans
+
+Use the two [canonical plans](../author-signing.md) and the signing times from the maintainer's independent records. Run this check offline in a stable private directory. Use physical paths without links. Each file can contain up to 1 MiB, including one optional final LF. Do not supply keys for signing.
+
+```sh
+./talos-plugin-package release-check-plans rust/plan.json "$RUST_UTC" python/plan.json "$PYTHON_UTC"
+```
+
+Supply each time in whole UTC seconds, such as `2026-12-18T12:00:00Z`. The command reads the clock once. It checks both reserved IDs, all four role policies per plan and 16 distinct Ed25519 public keys. A first plan needs a target and a root valid for 365 days. Each update may retain an earlier root. An empty update is allowed for withdrawal. The three other roles must expire exactly 30 days after their own signing time. Each day is 86,400 seconds.
+
+Read the `rust` and `python` entries separately. Check `plan_sha256` against the exact reviewed file, including its final newline if present. Compare `signed_at` with the independent record. Schedule renewal at `renew_at` (day 14) and prepare the root at `prepare_root_at` (90 days before expiry). The corresponding `renewal_due` and `root_preparation_due` flags become true at those instants. Act before `effective_expiry`, the earlier of `root_expiry` and `metadata_expiry`. It can precede the next renewal.
+
+A malformed plan, future signing time, expired role or shared key stops the comparison with a nonzero exit and no partial report. Resolve the discrepancy before relying on the pair. To withdraw one language urgently, follow its [individual recovery procedure](../proposals/language-releases.md#recovery-before-a-previous-release-exists) even if the other plan has expired.
+
+The report covers the two inputs at the time of the check. Independently verify prior key use, signature times, storage and backups. Use the [export procedure](#prepare-a-renewable-language-candidate) to verify actual signatures, previous state, eligible files and history. No reminders run in the background.
+
 ## Prepare a renewable language candidate
 
 For the [single maintainer trial](../tasks/github-releases.md#single-maintainer-trial), use [the role schedule](../proposals/official-language-signing.md#who-signs-and-who-renews) and rehearse each language independently. Check the three 30-day expirations and next 14-day renewal separately from the root deadline. The packager checks future UTC dates at export. Record the deadlines and the alert owner outside the release site.
