@@ -1,6 +1,8 @@
 """Build and check the unsigned Computer fixture on the native CI runner."""
+import argparse
 from compression import zstd
 from hashlib import file_digest, sha256
+import json
 import os
 import stat
 from pathlib import Path
@@ -51,12 +53,53 @@ def build(target):
     for path in (cargo, REPO):
         if any(name.encode() in data for name in (str(path), path.as_posix())):
             raise ValueError("local build path in Computer fixture")
-    # Execute only this runner's local build. Never use a path from an archive.
-    result = subprocess.check_output([helper], input=(COMPUTER / "v1/request.json").read_bytes(),
-                                     cwd=COMPUTER, timeout=15)
-    if result.strip() != (COMPUTER / "v1/success.json").read_bytes().strip():
-        raise ValueError("fixture focus check failed")
     return helper, sha256(data).hexdigest()
+
+
+# SHA-256 of the three exchanges checked with Talos and the Kit in I397.
+RECORDINGS = {
+    "complete.bin": "b67643ec90a4310a38d13380797bcd19e5bfcdd76ccd07db4fbb3df0873271d5",
+    "missing.bin": "ff455e67e594a5c4e34dd1b4147861d184d7443f2402feac36e06db0cf7f5af9",
+    "late.bin": "24dae582a47fbe376626ff341b374d7d1f5366ad4ac67c0cfb9cab1fa452bf0c",
+}
+
+
+def recordings(helper, target):
+    """Wrap two separate simulator invocations in synthetic ADR-146 frames."""
+    first = (COMPUTER / "v1/request.json").read_bytes()
+    window = b'"window":"00000000-0000-0000-0000-000000000002"'
+    if first.count(window) != 1:
+        raise ValueError("unexpected v1 window")
+    stale = first.replace(window, window[:-2] + b'3"')
+
+    def reply(request, name):
+        expected = (COMPUTER / "v1" / name).read_bytes()
+        actual = subprocess.run([helper], input=request, cwd=COMPUTER, timeout=15,
+                                capture_output=True, check=True)
+        if actual.stderr or actual.stdout != expected:
+            raise ValueError(f"unexpected Computer reply for {name}")
+        return actual.stdout.decode()
+
+    def frame(kind, **fields):
+        body = json.dumps(dict(type=kind, session="123456789abcdef0123456789abcdef0", **fields),
+                          separators=(",", ":")).encode()
+        return len(body).to_bytes(4, "big") + body
+
+    handshake = dict(major=1, minor=0, capability="test.computer", max_frame=4096)
+    start = (frame("hello", **handshake) + frame("ready", **handshake)
+             + frame("request", id=1, timeout_ms=6000, payload=first.decode())
+             + frame("result", id=1, payload=reply(first, "success.json"))
+             + frame("request", id=2, timeout_ms=6000, payload=stale.decode()))
+    end = (frame("error", id=2, payload=reply(stale, "error.json"))
+           + frame("stop") + frame("stopped"))
+    samples = {"complete.bin": start + end, "missing.bin": start,
+               "late.bin": start + frame("cancel", id=2, reason="timeout") + end}
+    digests = {key: sha256(value).hexdigest() for key, value in samples.items()}
+    if digests != RECORDINGS:
+        raise ValueError("Computer recordings differ from the reviewed examples")
+    for name, fingerprint in digests.items():
+        print(f"Checked recording {target} {name} {fingerprint}")
+    return samples
 
 
 def check(archive, target, helper):
@@ -133,6 +176,8 @@ def inspect_signed(kit, record, directory):
 
 def qualify(target):
     helper, tested = build(target)
+    # Only run this runner's newly built simulator, never a downloaded helper.
+    recordings(helper, target)
     archive = REPO / "target" / f"{PLUGIN}-0.1.0-{target}.tbnd"
     command = ["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
                "computer-fixture", target, helper]
@@ -169,4 +214,16 @@ def qualify(target):
 
 
 if __name__ == "__main__":
-    qualify(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=TARGETS)
+    parser.add_argument("--recordings", type=Path, help="save examples to a new private directory")
+    args = parser.parse_args()
+    if args.recordings is None:
+        qualify(args.target)
+    else:
+        simulator, _ = build(args.target)
+        examples = recordings(simulator, args.target)
+        args.recordings.mkdir(mode=0o700)
+        for name, data in examples.items():
+            with (args.recordings / name).open("xb") as output:
+                output.write(data)

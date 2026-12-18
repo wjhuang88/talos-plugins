@@ -37,6 +37,8 @@ talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
 
 The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). Use the [Linux Kit record](.github/testkit-release.json) only on Linux x86_64. Check the corresponding release record for other targets. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [six target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
 
+[Record local replies](computer/README.md#record-computer-replies) to compare a stale target with a lost or late reply using a separately verified protocol candidate.
+
 ### Sign the six test packages together
 
 Use the [six separate runner records and unsigned packages](computer/README.md#sign-a-test-repository) from one successful Computer workflow attempt. From a private directory in a clean checkout at the tested commit with locked dependencies cached, run

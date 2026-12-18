@@ -3,15 +3,30 @@ import hashlib
 import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import subprocess
 import tarfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from check_computer_host import build_record, unpack
+from test_computer_fixture import COMPUTER, recordings
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+class LocalReplies(unittest.TestCase):
+    def test_changed_simulator_output_stops_recording(self):
+        success = (COMPUTER / "v1/success.json").read_bytes()
+        stale = (COMPUTER / "v1/error.json").read_bytes()
+        for first, second in [(success.rstrip(), stale), (success, stale + b"x"),
+                              (success, success), (stale, success)]:
+            replies = [subprocess.CompletedProcess([], 0, data, b"") for data in (first, second)]
+            with self.subTest(first=first, second=second), patch("subprocess.run", side_effect=replies):
+                with self.assertRaisesRegex(ValueError, "unexpected Computer reply"):
+                    recordings(Path("unused"), "test")
 
 
 class PublishedHosts(unittest.TestCase):
