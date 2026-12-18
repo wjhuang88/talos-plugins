@@ -4,6 +4,22 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Single maintainer trial
+
+On 2026-12-18 the maintainer requested a [one-person custody review](../proposals/official-language-signing.md#who-signs-and-who-renews), selected 30-day metadata with renewal every 14 days for the trial and chose [withdrawal before repair](../proposals/language-releases.md#recovery-before-a-previous-release-exists) for both languages. Keep #80 open. The release tools check roles and signatures. The operator must verify the calendar, independent storage and separation across IDs.
+
+At [b037e410](https://github.com/wjhuang88/talos-plugins/commit/b037e4102d1788486bf4814624bb1e99d2f2f6bb), [build 50310739167](https://github.com/wjhuang88/talos-plugins/actions/runs/50310739167) supplied twenty verified files with build record SHA-256 `74f32b09bff6cccb22d08b53468be074fc73a0cb83c2b2b66f45cd7e2abf5c0f`. The offline Linux x86_64 rehearsal used the [published CLI and Kit](#local-asset-checks-on-2026-12-18), sixteen distinct initial test keys and private stores. Repeat the [export and restore procedure](../releases/README.md#prepare-a-renewable-language-candidate) separately for Rust and Python. Set the three non-root expirations to the simulated signing day plus 30 days. Keep the original 365-day root through day 16.
+
+| Simulated day | Eligible package | Signatures per ID | Check |
+|---|---|---|---|
+| 0 | 0.3.0 | 6 | Record the initial fingerprint and install |
+| 14 | Same bytes | 4 | Renew with another pair of targets keys and reject the old index |
+| 15 | None | 4 | Disable the ID, preview the withdrawal and then accept the new metadata |
+| 16 | Synthetic 0.3.1 | 4 | Install in an empty store and the original store with its exclusion intact |
+| 30 | Same successor | 8 | Replace all keys using both root thresholds and retain the initial pin |
+
+Each export reproduced byte for byte. The ten staged inventories round-tripped. An empty store refused the withdrawn version. Preview left existing trust unchanged. Accepting the withdrawal on the released CLI advanced trust even though installation failed. Status reported `withdrawn` and rejected older evidence on recheck. Both repairs preserved the disabled choice and the other language. This exercise simulated expiry dates without advancing the clock. It did not test physical custody, backup restoration, unattended renewal, a real correction or public delivery.
+
 ## Renewable GitHub assets
 
 [Claim #102](https://github.com/wjhuang88/talos-plugins/pull/102) assigns offline preparation and verification of flat GitHub assets to wjhuang88 / Codex on merge under [#80](https://github.com/wjhuang88/talos-plugins/issues/80). The [disposable rehearsal](#offline-acceptance-on-2026-12-17) expects six files. [#98](#offline-signing-acceptance-on-2026-12-18) supports one initial target, multiple roots, retained versions and withdrawal of the last target. Apply [decision 008](../decisions/008-github-releases.md#file-mapping) to the [decision 011](../decisions/011-language-release-signatures.md) export without changing the signed format.

@@ -48,7 +48,7 @@ For each ID, qualify one `<id>-<version>-portable.tbnd` containing its own modul
 
 ## Recovery before a previous release exists
 
-The first public version of each ID has no rollback target. A fixed successor can also lack a safe predecessor if the publisher withdrew the only earlier version. Keep publication blocked until the maintainer explicitly accepts a recovery plan for that ID and the release record contains the required evidence. The following plan is proposed for review.
+The first public version of each ID has no rollback target. A fixed successor can also lack a safe predecessor if the publisher withdrew the only earlier version. On 2026-12-18 the maintainer chose signed withdrawal followed by a corrected version for both `talos-language-rust` and `talos-language-python`. Apply the procedure to the affected ID only. Allow a temporary gap in service. Each publication still requires production authority and the evidence above.
 
 1. **Stop distribution of the affected version.** Record its ID, version, digest and incident time. Preserve the signed history and original tag. Issue newer signed metadata that omits the affected target. If it was the only target, sign an empty target set. Replicate the new targets and snapshot metadata to every approved origin, verify the files, then publish the new timestamp last. Stop advertising a mirror that cannot serve the withdrawal.
 2. **Check both fresh and existing installations.** An offline client knows only its saved metadata. Even a fresh client with the right root can accept an unexpired older index. Check every advertised route from an empty store and a store that selected the withdrawn release. Include independent mainland access when qualifying a regional route under #81. Record the metadata versions, hashes, expiration times, failure results and the interval during which an older index can still be accepted.
@@ -59,4 +59,4 @@ The [Linux rehearsal](https://github.com/wjhuang88/talos-plugins/issues/4#issuec
 
 ## Open decisions
 
-Review the tag convention and [first-release recovery plan](#recovery-before-a-previous-release-exists) before adoption. The rollback requirement remains in force. Production signing, protected tags, a restricted publishing job and regional qualification remain outstanding. Source retirement still requires installed same-session use under [Talos #616](https://github.com/wjhuang88/talos/issues/616).
+Review the tag convention and [custody trial](official-language-signing.md#who-signs-and-who-renews) before production. The rollback requirement remains in force. Production signing, protected tags, a restricted publishing job and regional qualification remain outstanding. Source retirement still requires installed same-session use under [Talos #616](https://github.com/wjhuang88/talos/issues/616).
