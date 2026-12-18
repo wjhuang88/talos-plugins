@@ -14,7 +14,7 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 Under #4 and claim #6, use [the download verifier](../language-ci.md#check-one-download-with-the-standalone-kit) with the 40-line record from the selected build. At `eb4fb6de` the verifier accepted the six Rust files from [the Actions run](https://github.com/wjhuang88/talos-plugins/actions/runs/50019071013) but rejected the same files in the flat [GitHub rehearsal](github-releases.md). Comparing Kit reports without the development outputs required a manual check.
 
-On Linux the [candidate Kit](https://github.com/wjhuang88/talos/actions/runs/50074035982) with SHA-256 `a5cd2b7804a7fcc6bd855c39d869b2a08a32510008e6222736ad3c7f49bed182` verified the original and synthetic upgrade in each layout for both languages. Three independent build records gave 12 successful offline checks. All 30 controls failed as expected with the wrong module digest, wrong Kit digest or modified flat timestamp. Each check received one language download, the record, Kit and verifier files. The published Kit pin and real release acceptance remain open.
+On Linux the [candidate Kit](https://github.com/wjhuang88/talos/actions/runs/50074035982) with SHA-256 `a5cd2b7804a7fcc6bd855c39d869b2a08a32510008e6222736ad3c7f49bed182` verified the original and synthetic upgrade in each layout for both languages. Three independent build records gave 12 successful offline checks. All 30 controls failed as expected with the wrong module digest, wrong Kit digest or modified flat timestamp. Each check received one language download, the record, Kit and verifier files. The [published Kit record](#published-kit-record) now covers CI. Keep acceptance with released language packages open.
 
 ### Candidate metadata before upload
 
@@ -33,7 +33,18 @@ Under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [claim #6](h
 | Rust | [17204431655](https://github.com/wjhuang88/talos-plugins/actions/runs/50246352073/artifacts/17204431655) | `c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210` | `d3e8b39221c1fa188e564752acfcfd592a0594c10351e30aaaecd492dea39167` |
 | Python | [17204406747](https://github.com/wjhuang88/talos-plugins/actions/runs/50246352073/artifacts/17204406747) | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` | `434183dead130701d085b9e2975703b949248f762a2f1a7367828ec25e695cb8` |
 
-Record the first pinned PR and main runs here. Keep #4 open for release, installed-host acceptance and producer retirement. These repositories use disposable signing roots.
+[PR #92](https://github.com/wjhuang88/talos-plugins/pull/92) merged as `655a6e82dbb75314f4d950461f70d92b26844f8f` after independent technical, security and API review and a separate maintainer decision. The first two pinned runs passed all five jobs on attempt 1. Both logs confirmed the executable, record and source commit above before upload.
+
+| Run | Plugin commit | [Build record](../language-ci.md#candidate-build-record) SHA-256 |
+|---|---|---|
+| [PR 50248288401](https://github.com/wjhuang88/talos-plugins/actions/runs/50248288401) | `f41bcf01a913513adfb70ea8231bbe35114fefe0` | `9ac8fef717dec2aa0749299e6e4fec6154182488616fec423b1dd3d0e20a0ff6` |
+| [Main 50249060028](https://github.com/wjhuang88/talos-plugins/actions/runs/50249060028) | `655a6e82dbb75314f4d950461f70d92b26844f8f` | `03e424ef06650c0ce1511c2a633a88b954ab5339c670e5fbc90a567b347d3d76` |
+
+For each of the three runs, all 20 files matched that attempt's recorded sizes and digests. The eight development files and four TBND targets matched across builds. All six disposable root fingerprints were distinct. The published Linux Kit passed all nine checks offline on each set.
+
+The [released Linux x86_64 CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) (executable SHA-256 `cf3f43247927003433ae56a7e833f5a215ca8c90757b13b73321c360759a5a5c`) checked each set in a network-isolated environment. Fresh stores accepted both installation orders, independent upgrades to 0.3.1, retries and rollback to 0.3.0. Files for the other language stayed unchanged. Wrong roots, changed signatures and approvals for the other language failed. Packages stayed inactive.
+
+Keep #4 open for signed plugin publication, same-session use of released packages and producer retirement. These checks used disposable signing roots.
 
 #### Before the first published Kit
 
@@ -111,7 +122,7 @@ Each offline installation saw only its own six files. Both rejected a swapped ro
 
 Start with `python3 scripts/governance.py` and the [single-language commands](../../README.md#build-and-check-one-language). For a single signed download, save the complete file list from the [matching attempt](../language-ci.md#candidate-build-record) and [check the six downloaded files offline](../language-ci.md#check-a-download-offline). Use the twenty-file check for all three downloads. Verify the chosen signing root separately. With the matching development inputs, run `scripts/check_language_set.py` with Python 3.14 and the selected language's `--language`, `--signed` and `--root-sha256` arguments as shown in the [signed test procedure](../language-ci.md#signed-test-repository). Use a fresh private store. To check both languages together, verify each root separately and run the [five-argument Kit command](../../README.md#generate-a-signed-test-repository) on the matching development and signed downloads. When the downloads or metadata expire, record a fresh build and new fingerprints. Never reuse the old approval or store.
 
-After a compatible Kit is released, pin its version and digest in the [manual workflow](../language-ci.md#receiving-checks). Keep [first-release recovery](../proposals/language-releases.md#open-decisions), signed publication, regional delivery including mainland China and [installed-session verification with released packages](https://github.com/wjhuang88/talos/issues/616) open. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns the final switch and retirement of the old producer and CI.
+Full Linux builds use the [published Kit record](#published-kit-record). Follow the [qualification procedure](../language-ci.md#published-kit-record) for upgrades. Keep [first-release recovery](../proposals/language-releases.md#open-decisions), signed publication, regional delivery including mainland China and [installed-session verification with released packages](https://github.com/wjhuang88/talos/issues/616) open. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns the final switch and retirement of the old producer and CI.
 
 ## Handoff after Talos #1308
 
