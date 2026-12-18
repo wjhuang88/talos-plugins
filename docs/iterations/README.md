@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Offline Computer recordings
+
+[PR #115](../tasks/computer-extraction.md#recording-acceptance-on-2026-12-19) verified three recordings on six targets. Claim #113 is released. Keep #10 open for live and installed acceptance.
+
 ## Public plan results
 
 [PR #112](../tasks/github-releases.md#public-plan-acceptance-on-2026-12-18) completed the offline signing plan checks. Claim #111 is released. Keep #80 open for real signing custody, protected publication and verification of published files.
