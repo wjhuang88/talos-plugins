@@ -1,0 +1,46 @@
+{
+  "version": "0.12.0-preview.2",
+  "source_commit": "bd9248f79a5dab4fd004543553781aefd23b33de",
+  "targets": {
+    "aarch64-apple-darwin": {
+      "archive": "talos-aarch64-darwin.tar.gz",
+      "archive_bytes": 25467074,
+      "archive_sha256": "03c4936822f5a2ae503e8267dd256016c5ef9a5be1f1daa376fcbd472c10ee0e",
+      "binary": "talos",
+      "bytes": 89405680,
+      "sha256": "4da45b16821a872d7f0997c42fce0e926e18081c74927ad117a5bbb8a505c4d9"
+    },
+    "aarch64-unknown-linux-musl": {
+      "archive": "talos-aarch64-linux.tar.gz",
+      "archive_bytes": 25759043,
+      "archive_sha256": "952e8f4fed1c90ae442a6e76aa8b74acc5c6dbaaf8d45837f55460f80cbcab83",
+      "binary": "talos",
+      "bytes": 88853088,
+      "sha256": "435cb8b2d7333c4e1d85467a97c3fe4b3d6d1eb7a3f5f4f39dea4839f430b65b"
+    },
+    "x86_64-apple-darwin": {
+      "archive": "talos-x86_64-darwin.tar.gz",
+      "archive_bytes": 27787608,
+      "archive_sha256": "d09ced5909baf09d63f43cd88962990a42f1e468f7c2e1f67a66a683c03d44d9",
+      "binary": "talos",
+      "bytes": 97388992,
+      "sha256": "8428f90652f27064359a0d11a53afab5797e28d110f067dd3b7c10d6e9bcc035"
+    },
+    "x86_64-unknown-linux-musl": {
+      "archive": "talos-x86_64-linux.tar.gz",
+      "archive_bytes": 29015909,
+      "archive_sha256": "821d3d4e8ce4ff1be06c0c2893b031bfddaa80479e6d1127368e65e62ea0efcc",
+      "binary": "talos",
+      "bytes": 102516920,
+      "sha256": "cf3f43247927003433ae56a7e833f5a215ca8c90757b13b73321c360759a5a5c"
+    },
+    "x86_64-pc-windows-msvc": {
+      "archive": "talos-x86_64-windows.zip",
+      "archive_bytes": 30055711,
+      "archive_sha256": "976b7a19e0f1b5830854fe8309489defe343b15aeb92f5aed85692438fc234cc",
+      "binary": "talos.exe",
+      "bytes": 109330432,
+      "sha256": "5bc2c7f2124e73eaba8ac07b67f5c9d7d68bc19b89ad398d2036fd6568a94608"
+    }
+  }
+}

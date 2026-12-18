@@ -1,6 +1,6 @@
 # 012 Check simulated Computer packages with the published CLI
 
-Status: Proposed for [#10](../tasks/computer-extraction.md#check-the-published-hosts) in [#106](https://github.com/wjhuang88/talos-plugins/pull/106). Effective on reviewed merge.
+Status: Accepted for [#10](../tasks/computer-extraction.md#check-the-published-hosts) in [#106](https://github.com/wjhuang88/talos-plugins/pull/106). Effective at `ca7b9026`.
 
 [Decision 010](010-computer-preview-targets.md) covers six producers. Linux x86_64 already has [local installation evidence](../tasks/computer-extraction.md#six-target-receipts-on-2026-12-18) for GNU and musl. The other four targets have static checks and runner-local helper tests. Add a consumer check for each downloadable [Talos v0.12.0-preview.2 CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) against the same signed fixture set. There is no GNU CLI archive in this release. Keep the GNU build, Kit checks and separate Cargo rehearsal.
 

@@ -48,6 +48,22 @@ cargo run --offline --locked -p talos-plugin-package -- sign-computer-fixtures \
 
 The command checks the original bytes and makes a synthetic 0.1.1 for each 0.1.0. The new `signed` directory contains four public metadata files and twelve hash-prefixed targets. Save the printed root SHA-256 separately. Each test root expires after seven days. If a check fails or a root expires, recheck the inputs and start in a fresh directory. Never run the downloaded helpers. Use Talos for verification and inactive installation.
 
+### Check inactive installation on a matching runner
+
+Use Python 3.14 and a [pinned Talos preview download](.github/computer-hosts.json). Each [Computer workflow](.github/workflows/computer.yml) checks the same signed test repository with the matching released CLI on Linux musl x86_64 and arm64, Windows x86_64 and both Mac architectures. Keep the separate GNU check with a Cargo build.
+
+For a local replay, use the producer revision, run number and attempt that supplied the six records above. Copy the root digest from the signing log. For example, on Linux x86_64 with the musl download, run these commands from the checkout root.
+
+```bash
+export SOURCE="$source_sha" GITHUB_RUN_ID="$run_id" GITHUB_RUN_ATTEMPT="$attempt"
+export ROOT_PIN="$signing_root_sha256"
+target=x86_64-unknown-linux-musl
+export BUILD_RECORD="$(awk -v t="$target" '$4 == t' fixture-record.txt)"
+python3 -B scripts/check_computer_host.py "$target" signed --archive-dir "$talos_downloads"
+```
+
+Set `talos_downloads` to the directory containing the original CLI archive. Omit `--archive-dir` to fetch it from GitHub Releases with curl. The script checks the archive and executable digests, then uses a temporary profile to test rejection of a wrong root and a modified file, inactive installation of 0.1.0, upgrade to 0.1.1 and rollback to 0.1.0. Compare the three printed package digests with the signing log. The check never launches a helper. See [the receiving owner](docs/tasks/computer-extraction.md#check-the-published-hosts) for the real device requirements.
+
 ## Try a minimal language Bundle
 
 Copy [examples/plain-text](examples/plain-text) to an empty directory. With the verified standalone Test Kit on PATH, run these commands from the copied directory.

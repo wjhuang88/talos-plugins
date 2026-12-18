@@ -10,6 +10,12 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 
 Extend the Computer workflow with an isolated install, upgrade and rollback check for each of the five pinned preview downloads on the matching runner. Bind each check to the signed output and build evidence from the same run. Exercise rejection controls and document how to reproduce the check. Preserve the existing producer jobs, Kit validation and GNU coverage. Record exact inputs, reviewer findings, CI runs and remaining platform gaps before releasing the assignment. Keep real device acceptance and the producer switch open.
 
+### Local preview checks
+
+[Claim #106](https://github.com/wjhuang88/talos-plugins/commit/ca7b90263cd6e1caec272d9391fec2e56d1f9f97) took effect before this implementation. The [five archive pins](../../.github/computer-hosts.json) match the public release assets and the five unpacked executable digests. The tag resolves to `bd9248f79a5dab4fd004543553781aefd23b33de`. Run `python3 -B scripts/test_computer_host.py` for archive, executable, extra entry, link, path and mixed build controls. An early test caught a binary digest check after file creation. Mismatches now stop before writing the executable.
+
+On Linux x86_64, the [replay procedure](../../README.md#check-inactive-installation-on-a-matching-runner) with the archived and freshly downloaded GitHub preview accepted [run 50287063315](https://github.com/wjhuang88/talos-plugins/actions/runs/50287063315). Talos selected musl, rejected the wrong root and a modified package, and stored 0.1.0 inactive. The upgrade selected 0.1.1. Rollback restored the original digest `87ac98c566bb516a8f91e09b384a8e91dbad9944fde62fbc692b349ef411b197`. Require CI on all matching hosts, review and the merged revision before releasing the assignment. Keep #10 open for native and integrated acceptance.
+
 ## Matching the published CLI targets
 
 The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) uses musl for both Linux downloads. The [existing signed rehearsal](https://github.com/wjhuang88/talos-plugins/actions/runs/50105636574) offers Linux x86_64 GNU, Windows x86_64 MSVC and macOS arm64. With that rehearsal, the published Linux x86_64 CLI correctly refused the GNU archive. The GNU CLI built from crates.io completed inactive installation, upgrade and rollback. Both Kits inspected all six archives. A local experiment with temporary GNU and musl samples confirmed that each CLI chose its own ABI. That run covered the original three targets.
