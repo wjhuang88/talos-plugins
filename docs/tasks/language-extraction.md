@@ -22,6 +22,21 @@ Under #4 and claim #6, preserve the four public roles from one signing run per l
 
 ### Published Kit record
 
+Under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6), use the original [Linux x86_64 musl qualification record](../../.github/testkit-release.json) from [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2). The annotated tag resolves to `bd9248f79a5dab4fd004543553781aefd23b33de`. The standalone Apache-2.0 Kit supports TBND v1, language manifest 3 and ABI 1 and 2. Its native schema 4 inspection is static. The Linux CI pin applies only to this target.
+
+- Executable SHA-256 `005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f` (16,538,824 bytes).
+- Original JSON SHA-256 `0ffdd42c0cc38899287f86c259def2794d9a6e8947e31d3d01527500b1ff344b`.
+- [Manual run 50246352073](https://github.com/wjhuang88/talos-plugins/actions/runs/50246352073), attempt 1 at `ca24dda71f5db941dff4cee29b4a630585364f4b` on 2026-12-18, passed all five jobs. The three downloads contained 20 verified files. The downloaded Kit also passed all nine probes offline with these inputs.
+
+| Language | Test repository | 0.3.0 TBND SHA-256 | Synthetic 0.3.1 TBND SHA-256 |
+|---|---|---|---|
+| Rust | [17204431655](https://github.com/wjhuang88/talos-plugins/actions/runs/50246352073/artifacts/17204431655) | `c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210` | `d3e8b39221c1fa188e564752acfcfd592a0594c10351e30aaaecd492dea39167` |
+| Python | [17204406747](https://github.com/wjhuang88/talos-plugins/actions/runs/50246352073/artifacts/17204406747) | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` | `434183dead130701d085b9e2975703b949248f762a2f1a7367828ec25e695cb8` |
+
+Record the first pinned PR and main runs here. Keep #4 open for release, installed-host acceptance and producer retirement. These repositories use disposable signing roots.
+
+#### Before the first published Kit
+
 On 2026-12-17, keep [#6](https://github.com/wjhuang88/talos-plugins/pull/6) for the [release consumer](../language-ci.md#published-kit-record) under #4. [Talos #1382](https://github.com/wjhuang88/talos/pull/1382) added the offline native check to the qualification contract. Require both `native_manifest: 4` and `inspect-native` in the release record. Keep all language inputs on the portable profile and the release pin at `null`.
 
 The Linux x86_64 musl download from [Talos #1384](https://github.com/wjhuang88/talos/actions/runs/49974894120) at `986fa0705bb1e0eb3ede31fc63028ba314099e66` passed the revised consumer. Executable SHA-256 `a3a4b27e291720f0bcdd47dc0d62a4c9ec9c993391b0e0b9cceb0e0d11749faa` and record SHA-256 `bc0f30039590d491141eca9d7c948e90eb87a0c4cbf31f65bc387125228cff08` identify this candidate only. The [previous record](https://github.com/wjhuang88/talos/actions/runs/49843254742) failed the new schema check. Eleven offline scenarios used simulated tag and download responses, the actual Kit and [these language inputs](https://github.com/wjhuang88/talos-plugins/actions/runs/49943123585). The three successful validation paths ran all nine probes apiece. No release or native device qualification is claimed.

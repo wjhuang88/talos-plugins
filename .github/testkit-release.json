@@ -1,1 +1,24 @@
-null
+{
+  "file": "talos-plugin-testkit-x86_64-unknown-linux-musl",
+  "version": "0.12.0-preview.2",
+  "source_commit": "bd9248f79a5dab4fd004543553781aefd23b33de",
+  "target": "x86_64-unknown-linux-musl",
+  "bytes": 16538824,
+  "sha256": "005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f",
+  "bundle_schemas": {
+    "directory": 1,
+    "tbnd": 1,
+    "manifest": 3,
+    "native_manifest": 4
+  },
+  "language_abi": [
+    1,
+    2
+  ],
+  "commands": [
+    "validate",
+    "test",
+    "verify",
+    "inspect-native"
+  ]
+}

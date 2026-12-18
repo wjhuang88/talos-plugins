@@ -1,6 +1,6 @@
 # Package the plain-text guest
 
-Start in a clean plugin checkout with the pinned Rust toolchain and a verified standalone Test Kit on PATH. The Kit needs TBND v1 and manifest schema 3 support. A published Kit is still pending. The example uses the workspace's locked `wat` development dependency to compile the text module. It needs no Talos source, model configuration, signing keys or running service.
+Start in a clean plugin checkout with the pinned Rust toolchain and a verified standalone Test Kit on PATH. The Kit needs TBND v1 and manifest schema 3 support. Choose the executable for your platform from [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) and [verify the release record](../../docs/language-ci.md#published-kit-record). The example uses the workspace's locked `wat` development dependency to compile the text module. It needs no Talos source, model configuration, signing keys or running service.
 
 ```sh
 set -eu

@@ -33,7 +33,7 @@ cargo run --locked -p talos-plugin-package -- computer-fixture "$target" "$helpe
 talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
 ```
 
-The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). The release pin is still empty. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [three target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
+The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). Use the [Linux Kit record](.github/testkit-release.json) only on Linux x86_64. Check the corresponding release record for other targets. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [three target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
 
 ### Sign the three test packages together
 
@@ -172,7 +172,7 @@ talos-plugin-testkit verify target/bundles/talos-language-rust-0.3.0-portable.tb
 talos-plugin-testkit verify target/bundles/talos-language-python-0.3.0-portable.tbnd
 ```
 
-To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies the example, both unpacked bundles and each portable TBND file. A published Kit with TBND support is still pending.
+To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies the example, both unpacked bundles and each portable TBND file. Choose the executable and matching JSON for your platform from [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2).
 
 Keep the inputs unchanged during verification. The script compares each successful `verify` report with the checked producer inputs. Expect one line per directory with the ID, version and provider SHA-256. For each TBND file, the first line covers its ID, version and complete file SHA-256. The second covers the component ID, language, ABI and provider SHA-256. A missing, extra or mismatched line stops the check, including for signed originals and upgrades.
 
@@ -182,7 +182,7 @@ The wrapper allows 30 seconds per Kit invocation, including the version check. I
 scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" target/bundles
 ```
 
-To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. Before execution, the workflow checks the [binary and its JSON record](docs/language-ci.md#published-kit-record) and requires the recorded source commit to match the annotated Talos release tag. It verifies the development inputs and all four TBND files in the two signed repositories before upload. Compare the summary with the reviewed release record. For repeated checks, review the exact Linux JSON file and commit it as [.github/testkit-release.json](.github/testkit-release.json). Full Linux builds then verify the pinned release before upload. The current `null` records the pending first release. [Pinning instructions](docs/language-ci.md#published-kit-record) cover upgrades and failures.
+To qualify a published Test Kit in GitHub Actions, run **Language bundles** manually on the plugin revision under review. Enter the Talos release version without the leading `v` and the trusted SHA-256 of the Linux x86_64 musl executable. Before execution, the workflow checks the [binary and its JSON record](docs/language-ci.md#published-kit-record) and requires the recorded source commit to match the annotated Talos release tag. It verifies the development inputs and all four TBND files in the two signed repositories before upload. Compare the summary with the reviewed release record. For repeated checks, review the exact Linux JSON file and commit it as [.github/testkit-release.json](.github/testkit-release.json). Full Linux builds then verify the pinned release before upload. The current pin selects the Linux x86_64 musl Kit from `v0.12.0-preview.2`. [Pinning instructions](docs/language-ci.md#published-kit-record) cover upgrades and failures.
 
 ## Generate a signed test repository
 
