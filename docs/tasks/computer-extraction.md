@@ -6,7 +6,7 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 
 ## Matching the published CLI targets
 
-The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) uses musl for both Linux downloads. The [existing signed rehearsal](https://github.com/wjhuang88/talos-plugins/actions/runs/50105636574) offers Linux x86_64 GNU, Windows x86_64 MSVC and macOS arm64. With that rehearsal, the published Linux x86_64 CLI correctly refused the GNU archive. The GNU CLI built from crates.io completed inactive installation, upgrade and rollback. Both Kits inspected all six archives. A local experiment with temporary GNU and musl samples confirmed that each CLI chose its own ABI. Only the three existing targets have producer evidence at this point.
+The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) uses musl for both Linux downloads. The [existing signed rehearsal](https://github.com/wjhuang88/talos-plugins/actions/runs/50105636574) offers Linux x86_64 GNU, Windows x86_64 MSVC and macOS arm64. With that rehearsal, the published Linux x86_64 CLI correctly refused the GNU archive. The GNU CLI built from crates.io completed inactive installation, upgrade and rollback. Both Kits inspected all six archives. A local experiment with temporary GNU and musl samples confirmed that each CLI chose its own ABI. That run covered the original three targets.
 
 [Claim #94](https://github.com/wjhuang88/talos-plugins/pull/94) assigns wjhuang88 / Codex the [six-target rehearsal](../decisions/010-computer-preview-targets.md) on merge, under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). The preceding assignment ended in #88. Talos retains host validation, trust, permissions and execution.
 
@@ -17,7 +17,39 @@ The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-prev
 
 ### Local verification for the six targets
 
-[Claim #94](https://github.com/wjhuang88/talos-plugins/commit/34b00f4624e2a154b6cb71a1d771f329bb1b0e5a) took effect before this implementation. The expanded packaging tests first failed on the old producer. On Linux x86_64 with Rust 1.99.0 the updated producer passed the 33 locked workspace tests, format, strict Clippy and the Windows MSVC cross-check including tests. Fourteen offline Kit consumer tests passed. The local GNU and musl builds passed the v1 check and produced identical archives on repeat packaging. The [published Kit](../../.github/testkit-release.json) inspected both original packages and their synthetic upgrades. Swapped records and changed digests failed. These local probes cover two ABIs. The full native matrix, signed downloads and installed-host receipts remain in review.
+[Claim #94](https://github.com/wjhuang88/talos-plugins/commit/34b00f4624e2a154b6cb71a1d771f329bb1b0e5a) took effect before this implementation. The expanded packaging tests first failed on the old producer. On Linux x86_64 with Rust 1.99.0 the updated producer passed the 33 locked workspace tests, format, strict Clippy and the Windows MSVC cross-check including tests. Fourteen offline Kit consumer tests passed. The local GNU and musl builds passed the v1 check and produced identical archives on repeat packaging. The [published Kit](../../.github/testkit-release.json) inspected both original packages and their synthetic upgrades. Swapped records and changed digests failed. These local probes cover two ABIs. See the [six-target receipts](#six-target-receipts-on-2026-12-18) for the complete run.
+
+### Six-target receipts on 2026-12-18
+
+[PR #95](https://github.com/wjhuang88/talos-plugins/pull/95) merged `27b431ce5c73630ed83f4d263f0f6a01e53cc63a` at `d320c9735e35e5f9a41735d510e0d0605b3e9b16` after independent technical, security and API review and a separate maintainer decision. This releases claim #94 for the six simulated builds. [#10](https://github.com/wjhuang88/talos-plugins/issues/10) remains open for backend notices, real devices, recovery, production signing, publication and the coordinated producer switch.
+
+The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50271638058) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50272539877) runs used Rust 1.99.0 and attempt 1. Each runner exercised its own local mock before packaging. For each run we matched the seven download digests to GitHub, the six original files to independent [build records](../../computer/README.md#sign-a-test-repository) and the disposable root fingerprint to the sign job. We verified four independent Ed25519 signatures, metadata links, expiry and every target. The table gives SHA-256 values for exact bytes. The build records use the documented order with one LF per row.
+
+| Item | PR | Main |
+|---|---|---|
+| 1.root.json | `f46e56967178ea0057da9cfad693f9ad5d664ae6540d72f501d9d3ef47dab55d` | `905470b5cc0834109128cd3955e8e5e060249988cc6771d918ce8b7817873f2e` |
+| 1.targets.json | `6947c5b1a0658c3734983bd77f6589b360a8bebf89992b0aa3ecbb31e5cb2262` | `745201814000e7be260b7a5b99276a8a59926fff65c6e78ba4059d6493fa70d6` |
+| 1.snapshot.json | `75feff9fc296c843a9b13159ed05154169f0b1869cc8c15d4f6a7d9fc9ed507e` | `0aaef75f90e11686d49607a55cdb79dca79878f9f2d38592857f75682686efa1` |
+| timestamp.json | `b04c9d288f0ccbffb255370ce27a498e92828e422406c46c225a410367c7112e` | `914b44b49915fd89a787a582ccb801cba49d8483c65cb506d07a78778262d95c` |
+| Signed ZIP | `7cef3d24761fb5d5485d9e212540d655fef2e7a5c565062cba7044a6033a53c9` | `975da99dde5b01904d28b4b033328509e1c8d7c5bfff1e83b29c7bedec3e7ce6` |
+| Six build records | `a8c22b67a1cfb99f22c4b0cca072a9cafee43bd091d2fc14dccf00278bb66c76` | `f53866b8375f19d70c064cdbb640293714ec8ee3a64cb38f770535fc45051d3d` |
+| Role expiry (UTC) | `2026-12-25T10:03:27Z` | `2026-12-25T10:09:42Z` |
+
+| Build | Helper | Original 0.1.0 | Synthetic 0.1.1 |
+|---|---|---|---|
+| x86_64-unknown-linux-gnu (both) | `b1b328d5dd4a5d703a590522013f1165d1d0e60fcf8946abefa209efd1c3ec0b` | `8916b4c6c7422e4fbcc7e3495f710356e1736f62003375d4de7292d75fb09adf` | `37c1983aea319a2413af88cd76e28e12b0ab1883e17965a6d099308769da8a23` |
+| x86_64-unknown-linux-musl (both) | `1fbdaf56960f5a4a8bf6310fd30d9bc19415ee1dfd7b2d17a82924a45f55e3a3` | `87ac98c566bb516a8f91e09b384a8e91dbad9944fde62fbc692b349ef411b197` | `c6a4c41fa262f13c7e757a9423fd5675e55039b94aba84a390fd22807e25c2ac` |
+| aarch64-unknown-linux-musl (both) | `b6f52dd2a23e3dac1850b7455ac250356c6bccd019968b22d6f2ec989ddc2622` | `e580812cc7cbec8831dfa0c360400722a539e8d5bd3d3917787846870e8a8925` | `572f7600fcf4b634f3d1ea77ef4f5d181ae3b1036b2c73720567edf5cde5117f` |
+| x86_64-pc-windows-msvc (PR) | `29008d4449a5c5139ba37d7f0861c29ceb971e3f480e23d3f60a1bfa3642889f` | `dcd7e5dc159efcfe78a0722b91c489ea7704c684a52e12397366944639d02d34` | `6eb35ea4c57e81ea75133b214ff7e7ca637ccf674febad39c8bff2188a67798d` |
+| x86_64-pc-windows-msvc (main) | `7263299511524a28951b3fb64b224e0599c1defbcfa4815a1a741fe34517ba24` | `164838537724978b3dc25de8b337d42ada1054fbdc803c1a9a6db998fa455a09` | `8ada207c6b2789d3b42a4a46cc52854a60ec528fbda37b6944d626423cc8b447` |
+| aarch64-apple-darwin (both) | `43fceb0170d6a9622e4d9c78c7a27deaeaf799f19f23ef15582028fb12b45116` | `f5442d2ede34acaf752d99078e8b88a822e3491df14ea019026608e197cbf676` | `349e39545997a3a197429c033763f32cb4159965958f9f1ffe47ed23ebd024bf` |
+| x86_64-apple-darwin (both) | `3bc530c3341fd4d2d31f2d5c7b06628748e7663ecd8c268576ccfbc6a7528666` | `207a52764414b3aa15afefd1d34631e09e258a69c385f36fe3bf1f7ed1df55bc` | `16e5553f0c0ab5278d20e7939f041b707c3d46eb00bb99fb2c7431a2b54f1a7d` |
+
+The Windows helpers differed at 24 of 295,424 bytes across the two builds. A static comparison located every change in the PE file and debug directory timestamps and the CodeView GUID. Repackaging a given helper reproduced the exact archive. Always use the digest from the selected build. The five other helpers matched across runs.
+
+The [GitHub preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) and locked crates.io builds of Talos and the Test Kit at 0.12.0-preview.2 inspected all twelve targets from each run on Linux x86_64. Each report matched the target, helper, ABI 1, capability, license and notices. Wrong targets, portable checks on native files and inconsistent build records failed. The [pinned Kit](../../.github/testkit-release.json) ran in the signing job as well.
+
+With networking disabled, an empty PATH and private stores, the GitHub CLI selected musl and the Cargo CLI selected GNU. Each accepted only its own approved bytes, stored 0.1.0 inactive, upgraded to 0.1.1 and rolled back to 0.1.0. A wrong root, changed archive, invalid timestamp signature and crossed version or platform approval failed. Each version held only the archive and receipt. No downloaded helper ran. The other four targets have static download checks and runner-local mock evidence only. Discard the temporary roots after testing and repeat the whole build for fresh evidence.
 
 ## Disposable fixture signing
 
