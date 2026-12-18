@@ -11,6 +11,10 @@ on:
       - '.gitattributes'
       - 'scripts/check_language_set.py'
       - 'scripts/test_computer_fixture.py'
+      - 'scripts/verify_published_kit.py'
+      - 'scripts/verify_language_bundles.py'
+      - 'scripts/check_testkit_release.py'
+      - '.github/testkit-release.json'
       - '.github/workflows/computer.yml'
   pull_request:
     paths:
@@ -22,6 +26,10 @@ on:
       - '.gitattributes'
       - 'scripts/check_language_set.py'
       - 'scripts/test_computer_fixture.py'
+      - 'scripts/verify_published_kit.py'
+      - 'scripts/verify_language_bundles.py'
+      - 'scripts/check_testkit_release.py'
+      - '.github/testkit-release.json'
       - '.github/workflows/computer.yml'
 
 permissions:
@@ -29,21 +37,31 @@ permissions:
 
 jobs:
   helper:
+    name: helper (${{ matrix.target }})
     # Each matrix entry sets only its own output.
     outputs:
-      linux_record: ${{ steps.fixture.outputs.linux_record }}
+      linux_gnu_record: ${{ steps.fixture.outputs.linux_gnu_record }}
+      linux_musl_record: ${{ steps.fixture.outputs.linux_musl_record }}
+      linux_arm_musl_record: ${{ steps.fixture.outputs.linux_arm_musl_record }}
       windows_record: ${{ steps.fixture.outputs.windows_record }}
-      macos_record: ${{ steps.fixture.outputs.macos_record }}
+      macos_arm_record: ${{ steps.fixture.outputs.macos_arm_record }}
+      macos_intel_record: ${{ steps.fixture.outputs.macos_intel_record }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
           - runner: macos-15
             target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     defaults:
@@ -55,6 +73,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Add the static Linux target on its matching CPU
+        if: endsWith(matrix.target, '-musl')
+        env:
+          TARGET: ${{ matrix.target }}
+        run: rustup target add "$TARGET"
       - name: Test the v1 fixture without a desktop
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -66,7 +89,7 @@ jobs:
           cargo run --locked --quiet --no-default-features < v1/request.json > "$RUNNER_TEMP/focus.json"
           jq -es 'length == 2 and .[0] == .[1]' v1/success.json "$RUNNER_TEMP/focus.json"
       - name: Test Linux adapters and check the probes
-        if: runner.os == 'Linux'
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: |
           cargo test --locked --features x11,atspi --lib
           cargo check --locked --features x11,atspi --all-targets
@@ -76,7 +99,7 @@ jobs:
           cargo check --locked --features windows-uia --all-targets
           cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets
       - name: Check macOS Accessibility and compile Swift probes
-        if: runner.os == 'macOS'
+        if: matrix.target == 'aarch64-apple-darwin'
         run: |
           cargo check --locked --features macos-ax --all-targets
           for source in qualification/macos/*.swift; do
@@ -115,6 +138,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
       - name: Build the offline signing tool
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -130,17 +156,26 @@ jobs:
       - name: Verify all native builds and sign test packages
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
-          LINUX: ${{ needs.helper.outputs.linux_record }}
+          LINUX_GNU: ${{ needs.helper.outputs.linux_gnu_record }}
+          LINUX_MUSL: ${{ needs.helper.outputs.linux_musl_record }}
+          LINUX_ARM_MUSL: ${{ needs.helper.outputs.linux_arm_musl_record }}
           WINDOWS: ${{ needs.helper.outputs.windows_record }}
-          MACOS: ${{ needs.helper.outputs.macos_record }}
+          MACOS_ARM: ${{ needs.helper.outputs.macos_arm_record }}
+          MACOS_INTEL: ${{ needs.helper.outputs.macos_intel_record }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           git diff --exit-code HEAD --
-          printf '%s\n' "$LINUX" "$WINDOWS" "$MACOS" > "$RUNNER_TEMP/fixture-record.txt"
+          printf '%s\n' "$LINUX_GNU" "$LINUX_MUSL" "$LINUX_ARM_MUSL" \
+            "$WINDOWS" "$MACOS_ARM" "$MACOS_INTEL" > "$RUNNER_TEMP/fixture-record.txt"
           target/debug/talos-plugin-package sign-computer-fixtures \
             "$SOURCE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             "$RUNNER_TEMP/fixture-record.txt" "$RUNNER_TEMP/fixture-inputs" "$RUNNER_TEMP/signed"
+      - name: Inspect all signed targets with the published Test Kit
+        run: |
+          set -euo pipefail
+          python -B scripts/verify_published_kit.py --computer \
+            "$RUNNER_TEMP/fixture-record.txt" "$RUNNER_TEMP/signed" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: computer-signed-rehearsal

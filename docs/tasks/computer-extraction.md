@@ -15,6 +15,10 @@ The [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-prev
 3. Update the [project guide](../../README.md) and [Computer guide](../../computer/README.md). Record the run, commit, four public metadata files, root digest, all package digests and published CLI and Kit results. Verify every target statically and check both Linux ABIs through inactive installation, upgrade and rollback on isolated stores. Require CI, independent technical, security and API review, separate maintainer authorization and a fresh merge check.
 4. Release this assignment after acceptance. Keep #10 open for device qualification, backend notices, production signing, recovery, publication and the coordinated switch.
 
+### Local verification for the six targets
+
+[Claim #94](https://github.com/wjhuang88/talos-plugins/commit/34b00f4624e2a154b6cb71a1d771f329bb1b0e5a) took effect before this implementation. The expanded packaging tests first failed on the old producer. On Linux x86_64 with Rust 1.99.0 the updated producer passed the 33 locked workspace tests, format, strict Clippy and the Windows MSVC cross-check including tests. Fourteen offline Kit consumer tests passed. The local GNU and musl builds passed the v1 check and produced identical archives on repeat packaging. The [published Kit](../../.github/testkit-release.json) inspected both original packages and their synthetic upgrades. Swapped records and changed digests failed. These local probes cover two ABIs. The full native matrix, signed downloads and installed-host receipts remain in review.
+
 ## Disposable fixture signing
 
 [Claim #85](https://github.com/wjhuang88/talos-plugins/pull/85) assigned [decision 009](../decisions/009-computer-fixture-signing.md) to wjhuang88 / Codex. The [signed fixture receipts](#signed-fixture-receipts-on-2026-12-18) release this assignment. Retain [#77's unsigned evidence](#fixture-receipts-on-2026-12-17), all three native build jobs and the original [ownership split](#handoff-on-2026-12-16).

@@ -24,13 +24,16 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 
 ## Package the fixture
 
-Use a clean plugin repository for this step. The helper itself still builds independently. From the repository root, set the target to the native host in `rustc -vV`. The [Computer workflow](../.github/workflows/computer.yml) checks these builds.
+Use a clean plugin repository for this step. The helper itself still builds independently. Match the runner OS and CPU to the selected target. For Linux musl use a GNU host on the same CPU and run `rustup target add "$target"` in the repository root first. Linux downloads of Talos v0.12.0-preview.2 require musl. The [Computer workflow](../.github/workflows/computer.yml) checks these builds.
 
 | Runner | Target | Helper name |
 |---|---|---|
 | Linux x86_64 GNU | `x86_64-unknown-linux-gnu` | `talos-computer-helper` |
-| macOS ARM64 | `aarch64-apple-darwin` | `talos-computer-helper` |
+| Linux x86_64 GNU | `x86_64-unknown-linux-musl` | `talos-computer-helper` |
+| Linux ARM64 GNU | `aarch64-unknown-linux-musl` | `talos-computer-helper` |
 | Windows x86_64 MSVC | `x86_64-pc-windows-msvc` | `talos-computer-helper.exe` |
+| macOS ARM64 | `aarch64-apple-darwin` | `talos-computer-helper` |
+| macOS Intel | `x86_64-apple-darwin` | `talos-computer-helper` |
 
 For example, in Bash on macOS ARM64 run the local build and confirm it prints `{"completed":{}}`.
 
@@ -50,24 +53,26 @@ To repeat the [CI check](../scripts/test_computer_fixture.py) in a fresh checkou
 
 ## Sign a test repository
 
-Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the three unsigned artifacts. It never runs downloaded code. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.
+Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the six unsigned artifacts. It never runs downloaded code. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.
 
-To repeat the signing step locally, check out that source with Rust 1.99.0 and the locked dependencies cached. Work in a private directory at the repository root with no concurrent writers. Set `source_sha` to the full lowercase commit SHA and `run_id` and `attempt` to the workflow's decimal run ID and attempt number. Copy the text **after** `Fixture record ` from the three native job logs into `fixture-record.txt`. Use Linux, Windows, macOS order, one ASCII line per target with a final LF. Each line has these fields separated by single spaces.
+To repeat the signing step locally, check out that source with Rust 1.99.0 and the locked dependencies cached. Work in a private directory at the repository root with no concurrent writers. Set `source_sha` to the full lowercase commit SHA and `run_id` and `attempt` to the workflow's decimal run ID and attempt number. Copy the text **after** `Fixture record ` from the six native job logs into `fixture-record.txt`. Follow the [target table](#package-the-fixture) from top to bottom, one ASCII line per target with a final LF. Each line has these fields separated by single spaces.
 
 ```text
 SOURCE RUN_ID ATTEMPT TARGET HELPER_SHA256 HELPER_BYTES ARCHIVE_SHA256 ARCHIVE_BYTES
 ```
 
-Put only the three original downloads in `fixture-inputs/computer-fixture-TARGET/talos-computer-fixture-0.1.0-TARGET.tbnd` using the exact triples above. Use regular files and real directories. Keep the build record independent. A local record supplied by the package author alone cannot prove a native test.
+Put only the six original downloads in `fixture-inputs/computer-fixture-TARGET/talos-computer-fixture-0.1.0-TARGET.tbnd` using the exact triples above. Use regular files and real directories. Keep the build record independent. A local record supplied by the package author alone cannot prove a native test.
 
 ```sh
 cargo run --offline --locked -p talos-plugin-package -- sign-computer-fixtures \
   "$source_sha" "$run_id" "$attempt" fixture-record.txt fixture-inputs signed
 ```
 
-Verify the printed public root SHA-256 separately from the files. The command checks each helper digest and re-encodes the entire unsigned package with the reviewed assets. The upgrade changes only the version to 0.1.1. Expect `signed/metadata/{1.root.json,1.targets.json,1.snapshot.json,timestamp.json}` and six files in `signed/targets` named `SHA256.talos-computer-fixture-VERSION-TARGET.tbnd`. Four fresh Ed25519 keys sign the public metadata and stay in memory. Each run creates a different root and seven-day expiry. Compare the targets across runs. Do not compare the metadata bytes across runs.
+Verify the printed public root SHA-256 separately from the files. The command checks each helper digest and re-encodes the entire unsigned package with the reviewed assets. The upgrade changes only the version to 0.1.1. Expect `signed/metadata/{1.root.json,1.targets.json,1.snapshot.json,timestamp.json}` and twelve files in `signed/targets` named `SHA256.talos-computer-fixture-VERSION-TARGET.tbnd`. Four fresh Ed25519 keys sign the public metadata and stay in memory. Each run creates a different root and seven-day expiry. Compare the targets across runs. Do not compare the metadata bytes across runs.
 
-On mismatch, expiry or mixed attempts, discard the test set, repeat all three builds together if needed and use a fresh output directory. Never replace an existing repository. Use the two static checks above on all six files. The [host procedure](https://github.com/wjhuang88/talos/blob/7b5bf2e8af9a7cc5ff2ad7f1341f56cbb1f0f1ed/docs/reference/OFFLINE-BUNDLES.md) covers verification, platform selection and rollback in an isolated test store. The repository grants no production or desktop authority.
+Before upload the Linux x86_64 signing job checks all twelve targets against the runner records using the [published Kit](../.github/testkit-release.json). To repeat this static check on Linux x86_64, run `python3 -B scripts/verify_published_kit.py --computer fixture-record.txt signed` from the repository root. It downloads the pinned Kit and compares the source tag, JSON and executable before inspecting either version. Older three-target runs require their original signing command at the recorded commit.
+
+On mismatch, expiry or mixed attempts, discard the test set, repeat all six builds together if needed and use a fresh output directory. Never replace an existing repository. Use the two static checks above on all twelve files. The [host procedure](https://github.com/wjhuang88/talos/blob/7b5bf2e8af9a7cc5ff2ad7f1341f56cbb1f0f1ed/docs/reference/OFFLINE-BUNDLES.md) covers verification, platform selection and rollback in an isolated test store. The repository grants no production or desktop authority.
 
 ## Check the host SDK separately
 

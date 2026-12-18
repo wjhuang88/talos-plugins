@@ -38,6 +38,53 @@ class TestKitRelease(unittest.TestCase):
         expected = hashlib.sha256(self.metadata.read_bytes()).hexdigest()
         self.assertEqual(check(*self.inputs), ("a" * 40, expected))
 
+    def test_native_reports_follow_the_complete_runner_inventory(self):
+        from test_computer_fixture import PLUGIN, TARGETS, inspect_signed
+
+        directory = self.root / "targets"
+        directory.mkdir()
+        record = self.root / "fixture-record.txt"
+        lines = []
+        for target in TARGETS:
+            for version in ("0.1.0", "0.1.1"):
+                data = f"{target}/{version}".encode()
+                digest = hashlib.sha256(data).hexdigest()
+                archive = directory / f"{digest}.{PLUGIN}-{version}-{target}.tbnd"
+                archive.write_bytes(data)
+                if version == "0.1.0":
+                    lines.append(f"{'a' * 40} 100 1 {target} {'b' * 64} 10 {digest} {len(data)}\n")
+        record.write_text("".join(lines), encoding="ascii")
+
+        with patch("verify_language_bundles.require_output") as report, patch("sys.stderr"):
+            inspect_signed(self.binary, record, self.root)
+            self.assertEqual(report.call_count, 12)
+            for call in report.call_args_list:
+                command, expected, _ = call.args
+                self.assertEqual(command[:3], [self.binary, "inspect-native", "--target"])
+                self.assertIn(command[3], command[4].name)
+                self.assertIn("sha256:" + command[4].name.split(".")[0], expected)
+                self.assertIn("10 sha256:" + "b" * 64, expected)
+            report.side_effect = ValueError("bad component digest")
+            with self.assertRaisesRegex(ValueError, "bad component digest"):
+                inspect_signed(self.binary, record, self.root)
+            report.side_effect = None
+            for bad in [lines[:-1], lines[::-1], lines + lines[:1],
+                        [lines[0].replace(lines[0].split()[6], "0" * 64), *lines[1:]]]:
+                record.write_text("".join(bad), encoding="ascii")
+                with self.assertRaises(ValueError):
+                    inspect_signed(self.binary, record, self.root)
+            for invalid in (b"x" * 2049, b"".join(line.encode() for line in lines).rstrip()):
+                record.write_bytes(invalid)
+                with self.assertRaises(ValueError):
+                    inspect_signed(self.binary, record, self.root)
+            record.write_text("".join(lines), encoding="ascii")
+            archive.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                inspect_signed(self.binary, record, self.root)
+            archive.unlink()
+            with self.assertRaisesRegex(ValueError, "number of Computer"):
+                inspect_signed(self.binary, record, self.root)
+
     def test_input_pins(self):
         for version, digest in (("v1.2.3-rc.1", self.digest), ("1.2.3", "x" * 64)):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "invalid Test Kit"):
@@ -140,6 +187,8 @@ class TestKitRelease(unittest.TestCase):
         with patch("verify_published_kit.subprocess.check_output") as lookup:
             self.metadata.write_bytes(b"null\n")
             self.assertIn("pending", verify(self.metadata))
+            with self.assertRaisesRegex(ValueError, "published Kit"):
+                verify(self.metadata, computer=(self.root / "record", self.root / "signed"))
             for data in (b"", b"{}", b"[]", b"false", b"null" + b" " * 65536):
                 self.metadata.write_bytes(data)
                 with self.assertRaises(ValueError):

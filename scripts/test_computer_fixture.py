@@ -1,7 +1,8 @@
 """Build and check the unsigned Computer fixture on the native CI runner."""
 from compression import zstd
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import os
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -12,12 +13,22 @@ from check_language_set import REPO, check_tbnd
 COMPUTER = REPO / "computer"
 NOTICES = REPO / "package/COMPUTER-FIXTURE-NOTICES.txt"
 PLUGIN = "talos-computer-fixture"
-TARGETS = ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-pc-windows-msvc")
+# Job outputs must be distinct even for the same runner OS and CPU.
+TARGETS = {
+    "x86_64-unknown-linux-gnu": "linux_gnu_record",
+    "x86_64-unknown-linux-musl": "linux_musl_record",
+    "aarch64-unknown-linux-musl": "linux_arm_musl_record",
+    "x86_64-pc-windows-msvc": "windows_record",
+    "aarch64-apple-darwin": "macos_arm_record",
+    "x86_64-apple-darwin": "macos_intel_record",
+}
 
 
 def build(target):
     host = subprocess.check_output(["rustc", "-vV"], cwd=COMPUTER, text=True)
-    if target not in TARGETS or f"host: {target}" not in host.splitlines():
+    # The hosted Linux runners use a GNU compiler and run same-CPU musl builds.
+    expected_host = target.removesuffix("-musl") + "-gnu" if target.endswith("-musl") else target
+    if target not in TARGETS or f"host: {expected_host}" not in host.splitlines():
         raise ValueError("expected a supported native runner")
     # Keep the compiler's local Cargo cache and checkout out of the uploaded fixture.
     cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
@@ -67,6 +78,59 @@ def check(archive, target, helper):
     return check_tbnd(archive, manifest, expected)
 
 
+def inspect_signed(kit, record, directory):
+    """Compare the Kit's static reports with the runner records accepted by the signer."""
+    from verify_language_bundles import require_output
+
+    assets = ""
+    for entry, source in (("license", REPO / "LICENSE"), ("third-party-notices.txt", NOTICES)):
+        data = source.read_bytes()
+        assets += f"asset assets/{entry} {len(data)} sha256:{sha256(data).hexdigest()}\n"
+
+    root = directory / "targets"
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("missing Computer targets directory")
+    remaining = set()
+    for path in root.iterdir():
+        if len(remaining) >= 2 * len(TARGETS):
+            raise ValueError("too many Computer archives")
+        remaining.add(path)
+    if len(remaining) != 2 * len(TARGETS):
+        raise ValueError("unexpected number of Computer archives")
+    info = record.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= 2048:
+        raise ValueError("invalid Computer build record")
+    with record.open("rb") as stream:
+        raw = stream.read(2049)
+    if len(raw) != info.st_size or not raw.endswith(b"\n"):
+        raise ValueError("incomplete Computer build record")
+    rows = raw[:-1].decode("ascii").split("\n")
+    for target, row in zip(TARGETS, rows, strict=True):
+        _, _, _, triple, tested, size, original, count = row.split(" ")
+        if triple != target:
+            raise ValueError("unexpected Computer build order")
+        entry = f"plugins/{PLUGIN}/helper" + (".exe" if target.endswith("-msvc") else "")
+        for version in ("0.1.0", "0.1.1"):
+            suffix = f".{PLUGIN}-{version}-{target}.tbnd"
+            path, = (p for p in remaining if p.name.endswith(suffix))
+            remaining.remove(path)
+            info = path.lstat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or not 0 < info.st_size <= 128 * 1024**2):
+                raise ValueError(f"invalid Computer archive {path}")
+            with path.open("rb") as stream:
+                digest = file_digest(stream, "sha256").hexdigest()
+            if path.name != digest + suffix or (version == "0.1.0"
+                    and (digest != original or str(info.st_size) != count)):
+                raise ValueError(f"Computer archive differs from its record for {target}")
+            expected = (f"static-only publisher=unverified {PLUGIN} {version} {target} sha256:{digest}\n"
+                        f"component {PLUGIN} test.computer 1.0.0 ABI 1 {entry} {size} sha256:{tested}\n"
+                        f"{assets}")
+            require_output([kit, "inspect-native", "--target", target, path], expected,
+                           f"Computer Test Kit report mismatch for {path}")
+            print(f"Checked native target {path.name}", file=sys.stderr)
+
+
 def qualify(target):
     helper, tested = build(target)
     archive = REPO / "target" / f"{PLUGIN}-0.1.0-{target}.tbnd"
@@ -101,7 +165,7 @@ def qualify(target):
                         str(helper.stat().st_size), digest, str(len(wire))])
         print("Fixture record " + row)
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            print(f"{os.environ['RUNNER_OS'].lower()}_record={row}", file=output)
+            print(f"{TARGETS[target]}={row}", file=output)
 
 
 if __name__ == "__main__":
