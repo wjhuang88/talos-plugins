@@ -53,7 +53,7 @@ To repeat the [CI check](../scripts/test_computer_fixture.py) in a fresh checkou
 
 ## Sign a test repository
 
-Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the six unsigned artifacts. It never runs downloaded code. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.
+Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the six unsigned artifacts. It runs the verified public Test Kit to inspect the packages and never runs downloaded helpers. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.
 
 To repeat the signing step locally, check out that source with Rust 1.99.0 and the locked dependencies cached. Work in a private directory at the repository root with no concurrent writers. Set `source_sha` to the full lowercase commit SHA and `run_id` and `attempt` to the workflow's decimal run ID and attempt number. Copy the text **after** `Fixture record ` from the six native job logs into `fixture-record.txt`. Follow the [target table](#package-the-fixture) from top to bottom, one ASCII line per target with a final LF. Each line has these fields separated by single spaces.
 

@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Computer test package handoff
+
+[PR #95](../tasks/computer-extraction.md#six-target-receipts-on-2026-12-18) delivered six target pairs and two Linux installation receipts. Claim #94 is released. Keep #10 open for device and delivery work. The language claim under #6 continues.
+
 ## Inventory before Computer target expansion
 
 At `78c4f4a0` there are no active, review, planned or blocked numbered iterations. Language #4 retains claim #6, #26 and #31 are closed, #9 and #81 are unclaimed and #50 and #80 are released. Computer #10 released claim #85 in #88. [Claim #94](../tasks/computer-extraction.md#matching-the-published-cli-targets) covers only the six-target test repository on merge.
