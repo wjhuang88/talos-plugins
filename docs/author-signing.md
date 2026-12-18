@@ -94,6 +94,10 @@ Keep each rollback version in `versions` and `files/`. Remove a version from bot
 
 Each role accepts 1 to 8 distinct keys. No key is shared across roles. Each threshold must be positive and attainable. Up to 16 signatures fit a root during replacement. The tool allows 33 roots including the initial root, 256 eligible targets, 4,096 distinct lifetime release versions, 128 MiB per TBND, 256 MiB of eligible files together and 1 MiB per plan, state or metadata file. Reserve rotations for key changes and root renewal. Plan a separately reviewed transition before reaching a limit. The host can follow at most 32 new roots from the initial pin.
 
+## Check the operator result
+
+See the [published Kit and CLI checks](tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18). Ask operators to check `preview.blocked` even when an offline install preview exits successfully. With an expired timestamp, obtain renewed metadata and verify it under the original root. A blocked preview offers no installation. Approval can still preserve authenticated trust progress. Inspect `talos bundle status ID` before retrying.
+
 ## Recover
 
 On any error, withhold publication. Keep the last verified export and compare it with your independent records. A failed write can leave a hidden staging directory after an interruption. Ignore it and retry in a new destination once all writers have stopped. Never promote an incomplete output. Preserve every prior publication. Rehearse restoration using disposable keys.
