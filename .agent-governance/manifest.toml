@@ -38,9 +38,9 @@ slice = "independent-authors"
 owner = "docs/tasks/independent-authors.md"
 source = "https://github.com/wjhuang88/talos/issues/1189"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/50"
-state = "Released"
+state = "Claimed"
 actor = "wjhuang88 / Codex"
-claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/60"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/100"
 
 [[claims]]
 slice = "browser"
