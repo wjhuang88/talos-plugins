@@ -1,4 +1,4 @@
-//! Independent publisher workflow under decision 006.
+//! Offline signature requests and exports under decisions 006 and 011.
 use crate::{
     archive,
     candidate::{Artifact, ROLES, canonical, hash, identical, require_new, write},
@@ -37,6 +37,40 @@ struct Plan {
     previous: Option<String>,
     roles: BTreeMap<String, Role>,
     versions: Versions,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Publisher {
+    Independent,
+    Release,
+}
+
+impl Publisher {
+    fn check(self, plan: &Plan) -> Result<()> {
+        if self == Self::Independent {
+            return archive::author_identity(&plan.bundle_id, &plan.language);
+        }
+        if !matches!(
+            (plan.bundle_id.as_str(), plan.language.as_str()),
+            ("talos-language-rust", "rust") | ("talos-language-python", "python")
+        ) {
+            return Err("expected the matching Rust or Python release identity".into());
+        }
+        if plan.previous.is_none() && plan.versions.is_empty() {
+            return Err("initial release requires a target".into());
+        }
+        for name in ROLES {
+            let role = plan.roles.get(name).ok_or("missing release role")?;
+            let required = match name {
+                "root" | "targets" => (2, 3),
+                _ => (1, 1),
+            };
+            if (role.threshold, role.keys.len()) != required {
+                return Err("unexpected release signature policy".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Plan {
@@ -80,7 +114,7 @@ struct Publication {
 }
 
 impl Publication {
-    fn resume(plan: &Plan, args: &[OsString]) -> Result<Self> {
+    fn resume(publisher: Publisher, plan: &Plan, args: &[OsString]) -> Result<Self> {
         let (dir, pin) = match (plan.previous.as_deref(), args) {
             (None, []) => return Ok(Self::default()),
             (Some(sha), [path, digest]) if digest.to_str() == Some(sha) => (Path::new(path), sha),
@@ -115,6 +149,7 @@ impl Publication {
         {
             return Err("inconsistent version history".into());
         }
+        publisher.check(&state.plan)?;
         let previous = Policy::new(&state.plan)?;
         let repository = dir.join("repository");
         let meta = repository.join("metadata");
@@ -300,22 +335,22 @@ fn output_parent(output: &Path, inputs: &[&Path]) -> Result<PathBuf> {
     Ok(parent)
 }
 
-pub(super) fn run(export: bool, args: &[OsString]) -> Result<Value> {
+pub(super) fn run(publisher: Publisher, export: bool, args: &[OsString]) -> Result<Value> {
     let [plan, files, signatures, output, previous @ ..] = args else {
         return Err("expected PLAN FILES SIGNATURES NEW_OUTPUT [PREVIOUS STATE_SHA256]".into());
     };
     let (files, signatures, output) = (Path::new(files), Path::new(signatures), Path::new(output));
     let data = input::regular(Path::new(plan), input::MIB)?;
     let plan: Plan = input::decode(data.strip_suffix(b"\n").unwrap_or(&data))?;
-    archive::author_identity(&plan.bundle_id, &plan.language)?;
+    publisher.check(&plan)?;
     plan.fresh()?;
-    let mut publication = Publication::resume(&plan, previous)?;
+    let mut publication = Publication::resume(publisher, &plan, previous)?;
     let mut inputs = vec![files, signatures];
     if let Some(dir) = previous.first() {
         inputs.push(Path::new(dir));
     }
     let parent = output_parent(output, &inputs)?;
-    let files = input::artifacts(&plan, files)?;
+    let files = input::artifacts(publisher, &plan, files, &publication.releases)?;
     publication.advance(&plan)?;
     let request = publication.bodies(&plan, &files, signatures)?;
     // Use a sibling so the final rename stays on the same filesystem.
@@ -339,8 +374,8 @@ pub(super) fn run(export: bool, args: &[OsString]) -> Result<Value> {
             stage.path().to_owned(),
             publication.export(plan, &files, stage.path())?,
         ),
-        (true, Some(_)) => return Err("missing signatures, use author-request".into()),
-        (false, None) => return Err("all roles signed, use author-export".into()),
+        (true, Some(_)) => return Err("missing signatures, request the next role first".into()),
+        (false, None) => return Err("all roles signed, export the repository".into()),
     };
     require_new(output)?;
     fs::rename(source, output)?;

@@ -12,6 +12,19 @@ Status: In Progress
 2. Test both languages with disposable keys. Check repeated export, renewal, dual-quorum rotation, withdrawal, correction, retention and rollback. Run format, locked Rust workspace tests, strict Clippy, governance and CI. Verify actual downloads with the pinned public Kit. Use isolated stores and the published CLI to check both IDs, consent and rejection of stale data. Record both revisions and exact digests.
 3. Document the commands, state backup, signature handling, recovery and limits in the project README, release instructions and this record. Release this assignment after independent technical, security and API review, maintainer authorization and final verification. Keep #80 open for the release handoff. Do not use credentials, change host trust, create tags or publish.
 
+### Local signing checks on 2026-12-18
+
+[Claim #97](https://github.com/wjhuang88/talos-plugins/commit/ff3774f132cfceff415a9a052378d336cdce4ffc) took effect before implementation. The old producer returned its usage text for the first request. The new [offline procedure](../releases/README.md#prepare-a-renewable-language-candidate) passed 36 locked workspace tests, strict Clippy, format and the MSVC cross-check including tests with Rust 1.99.0. The tests cover the two identity sets, role thresholds, incomplete signatures, altered content and the empty withdrawal inventory.
+
+The [twenty downloaded files](https://github.com/wjhuang88/talos-plugins/actions/runs/50275744843) at `840769aebaea4aa44f0c85b4183f04c2f34d39cc` matched build record SHA-256 `568a9b377dfd78bc00b36e3006f298c1f0caa52cf6568b751d4c921b50a56d71`. The [published Kit](../../.github/testkit-release.json) and the [Linux x86_64 musl CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) at `bd9248f79a5dab4fd004543553781aefd23b33de` ran with networking disabled and an empty PATH. The Kit checked both versions of each language with all three portable commands.
+
+| Language | Original 0.3.0 SHA-256 | Synthetic 0.3.1 SHA-256 |
+|---|---|---|
+| Rust | `c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210` | `d3e8b39221c1fa188e564752acfcfd592a0594c10351e30aaaecd492dea39167` |
+| Python | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` | `434183dead130701d085b9e2975703b949248f762a2f1a7367828ec25e695cb8` |
+
+Using disposable external signers, fourteen exports matched independent reconstruction and a second export each. Both languages passed initial install, renewal, dual-quorum rotation, withdrawal of the only version and recovery with the synthetic version from an empty and an existing store. Preview preserved the earlier selection. Confirming withdrawal made the older copy unusable. A different publisher and crossed approval failed. The other language stayed unchanged. A separate two-version history passed explicit rollback. A second Rust packager build with changed notices rejected an old file as new input but renewed its previously authenticated digest. This rehearsal establishes no production custody or publication authority.
+
 ## First delivery
 
 [Claim #82](https://github.com/wjhuang88/talos-plugins/pull/82) assigned offline staging to wjhuang88 / Codex. The [acceptance record](#offline-acceptance-on-2026-12-17) releases that assignment. Keep formal publication separate.

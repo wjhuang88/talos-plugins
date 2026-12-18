@@ -10,6 +10,35 @@ Use [GitHub Releases](../decisions/008-github-releases.md) first, including offi
 
 The [offline rehearsal](../language-ci.md#offline-release-rehearsal) checks only the disposable two-version language layout. Never publish its synthetic upgrade, temporary signatures or build record. A production draft needs an independently approved root, signed target history, first-release recovery plan and a qualified Kit. Verify the [exact names and bytes](../decisions/008-github-releases.md#file-mapping) before and after publication with the signed timestamp uploaded last. Preserve previous tags. The rehearsal has no publish step.
 
+## Prepare a renewable language candidate
+
+Use [decision 011](../decisions/011-language-release-signatures.md) to rehearse an update offline with disposable external signers. The two release commands produce the same repository layout as the [independent author workflow](../author-signing.md). They require the reserved ID and a specific signing policy. Publisher recognition requires a separately authenticated initial root and host approval.
+
+1. Work in a private, single-writer directory. Copy in the locked build of `talos-plugin-package`. Review the source revision, version file, notices, build record and [pinned Kit](../../.github/testkit-release.json) results. Verify the exact unsigned file with `validate`, `test` and `verify`. Confirm that the module provides the selected language. The packager checks the WASM interface and reproduces new archives byte for byte. It cannot establish the source revision or tell whether an upgrade was synthesized. Never promote a disposable CI upgrade.
+2. Use [the canonical plan format](../author-signing.md#prepare-the-inputs). Set `bundle_id` and `language` to `talos-language-rust` and `rust`, or `talos-language-python` and `python`. Select one language per repository. For each of root and targets set three independent public keys and threshold 2. For each of snapshot and timestamp set one dedicated public key and threshold 1. Compare both plans to ensure distinct keys across languages. Keep all private keys outside the checkout, CI and packaging process.
+3. Start with `previous` set to null and at least one reviewed version. Put only eligible `ID-VERSION-portable.tbnd` files in `files/` and bind their exact SHA-256 values in `versions`. Start with an empty `signatures/`. Run the first command below. Compare the body, plan, source and digest independently before each signer returns a [detached signature](../author-signing.md#request-and-collect-signatures). Collect the required signatures before requesting the following role. Choose a new output name for every request.
+
+```sh
+./talos-plugin-package release-request plan.json files signatures root.body
+# Add the required signatures for each body before the next command.
+./talos-plugin-package release-request plan.json files signatures targets.body
+./talos-plugin-package release-request plan.json files signatures snapshot.body
+./talos-plugin-package release-request plan.json files signatures timestamp.body
+./talos-plugin-package release-export plan.json files signatures first
+```
+
+Back up the full export privately. Keep `state_sha256` and the original `root_sha256` in independent records. Only `first/repository/` contains distribution files. Verify the root chain and exact targets with Talos in an isolated store. The [disposable staging script](../language-ci.md#offline-release-rehearsal) expects a different test inventory.
+
+For renewal set `previous` to the retained state digest. Supply the previous export and that digest to every invocation, starting with fresh input and signature directories. For an unchanged root, begin with targets. For rotation first collect both the old and new root quorums over the same new root body. Check the entire root chain against the original fingerprint. Stop if either quorum or the authenticated state is lost.
+
+```sh
+./talos-plugin-package release-request next.json next-files next-signatures next.body first "$STATE_SHA256"
+# Repeat with fresh body names and detached signatures until each role is complete.
+./talos-plugin-package release-export next.json next-files next-signatures second first "$STATE_SHA256"
+```
+
+Retain an eligible predecessor by supplying its exact bytes. An archived version must match the authenticated history, including its original notices. A changed release requires a new version. To withdraw the last target, sign an empty `versions` object with an empty file directory after the initial export. Review and confirm the update on the host before relying on it. A disconnected host can keep earlier metadata until expiry. Qualify a correction under a new version and verify exclusions and stale-copy rejection. Roll back only to a retained eligible target. Follow the [first-release recovery proposal](../proposals/language-releases.md#recovery-before-a-previous-release-exists) before seeking publication approval.
+
 ## Platform archives
 
 The [TBND producer](../tasks/tbnd.md) owns signing test metadata for the exact `.tbnd` bytes under target custom schema 2. Official releases require separate key custody and authorization.

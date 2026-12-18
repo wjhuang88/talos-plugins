@@ -209,6 +209,10 @@ scripts/verify-language-bundles.sh "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256" targ
 
 The Kit checks the TBND contents and the guest contract. Follow the [CI handoff](docs/language-ci.md#signed-test-repository) to check one download. The independent decoder checks inventory and payloads. The signer verifies each signature before export. Use Talos to authenticate downloaded metadata against a separately recorded root. Keep the private test store isolated. Keys are discarded and signatures expire in seven days. No release or official trust is established.
 
+## Renew an offline language repository
+
+For the Rust and Python release rehearsal, use [the release signing procedure](docs/releases/README.md#prepare-a-renewable-language-candidate). `release-request` prepares each role body. `release-export` verifies the external signatures and preserves the history needed for renewal, rotation and withdrawal. The independent author commands continue to reserve these two IDs. Keep the original root fingerprint and publisher state digest outside the public directory.
+
 ## Rehearse GitHub Release assets
 
 After generating both test repositories, create one build record and choose a new directory per tag. For the current 0.3.0 inputs, 0.3.1 is a synthetic upgrade. Run this in a private checkout with no concurrent writers.

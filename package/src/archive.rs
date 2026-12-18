@@ -11,6 +11,7 @@ const LICENSE: &[u8] = include_bytes!("../../LICENSE");
 const FIXTURE_NOTICES: &[u8] = include_bytes!("../COMPUTER-FIXTURE-NOTICES.txt");
 pub(super) const FIXTURE_ASSETS_LEN: usize = LICENSE.len() + FIXTURE_NOTICES.len();
 const NOTICES: &[u8] = include_bytes!("../../THIRD-PARTY-NOTICES.txt");
+pub(super) const LANGUAGE_ASSETS_LEN: usize = LICENSE.len() + NOTICES.len();
 
 fn valid_id(value: &str) -> bool {
     let bytes = value.as_bytes();

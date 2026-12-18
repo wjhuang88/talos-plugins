@@ -507,3 +507,178 @@ fn reserved_store_ids_cannot_request_or_publish_even_an_empty_repository() {
         fs::rename(&withheld, &sigs).unwrap();
     }
 }
+
+const RELEASE_REQUEST: &str = "release-request";
+const RELEASE_EXPORT: &str = "release-export";
+
+impl Project {
+    fn language_candidate(language: &str) -> Self {
+        let mut p = Self::new();
+        p.keys.extend((0..4).map(|_| fresh()));
+        for (role, start) in [("root", 4), ("targets", 6)] {
+            p.plan["roles"][role]["threshold"] = json!(2);
+            for key in &p.keys[start..start + 2] {
+                p.plan["roles"][role]["keys"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!(public(key)));
+            }
+        }
+        let id = format!("talos-language-{language}");
+        p.plan["bundle_id"] = json!(id);
+        p.plan["language"] = json!(language);
+        fs::remove_file(p.path("files").join(NAME)).unwrap();
+        let status = Command::new(TOOL)
+            .current_dir(p.dir.path())
+            .args(["archive", language, "guest", "guest.tbnd"])
+            .output()
+            .unwrap();
+        assert!(status.status.success(), "{status:?}");
+        let bytes = fs::read(p.path("guest.tbnd")).unwrap();
+        let version = match language {
+            "rust" => include_str!("../../languages/rust/BUNDLE_VERSION"),
+            "python" => include_str!("../../languages/python/BUNDLE_VERSION"),
+            _ => unreachable!(),
+        }
+        .trim();
+        p.plan["versions"] = json!({version:sha(&bytes)});
+        fs::rename(
+            p.path("guest.tbnd"),
+            p.path("files")
+                .join(format!("{id}-{version}-portable.tbnd")),
+        )
+        .unwrap();
+        p
+    }
+
+    fn release_body(&self, expected: &str) -> Vec<u8> {
+        let report = success(self.invoke(RELEASE_REQUEST, "request"));
+        assert_eq!(report["role"], expected);
+        let path = self.path("request");
+        let data = fs::read(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        assert_eq!(report["sha256"], sha(&data));
+        data
+    }
+
+    fn sign_release(&self, root: bool) {
+        for (i, role) in ROLES.iter().enumerate().skip(usize::from(!root)) {
+            let data = self.release_body(role);
+            self.sign(role, &self.keys[i], &data);
+            if i < 2 {
+                self.denied(RELEASE_EXPORT);
+                assert_eq!(self.release_body(role), data);
+                self.sign(role, &self.keys[4 + i * 2], &data);
+            }
+        }
+    }
+}
+
+#[test]
+fn release_signatures_are_separate_and_renewable() {
+    for lang in ["rust", "python"] {
+        let mut p = Project::language_candidate(lang);
+        p.denied(REQUEST);
+        p.denied(EXPORT);
+        p.sign_release(true);
+        let initial = success(p.invoke(RELEASE_EXPORT, "first"));
+        p.denied(EXPORT);
+        assert_eq!(success(p.invoke(RELEASE_EXPORT, "repeat")), initial);
+        p.previous = Some((
+            "first".into(),
+            initial["state_sha256"].as_str().unwrap().into(),
+        ));
+        p.plan["previous"] = initial["state_sha256"].clone();
+        for item in fs::read_dir(p.path("sigs")).unwrap() {
+            fs::remove_file(item.unwrap().path()).unwrap();
+        }
+        let trusted = p.plan["previous"].clone();
+        p.plan["previous"] = json!("0".repeat(64));
+        p.denied(RELEASE_REQUEST);
+        p.plan["previous"] = trusted;
+        // An unchanged root starts renewal at targets.
+        let renewal: Value = serde_json::from_slice(&p.release_body("targets")).unwrap();
+        assert_eq!(renewal["version"], 2);
+        p.plan["versions"] = json!({});
+        // A withdrawal must include no eligible files, even from the prior export.
+        p.denied(RELEASE_REQUEST);
+        fs::rename(p.path("files"), p.path("originals")).unwrap();
+        fs::create_dir(p.path("files")).unwrap();
+        p.sign_release(false);
+        let withdrawn = success(p.invoke(RELEASE_EXPORT, "withdrawn"));
+        assert_eq!(initial["root_sha256"], withdrawn["root_sha256"]);
+        assert_eq!(withdrawn["version"], 2);
+        assert_eq!(
+            read(&p.path("withdrawn/repository/metadata/2.targets.json"))["signed"]["targets"],
+            json!({})
+        );
+        assert_eq!(
+            fs::read_dir(p.path("withdrawn/repository/targets"))
+                .unwrap()
+                .count(),
+            0
+        );
+        assert_eq!(
+            fs::read_dir(p.path("first/repository/targets"))
+                .unwrap()
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn release_rejects_crossed_identities_and_inadequate_role_policy() {
+    Project::new().denied(RELEASE_REQUEST);
+    let mut p = Project::language_candidate("rust");
+    let valid = p.plan.clone();
+    for role in ["root", "targets"] {
+        p.plan["roles"][role]["threshold"] = json!(1);
+        p.denied(RELEASE_REQUEST);
+        p.plan = valid.clone();
+    }
+    for role in ROLES {
+        p.plan["roles"][role]["keys"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!(public(&fresh())));
+        p.denied(RELEASE_REQUEST);
+        p.plan = valid.clone();
+    }
+    p.plan["language"] = json!("python");
+    p.denied(RELEASE_REQUEST);
+    p.plan = valid;
+    p.plan["roles"]["snapshot"]["keys"] = p.plan["roles"]["timestamp"]["keys"].clone();
+    p.denied(RELEASE_REQUEST);
+}
+
+#[test]
+fn release_rechecks_content_even_when_the_plan_digest_matches() {
+    let mut p = Project::language_candidate("python");
+    let file = fs::read_dir(p.path("files"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut bytes = fs::read(&file).unwrap();
+    let version = include_str!("../../languages/python/BUNDLE_VERSION").trim();
+    let key = b"assets/third-party-notices.txt";
+    let start = bytes.windows(key.len()).position(|x| x == key).unwrap();
+    let pos = start
+        + bytes[start..]
+            .windows(7)
+            .position(|x| x == b"sha256:")
+            .unwrap()
+        + 7;
+    let saved = bytes[pos];
+    bytes[pos] = if saved == b'a' { b'b' } else { b'a' };
+    fs::write(&file, &bytes).unwrap();
+    p.plan["versions"][version] = json!(sha(&bytes));
+    p.denied(RELEASE_REQUEST);
+    bytes[pos] = saved;
+    *bytes.last_mut().unwrap() ^= 1;
+    fs::write(file, &bytes).unwrap();
+    p.plan["versions"][version] = json!(sha(&bytes));
+    p.denied(RELEASE_REQUEST);
+}
