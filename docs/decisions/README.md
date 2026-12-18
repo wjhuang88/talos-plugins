@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 010](010-computer-preview-targets.md) aligns simulated Computer packages with the Talos preview targets.
+
 [Decision 009](009-computer-fixture-signing.md) covers a signed repository for the three simulated Computer targets under [#10](../tasks/computer-extraction.md#disposable-fixture-signing).
 
 [Decision 008](008-github-releases.md) covers initial GitHub Releases distribution for official packages and first setup.
