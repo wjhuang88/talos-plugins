@@ -213,6 +213,8 @@ The Kit checks the TBND contents and the guest contract. Follow the [CI handoff]
 
 For the Rust and Python release rehearsal, use [the release signing procedure](docs/releases/README.md#prepare-a-renewable-language-candidate). `release-request` prepares each role body. `release-export` verifies the external signatures and preserves the history needed for renewal, rotation and withdrawal. The independent author commands continue to reserve these two IDs. Keep the original root fingerprint and publisher state digest outside the public directory.
 
+Use [`release-stage` and `release-restore`](docs/releases/README.md#stage-and-restore-renewable-assets) for renewable GitHub assets. Stage one language, retain its inventory digest independently and restore from the flat files before Kit and host verification. The commands work offline with the Rust packager. Only files inside `assets/` belong in a draft.
+
 ## Rehearse GitHub Release assets
 
 After generating both test repositories, create one build record and choose a new directory per tag. For the current 0.3.0 inputs, 0.3.1 is a synthetic upgrade. Run this in a private checkout with no concurrent writers.

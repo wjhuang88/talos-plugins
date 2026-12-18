@@ -682,3 +682,196 @@ fn release_rechecks_content_even_when_the_plan_digest_matches() {
     p.plan["versions"][version] = json!(sha(&bytes));
     p.denied(RELEASE_REQUEST);
 }
+
+const RELEASE_STAGE: &str = "release-stage";
+
+impl Project {
+    fn restore(&self, language: &str, pin: &str, source: &str, output: &str) -> Output {
+        Command::new(TOOL)
+            .current_dir(self.dir.path())
+            .args(["release-restore", language, pin, source, output])
+            .output()
+            .unwrap()
+    }
+
+    fn reject_restore(&self, language: &str, pin: &str, source: &str) {
+        let result = self.restore(language, pin, source, "rejected");
+        assert_eq!(result.status.code(), Some(1), "{result:?}");
+        assert!(!result.stderr.is_empty() && result.stdout.is_empty());
+        assert!(!self.path("rejected").exists());
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("panicked"));
+    }
+}
+
+fn entries(path: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fs::read_dir(path)
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+            (
+                entry.file_name().into_string().unwrap(),
+                fs::read(entry.path()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn github_assets_round_trip_and_preserve_empty_withdrawal() {
+    Project::new().denied(RELEASE_STAGE);
+    for language in ["rust", "python"] {
+        let mut p = Project::language_candidate(language);
+        p.denied(RELEASE_STAGE);
+        p.sign_release(true);
+        let normal = success(p.invoke(RELEASE_EXPORT, "plain"));
+        let stage = success(p.invoke(RELEASE_STAGE, "first"));
+        assert_eq!(normal["state_sha256"], stage["state_sha256"]);
+        assert!(!p.path("plain/assets").exists());
+        assert_eq!(
+            fs::read(p.path("plain/state.json")).unwrap(),
+            fs::read(p.path("first/state.json")).unwrap()
+        );
+        let pin = stage["assets_sha256"].as_str().unwrap();
+        let flat = entries(&p.path("first/assets"));
+        assert_eq!(flat.len(), 5);
+        let mut manifest = json!({"bundle_id":p.plan["bundle_id"],"files":{},"schema_version":1});
+        for (name, bytes) in &flat {
+            manifest["files"][name] = json!({"length":bytes.len(),"sha256":sha(bytes)});
+        }
+        assert_eq!(pin, sha(manifest.to_string().as_bytes()));
+        let receipt = success(p.restore(language, pin, "first/assets", "copy"));
+        assert_eq!(receipt["assets_sha256"], pin);
+        let mut all = std::collections::BTreeMap::new();
+        for sub in ["metadata", "targets"] {
+            let original = entries(&p.path("plain/repository").join(sub));
+            assert_eq!(original, entries(&p.path("copy").join(sub)));
+            all.extend(original);
+        }
+        assert_eq!(flat, all);
+        assert!(!p.path("copy/state.json").exists());
+
+        p.previous = Some((
+            "first".into(),
+            stage["state_sha256"].as_str().unwrap().into(),
+        ));
+        p.plan["previous"] = stage["state_sha256"].clone();
+        p.plan["roles"]["root"]["expires"] = json!("2099-01-01T00:00:00Z");
+        p.plan["versions"] = json!({});
+        for dir in ["sigs", "files"] {
+            for f in fs::read_dir(p.path(dir)).unwrap() {
+                fs::remove_file(f.unwrap().path()).unwrap();
+            }
+        }
+        p.sign_release(true);
+        let withdrawal = success(p.invoke(RELEASE_STAGE, "withdrawal"));
+        let next = withdrawal["assets_sha256"].as_str().unwrap();
+        assert_ne!(next, pin);
+        p.reject_restore(language, pin, "withdrawal/assets");
+        success(p.restore(language, next, "withdrawal/assets", "withdrawn"));
+        let metadata = entries(&p.path("withdrawn/metadata"));
+        assert_eq!(metadata.len(), 5);
+        assert_eq!(metadata["1.root.json"], flat["1.root.json"]);
+        assert!(metadata.contains_key("2.root.json"));
+        assert_eq!(metadata, entries(&p.path("withdrawal/assets")));
+        assert!(entries(&p.path("withdrawn/targets")).is_empty());
+        assert_eq!(flat, entries(&p.path("first/assets")));
+    }
+}
+
+#[test]
+fn github_staging_refuses_linked_signing_inputs() {
+    let p = Project::language_candidate("rust");
+    p.sign_release(true);
+    for input in [
+        p.path("plan.json"),
+        fs::read_dir(p.path("files"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path(),
+        fs::read_dir(p.path("sigs"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path(),
+    ] {
+        fs::hard_link(input, p.path("alias")).unwrap();
+        p.denied(RELEASE_STAGE);
+        fs::remove_file(p.path("alias")).unwrap();
+    }
+    success(p.invoke(RELEASE_STAGE, "ok"));
+}
+
+#[test]
+fn github_assets_reject_mixed_changed_and_linked_downloads() {
+    let p = Project::language_candidate("rust");
+    p.sign_release(true);
+    let report = success(p.invoke(RELEASE_STAGE, "export"));
+    let pin = report["assets_sha256"].as_str().unwrap();
+    let src = "export/assets";
+    let files = p.path(src);
+    let stamp = files.join("timestamp.json");
+    let original = fs::read(&stamp).unwrap();
+    p.reject_restore("python", pin, src);
+    p.reject_restore("rust", &"0".repeat(64), src);
+    p.reject_restore("rust", pin, "export");
+    p.reject_restore("rust", pin, "export/repository");
+    for output in ["export", "export/assets/nested"] {
+        assert_eq!(p.restore("rust", pin, src, output).status.code(), Some(1));
+    }
+    assert!(!files.join("nested").exists());
+    fs::copy(p.path("export/state.json"), files.join("state.json")).unwrap();
+    p.reject_restore("rust", pin, src);
+    fs::remove_file(files.join("state.json")).unwrap();
+    fs::hard_link(&stamp, p.path("alias")).unwrap();
+    p.reject_restore("rust", pin, src);
+    fs::remove_file(p.path("alias")).unwrap();
+    fs::remove_file(&stamp).unwrap();
+    p.reject_restore("rust", pin, src);
+    let other = Project::language_candidate("rust");
+    other.sign_release(true);
+    success(other.invoke(RELEASE_STAGE, "other"));
+    let different = fs::read(other.path("other/assets/timestamp.json")).unwrap();
+    assert_ne!(different, original);
+    fs::write(&stamp, different).unwrap();
+    p.reject_restore("rust", pin, src);
+    fs::write(&stamp, &original).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&stamp)
+        .unwrap()
+        .set_len(1024 * 1024 + 1)
+        .unwrap();
+    p.reject_restore("rust", pin, src);
+    fs::write(&stamp, &original).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink("export", p.path("link")).unwrap();
+        p.reject_restore("rust", pin, "link/assets");
+        symlink("export/assets", p.path("linked-input")).unwrap();
+        p.reject_restore("rust", pin, "linked-input/");
+        assert_eq!(
+            p.restore("rust", pin, src, "link/elsewhere").status.code(),
+            Some(1)
+        );
+        assert!(!p.path("export/elsewhere").exists());
+        assert_eq!(
+            p.invoke(RELEASE_STAGE, "link/new-export").status.code(),
+            Some(1)
+        );
+        assert!(!p.path("export/new-export").exists());
+        fs::rename(&stamp, p.path("saved")).unwrap();
+        symlink("../../saved", &stamp).unwrap();
+        p.reject_restore("rust", pin, src);
+        fs::remove_file(&stamp).unwrap();
+        fs::rename(p.path("saved"), &stamp).unwrap();
+    }
+    success(p.restore("rust", pin, src, "restored"));
+    assert_eq!(
+        fs::read(p.path("restored/metadata/timestamp.json")).unwrap(),
+        original
+    );
+}

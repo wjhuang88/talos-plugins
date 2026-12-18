@@ -14,6 +14,14 @@ Status: In Progress
 
 Keep #80 open. A tag, approved publication version, protected delivery, root custody, initial recovery decision and acceptance of public downloads require separate work. [#4](language-extraction.md) retains language builds. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns download policy, trust, installation and execution. No service, native target or starter set changes.
 
+### Local asset checks on 2026-12-18
+
+[Claim #102](https://github.com/wjhuang88/talos-plugins/commit/6ea4308f266b9e8eede237e183bf6a478045c9cd) was effective before implementation. Follow the [staging and restoration procedure](../releases/README.md#stage-and-restore-renewable-assets) with the detached signatures and an independently retained inventory digest. The first tests reproduced acceptance of a directory link with a trailing slash and a hard-linked signing input. The staging and restoration checks now reject linked inputs. Rust 1.99.0 passed 39 locked workspace tests, formatting, strict Clippy and the Windows MSVC cross-check with tests.
+
+The [language build](https://github.com/wjhuang88/talos-plugins/actions/runs/50283531106) at that merge supplied twenty files with build record SHA-256 `b63dc4e7560ce1d181c85cad68993c867410586b491f306cdf5adec68bc294bd`. A separate process reconstructed the canonical inventory from each signed repository and compared it to the staged receipt. Fourteen copied asset sets matched the original public bytes after restoration. None contained publisher state. An altered timestamp and a wrong pin each failed without leaving a destination.
+
+With networking disabled and an empty PATH, the [pinned Kit](../../.github/testkit-release.json) checked both versions of each language. The [published Linux musl CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) used the restored repositories and temporary trust for installation, renewal, rotation, withdrawal, recovery and rollback. The higher version was synthetic. Keep #80 open for the release handoff.
+
 ## Renewable language candidates
 
 [Claim #97](https://github.com/wjhuang88/talos-plugins/pull/97) assigns wjhuang88 / Codex the offline signing commands in [decision 011](../decisions/011-language-release-signatures.md) on merge. This continues #80 after #82 and [the staging receipts](#offline-acceptance-on-2026-12-17). [Language #4](language-extraction.md) retains the guest builds under #6. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains initial trust, retrieval and installed acceptance.

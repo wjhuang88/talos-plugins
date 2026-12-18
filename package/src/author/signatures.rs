@@ -10,7 +10,7 @@ use std::{
 
 pub(super) type Signatures = BTreeMap<String, Signature>;
 
-pub(super) fn read(dir: &Path) -> Result<BTreeMap<String, Signatures>> {
+pub(super) fn read(dir: &Path, read_file: input::Reader) -> Result<BTreeMap<String, Signatures>> {
     let mut all = BTreeMap::new();
     // At most two sets of eight root signers plus eight for each other role.
     for name in input::names(dir, 40)? {
@@ -22,7 +22,7 @@ pub(super) fn read(dir: &Path) -> Result<BTreeMap<String, Signatures>> {
         if !ROLES.contains(&role) {
             return Err("unknown signature role".into());
         }
-        let bytes = input::regular(&dir.join(&name), 64)?;
+        let bytes = read_file(&dir.join(&name), 64)?;
         let signature =
             Signature::from_slice(&bytes).map_err(|_| "expected raw Ed25519 signature")?;
         all.entry(role.to_owned())

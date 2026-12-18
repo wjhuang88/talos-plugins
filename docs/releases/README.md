@@ -12,7 +12,7 @@ The [offline rehearsal](../language-ci.md#offline-release-rehearsal) checks only
 
 ## Prepare a renewable language candidate
 
-Use [decision 011](../decisions/011-language-release-signatures.md) to rehearse an update offline with disposable external signers. The two release commands produce the same repository layout as the [independent author workflow](../author-signing.md). They require the reserved ID and a specific signing policy. Publisher recognition requires a separately authenticated initial root and host approval.
+Use [decision 011](../decisions/011-language-release-signatures.md) to rehearse an update offline with disposable external signers. The request and export commands use the same repository layout as the [independent author workflow](../author-signing.md). They require the reserved ID and a specific signing policy. Publisher recognition requires a separately authenticated initial root and host approval.
 
 1. Work in a private, single-writer directory. Copy in the locked build of `talos-plugin-package`. Review the source revision, version file, notices, build record and [pinned Kit](../../.github/testkit-release.json) results. Verify the exact unsigned file with `validate`, `test` and `verify`. Confirm that the module provides the selected language. The packager checks the WASM interface and reproduces new archives byte for byte. It cannot establish the source revision or tell whether an upgrade was synthesized. Never promote a disposable CI upgrade.
 2. Use [the canonical plan format](../author-signing.md#prepare-the-inputs). Set `bundle_id` and `language` to `talos-language-rust` and `rust`, or `talos-language-python` and `python`. Select one language per repository. For each of root and targets set three independent public keys and threshold 2. For each of snapshot and timestamp set one dedicated public key and threshold 1. Compare both plans to ensure distinct keys across languages. Keep all private keys outside the checkout, CI and packaging process.
@@ -38,6 +38,33 @@ For renewal set `previous` to the retained state digest. Supply the previous exp
 ```
 
 Retain an eligible predecessor by supplying its exact bytes. An archived version must match the authenticated history, including its original notices. A changed release requires a new version. To withdraw the last target, sign an empty `versions` object with an empty file directory after the initial export. Review and confirm the update on the host before relying on it. A disconnected host can keep earlier metadata until expiry. Qualify a correction under a new version and verify exclusions and stale-copy rejection. Roll back only to a retained eligible target. Follow the [first-release recovery proposal](../proposals/language-releases.md#recovery-before-a-previous-release-exists) before seeking publication approval.
+
+## Stage and restore renewable assets
+
+After collecting the detached signatures above, run `release-stage` with the same inputs as `release-export` and a new output path. For a first export omit the final two arguments. For an update supply the preceding export and its independently retained state digest. Use private directories with one writer and physical paths without links. The examples show alternative invocations.
+
+```sh
+./talos-plugin-package release-stage plan.json files signatures first-stage
+./talos-plugin-package release-stage next.json next-files next-signatures next-stage first-stage "$STATE_SHA256"
+```
+
+Keep the entire export private. Only the individual files **inside** `assets/` belong in a draft. This directory contains every numbered root, the current targets and snapshot files, `timestamp.json` and the eligible hash-prefixed TBND files. An approved withdrawal can leave no TBND files. Keep `state.json`, `repository/` and the command output outside the upload. Compare `repository/` with the [signed paths](../decisions/008-github-releases.md#file-mapping). Retain these values independently.
+
+| Value | What to check |
+|---|---|
+| `root_sha256` | Compare the first root with the approved publisher fingerprint. Keep this pin across updates. |
+| `state_sha256` | Preserve publisher history for all subsequent requests. |
+| `assets_sha256` | Bind the exact files to the reviewed language, source, version and release record. Obtain this digest separately from any download. |
+
+The last digest is SHA-256 of compact JSON with ASCII keys sorted recursively and no trailing newline. The top level contains `bundle_id`, `files` and `schema_version` (1). Each key in `files` is an asset basename. Its value contains `length` in bytes and lowercase hex `sha256`. The digest covers those fields. Record the intended immutable tag separately.
+
+Copy only the flat files into a clean directory. For Rust run the following with the independently recorded asset digest. Use `python` and its own digest for Python.
+
+```sh
+./talos-plugin-package release-restore rust "$ASSETS_SHA256" downloaded restored
+```
+
+Compare `restored/metadata/` and `restored/targets/` with the original repository. A mismatch, linked file, extra entry, missing file or existing destination stops restoration. Leave the original and any earlier verified copy intact. Use the [pinned Kit](../../.github/testkit-release.json) on every restored TBND. Talos checks the publisher pin, signatures, freshness, eligibility and rollback history in an isolated store. Matching the inventory proves file equality only. Rehearsals grant no publication authority. For an approved publication upload the timestamp last and repeat verification on actual downloads.
 
 ## Platform archives
 
