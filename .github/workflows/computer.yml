@@ -11,6 +11,9 @@ on:
       - '.gitattributes'
       - 'scripts/check_language_set.py'
       - 'scripts/test_computer_fixture.py'
+      - 'scripts/check_computer_host.py'
+      - 'scripts/test_computer_host.py'
+      - '.github/computer-hosts.json'
       - 'scripts/verify_published_kit.py'
       - 'scripts/verify_language_bundles.py'
       - 'scripts/check_testkit_release.py'
@@ -26,6 +29,9 @@ on:
       - '.gitattributes'
       - 'scripts/check_language_set.py'
       - 'scripts/test_computer_fixture.py'
+      - 'scripts/check_computer_host.py'
+      - 'scripts/test_computer_host.py'
+      - '.github/computer-hosts.json'
       - 'scripts/verify_published_kit.py'
       - 'scripts/verify_language_bundles.py'
       - 'scripts/check_testkit_release.py'
@@ -131,6 +137,8 @@ jobs:
 
   sign:
     needs: helper
+    outputs:
+      root_pin: ${{ steps.sign.outputs.root_pin }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -154,6 +162,7 @@ jobs:
           pattern: computer-fixture-*
           path: ${{ runner.temp }}/fixture-inputs
       - name: Verify all native builds and sign test packages
+        id: sign
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
           LINUX_GNU: ${{ needs.helper.outputs.linux_gnu_record }}
@@ -171,6 +180,9 @@ jobs:
           target/debug/talos-plugin-package sign-computer-fixtures \
             "$SOURCE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             "$RUNNER_TEMP/fixture-record.txt" "$RUNNER_TEMP/fixture-inputs" "$RUNNER_TEMP/signed"
+          root_pin="$(sha256sum "$RUNNER_TEMP/signed/metadata/1.root.json" | cut -d ' ' -f 1)"
+          echo "root_pin=$root_pin" >> "$GITHUB_OUTPUT"
+          python -B scripts/test_computer_host.py
       - name: Inspect all signed targets with the published Test Kit
         run: |
           set -euo pipefail
@@ -183,3 +195,52 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  published:
+    name: inactive package (${{ matrix.target }})
+    needs: [helper, sign]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            record: linux_musl_record
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            record: linux_arm_musl_record
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            record: windows_record
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            record: macos_arm_record
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            record: macos_intel_record
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: computer-signed-rehearsal
+          path: ${{ runner.temp }}/computer-signed
+      - name: Test inactive installation with the published CLI
+        shell: bash
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET: ${{ matrix.target }}
+          BUILD_RECORD: ${{ needs.helper.outputs[matrix.record] }}
+          ROOT_PIN: ${{ needs.sign.outputs.root_pin }}
+          SIGNED: ${{ runner.temp }}/computer-signed
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          python -B scripts/check_computer_host.py "$TARGET" "$SIGNED" | tee -a "$GITHUB_STEP_SUMMARY"
