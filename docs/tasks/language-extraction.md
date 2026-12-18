@@ -79,6 +79,19 @@ Print, pipe, inline and RPC each dispatched twice to each guest. Go used the bui
 
 Use the [embedded checks](../language-ci.md#check-an-embedded-session) when qualifying a host. This SDK evidence covers a candidate build. Keep #4 open for the released Kit pin, signed release and installed-host acceptance. The final change of producer and removal of duplicate builds belong to [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
 
+### Host build without the producer on 2026-12-18
+
+[Run 50196077731](https://github.com/wjhuang88/talos-plugins/actions/runs/50196077731), attempt 1 at [`22fef0fe`](https://github.com/wjhuang88/talos-plugins/commit/22fef0fe299e8bca14ee4033d44ec134cc96c033), supplied 20 files. The [build record](../language-ci.md#candidate-build-record) had SHA-256 `edd8c36c88940a8f9e81be3f7fca3fa4b2e3f93612a7157f4be81753412122e6`. The eight development files and four signed targets matched [run 50141232770](https://github.com/wjhuang88/talos-plugins/actions/runs/50141232770). All eight metadata files changed. Check the two disposable root fingerprints against the signing step of the same attempt.
+
+| Language | 0.3.0 TBND SHA-256 | 0.3.1 TBND SHA-256 |
+|---|---|---|
+| Rust | `c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210` | `d3e8b39221c1fa188e564752acfcfd592a0594c10351e30aaaecd492dea39167` |
+| Python | `fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645` | `434183dead130701d085b9e2975703b949248f762a2f1a7367828ec25e695cb8` |
+
+The [Linux musl Kit candidate](https://github.com/wjhuang88/talos/actions/runs/50144399868) ran `validate`, `test` and `verify` on the plain-text, Rust and Python development directories. All nine checks passed. After a one-byte change to each module, all nine checks rejected the three modified copies. The [host check](../language-ci.md#verify-a-host-without-guest-sources) used a Linux x86_64 CLI built with Rust 1.99.0 from [Talos `a7204df0`](https://github.com/wjhuang88/talos/commit/a7204df04c737e2465a613ab6a220945afb0be24) without its `plugins/` tree. The local executable had SHA-256 `f748f465c6e50c87db8c9ed3e670740681f8a86810db4d7248b51b0cd35e56bd`.
+
+Each offline installation saw only its own six files. Both rejected a swapped root. After separate approvals, print, pipe, inline and RPC each dispatched to both guests in one session. Go stayed built in. With no saved decisions or with `--no-saved-languages`, no guest handled a request. Upgrading Rust and rolling it back left Python working and required a new Rust decision. These are candidate results. Keep #4 open for released artifacts, rollback and producer cutover.
+
 ### Resume from this repository
 
 Start with `python3 scripts/governance.py` and the [single-language commands](../../README.md#build-and-check-one-language). For a single signed download, save the complete file list from the [matching attempt](../language-ci.md#candidate-build-record) and [check the six downloaded files offline](../language-ci.md#check-a-download-offline). Use the twenty-file check for all three downloads. Verify the chosen signing root separately. With the matching development inputs, run `scripts/check_language_set.py` with Python 3.14 and the selected language's `--language`, `--signed` and `--root-sha256` arguments as shown in the [signed test procedure](../language-ci.md#signed-test-repository). Use a fresh private store. To check both languages together, verify each root separately and run the [five-argument Kit command](../../README.md#generate-a-signed-test-repository) on the matching development and signed downloads. When the downloads or metadata expire, record a fresh build and new fingerprints. Never reuse the old approval or store.
