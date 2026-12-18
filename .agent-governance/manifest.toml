@@ -63,7 +63,7 @@ slice = "github-releases"
 owner = "docs/tasks/github-releases.md"
 source = "https://github.com/wjhuang88/talos/issues/1189"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/80"
-state = "Claimed"
+state = "Released"
 actor = "wjhuang88 / Codex"
 claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/102"
 
