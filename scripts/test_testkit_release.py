@@ -38,6 +38,20 @@ class TestKitRelease(unittest.TestCase):
         expected = hashlib.sha256(self.metadata.read_bytes()).hexdigest()
         self.assertEqual(check(*self.inputs), ("a" * 40, expected))
 
+    def test_protocol_candidate_requires_explicit_selection_and_exact_commands(self):
+        with self.assertRaisesRegex(ValueError, "commands"):
+            check(*self.inputs, protocol_candidate=True)
+        expected = [*self.record["commands"], "check-protocol"]
+        self.metadata.write_text(json.dumps(self.record | {"commands": expected}), encoding="utf-8")
+        checksum = hashlib.sha256(self.metadata.read_bytes()).hexdigest()
+        self.assertEqual(check(*self.inputs, protocol_candidate=True), ("a" * 40, checksum))
+        with self.assertRaisesRegex(ValueError, "commands"):
+            check(*self.inputs)
+        for commands in (expected[::-1], expected + ["check-protocol"], expected + ["run"]):
+            self.metadata.write_text(json.dumps(self.record | {"commands": commands}), encoding="utf-8")
+            with self.subTest(commands=commands), self.assertRaisesRegex(ValueError, "commands"):
+                check(*self.inputs, protocol_candidate=True)
+
     def test_native_reports_follow_the_complete_runner_inventory(self):
         from test_computer_fixture import PLUGIN, TARGETS, inspect_signed
 
@@ -172,6 +186,15 @@ class TestKitRelease(unittest.TestCase):
                 patch("verify_published_kit.download", side_effect=download), \
                 patch("verify_published_kit.subprocess.run", side_effect=probe):
             return verify(self.metadata, manual)
+
+    def test_new_candidate_cannot_replace_a_published_release(self):
+        candidate = self.record | {"commands": [*self.record["commands"], "check-protocol"]}
+        self.metadata.write_text(json.dumps(candidate), encoding="utf-8")
+        for manual in (None, (self.record["version"], self.digest)):
+            with self.subTest(manual=manual), self.assertRaisesRegex(ValueError, "commands"):
+                self.simulate(manual=manual)
+            self.assertEqual(self.fetched, [self.metadata.name])
+            self.assertFalse(self.probes)
 
     def test_pinned_and_manual_release(self):
         for manual in (None, (self.record["version"], self.digest)):

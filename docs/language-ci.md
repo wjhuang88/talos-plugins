@@ -43,6 +43,18 @@ python3 scripts/check_testkit_release.py "$KIT_DIR" "$KIT_VERSION" "$KIT_SHA256"
 
 The [consumer check](../scripts/check_testkit_release.py) requires the Linux file name and target, matching version, byte count, pinned digest and the exact [ADR-136 qualification fields](https://github.com/wjhuang88/talos/blob/332d34a3ce3eff4d8534cf11f513f0619a44fca9/docs/decisions/136-native-tbnd-inspection.md#commands-and-compatibility). Require `bundle_schemas` equal to `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`, `language_abi` equal to `[1, 2]` and `commands` equal to `["validate", "test", "verify", "inspect-native"]`. A missing, inconsistent or oversized record (over 64 KiB) stops the job before execution.
 
+### Check a protocol candidate offline
+
+For a [Talos helper protocol candidate](https://github.com/wjhuang88/talos/blob/00742f595458be0ed0fd87757fef2653c309b893/docs/decisions/146-helper-protocol.md), obtain the Linux x86_64 musl pair from the reviewed Actions build. Use its exact source commit, version and independently checked executable SHA-256, even if its version string matches the preview. Run
+
+```sh
+python3 scripts/check_testkit_release.py --protocol-candidate "$KIT_DIR" "$KIT_VERSION" "$KIT_SHA256" "$KIT_COMMIT"
+```
+
+This offline mode requires exactly `["validate", "test", "verify", "inspect-native", "check-protocol"]` in that order. It checks the original file pair and reports the raw record digest without running the binary. Keep the candidate separate from the published pin. Both published download paths require the four-command record. For a future upgrade, review the new release and its consumer together before changing the pin.
+
+### Published language checks
+
 Keep using the three language commands for portable files. The fourth command describes offline inspection of native files by the same binary. It cannot qualify a device or authorize execution. An older candidate that lacks either new field fails the release check. Review future contract changes before replacing a pin.
 
 The wrapper rechecks a private copy and its reported version. After all nine probes succeed, the job summary records the binary pin, raw JSON SHA-256 and the matching source commit. Compare the summary with the reviewed release record before accepting the handoff. The JSON alone cannot authenticate the source or establish the expected executable digest.

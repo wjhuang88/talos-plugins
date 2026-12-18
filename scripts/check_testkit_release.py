@@ -1,4 +1,4 @@
-"""Check the published Linux Test Kit pair against the consumer's pins."""
+"""Check a published or candidate Linux Test Kit file pair against the reviewed pins."""
 import argparse
 import hashlib
 import json
@@ -39,7 +39,7 @@ def validate_pins(version, digest):
         raise ValueError("invalid Test Kit SHA-256")
 
 
-def check_record(metadata, version, digest, commit):
+def check_record(metadata, version, digest, commit, *, protocol_candidate=False):
     validate_pins(version, digest)
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("invalid Test Kit source commit")
@@ -60,6 +60,8 @@ def check_record(metadata, version, digest, commit):
         "language_abi": [1, 2],
         "commands": ["validate", "test", "verify", "inspect-native"],
     }
+    if protocol_candidate:
+        expected["commands"].append("check-protocol")
     if record.keys() != expected.keys():
         raise ValueError("missing or unexpected Test Kit record fields")
     for key, value in expected.items():
@@ -77,8 +79,9 @@ def check_binary(binary, size, digest):
             raise ValueError("Test Kit executable SHA-256 mismatch")
 
 
-def check(directory, version, digest, commit):
-    raw, size = check_record(directory / f"{ASSET}.json", version, digest, commit)
+def check(directory, version, digest, commit, *, protocol_candidate=False):
+    raw, size = check_record(directory / f"{ASSET}.json", version, digest, commit,
+                             protocol_candidate=protocol_candidate)
     check_binary(directory / ASSET, size, digest)
     return commit, hashlib.sha256(raw).hexdigest()
 
@@ -88,10 +91,14 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("version")
     parser.add_argument("sha256")
-    parser.add_argument("commit", help="full commit ID of the reviewed Talos release tag")
+    parser.add_argument("commit", help="full reviewed Talos commit ID")
+    parser.add_argument("--protocol-candidate", action="store_true",
+                        help="require the five-command candidate record including check-protocol")
     args = parser.parse_args()
     try:
-        source, checksum = check(args.directory, args.version, args.sha256, args.commit)
+        source, checksum = check(args.directory, args.version, args.sha256, args.commit,
+                                 protocol_candidate=args.protocol_candidate)
     except (OSError, ValueError, RecursionError) as error:
         sys.exit(f"Test Kit release rejected: {error}")
-    print(f"Test Kit record SHA-256 {checksum}, source commit {source}")
+    label = "Protocol candidate" if args.protocol_candidate else "Test Kit"
+    print(f"{label} record SHA-256 {checksum}, source commit {source}")
