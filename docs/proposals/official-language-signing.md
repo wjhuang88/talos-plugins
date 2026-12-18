@@ -6,7 +6,7 @@ Proposal for [language delivery #4](../tasks/language-extraction.md) and [Talos 
 
 Two publishers can sign the same file and produce the same [local inventory](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7741641656). A user needs a way to identify the expected publisher before contacting a download site.
 
-Use a separate [TUF repository](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/decisions/117-signed-offline-bundle-installation.md#signed-repository-profile) per [language](../decisions/004-language-packages.md). Publish the public root files on both sites. Give the Talos release owner a separate record for each package.
+Use a separate [TUF repository](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/decisions/117-signed-offline-bundle-installation.md#signed-repository-profile) per [language](../decisions/004-language-packages.md). Publish the public root files with each [GitHub release](../decisions/008-github-releases.md). Include identical copies at any later qualified sites. Give the Talos release owner a separate record for each package.
 
 | Evidence | Check at handoff |
 |---|---|
@@ -29,15 +29,26 @@ Use distinct Ed25519 keys for every role and language. The following thresholds 
 
 Confirm actual operators, independent storage and protected backups before adopting thresholds. Three files held by one operator still have a single custodian. Rehearse recovery with one signer unavailable. Keep private keys outside source, build jobs, artifacts and mirrors. Each signer should reproduce the canonical role body from approved public inputs and return only a detached signature. Verify both identity and threshold before publishing. PR jobs retain read access only. Approve the signer and publishing path separately. No hosting provider or signing service has been selected.
 
-Publish versioned files first and timestamp last. Record the latest public bytes, versions and hashes independently of the sites. Check both sites after renewal. Alert the responsible operator on the first missed renewal or a mismatch. Test a complete interruption and recovery before depending on this schedule.
+Publish versioned files first and timestamp last. Record the latest public bytes, versions and hashes independently of the sites. Check every advertised site after renewal. Alert the responsible operator on the first missed renewal or a mismatch. Test a complete interruption and recovery before depending on this schedule.
 
 An offline client uses the earliest expiration of its accepted roles. Even daily publication leaves a disconnected client with its previous timestamp. Under this proposal a client with a trusted clock can keep accepting the last seven-day timestamp until expiry if it misses a withdrawal. Someone installing near expiry may get much less offline time. The [host](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/decisions/125-managed-language-session.md) checks local eligibility before new calls. Operators need an explicit refresh path and a fresh session choice after retirement. Decide the acceptable offline interval and how users will obtain renewals before adoption.
+
+## Decisions for a first GitHub release
+
+The [offline release tools](../decisions/011-language-release-signatures.md) implement the proposed thresholds. A pair of language repositories would use sixteen distinct keys in total. Before appointing signers, decide the following for each ID. Keep production approval separate from a rehearsal or a merge.
+
+1. Identify three independent custodians for each two-of-three role. Record who can renew, who handles absence and who can recover an encrypted backup. Rehearse with one custodian unavailable. One maintainer holding several keys cannot demonstrate independent custody.
+2. Choose the offline interval and staff the renewal schedule. A seven-day timestamp renewed daily requires a new reviewed [snapshot tag](language-releases.md#renew-or-withdraw-without-a-new-package) daily for each ID. A disconnected host can miss a withdrawal until its accepted timestamp expires. A manual pilot could instead use a 30-day timestamp and snapshot renewed every 14 days. That allows up to 30 days of stale acceptance and leaves 16 days to recover a missed renewal when the other roles remain valid. An earlier role expiry shortens both intervals.
+3. Confirm the actual signing workload. The current exporter advances targets, snapshot and timestamp together on each update. Even a metadata-only renewal requires two targets signatures plus a snapshot and a timestamp signature for each ID. Verify the ability to deliver emergency withdrawals under the same threshold. Keep private material with the signers.
+4. Confirm [recovery without a predecessor](language-releases.md#recovery-before-a-previous-release-exists) for Rust and Python separately. Verify an empty index, exclusion retention, replacement and old-index rejection. Record how users learn the current tag and original pin independently, including users holding an older, unexpired index.
+
+Keep production on hold if any of these arrangements is missing. Record the approved plan with [#80](../tasks/github-releases.md). Later regional verification belongs to [#81](../tasks/distribution-followup.md).
 
 ## Rotation and recovery
 
 - Advance the root one version at a time. Sign the new body under both old and new root thresholds. Retain every root. The host accepts at most 32 new roots per operation. A fresh client starting at root 1 can reach root 33 in one operation. Test a clean installation before every rotation and plan a reviewed bootstrap change before root 34.
 - If a required signing threshold cannot be met, stop publication and notify users through an independent channel. Preserve history. Loss of the root quorum prevents a normal rotation. A replacement identity requires separate host review. If the root quorum remains available, use it to replace affected subordinate keys and publish fresh dependent roles following the host's [recovery rules](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/decisions/117-signed-offline-bundle-installation.md#signed-repository-profile).
-- Withdraw a release by omitting it from newer signed targets. Support an empty set if necessary. Check a cold install and an existing selection on both sites. An explicit rollback requires an eligible retained predecessor. Never restore old metadata to roll back the payload. Keep exclusions through upgrade. Follow the [release proposal](language-releases.md) for the first release.
+- Withdraw a release by omitting it from newer signed targets. Support an empty set if necessary. Check a cold install and an existing selection at each advertised site. An explicit rollback requires an eligible retained predecessor. Never restore old metadata to roll back the payload. Keep exclusions through upgrade. Follow the [release proposal](language-releases.md) for the first release.
 
 ## Rehearsal on 2026-12-15 UTC
 
