@@ -147,4 +147,6 @@ For each run, the three downloads matched all 20 entries. Check the two root fin
 
 ## Release handoff
 
-No plugin Release exists at intake. Keep #80 open for permanent root custody and renewal, protected publication, use of the [pinned Kit](../../.github/testkit-release.json), the first eligible rollback decision and acceptance of the real downloaded bytes. Reuse this channel for each approved starter package when Talos provides a compatible profile. Keep languages on demand and simulated Computer fixtures out of setup. [Additional platforms](distribution-followup.md) are deferred.
+The maintainer chose [withdrawal before repair](../releases/README.md#language-release-units) for both first releases. The [trial](#single-maintainer-trial) exercised both IDs with temporary keys. A production incident still needs evidence for the affected ID, withdrawal, user exposure and corrected version.
+
+No plugin Release exists at intake. Keep #80 open for permanent root custody and renewal, protected publication, use of the [pinned Kit](../../.github/testkit-release.json), approval of each production candidate and acceptance of the real downloaded bytes. Reuse this channel for each approved starter package when Talos provides a compatible profile. Keep languages on demand and simulated Computer fixtures out of setup. [Additional platforms](distribution-followup.md) are deferred.
