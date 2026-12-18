@@ -180,6 +180,15 @@ Use the [host from #1402](https://github.com/wjhuang88/talos/blob/08d64ff0bf2ecc
 
 Record the host and build identifiers with the [observations](tasks/language-extraction.md#saved-choices-on-2026-12-18). Keep this separate from standalone guest builds. The Test Kit checks package compatibility. Only a host session can establish which guest actually handled a request.
 
+## Verify a host without guest sources
+
+This optional handoff belongs to [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Guest authors can run the [standalone checks](#check-one-download-with-the-standalone-kit) independently.
+
+1. In a temporary export of the selected Talos revision, exclude the entire `plugins/` tree. With the locked dependencies already cached and an empty target directory, run `cargo build --release --locked --offline -p talos-cli --bin talos`. Record the host revision, platform and binary digest.
+2. Give the CLI a private profile and one verified language repository at a time. Check the initial fingerprint independently. Install each 0.3.0 test package, then remove access to the downloads. Keep source checkouts, interpreters, shell tools and external network access out of the client environment.
+3. Use a loopback model fixture to request `list_symbols` on known Rust, Python and Go functions. Compare dispatch before and after [saving the choices](#check-saved-choices-across-restarts). Capture `talos_plugin::language` trace events and function names for each CLI mode. Matching output alone can come from a built-in parser.
+4. With only the Rust download available, upgrade to 0.3.1 and roll back. Verify Python still handles its requests and Rust requires fresh approval. Record the [result](tasks/language-extraction.md#host-build-without-the-producer-on-2026-12-18) with the exact build attempt and digests. Repeat with released bytes before retiring the original producer.
+
 ## Check an embedded session
 
 Guest authors build packages here and can verify them with a compatible standalone Kit candidate. The following optional exercise belongs to an application using [the Talos SDK](https://github.com/wjhuang88/talos/blob/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc/docs/reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime). It needs a compatible host and a private test profile. Keep it out of the guest build.
