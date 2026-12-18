@@ -179,3 +179,14 @@ Use the [host from #1402](https://github.com/wjhuang88/talos/blob/08d64ff0bf2ecc
 4. Review `talos bundle forget rust` and repeat with its own approval. On restart only the Python choice should remain. Rust should still be installed. Upgrade Python to the signed 0.3.1 candidate. Check that the previous choice is gone. A rollback also requires a fresh decision.
 
 Record the host and build identifiers with the [observations](tasks/language-extraction.md#saved-choices-on-2026-12-18). Keep this separate from standalone guest builds. The Test Kit checks package compatibility. Only a host session can establish which guest actually handled a request.
+
+## Check an embedded session
+
+Guest authors build packages here and can verify them with a compatible standalone Kit candidate. The following optional exercise belongs to an application using [the Talos SDK](https://github.com/wjhuang88/talos/blob/ebd0f6bbdb9b8871ab26652dbafaf5e02cba7bcc/docs/reference/RUNTIME-SDK-CONTRACT.md#installed-languages-in-one-runtime). It needs a compatible host and a private test profile. Keep it out of the guest build.
+
+1. [Check the downloads](#check-a-download-offline) and verify each initial fingerprint independently. Install the signed candidates in the same private test store. Ordinary runtime construction should bind no guest, even if the CLI has saved choices.
+2. In a host with `managed-languages`, show the application, workspace, session, full preview and digest privately. Obtain a separate decision for each package. Decline the second and check that the host withholds the batch. Repeat with fresh decisions and call `build_with_languages` once.
+3. Inspect `managed_languages()` before and after permitted `list_symbols` calls on known Rust and Python functions. Check first use for each guest and Go on its built-in route. Tool permissions still apply. Keep previews, private store paths and approvals out of model inputs, logs and history.
+4. Interrupt a first query and verify the next turn receives no stale result. Check shutdown and version release before removing files. Report unresolved cleanup if a worker outlives the deadline.
+
+Record the producer revision, build attempt, verified package digests and host revision with the [observations](tasks/language-extraction.md#embedded-host-handoff-on-2026-12-18). A new runtime needs fresh decisions.
