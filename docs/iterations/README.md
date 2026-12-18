@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before renewable GitHub assets
+
+At `51bd1a23` no numbered iteration is active, in review, planned or blocked. Keep #4 with claim #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. [Claim #102](../tasks/github-releases.md#renewable-github-assets) takes up #80 after #97 for offline asset preparation and verification on merge.
+
 ## Offline author handoff
 
 [Published Kit acceptance](../tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18) completes #50 and closes claim #100. Official language builds remain under #4 with claim #6.
