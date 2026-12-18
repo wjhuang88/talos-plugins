@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Offline signing handoff
+
+[PR #98](../tasks/github-releases.md#offline-signing-acceptance-on-2026-12-18) delivered renewal and recovery for individual language candidates. Claim #97 is released. Keep #80 open for GitHub assets and publication. Language #4 retains #6.
+
 ## Inventory before language release signing
 
 At `26937625` there are no numbered iterations active, in review, planned or blocked. Language #4 retains #6. Keep #26 and #31 closed, #9 and #81 at intake, and #10 and #50 released. #80 released #82 in #84. [Claim #97](../tasks/github-releases.md#renewable-language-candidates) covers offline renewal and recovery for language candidates on merge.
