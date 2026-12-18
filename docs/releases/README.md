@@ -2,7 +2,7 @@
 
 Owner: wjhuang88
 
-For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and rollback release.
+For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and the eligible rollback release or [recovery plan](#language-release-units).
 
 No official Bundle release has been published. Obtain a separate maintainer decision after all required checks pass on the candidate bytes. PR jobs have read-only credentials.
 
@@ -118,6 +118,8 @@ For a production repository the authorized publisher must retain the versioned r
 
 ## Language release units
 
-[Decision 004](../decisions/004-language-packages.md) defines independent Rust and Python packages. The [language release proposal](../proposals/language-releases.md) describes a tag per ID and version, the compatibility matrix and the open first-release rollback decision. Keep the full signed repository on GitHub and on any later qualified endpoint. Record the [snapshot tag and eligible package versions](../proposals/language-releases.md#renew-or-withdraw-without-a-new-package) separately. Verify each ID’s current and previous eligible targets where available. For a complete withdrawal verify that no target remains eligible. The earlier combined candidate remains [historical evidence](../tasks/tbnd.md#cross-repository-qualification).
+[Decision 004](../decisions/004-language-packages.md) defines independent Rust and Python packages. The [language release proposal](../proposals/language-releases.md) describes a tag per ID and version, the compatibility matrix and recovery when no earlier package is eligible. Keep the full signed repository on GitHub and on any later qualified endpoint. Record the [snapshot tag and eligible package versions](../proposals/language-releases.md#renew-or-withdraw-without-a-new-package) separately. Verify each ID’s current and previous eligible targets where available. For a complete withdrawal verify that no target remains eligible. The earlier combined candidate remains [historical evidence](../tasks/tbnd.md#cross-repository-qualification).
 
-If there is no previous eligible version, keep publication blocked and review the [proposed recovery procedure](../proposals/language-releases.md#recovery-before-a-previous-release-exists). Record the affected ID, withdrawal and replacement evidence, outstanding offline exposure and the maintainer's decision separately from any release approval.
+For the first Rust and Python releases the maintainer chose [signed withdrawal before repair](../proposals/language-releases.md#recovery-before-a-previous-release-exists). Apply it to the affected language only. When no safe predecessor exists, use a new snapshot tag with a signed empty target set. Preserve the original tag and local exclusions. Verify that a fresh store refuses installation and that an existing store stops offering the affected package after accepting the withdrawal. Allow a temporary service gap. An offline client can still rely on its earlier signed evidence until expiry.
+
+Record the affected ID, version and digest, when the withdrawal became available, the earlier metadata expiry and how users can obtain the update. Verify the repaired package under a new version and tag. Confirm that the other language and prior disable choices survive. Keep publication blocked until the maintainer approves the actual release evidence and protected publication for that snapshot. The recovery choice alone grants no permission to publish.
