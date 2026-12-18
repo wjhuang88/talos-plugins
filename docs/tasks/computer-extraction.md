@@ -24,6 +24,28 @@ The [Linux x86_64 musl Kit](https://github.com/wjhuang88/talos/actions/runs/5032
 
 A local trial caught a recording digest replacing the package digest in the printed archive line. The recording check now keeps its digests local. Before accepting a run, compare the archive's SHA-256 and size with the printed archive line and the build record. Both Linux builds passed this check. Keep the published Kit pin and real device tests separate.
 
+### Recording acceptance on 2026-12-19
+
+[PR #115](https://github.com/wjhuang88/talos-plugins/pull/115) merged `32d5ffdc790deadb6b33f1a216d122135a346f2e` at [`4524098da376e6bfc5f4f6fe74fbb4ddee147a04`](https://github.com/wjhuang88/talos-plugins/commit/4524098da376e6bfc5f4f6fe74fbb4ddee147a04). Independent technical, security and API review checked the local simulator, exact domain replies, archive digest and unchanged published Kit pin. The maintainer authorized merging after the 17 checks passed. This releases [claim #113](https://github.com/wjhuang88/talos-plugins/pull/113).
+
+Each job below checked the same [three recording digests](#local-recording-checks-on-2026-12-19). The signed packages used the local executable from each job. Each archive digest and size matched the build record and download in that run.
+
+| Target | PR job | Main job |
+|---|---|---|
+| `x86_64-unknown-linux-gnu` | [155267056106](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605/job/155267056106) | [155272978397](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217/job/155272978397) |
+| `x86_64-unknown-linux-musl` | [155267056192](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605/job/155267056192) | [155272978512](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217/job/155272978512) |
+| `aarch64-unknown-linux-musl` | [155267056404](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605/job/155267056404) | [155272978558](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217/job/155272978558) |
+| `x86_64-pc-windows-msvc` | [155267056233](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605/job/155267056233) | [155272977802](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217/job/155272977802) |
+| `aarch64-apple-darwin` | [155267055626](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605/job/155267055626) | [155272978189](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217/job/155272978189) |
+| `x86_64-apple-darwin` | [155267056081](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605/job/155267056081) | [155272978460](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217/job/155272978460) |
+
+| Computer run | Disposable root SHA-256 | Language run and 20-file record SHA-256 |
+|---|---|---|
+| [50333494605](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494605) | `69ffd412251c9b54009b2c77fadfe3fa3db9da9938fae81d0d38f77856f77c68` | [50333494666](https://github.com/wjhuang88/talos-plugins/actions/runs/50333494666) `32507cebb18f5f14355a01963638a22bd8721794581e510b31fcd5df67704bee` |
+| [50335171217](https://github.com/wjhuang88/talos-plugins/actions/runs/50335171217) | `5e8f03bc63db0bf4d0b766b108d94c45c1ae55cc2ac7c92c75145c5e3670e5ce` | [50335170868](https://github.com/wjhuang88/talos-plugins/actions/runs/50335170868) `e38f91a9b3d87349ca9b549ede261adbfd90faed38dfc44ec6c2f916da8cdee0` |
+
+Both runs passed seven artifact checks, twelve static target checks, five published CLI installation checks and the separate offline GNU and musl rollback checks. No downloaded helper ran. Keep [#10](https://github.com/wjhuang88/talos-plugins/issues/10#issuecomment-7846383111) open for live transport, recovery, devices, publication and the coordinated switch.
+
 ## Check the published hosts
 
 [Claim #106](https://github.com/wjhuang88/talos-plugins/pull/106) assigns wjhuang88 / Codex a producer compatibility check on merge under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Follow [decision 012](../decisions/012-computer-host-checks.md) and the [native installation contract](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/docs/reference/OFFLINE-BUNDLES.md#store-a-native-bundle). The previous assignment ended in [#96](https://github.com/wjhuang88/talos-plugins/pull/96).
