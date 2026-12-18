@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Public plan results
+
+[PR #112](../tasks/github-releases.md#public-plan-acceptance-on-2026-12-18) completed the offline signing plan checks. Claim #111 is released. Keep #80 open for real signing custody, protected publication and verification of published files.
+
 ## Inventory before recording Computer replies
 
 At `29562d9a` no numbered iteration is active, in review, planned or blocked. Keep #4 with #6, #26, #31 and #50 closed, #9 and #81 at intake and #80 with #111 until its acceptance is recorded. [Claim #113](../tasks/computer-extraction.md#record-local-computer-replies) takes up #10 after #106 on merge for offline examples from the simulated helper.

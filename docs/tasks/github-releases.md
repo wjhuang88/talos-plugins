@@ -20,6 +20,19 @@ The [language build](https://github.com/wjhuang88/talos-plugins/actions/runs/503
 
 The [separate backup exercise](https://github.com/wjhuang88/talos-plugins/issues/80#issuecomment-7844559553) covered 16 disposable encrypted backups, loss of one root key and one targets key per language, and rejection of 12 exports or staging attempts with insufficient signatures. Real clean-device recovery and custody remain open.
 
+### Public plan acceptance on 2026-12-18
+
+[PR #112](https://github.com/wjhuang88/talos-plugins/pull/112) merged `d633c670203217185c0d0ec3bc34050d4985cc37` at [`29562d9a6dd9e8d88b493927a2effc564de79907`](https://github.com/wjhuang88/talos-plugins/commit/29562d9a6dd9e8d88b493927a2effc564de79907). Independent technical, security and API review checked the bounded public inputs, key separation, dates and failure behavior. The maintainer authorized the merge after all 17 checks passed. This releases [claim #111](https://github.com/wjhuang88/talos-plugins/pull/111).
+
+| Language build | First language in rehearsal | Build record SHA-256 | Computer regression |
+|---|---|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50329486192) | Python | `50aa8ebed90cf6a14146b433cfcaad60e0de772ae72fb3f56e37f39e2b2e3050` | [50329485871](https://github.com/wjhuang88/talos-plugins/actions/runs/50329485871) |
+| [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/50330879744) | Rust | `098cc0ef0cecc9d597f08e5963b54c04dfe2505827e0f2e1183b46c1d19983e4` | [50330879624](https://github.com/wjhuang88/talos-plugins/actions/runs/50330879624) |
+
+Each set of 20 files passed the [offline rehearsal](#local-trial-comparison-on-2026-12-18). For each run, nine reports matched independent date and digest calculations, ten exports matched reconstruction and the 32 initial and rotated key IDs were distinct. An expired peer blocked each paired check. Each language could still withdraw independently, then recover with a new version after the signed empty inventory. Both runs preserved disabled choices and the other language's files. The Computer regression covered six builds and five matching published CLI archives. GNU used the separate local check.
+
+[Issue #80](https://github.com/wjhuang88/talos-plugins/issues/80#issuecomment-7845671009) stays open. The operator still needs to establish real custody, verify prior use of keys and actual signing times, protect publication and validate the public downloads with Talos. See the [trial limits](../decisions/013-language-trial.md).
+
 ## Single maintainer trial
 
 On 2026-12-18 the maintainer requested a [one-person custody review](../proposals/official-language-signing.md#who-signs-and-who-renews), selected 30-day metadata with renewal every 14 days for the trial and chose [withdrawal before repair](../proposals/language-releases.md#recovery-before-a-previous-release-exists) for both languages. Keep #80 open. The release tools check roles and signatures. The operator must verify the calendar, independent storage and separation across IDs.
