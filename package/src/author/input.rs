@@ -1,5 +1,5 @@
 //! Validate public author inputs before deriving any output.
-use super::{Plan, Result};
+use super::{Plan, Publisher, Result};
 use crate::{archive, candidate::Artifact, check_version};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
@@ -8,7 +8,9 @@ use std::{
     io::Read,
     path::Path,
 };
-use zstd_pure_rs::prelude::{ZSTD_FrameHeader, ZSTD_findFrameCompressedSize, ZSTD_getFrameHeader};
+use zstd_pure_rs::prelude::{
+    ZSTD_FrameHeader, ZSTD_decompress, ZSTD_findFrameCompressedSize, ZSTD_getFrameHeader,
+};
 
 pub(super) const MIB: usize = 1024 * 1024;
 pub(super) const HISTORY: usize = 4096;
@@ -86,7 +88,12 @@ pub(super) fn versions(versions: &BTreeMap<String, String>, limit: usize) -> Res
     Ok(())
 }
 
-pub(super) fn artifacts(plan: &Plan, dir: &Path) -> Result<Vec<Artifact>> {
+pub(super) fn artifacts(
+    publisher: Publisher,
+    plan: &Plan,
+    dir: &Path,
+    history: &super::Versions,
+) -> Result<Vec<Artifact>> {
     versions(&plan.versions, 256)?;
     let mut entries = names(dir, plan.versions.len())?;
     let mut remaining = 256 * MIB;
@@ -103,7 +110,10 @@ pub(super) fn artifacts(plan: &Plan, dir: &Path) -> Result<Vec<Artifact>> {
         if file.record["hashes"]["sha256"] != *sha {
             return Err("file differs from reviewed digest".into());
         }
-        check_tbnd(&file.bytes, id, &plan.language, version)?;
+        // A retained release carries the notices of its own build. Only a byte-for-byte
+        // match to the independently pinned history qualifies for that exception.
+        let new_release = publisher == Publisher::Release && history.get(version) != Some(sha);
+        check_tbnd(new_release, &file.bytes, id, &plan.language, version)?;
         files.push(file);
     }
     Ok(files)
@@ -111,7 +121,13 @@ pub(super) fn artifacts(plan: &Plan, dir: &Path) -> Result<Vec<Artifact>> {
 
 // The Kit checks the decompressed content and the guest. Bind that reviewed
 // digest to this producer's exact identity, declaration and frame boundaries.
-fn check_tbnd(bytes: &[u8], id: &str, language: &str, version: &str) -> Result<()> {
+fn check_tbnd(
+    new_release: bool,
+    bytes: &[u8],
+    id: &str,
+    language: &str,
+    version: &str,
+) -> Result<()> {
     if bytes.len() < 16 || &bytes[..8] != b"TBND\x01\0\0\0" {
         return Err("expected TBND v1".into());
     }
@@ -142,6 +158,7 @@ fn check_tbnd(bytes: &[u8], id: &str, language: &str, version: &str) -> Result<(
     };
     let files = [entry(16 * MIB)?, entry(64 * MIB)?, entry(64 * MIB)?];
     let total = files.iter().map(|item| item.0 as u64).sum::<u64>();
+    let guest_size = files[0].0;
     if manifest != archive::author_manifest(id, language, version, files) {
         return Err("different author identity or unsupported manifest".into());
     }
@@ -155,6 +172,22 @@ fn check_tbnd(bytes: &[u8], id: &str, language: &str, version: &str) -> Result<(
         || ZSTD_findFrameCompressedSize(frame) != frame.len()
     {
         return Err("invalid TBND frame".into());
+    }
+    if new_release {
+        // Bound expansion before allocating. This producer sorts assets before the guest.
+        let size = archive::LANGUAGE_ASSETS_LEN + guest_size;
+        if total != size as u64 {
+            return Err("incorrect release asset sizes".into());
+        }
+        let mut payload = vec![0; size];
+        if ZSTD_decompress(&mut payload, frame) != size {
+            return Err("invalid release payload".into());
+        }
+        let guest = &payload[archive::LANGUAGE_ASSETS_LEN..];
+        crate::verify(guest)?;
+        if archive::encode(language, guest, version)? != bytes {
+            return Err("package differs from the canonical release build".into());
+        }
     }
     Ok(())
 }
