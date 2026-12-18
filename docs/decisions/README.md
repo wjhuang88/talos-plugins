@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 011](011-language-release-signatures.md) defines offline signing for one official language candidate at a time.
+
 [Decision 010](010-computer-preview-targets.md) aligns simulated Computer packages with the Talos preview targets.
 
 [Decision 009](009-computer-fixture-signing.md) covers a signed repository for the three simulated Computer targets under [#10](../tasks/computer-extraction.md#disposable-fixture-signing).

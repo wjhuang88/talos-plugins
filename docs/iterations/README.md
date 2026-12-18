@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before language release signing
+
+At `26937625` there are no numbered iterations active, in review, planned or blocked. Language #4 retains #6. Keep #26 and #31 closed, #9 and #81 at intake, and #10 and #50 released. #80 released #82 in #84. [Claim #97](../tasks/github-releases.md#renewable-language-candidates) covers offline renewal and recovery for language candidates on merge.
+
 ## Computer test package handoff
 
 [PR #95](../tasks/computer-extraction.md#six-target-receipts-on-2026-12-18) delivered six target pairs and two Linux installation receipts. Claim #94 is released. Keep #10 open for device and delivery work. The language claim under #6 continues.
