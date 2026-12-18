@@ -12,6 +12,14 @@ Add the comparison to the existing Rust packager. Document the command in the RE
 
 Keep [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) responsible for installation and trust. Keep #80 open for real custody, protected publication and acceptance of published downloads.
 
+### Local trial comparison on 2026-12-18
+
+[Claim #111](https://github.com/wjhuang88/talos-plugins/commit/e09b21f1a1b0d5ce9a3489fcb29dc34d1829b567) reached main before implementation. The [packager check](../releases/README.md#compare-the-public-signing-plans) uses only public inputs and one clock reading. Run `cargo test --locked -p talos-plugin-package trial_` to check leap day boundaries, early root expiry, crossed roles, links, withdrawals and rejection without a partial report.
+
+The [language build](https://github.com/wjhuang88/talos-plugins/actions/runs/50328244308) supplied 20 files with record SHA-256 `9de73fbfa6dc55ccb8c37f7c4ba05e68b399aed47ad91f05e6a4682d5e134395`. A private offline Linux rehearsal used the published preview CLI and Kit and disposable signers. Set the two initial signing times 21 and 19 days before the exercise. Compare the plans after both initial exports and at each change. For each language renew on day 14, withdraw on day 15, install a synthetic correction on day 16 and rotate on day 18. Nine reports matched independent calculations and all ten exports matched reconstruction. In both withdrawal cases the comparison rejected an expired copy of the other plan. Individual signed withdrawals still worked. Recovery preserved disabled choices and the other language's files.
+
+The [separate backup exercise](https://github.com/wjhuang88/talos-plugins/issues/80#issuecomment-7844559553) covered 16 disposable encrypted backups, loss of one root key and one targets key per language, and rejection of 12 exports or staging attempts with insufficient signatures. Real clean-device recovery and custody remain open.
+
 ## Single maintainer trial
 
 On 2026-12-18 the maintainer requested a [one-person custody review](../proposals/official-language-signing.md#who-signs-and-who-renews), selected 30-day metadata with renewal every 14 days for the trial and chose [withdrawal before repair](../proposals/language-releases.md#recovery-before-a-previous-release-exists) for both languages. Keep #80 open. The release tools check roles and signatures. The operator must verify the calendar, independent storage and separation across IDs.

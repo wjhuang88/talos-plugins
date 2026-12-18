@@ -1,6 +1,6 @@
 # 013 Check the two language signing plans before a trial
 
-Status: Proposed under [#80](../tasks/github-releases.md#review-both-language-plans). Effective only for the offline trial after review and merge of [#111](https://github.com/wjhuang88/talos-plugins/pull/111).
+Status: Accepted for the offline trial under [#80](../tasks/github-releases.md#review-both-language-plans) by [#111](https://github.com/wjhuang88/talos-plugins/pull/111) at `e09b21f1`.
 
 [Decision 011](011-language-release-signatures.md) checks each publisher independently. One person preparing both languages can accidentally reuse a key across two otherwise valid plans. Checking the latest public plans together also gives the maintainer two independent renewal dates. Keep separate versions, files, signatures and histories. Do not couple signing, withdrawal or recovery for one language to the health of the other.
 
