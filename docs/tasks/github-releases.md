@@ -4,6 +4,14 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Renewable language candidates
+
+[Claim #97](https://github.com/wjhuang88/talos-plugins/pull/97) assigns wjhuang88 / Codex the offline signing commands in [decision 011](../decisions/011-language-release-signatures.md) on merge. This continues #80 after #82 and [the staging receipts](#offline-acceptance-on-2026-12-17). [Language #4](language-extraction.md) retains the guest builds under #6. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains initial trust, retrieval and installed acceptance.
+
+1. Prepare canonical role requests and export a signed repository for one reviewed language at a time. Reuse the external signature workflow. Keep its author identity checks intact. Reject crossed identities, wrong digests and notices, role or threshold errors, reused versions with changed bytes, predecessor mismatches and incomplete signatures. Preserve earlier exports on failure.
+2. Test both languages with disposable keys. Check repeated export, renewal, dual-quorum rotation, withdrawal, correction, retention and rollback. Run format, locked Rust workspace tests, strict Clippy, governance and CI. Verify actual downloads with the pinned public Kit. Use isolated stores and the published CLI to check both IDs, consent and rejection of stale data. Record both revisions and exact digests.
+3. Document the commands, state backup, signature handling, recovery and limits in the project README, release instructions and this record. Release this assignment after independent technical, security and API review, maintainer authorization and final verification. Keep #80 open for the release handoff. Do not use credentials, change host trust, create tags or publish.
+
 ## First delivery
 
 [Claim #82](https://github.com/wjhuang88/talos-plugins/pull/82) assigned offline staging to wjhuang88 / Codex. The [acceptance record](#offline-acceptance-on-2026-12-17) releases that assignment. Keep formal publication separate.
@@ -35,4 +43,4 @@ For each run, the three downloads matched all 20 entries. Check the two root fin
 
 ## Release handoff
 
-No plugin Release exists at intake. Keep #80 open for permanent root custody and renewal, protected publication, the released Test Kit pin, the first eligible rollback decision and acceptance of the real downloaded bytes. Reuse this channel for each approved starter package when Talos provides a compatible profile. Keep languages on demand and simulated Computer fixtures out of setup. [Additional platforms](distribution-followup.md) are deferred.
+No plugin Release exists at intake. Keep #80 open for permanent root custody and renewal, protected publication, use of the [pinned Kit](../../.github/testkit-release.json), the first eligible rollback decision and acceptance of the real downloaded bytes. Reuse this channel for each approved starter package when Talos provides a compatible profile. Keep languages on demand and simulated Computer fixtures out of setup. [Additional platforms](distribution-followup.md) are deferred.
