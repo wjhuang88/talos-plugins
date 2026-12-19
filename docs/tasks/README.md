@@ -8,7 +8,9 @@ At each handoff record revisions in both repositories, completed validation, rem
 
 ## Resume language delivery
 
-The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. Once Talos publishes the standalone executable, qualify the pinned version and digest through the Language bundles workflow. Record the run and both artifact digests in the owner. See the [CI handoff](../language-ci.md) for the remaining host checks.
+The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. The [published Kit record](../language-ci.md#published-kit-record) pins Talos v0.12.0-preview.2. Check the [five platform results](language-extraction.md#upgrade-and-rollback-of-a-saved-language) before repeating the [installed checks](../language-ci.md#saved-choices-on-five-platforms) with a new candidate. Record the run and both artifact digests in the owner.
+
+For official delivery, start with the [repository protections](github-releases.md#protection-acceptance-on-2026-12-19) and [publisher rehearsal](github-releases.md#publisher-acceptance-on-2026-12-19). The template is inactive. The [release procedure](../releases/README.md#verify-repository-protections) keeps production custody, activation and approval of each snapshot separate.
 
 ## Signed candidates
 
