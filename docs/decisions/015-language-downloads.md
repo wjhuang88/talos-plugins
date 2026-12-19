@@ -1,6 +1,6 @@
 # 015 Compare one language download with a reviewed GitHub release
 
-Status: Proposed under [#80](../tasks/github-releases.md#check-a-github-download) in [#119](https://github.com/wjhuang88/talos-plugins/pull/119). Effective on merge for offline qualification.
+Status: Accepted under [#80](../tasks/github-releases.md#check-a-github-download) in [#119](https://github.com/wjhuang88/talos-plugins/pull/119). Effective at [08171929](https://github.com/wjhuang88/talos-plugins/commit/0817192981ea4f55bc45c028dfe3f1265c84f3c8) for offline qualification.
 
 [Decision 008](008-github-releases.md) requires checking the draft and the public download. The existing CI example has exactly two targets and one root. A renewable snapshot can retain an older package, add numbered roots or withdraw all targets. The [inventory digest](../releases/README.md#stage-and-restore-renewable-assets) identifies the exact files, but does not identify a release, tag or source revision.
 
