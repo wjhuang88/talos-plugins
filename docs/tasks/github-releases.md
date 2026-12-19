@@ -4,6 +4,14 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Protect language publication
+
+On merge [claim #130](https://github.com/wjhuang88/talos-plugins/pull/130) assigns wjhuang88 / Codex the repository protections and operator check in [decision 017](../decisions/017-publication-protection.md). The [transfer exercise](#transfer-acceptance-on-2026-12-19) released #122. The maintainer authorized applying the available safeguards to this repository. Keep any setting the service cannot enforce visible as a publication blocker.
+
+Record the prior settings, the change and readback under #80. Verify the pull request requirement on a real merge. Deliver a read-only operator command, offline tests in read-only CI, README and [release instructions](../releases/README.md). Cover both tag patterns, unexpected exceptions, inactive or partial rules, a different check provider, the environment reviewer and branch policy, mutable releases and unavailable evidence. Compare the results with fresh GitHub reads. Record independent technical, security and API review, checks and remaining work before releasing the claim.
+
+No workflow gains write permissions. Leave production key custody, signing, tag and draft creation, upload, publication and actual host acceptance open. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns the official trust list, verification and installation.
+
 ## Transfer one language snapshot
 
 [Claim #122](https://github.com/wjhuang88/talos-plugins/pull/122) assigns wjhuang88 / Codex the transfer of approved public files to an existing GitHub draft and verification of draft and public downloads on merge. [Decision 016](../decisions/016-language-transfer.md) defines the operator boundary under #80. [Download acceptance](#download-comparison-acceptance-on-2026-12-19) released #119.
