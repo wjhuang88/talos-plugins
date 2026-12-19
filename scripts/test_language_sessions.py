@@ -6,8 +6,8 @@ import traceback
 import unittest
 from unittest.mock import patch
 
-from check_language_sessions import (approval, check_result, check_roots, host_target, receive, run_cli,
-                                     session_receipt)
+from check_language_sessions import (approval, check_result, check_roots, choice_approval, host_target,
+                                     receive, run_cli, session_receipt)
 
 
 def report(preview):
@@ -87,6 +87,29 @@ class LanguageSession(unittest.TestCase):
         with self.assertRaises(ValueError):
             approval({**correct, "approval_sha256": "c" * 64}, expected)
 
+    def test_persistent_choice_rechecks_store_action_and_exact_guest(self):
+        common = dict(store="/isolated", bundle_id="talos-language-rust", language="rust")
+        expected = dict(common, version="0.3.0", module_sha256="c" * 64)
+        prior = "a" * 64
+        inspected = dict(expected, operation="inspect_installed_language", selection_sha256=prior)
+        common.update(prior_selection_sha256=prior, proposed_selection_sha256="b" * 64)
+        plan = dict(common, operation="remember_language_v1", identity=inspected,
+                    prior_generation=1, proposed_generation=2)
+        choice_approval(report(plan), "remember", expected, prior)
+        for changed in (dict(plan, store="/other"), dict(plan, operation="prepare_language_choice_v1"),
+                        dict(plan, prior_generation=None), dict(plan, proposed_generation=3),
+                        dict(plan, prior_selection_sha256="d" * 64), dict(plan, proposed_selection_sha256=prior),
+                        dict(plan, identity=dict(inspected, selection_sha256="d" * 64)),
+                        dict(plan, identity=None), dict(plan, identity=dict(inspected, version="0.3.1")),
+                        dict(plan, identity=dict(inspected, module_sha256="d" * 64))):
+            with self.assertRaises(ValueError):
+                choice_approval(report(changed), "remember", expected, prior)
+        forget = dict(common, operation="forget_language_v1", identity=None, prior_generation=2, proposed_generation=3)
+        choice_approval(report(forget), "forget", expected, prior)
+        for changed in (dict(forget, language="python"), dict(forget, identity=inspected)):
+            with self.assertRaises(ValueError):
+                choice_approval(report(changed), "forget", expected, prior)
+
     def test_requires_guest_dispatch_and_the_correct_symbols(self):
         languages = ["rust", "python", "go"]
         results = ["rust_sample", "python_sample", "go_sample"]
@@ -96,12 +119,15 @@ class LanguageSession(unittest.TestCase):
                            for name in names)
 
         good = trace("rust", "python")
-        check_result(languages, results, good, active=True)
-        check_result(languages, results, "", active=False)
+        both = ("rust", "python")
+        check_result(languages, results, good, active=both)
+        check_result(languages, results, "", active=())
+        check_result(languages, results, trace("python"), active=("python",))
         for events, replies, active in [
-                ("", results, True), (good, results, False), (trace("python", "rust"), results, True),
-                (good + trace("go"), results, True), (good, results[:-1], True),
-                (good, ["not_rust_sample", *results[1:]], True), (good, results[::-1], True)]:
+                ("", results, both), (good, results, ()), (trace("python", "rust"), results, both),
+                (good, results, ("python",)), (trace("rust"), results, ("python",)),
+                (good + trace("go"), results, both), (good, results[:-1], both),
+                (good, ["not_rust_sample", *results[1:]], both), (good, results[::-1], both)]:
             with self.subTest(events=events, replies=replies, active=active), self.assertRaises(ValueError):
                 check_result(languages, replies, events, active=active)
 
