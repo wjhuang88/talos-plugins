@@ -10,6 +10,19 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Installed sessions on five platforms
+
+The [Linux producer check](#repeatable-installed-session-in-linux-ci) in [#125](https://github.com/wjhuang88/talos-plugins/pull/125) merged at [0cc6c7a1](https://github.com/wjhuang88/talos-plugins/commit/0cc6c7a14ebbb2e186fc92b1d28b19ff3029b67a). [Both runs](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7862282706) passed all five checks. The published Kit and CLI verified each set of 20 files, including offline rollback and both installation orders.
+
+| Run | Build record SHA-256 |
+|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50453001805) | `5d9d86ae4a297f67e29c973f90378f6ca85b6e0b0b07a295d1015c302ebd30d4` |
+| [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50453461875) | `0a581b4fe7426ae2aa264bbe1a2014b3ea16ba9514af4b74cfd9acfaf37b91f0` |
+
+Under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and effective [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6), extend producer CI to [check the Linux outputs on the other four runners](../language-ci.md#check-the-same-downloads-on-four-more-runners). At `0cc6c7a1` no numbered iteration is active, in review, planned or blocked. Keep #9 and #81 at intake, #10 and #80 released, and #26, #31 and #50 closed.
+
+The local Linux rehearsal passed both roles using the pinned v0.12.0-preview.2 CLI. An old attempt, a mismatched target and a root from a different signing run each stopped the check. Require all four native jobs and the Linux producer on the same attempt. The [host owner](https://github.com/wjhuang88/talos/issues/1189) still needs signed public packages, product entry point checks, a rollback release and an explicit decision on removing the original producer.
+
 ### Repeatable installed session in Linux CI
 
 Under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6), the [published CLI check](../language-ci.md#test-installed-candidates-in-linux-ci) repeats the explicit and inactive `--print` cases from the [Linux session exercise](#published-linux-cli-with-candidate-packages-on-2026-12-19) on each full Linux producer run. The producer owns the test inputs and observed results. Talos retains the permission, lifecycle and installed release decisions under [#616](https://github.com/wjhuang88/talos/issues/616) and [#1189](https://github.com/wjhuang88/talos/issues/1189).

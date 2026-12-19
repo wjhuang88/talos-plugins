@@ -186,6 +186,16 @@ The [session check](../scripts/check_language_sessions.py) matches each disposab
 
 Use this check only for disposable CI inputs. If either fingerprint, package or route differs, regenerate the complete test set and investigate the producer and host logs. The test makes no persistent choices. [Release acceptance](tasks/language-extraction.md#resume-from-this-repository) still requires the public plugin files.
 
+## Check the same downloads on four more runners
+
+The Linux x86_64 job runs both sessions before upload. The four `installed languages` jobs use the same [CLI pins](../.github/computer-hosts.json) on Linux arm64, Intel and Apple silicon macOS, and Windows x86_64. Each runner downloads the three artifacts produced by that Linux job. The language packages stay portable.
+
+1. Open the producer's **Check installed Rust and Python with the published Linux CLI** step. Keep the build record digest with the commit, run ID and attempt. The producer passes the checked record and disposable signing receipts to the other jobs. The earlier archive regression test uses separate roots.
+2. Match the build record digest in each session job to the producer. Each job checks its target, all 20 files and the two signing receipts before using the published CLI. Both installation orders must report the inactive control, four guest calls after selection and a built-in Go result.
+3. If an attempt changes, rerun all jobs together. A consumer cannot combine an earlier producer with the current attempt. Investigate mismatched files before replacing a pin.
+
+Every installation and session preview uses an explicit private store. The CLI requires a language selection to accept `--bundle-root`. Windows can resolve the default store from the OS profile, so its control uses `--no-saved-languages`. Limit the Windows check to a fresh GitHub-hosted runner since the CLI may also use the OS profile for logs and local state. Unix runs the original control against a temporary home. Selected sessions use the explicit store on every platform. The [language task](tasks/language-extraction.md#installed-sessions-on-five-platforms) retains release acceptance with Talos.
+
 ## Check an installed session
 
 Use the [host procedure](https://github.com/wjhuang88/talos/blob/a7e654679054986ecb16bab7eeb6fd1f04b9a059/docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language) in the same private test store. Review each publisher fingerprint, version and module digest using `talos bundle session rust` and `talos bundle session python`. For a custom store, add `--root "$STORE"` to each preview. Supply the separately reviewed session approvals in a new invocation.

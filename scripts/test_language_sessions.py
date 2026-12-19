@@ -6,7 +6,8 @@ import traceback
 import unittest
 from unittest.mock import patch
 
-from check_language_sessions import approval, check_result, check_roots, run_cli
+from check_language_sessions import (approval, check_result, check_roots, host_target, receive, run_cli,
+                                     session_receipt)
 
 
 def report(preview):
@@ -15,6 +16,32 @@ def report(preview):
 
 
 class LanguageSession(unittest.TestCase):
+    def test_cross_platform_receipt_is_bound_to_the_same_build_attempt(self):
+        source = "d" * 40
+        record = b"one line\nanother\n"
+        signatures = "two disposable signing receipts"
+        receipt = session_receipt(source, "42", "3", record, signatures)
+        self.assertEqual(receive(receipt, source, "42", "3"), (record, signatures))
+        for different in [("a" * 40, "42", "3"), (source, "43", "3"), (source, "42", "4"),
+                          ("", "42", "3"), (source, "42", "")]:
+            with self.subTest(different=different), self.assertRaises(ValueError):
+                receive(receipt, *different)
+        with self.assertRaises(ValueError):
+            receive(receipt.replace("one line", "changed"), source, "42", "3")
+
+    def test_runner_must_match_the_pinned_target(self):
+        for system, cpu, expected in [
+                ("Linux", "x86_64", "x86_64-unknown-linux-musl"),
+                ("Linux", "aarch64", "aarch64-unknown-linux-musl"),
+                ("Windows", "AMD64", "x86_64-pc-windows-msvc"),
+                ("Darwin", "arm64", "aarch64-apple-darwin"),
+                ("Darwin", "x86_64", "x86_64-apple-darwin")]:
+            with self.subTest(system=system, cpu=cpu):
+                self.assertEqual(host_target(system, cpu), expected)
+        for system, cpu in [("Windows", "ARM64"), ("Linux", "i686"), ("unknown", "x86_64")]:
+            with self.assertRaises(ValueError):
+                host_target(system, cpu)
+
     def test_timeout_does_not_disclose_arguments_or_child_output(self):
         for operation, args in [("install", ["bundle", "install", "--source", "/private/repo",
                                              "--approve", "a" * 64]),
