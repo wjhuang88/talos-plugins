@@ -1,9 +1,12 @@
 """Reject plausible output without the matching language routes and preview."""
 import hashlib
 import json
+import subprocess
+import traceback
 import unittest
+from unittest.mock import patch
 
-from check_language_sessions import approval, check_result, check_roots
+from check_language_sessions import approval, check_result, check_roots, run_cli
 
 
 def report(preview):
@@ -12,6 +15,25 @@ def report(preview):
 
 
 class LanguageSession(unittest.TestCase):
+    def test_timeout_does_not_disclose_arguments_or_child_output(self):
+        for operation, args in [("install", ["bundle", "install", "--source", "/private/repo",
+                                             "--approve", "a" * 64]),
+                                ("session", ["--use-language", "python=" + "b" * 64])]:
+            failure = subprocess.TimeoutExpired(["talos", *args], 90, output=b"sensitive", stderr=b"private")
+            with self.subTest(operation=operation), patch("subprocess.run", side_effect=failure):
+                try:
+                    run_cli(operation, ["talos", *args], cwd=".", env={}, timeout=90)
+                except ValueError as error:
+                    self.assertEqual(str(error), f"{operation} timed out")
+                    self.assertIsNone(error.__cause__)
+                    self.assertIsNone(error.__context__)
+                    shown = "".join(traceback.format_exception(error))
+                    for value in ("--approve", "--use-language", "/private/repo", "a" * 64, "b" * 64,
+                                  "sensitive", "TimeoutExpired"):
+                        self.assertNotIn(value, shown)
+                else:
+                    self.fail("timeout must fail the job")
+
     def test_signing_receipts_must_match_each_language_once(self):
         pins = {"rust": "a" * 64, "python": "b" * 64}
         rows = {f"signed/talos-language-{lang}/metadata/1.root.json": (pin, 100)

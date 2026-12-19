@@ -16,6 +16,16 @@ from verify_language_downloads import compare, read_record, under
 from verify_published_kit import download
 
 
+def run_cli(operation, command, *, cwd, env, timeout):
+    try:
+        return subprocess.run(command, cwd=cwd, env=env, timeout=timeout, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        # Raise outside the handler so the exception chain cannot retain the arguments.
+        pass
+    raise ValueError(f"{operation} timed out") from None
+
+
 def approval(report, expected):
     preview = report["preview"]
     encoded = json.dumps(preview, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
@@ -95,9 +105,8 @@ def probe(cli, env, workspace, languages, flags, private):
         thread = threading.Thread(target=server.serve_forever, args=(0.05,))
         thread.start()
         try:
-            run = subprocess.run([cli, "--no-context", "--no-init", *flags, "--print", "probe"],
-                                 cwd=workspace, env=env, stdin=subprocess.DEVNULL, timeout=90,
-                                 capture_output=True, text=True)
+            run = run_cli("session", [cli, "--no-context", "--no-init", *flags, "--print", "probe"],
+                          cwd=workspace, env=env, timeout=90)
         finally:
             server.shutdown()
             thread.join()
@@ -120,8 +129,7 @@ def exercise(cli, root, rows, work, order):
     private = [str(store), str(root), "approval_sha256", "initial_root_sha256"]
 
     def admin(*args):
-        result = subprocess.run([cli, "bundle", *args], cwd=workspace, env=env, timeout=45,
-                                stdin=subprocess.DEVNULL, capture_output=True)
+        result = run_cli(args[0], [cli, "bundle", *args], cwd=workspace, env=env, timeout=45)
         if result.returncode:
             raise ValueError(f"bundle {args[0]} failed")
         return result.stdout
@@ -143,7 +151,7 @@ def exercise(cli, root, rows, work, order):
         if (release["hashes"]["sha256"] != archive or release["length"] != size
                 or release["custom"] != dict(schema_version=2, bundle_id=name, version=version, target="portable")):
             raise ValueError("unexpected signed language selection")
-        if b"Selected inactive bundle" not in admin(*args, "--approve", decision):
+        if "Selected inactive bundle" not in admin(*args, "--approve", decision):
             raise ValueError("missing inactive installation")
         preview = json.loads(admin("session", language), object_pairs_hook=unique_fields)
         choice = approval(preview, dict(**common, store=str(store), operation="use_language_for_session",
