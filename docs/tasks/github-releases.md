@@ -20,6 +20,19 @@ On Linux the seven tests covered both languages, wrong review inputs including t
 
 Separately, GitHub CLI 2.108.0 retrieved the 519-byte macOS ARM Kit record and the 16,538,824-byte Linux x86_64 musl Kit binary from the Talos preview by numeric asset ID. Both matched their published SHA-256. These were read-only checks. No plugin tag, draft, upload or public download has been qualified on GitHub.
 
+### Transfer acceptance on 2026-12-19
+
+[PR #123](https://github.com/wjhuang88/talos-plugins/pull/123) delivered the [operator procedure](../releases/README.md#transfer-one-signed-language-snapshot) at [`2ffc9405`](https://github.com/wjhuang88/talos-plugins/commit/2ffc9405b8d222c353f6f573f1181fd6c88af87a). Independent technical, security and API review covered both read modes, upload order and interrupted transfers. The maintainer authorized the merge after review and checks. The [merge](https://github.com/wjhuang88/talos-plugins/commit/23a71fa70c55d6551f2694b3c0cbf28ef15c032f) preserved the reviewed tree. All five checks passed on both commits.
+
+| Language build | First language in the transfer exercise | Build record SHA-256 |
+|---|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50447451344) | Rust | `4ec9f3bd4a379431592a9eea0630655cf0713b8651779e4a4303ea1a2c0349f1` |
+| [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/50448047033) | Python | `cc47d433b1d651e29e72904c9dd5dfcb29827ac3a1092dfbf6e91c040d3a8c7e` |
+
+Each build supplied 20 files. Installation, upgrade and rollback passed in both orders. We repeated the [isolated transfer exercise](#local-transfer-exercise-on-2026-12-19) on each set of downloads. For each build, ten simulated drafts recorded 50 acknowledgements with the timestamp last in each draft. All 150 file reads matched. All ten restored repositories matched the original bytes. The released preview Kit and CLI verified the packages and recovery using disposable signatures.
+
+This releases [claim #122](https://github.com/wjhuang88/talos-plugins/pull/122). Keep [#80](https://github.com/wjhuang88/talos-plugins/issues/80) open for production custody, protected publication, real transfer receipts and qualification of draft and public downloads with the approved host. No live transfer took place.
+
 ## Check a GitHub download
 
 [Claim #119](https://github.com/wjhuang88/talos-plugins/pull/119) assigns wjhuang88 / Codex the offline download check under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 015](../decisions/015-language-downloads.md) defines the review inputs, GitHub evidence and limits. The [plan comparison](#public-plan-acceptance-on-2026-12-18) released #111.
