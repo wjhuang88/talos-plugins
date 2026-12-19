@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import threading
 
 from check_computer_host import PINS, digest, unpack
-from check_language_set import LANGUAGES, archive_name, bundle_version
+from check_language_set import LANGUAGES, bundle_version, candidate_versions
 from check_testkit_release import TARGET, unique_fields
 from verify_language_downloads import compare, read_record, under
 from verify_published_kit import download
@@ -65,11 +65,27 @@ def approval(report, expected):
     return decision
 
 
-def choice_approval(report, action, identity, prior):
+def version_approval(report, identity, action, prior):
+    name = identity["bundle_id"]
+    version = identity["version"]
+    operation = {"install": {"install": version}, "rollback": "rollback"}[action]
+    decision = approval(report, dict(bundle_id=name, source=identity["source"], destination=identity["store"],
+                                     initial_root_sha256=identity["initial_root_sha256"], operation=operation,
+                                     prior_selection=prior, blocked=None))
+    proposed = report["preview"]["proposed_selection"]
+    release = dict(custom=dict(schema_version=2, bundle_id=name, version=version, target="portable"),
+                   hashes={"sha256": identity["archive_sha256"]}, length=identity["archive_bytes"])
+    if (proposed["current"]["release"] != release or "saved_choice" in proposed
+            or proposed["previous"] != (prior["current"] if prior and action == "install" else None)
+            or proposed.get("generation") != (prior["generation"] + 1 if prior else None)):
+        raise ValueError("unexpected version, history or saved choice")
+    return decision
+
+
+def choice_approval(report, action, identity, prior, generation):
     operations = {"prepare-choice": "prepare_language_choice_v1",
                   "remember": "remember_language_v1", "forget": "forget_language_v1"}
     expected = {key: identity[key] for key in ("store", "bundle_id", "language")}
-    generation = {"prepare-choice": None, "remember": 1, "forget": 2}[action]
     decision = approval(report, dict(**expected, operation=operations[action], prior_generation=generation,
                                      proposed_generation=(generation or 0) + 1, prior_selection_sha256=prior))
     proposed = report["preview"]["proposed_selection_sha256"]
@@ -216,36 +232,48 @@ def exercise(cli, root, rows, work, order, profile):
             raise ValueError(f"bundle {args[0]} failed")
         return result.stdout
 
+    def inventory():
+        return {p: digest(p) for p in store.rglob("*") if p.is_file()}
+
+    def select(language, version, action, *, initial=False):
+        name = "talos-language-" + language
+        source = root / "signed" / name
+        pin = rows[f"signed/{name}/metadata/1.root.json"][0]
+        (archive, size), = (value for path, value in rows.items()
+                            if path == f"signed/{name}/targets/{value[0]}.{name}-{version}-portable.tbnd")
+        module = rows[f"bundles/{language}/provider.wasm"][0]
+        identity = dict(bundle_id=name, initial_root_sha256=pin, source=str(source), store=str(store),
+                        language=language, component_id=name, capability="language." + language,
+                        carrier="wasm", abi=2, target="portable", version=version,
+                        archive_sha256=archive, archive_bytes=size, module_sha256=module)
+        args = [action, name, "--source", source, "--root-sha256", pin]
+        if action == "install":
+            args.extend(["--version", version])
+        selection = store / name / "selection.json"
+        before = inventory()
+        if initial != (selection not in before):
+            raise ValueError("unexpected starting selection")
+        prior = None if initial else json.loads(selection.read_bytes(), object_pairs_hook=unique_fields)
+        plan = json.loads(admin(*args), object_pairs_hook=unique_fields)
+        decision = version_approval(plan, identity, action, prior)
+        if inventory() != before:
+            raise ValueError("version preview changed the store")
+        if "Selected inactive bundle" not in admin(*args, "--approve", decision):
+            raise ValueError("missing inactive installation")
+        stored = json.loads(selection.read_bytes(), object_pairs_hook=unique_fields)
+        if stored != plan["preview"]["proposed_selection"]:
+            raise ValueError("stored selection differs from preview")
+        private.extend([pin, archive, decision])
+        return identity
+
     flags = []
     identities = {}
     for language in order:
-        name = "talos-language-" + language
-        version = bundle_version(language)
-        source = root / "signed" / name
-        pin = rows[f"signed/{name}/metadata/1.root.json"][0]
-        archive, size = rows[f"bundles/{archive_name(language)}"]
-        module = rows[f"bundles/{language}/provider.wasm"][0]
-        common = dict(bundle_id=name, initial_root_sha256=pin, source=str(source))
-        args = ["install", name, "--source", source, "--root-sha256", pin, "--version", version]
-        plan = json.loads(admin(*args), object_pairs_hook=unique_fields)
-        decision = approval(plan, dict(**common, operation={"install": version}, blocked=None,
-                                       destination=str(store), prior_selection=None))
-        release = plan["preview"]["proposed_selection"]["current"]["release"]
-        if (release["hashes"]["sha256"] != archive or release["length"] != size
-                or release["custom"] != dict(schema_version=2, bundle_id=name, version=version, target="portable")):
-            raise ValueError("unexpected signed language selection")
-        if "Selected inactive bundle" not in admin(*args, "--approve", decision):
-            raise ValueError("missing inactive installation")
+        identities[language] = select(language, bundle_version(language), "install", initial=True)
         preview = json.loads(admin("session", language), object_pairs_hook=unique_fields)
-        identities[language] = dict(**common, store=str(store), language=language, component_id=name,
-                                    capability="language." + language, carrier="wasm", abi=2, target="portable",
-                                    version=version, archive_sha256=archive, archive_bytes=size, module_sha256=module)
         choice = approval(preview, dict(**identities[language], operation="use_language_for_session"))
-        private.extend([pin, archive, decision, choice])
+        private.append(choice)
         flags.extend(["--use-language", f"{language}={choice}"])
-
-    def inventory():
-        return {p: digest(p) for p in store.rglob("*") if p.is_file()}
 
     def session(options, active):
         before = inventory()
@@ -257,12 +285,12 @@ def exercise(cli, root, rows, work, order, profile):
     session(["--bundle-root", store, *flags], order)
     print(f"Passed {order[0]} first, inactive control and four guest calls with built-in Go")
 
-    def edit(action, language):
+    def edit(action, language, generation):
         identity = identities[language]
         selection = store / identity["bundle_id"] / "selection.json"
         before = inventory()
         report = json.loads(admin(action, language, default=True), object_pairs_hook=unique_fields)
-        decision = choice_approval(report, action, identity, before[selection])
+        decision = choice_approval(report, action, identity, before[selection], generation)
         if inventory() != before:
             raise ValueError("choice preview changed the store")
         proposed = report["preview"]["proposed_selection_sha256"]
@@ -272,16 +300,33 @@ def exercise(cli, root, rows, work, order, profile):
             raise ValueError("expected only the approved selection to change")
 
     for language in order:
-        edit("prepare-choice", language)
+        edit("prepare-choice", language, None)
     session([], ())
     for language in order:
-        edit("remember", language)
+        edit("remember", language, 1)
     session([], order)
     session(["--no-saved-languages"], ())
     session([], order)
-    edit("forget", order[0])
-    session([], order[1:])
-    print(f"Passed saved restart, bypass, restart and forget {order[0]} with {order[1]} still active")
+
+    first, other = order
+    original, upgrade = candidate_versions(bundle_version(first))
+    other_dir = store / identities[other]["bundle_id"]
+
+    def other_files():
+        return {p: sha for p, sha in inventory().items() if p.is_relative_to(other_dir)}
+
+    retained = other_files()
+    for action, version, generation in (("install", upgrade, 3), ("rollback", original, 5)):
+        identities[first] = select(first, version, action)
+        if other_files() != retained:
+            raise ValueError("version change affected the other language")
+        session([], [other])
+        edit("remember", first, generation)
+        session([], order)
+    print(f"Passed upgrade and rollback of {first} with fresh choices and {other} still active")
+    edit("forget", first, 6)
+    session([], [other])
+    print(f"Passed saved restart, bypass, restart and forget {first} with {other} still active")
 
 
 def check_roots(rows, signatures):

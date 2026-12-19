@@ -204,7 +204,9 @@ For each installation order, the pinned CLI uses the same store through the disp
 
 1. Prepare both records. A new `--print` process must still dispatch zero guest calls.
 2. Remember each language with its own approval. Both guests must handle two symbol requests each on restart. Run once with `--no-saved-languages` and expect zero guest calls. Restart normally and require both guests again.
-3. Forget the first language. A new process must use only the other guest and still return the expected symbols for all three languages. Look for both `Passed saved restart` lines in all five jobs.
+3. Upgrade the first language to the next patch candidate from the same build. The new selection must match the reviewed version, length and archive digest, retain the original for rollback and clear its saved choice. On restart only the other guest may run. Its files must stay unchanged. Remember the upgraded language again and require both guests on restart.
+4. Roll back to the retained original. Require a fresh choice again, even though the archive matches the first installation. Check both the single guest before approval and both guests after approval.
+5. Forget the first language. A new process must use only the other guest and still return the expected symbols for all three languages. Look for two `Passed upgrade and rollback` and two `Passed saved restart` lines in each of the five jobs.
 
 Keep the [manual TUI checks](#check-saved-choices-across-restarts) for interactive startup, upgrade and rollback.
 

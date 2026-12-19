@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from check_language_sessions import (approval, check_result, check_roots, choice_approval, host_target,
-                                     receive, run_cli, session_profile, session_receipt)
+                                     receive, run_cli, session_profile, session_receipt, version_approval)
 
 
 def report(preview):
@@ -126,6 +126,31 @@ class LanguageSession(unittest.TestCase):
         with self.assertRaises(ValueError):
             approval({**correct, "approval_sha256": "c" * 64}, expected)
 
+    def test_version_change_cannot_keep_permission_or_swap_the_release(self):
+        name = "talos-language-python"
+        identity = dict(bundle_id=name, source="/test", store="/private", initial_root_sha256="a" * 64,
+                        version="0.3.1", archive_sha256="b" * 64, archive_bytes=43)
+        old = dict(release={"version": "0.3.0"})
+        prior = dict(current=old, generation=2, saved_choice="c" * 64)
+        release = dict(custom=dict(schema_version=2, bundle_id=name, version="0.3.1", target="portable"),
+                       hashes={"sha256": "b" * 64}, length=43)
+        selected = dict(current=dict(release=release), generation=3, previous=old)
+        preview = dict(bundle_id=name, initial_root_sha256="a" * 64, operation={"install": "0.3.1"},
+                       source="/test", destination="/private", blocked=None, prior_selection=prior,
+                       proposed_selection=selected)
+        version_approval(report(preview), identity, "install", prior)
+        for wrong in (dict(selected, generation=2), dict(selected, saved_choice=prior["saved_choice"]),
+                      dict(selected, previous=None), dict(selected, current=old),
+                      dict(selected, current=dict(release=dict(release, hashes={"sha256": "d" * 64})))):
+            with self.assertRaises(ValueError):
+                version_approval(report(dict(preview, proposed_selection=wrong)), identity, "install", prior)
+        for wrong in (dict(preview, operation="rollback"), dict(preview, prior_selection=None),
+                      dict(preview, blocked="expired"), dict(preview, destination="/other")):
+            with self.assertRaises(ValueError):
+                version_approval(report(wrong), identity, "install", prior)
+        with self.assertRaises(ValueError):
+            version_approval(report(dict(preview, operation="rollback")), identity, "rollback", prior)
+
     def test_persistent_choice_rechecks_store_action_and_exact_guest(self):
         common = dict(store="/isolated", bundle_id="talos-language-rust", language="rust")
         expected = dict(common, version="0.3.0", module_sha256="c" * 64)
@@ -134,7 +159,7 @@ class LanguageSession(unittest.TestCase):
         common.update(prior_selection_sha256=prior, proposed_selection_sha256="b" * 64)
         plan = dict(common, operation="remember_language_v1", identity=inspected,
                     prior_generation=1, proposed_generation=2)
-        choice_approval(report(plan), "remember", expected, prior)
+        choice_approval(report(plan), "remember", expected, prior, 1)
         for changed in (dict(plan, store="/other"), dict(plan, operation="prepare_language_choice_v1"),
                         dict(plan, prior_generation=None), dict(plan, proposed_generation=3),
                         dict(plan, prior_selection_sha256="d" * 64), dict(plan, proposed_selection_sha256=prior),
@@ -142,12 +167,12 @@ class LanguageSession(unittest.TestCase):
                         dict(plan, identity=None), dict(plan, identity=dict(inspected, version="0.3.1")),
                         dict(plan, identity=dict(inspected, module_sha256="d" * 64))):
             with self.assertRaises(ValueError):
-                choice_approval(report(changed), "remember", expected, prior)
+                choice_approval(report(changed), "remember", expected, prior, 1)
         forget = dict(common, operation="forget_language_v1", identity=None, prior_generation=2, proposed_generation=3)
-        choice_approval(report(forget), "forget", expected, prior)
+        choice_approval(report(forget), "forget", expected, prior, 2)
         for changed in (dict(forget, language="python"), dict(forget, identity=inspected)):
             with self.assertRaises(ValueError):
-                choice_approval(report(changed), "forget", expected, prior)
+                choice_approval(report(changed), "forget", expected, prior, 2)
 
     def test_requires_guest_dispatch_and_the_correct_symbols(self):
         languages = ["rust", "python", "go"]
