@@ -171,6 +171,21 @@ For each file, match the first line to the expected Bundle ID, version and full 
 
 In a fresh private store, run `bundle verify` before installing the original and again before the upgrade. Check each installation preview and approve it separately. After each change, restart the CLI and run `bundle list` with the same store. Expect the selected ID to show `verified` and the other language to show `missing`. With no earlier version, a rollback preview can exit successfully with a reason in `preview.blocked`. Leave that preview unapproved. After the upgrade, use `bundle rollback` to preview restoration of the retained original. Check that `blocked` is null and review the proposed version and digest before approving. Between upgrade and rollback approval, `bundle verify` rejects a request for the older version as a downgrade.
 
+## Test installed candidates in Linux CI
+
+The [language workflow](../.github/workflows/language.yml) saves public signing output in `target/language-signing.txt` and checks [the build record](#candidate-build-record) before upload. To repeat this on Linux x86_64, start with a fresh build and keep stdout from both `sign-candidate` commands in that file. Keep `target/bundles`, `target/signed` and `target/language-files.txt` from the same attempt. Use a private, stable checkout. Run the following with Python 3.14 on the build machine.
+
+```sh
+python3 -B scripts/test_language_sessions.py
+python3 -B scripts/check_language_sessions.py
+```
+
+For a local copy of the CLI archive add `--archive-dir DIRECTORY` to the second command. Otherwise the script downloads the [pinned Linux archive](../.github/computer-hosts.json) from GitHub Releases. It checks both the archive and executable against their reviewed sizes and digests. The CLI version and source commit must match the repository's [published Kit pin](../.github/testkit-release.json). Manual Kit trials still use the pinned CLI for this separate check.
+
+The [session check](../scripts/check_language_sessions.py) matches each disposable signing fingerprint with its build record and checks the 20 files. It uses private temporary homes, empty PATH and a loopback model fixture that asks only for symbols in three sample files. It installs the original candidates in both orders and verifies the version, archive and WASM digests before passing temporary session choices. This job exercises `--print`. The inactive control expects no guest dispatch. Each selected session must call each guest twice, keep Go on the built-in path and return all five expected symbols. Both sessions must leave the installed files intact. The check inspects requests and process output for private approvals and paths. It does not audit local log files. A CLI timeout reports the operation without its arguments.
+
+Use this check only for disposable CI inputs. If either fingerprint, package or route differs, regenerate the complete test set and investigate the producer and host logs. The test makes no persistent choices. [Release acceptance](tasks/language-extraction.md#resume-from-this-repository) still requires the public plugin files.
+
 ## Check an installed session
 
 Use the [host procedure](https://github.com/wjhuang88/talos/blob/a7e654679054986ecb16bab7eeb6fd1f04b9a059/docs/reference/LOCAL-BUNDLES.md#choose-an-installed-language) in the same private test store. Review each publisher fingerprint, version and module digest using `talos bundle session rust` and `talos bundle session python`. For a custom store, add `--root "$STORE"` to each preview. Supply the separately reviewed session approvals in a new invocation.

@@ -10,6 +10,12 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Repeatable installed session in Linux CI
+
+Under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6), the [published CLI check](../language-ci.md#test-installed-candidates-in-linux-ci) repeats the explicit and inactive `--print` cases from the [Linux session exercise](#published-linux-cli-with-candidate-packages-on-2026-12-19) on each full Linux producer run. The producer owns the test inputs and observed results. Talos retains the permission, lifecycle and installed release decisions under [#616](https://github.com/wjhuang88/talos/issues/616) and [#1189](https://github.com/wjhuang88/talos/issues/1189).
+
+On 2026-12-19 a local locked build generated two independent test repositories. The 20-file record had SHA-256 `92bc7036e5a54fc86dc458fa1849b5e26092cad5adfe073c88a0877e98667d26`. Both installation orders passed with the published Linux x86_64 CLI. Four calls per selected session reached the guests. The two inactive sessions had zero guest dispatches. All four sessions returned the expected Go symbol. Use the record from the current run for comparison, since local guest bytes can differ from the CI build. Keep production signatures, publication, released-package host acceptance and producer retirement open.
+
 ### Check downloaded language packages
 
 Under #4 and claim #6, use [the download verifier](../language-ci.md#check-one-download-with-the-standalone-kit) with the 40-line record from the selected build. At `eb4fb6de` the verifier accepted the six Rust files from [the Actions run](https://github.com/wjhuang88/talos-plugins/actions/runs/50019071013) but rejected the same files in the flat [GitHub rehearsal](github-releases.md). Comparing Kit reports without the development outputs required a manual check.
