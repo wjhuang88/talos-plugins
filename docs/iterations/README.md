@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Language publication safeguards
+
+[PR #131](../tasks/github-releases.md#protection-acceptance-on-2026-12-19) verified the protected merge and read-only checks. Claim #130 is released. Keep #80 open for production custody, the restricted publisher and actual release acceptance.
+
 ## Inventory before protecting publication
 
 At `d0476d24` there are no numbered active, review, planned or blocked iterations. Keep #4 with #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. [Claim #130](../tasks/github-releases.md#protect-language-publication) resumes #80 after #122 on merge for repository settings and an operator check only.
