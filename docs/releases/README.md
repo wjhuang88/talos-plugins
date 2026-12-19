@@ -102,7 +102,7 @@ gh api --hostname github.com --paginate --slurp \
   "repos/$repo/releases/$RELEASE_ID/assets?per_page=100" > evidence/assets.json
 ```
 
-Download all attachments into a separate empty `downloaded` directory. Use the numeric release ID for the draft and the exact public tag for the public check. Exclude GitHub's generated source archives. Keep the upload log showing that the signed timestamp went last. Record the collection time and phase. Use `draft` or `public` for `PHASE`.
+Download all attachments into a separate empty `downloaded` directory. Use the numeric release ID for the draft and the exact public tag for the public check. Exclude GitHub's generated source archives. Draft assets can use a temporary `untagged-*` path in the same repository. Collect both responses again after publication. Every public URL must use the exact reviewed tag. Keep the upload log showing that the signed timestamp went last. Record the collection time and phase. Use `draft` or `public` for `PHASE`.
 
 ```sh
 ./talos-plugin-package release-check-download "$LANGUAGE" "$SNAPSHOT" \

@@ -18,6 +18,19 @@ Keep #80 open for protected publication, permanent custody and qualification of 
 
 The [main downloads](https://github.com/wjhuang88/talos-plugins/actions/runs/50442133872) matched 20 files with build record SHA-256 `0ed54e6c7fd3a3ba5b6876e93799f192639097068039049f8a3ad8ad4be38f8c`. A Linux rehearsal used temporary signatures and the published v0.12.0-preview.2 CLI and Kit in an isolated profile without network access. For each language test an initial export, renewal with the same payload, signed withdrawal, synthetic repair and root rotation. Compare simulated draft and public records independently with each staged inventory. All 20 comparisons matched. Changing the tag version, release ID, phase, source commit, root or inventory pin individually caused rejection in each case. All ten restored repositories matched the source bytes. Every restored package passed the Kit. Talos retained the disabled choice and the other language during recovery. Actual GitHub uploads, protection, custody and public downloads remain open under #80.
 
+### Download comparison acceptance on 2026-12-19
+
+[PR #120](https://github.com/wjhuang88/talos-plugins/pull/120) merged `14acd5f5073022b1d509600687d4aead4a9090c5` at [`5591eb1da373c9a15287dadb498b21704011018b`](https://github.com/wjhuang88/talos-plugins/commit/5591eb1da373c9a15287dadb498b21704011018b). Independent technical, security and API review verified the read-only check and the existing restore command. All 17 checks passed before the maintainer's merge decision. This releases [claim #119](https://github.com/wjhuang88/talos-plugins/pull/119).
+
+| Language build | First language tested | Build record SHA-256 | Computer regression |
+|---|---|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50442830136) | Python | `b408e5ce7dcdbc52cc503ecda0e24556fb913a0710274fbbe5ddc702951e08f5` | [50442830119](https://github.com/wjhuang88/talos-plugins/actions/runs/50442830119) |
+| [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/50443370584) | Rust | `7192135870146cb4032a09867a811f770cd753cae5e2b6bb889268f9ee4e145d` | [50443370543](https://github.com/wjhuang88/talos-plugins/actions/runs/50443370543) |
+
+Each set of 20 downloaded files passed the [offline rehearsal](#local-download-check-on-2026-12-19). For each build the check accepted 20 simulated GitHub records, rejected 120 individual changes to the reviewed values and restored all ten repositories byte for byte. The Kit and CLI verified the package and recovery behavior. Each Computer regression separately checked six fixture targets and five published CLI receipts. The Linux GNU check used the preview built from crates.io. No downloaded helper ran.
+
+Keep [#80](https://github.com/wjhuang88/talos-plugins/issues/80) open for custody, tag and publication controls, timestamp upload evidence and qualification of real draft and public downloads. Follow the [operator procedure](../releases/README.md#check-a-downloaded-github-snapshot) using fresh evidence for each phase.
+
 ## Review both language plans
 
 [Claim #111](https://github.com/wjhuang88/talos-plugins/pull/111) assigns wjhuang88 / Codex the offline comparison of the Rust and Python trial plans under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 013](../decisions/013-language-trial.md) defines the input, clock and limits. Claim #102 ended with the [asset handoff](#renewable-asset-acceptance-on-2026-12-18).
