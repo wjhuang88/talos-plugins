@@ -4,6 +4,10 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Protect language publication
+
+The next assignment under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) covers the GitHub settings for future language snapshots and a read-only operator check for those settings. The [transfer exercise](#transfer-acceptance-on-2026-12-19) released #122. The assignment becomes effective only on merge. Production custody, signing, creation of tags or drafts, write access for workflows and any actual release remain separate.
+
 ## Transfer one language snapshot
 
 [Claim #122](https://github.com/wjhuang88/talos-plugins/pull/122) assigns wjhuang88 / Codex the transfer of approved public files to an existing GitHub draft and verification of draft and public downloads on merge. [Decision 016](../decisions/016-language-transfer.md) defines the operator boundary under #80. [Download acceptance](#download-comparison-acceptance-on-2026-12-19) released #119.
