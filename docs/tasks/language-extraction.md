@@ -10,6 +10,17 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Saved choices in producer CI
+
+[PR #126](https://github.com/wjhuang88/talos-plugins/pull/126) merged at [56289cc8](https://github.com/wjhuang88/talos-plugins/commit/56289cc8656b19a6697cea1d4baf33d8b990adc4). [Both runs](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7862460172) passed nine checks. The pinned v0.12.0-preview.2 CLI on five platforms used all 20 files from the same build in both installation orders. Windows bypassed saved choices for the control. The Linux Kit and CLI also verified the downloads, upgrade and rollback.
+
+| Run | Build record SHA-256 |
+|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50454267950) | `d6088651b445c2e61351072ffc85c292a6023d6dd8a844aa3b278a58a82102fc` |
+| [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50454743580) | `4c42556694b549bcfafb22b4a2cec04e64acce504469d20c1a1935eaeac61033` |
+
+Under [#4](https://github.com/wjhuang88/talos-plugins/issues/4) and [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6), run the [saved choice checks](../language-ci.md#saved-choices-in-linux-and-macos-ci) on Linux and macOS. At `56289cc8` the [iteration and claim inventory](#installed-sessions-on-five-platforms) is unchanged. On 2026-12-19 both producer and consumer rehearsals on Linux x86_64 passed preparation, restart, one-run bypass, resumption and forgetting only the first language in each order. Repeat with `python3 -B scripts/test_language_sessions.py` and the [published CLI check](../language-ci.md#test-installed-candidates-in-linux-ci). Windows default discovery, released packages and the old producer's retirement remain open with [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
+
 ### Installed sessions on five platforms
 
 The [Linux producer check](#repeatable-installed-session-in-linux-ci) in [#125](https://github.com/wjhuang88/talos-plugins/pull/125) merged at [0cc6c7a1](https://github.com/wjhuang88/talos-plugins/commit/0cc6c7a14ebbb2e186fc92b1d28b19ff3029b67a). [Both runs](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7862282706) passed all five checks. The published Kit and CLI verified each set of 20 files, including offline rollback and both installation orders.

@@ -64,10 +64,31 @@ def approval(report, expected):
     return decision
 
 
+def choice_approval(report, action, identity, prior):
+    operations = {"prepare-choice": "prepare_language_choice_v1",
+                  "remember": "remember_language_v1", "forget": "forget_language_v1"}
+    expected = {key: identity[key] for key in ("store", "bundle_id", "language")}
+    generation = {"prepare-choice": None, "remember": 1, "forget": 2}[action]
+    decision = approval(report, dict(**expected, operation=operations[action], prior_generation=generation,
+                                     proposed_generation=(generation or 0) + 1, prior_selection_sha256=prior))
+    proposed = report["preview"]["proposed_selection_sha256"]
+    if proposed == prior or not re.fullmatch("[0-9a-f]{64}", proposed):
+        raise ValueError("expected a changed selection")
+    inspected = report["preview"]["identity"]
+    if action == "forget":
+        if inspected is not None:
+            raise ValueError("unexpected identity on forget")
+    elif (not isinstance(inspected, dict) or inspected.get("operation") != "inspect_installed_language"
+          or inspected.get("selection_sha256") != prior
+          or any(inspected.get(key) != value for key, value in identity.items())):
+        raise ValueError("unexpected saved language identity")
+    return decision
+
+
 def check_result(languages, replies, stderr, *, active):
     trace = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", stderr)
     calls = re.findall(r'provider: "(\w+)", operation: "list_symbols"', trace)
-    expected = [name for name in languages if name in LANGUAGES] if active else []
+    expected = [name for name in languages if name in active]
     if calls != expected or trace.count("language dispatch") != len(expected):
         raise ValueError("unexpected language dispatch")
     for language, reply in zip(languages, replies, strict=True):
@@ -75,7 +96,7 @@ def check_result(languages, replies, stderr, *, active):
             raise ValueError("wrong symbol result")
 
 
-def probe(cli, env, workspace, languages, flags, private):
+def probe(cli, env, workspace, languages, flags, private, active):
     """A local model requests only list_symbols on the three files in this workspace."""
     replies = []
     requests = 0
@@ -141,7 +162,7 @@ def probe(cli, env, workspace, languages, flags, private):
     if (run.returncode or requests != len(languages) + 1 or "SESSION_OK" not in run.stdout
             or any(value in run.stdout + run.stderr for value in private)):
         raise ValueError("language session failed or disclosed private evidence")
-    check_result(languages, replies, run.stderr, active="--use-language" in flags)
+    check_result(languages, replies, run.stderr, active=active)
 
 
 def exercise(cli, root, rows, work, order):
@@ -159,13 +180,17 @@ def exercise(cli, root, rows, work, order):
     store = profile / ".talos/bundles"
     private = [str(store), str(root), "approval_sha256", "initial_root_sha256"]
 
-    def admin(*args):
-        result = run_cli(args[0], [cli, "bundle", *args, "--root", store], cwd=workspace, env=env, timeout=45)
+    def admin(*args, default=False):
+        command = [cli, "bundle", *args]
+        if not default:
+            command.extend(["--root", store])
+        result = run_cli(args[0], command, cwd=workspace, env=env, timeout=45)
         if result.returncode:
             raise ValueError(f"bundle {args[0]} failed")
         return result.stdout
 
     flags = []
+    identities = {}
     for language in order:
         name = "talos-language-" + language
         version = bundle_version(language)
@@ -185,27 +210,54 @@ def exercise(cli, root, rows, work, order):
         if "Selected inactive bundle" not in admin(*args, "--approve", decision):
             raise ValueError("missing inactive installation")
         preview = json.loads(admin("session", language), object_pairs_hook=unique_fields)
-        choice = approval(preview, dict(**common, store=str(store), operation="use_language_for_session",
-                                        language=language, component_id=name, capability="language." + language,
-                                        carrier="wasm", abi=2, target="portable", version=version,
-                                        archive_sha256=archive, archive_bytes=size, module_sha256=module))
+        identities[language] = dict(**common, store=str(store), language=language, component_id=name,
+                                    capability="language." + language, carrier="wasm", abi=2, target="portable",
+                                    version=version, archive_sha256=archive, archive_bytes=size, module_sha256=module)
+        choice = approval(preview, dict(**identities[language], operation="use_language_for_session"))
         private.extend([pin, archive, decision, choice])
         flags.extend(["--use-language", f"{language}={choice}"])
 
     def inventory():
         return {p: digest(p) for p in store.rglob("*") if p.is_file()}
 
-    before = inventory()
-    sequence = [*order, "go", *order]
-    # The Windows default store uses the OS profile and can ignore USERPROFILE.
-    for choices in ([], flags):
-        options = ["--bundle-root", store, *choices] if choices else []
-        if not options and os.name == "nt":
-            options = ["--no-saved-languages"]
-        probe(cli, env, workspace, sequence, options, private)
+    def session(options, active):
+        before = inventory()
+        probe(cli, env, workspace, [*order, "go", *order], options, private, active)
         if inventory() != before:
             raise ValueError("session changed the installed packages")
+
+    # Windows can ignore USERPROFILE when resolving the default store.
+    session(["--no-saved-languages"] if os.name == "nt" else [], ())
+    session(["--bundle-root", store, *flags], order)
     print(f"Passed {order[0]} first, inactive control and four guest calls with built-in Go")
+    if os.name == "nt":
+        return
+
+    def edit(action, language):
+        identity = identities[language]
+        selection = store / identity["bundle_id"] / "selection.json"
+        before = inventory()
+        report = json.loads(admin(action, language, default=True), object_pairs_hook=unique_fields)
+        decision = choice_approval(report, action, identity, before[selection])
+        if inventory() != before:
+            raise ValueError("choice preview changed the store")
+        proposed = report["preview"]["proposed_selection_sha256"]
+        private.extend([decision, before[selection], proposed])
+        admin(action, language, "--approve", decision, default=True)
+        if inventory() != {**before, selection: proposed}:
+            raise ValueError("expected only the approved selection to change")
+
+    for language in order:
+        edit("prepare-choice", language)
+    session([], ())
+    for language in order:
+        edit("remember", language)
+    session([], order)
+    session(["--no-saved-languages"], ())
+    session([], order)
+    edit("forget", order[0])
+    session([], order[1:])
+    print(f"Passed saved restart, bypass, restart and forget {order[0]} with {order[1]} still active")
 
 
 def check_roots(rows, signatures):

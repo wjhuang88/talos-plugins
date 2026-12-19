@@ -182,19 +182,29 @@ python3 -B scripts/check_language_sessions.py
 
 For a local copy of the CLI archive add `--archive-dir DIRECTORY` to the second command. Otherwise the script downloads the [pinned Linux archive](../.github/computer-hosts.json) from GitHub Releases. It checks both the archive and executable against their reviewed sizes and digests. The CLI version and source commit must match the repository's [published Kit pin](../.github/testkit-release.json). Manual Kit trials still use the pinned CLI for this separate check.
 
-The [session check](../scripts/check_language_sessions.py) matches each disposable signing fingerprint with its build record and checks the 20 files. It uses private temporary homes, empty PATH and a loopback model fixture that asks only for symbols in three sample files. It installs the original candidates in both orders and verifies the version, archive and WASM digests before passing temporary session choices. This job exercises `--print`. The inactive control expects no guest dispatch. Each selected session must call each guest twice, keep Go on the built-in path and return all five expected symbols. Both sessions must leave the installed files intact. The check inspects requests and process output for private approvals and paths. It does not audit local log files. A CLI timeout reports the operation without its arguments.
+The [session check](../scripts/check_language_sessions.py) matches each disposable signing fingerprint with its build record and checks the 20 files. It uses private temporary homes, empty PATH and a loopback model fixture that asks only for symbols in three sample files. It installs the original candidates in both orders and verifies the version, archive and WASM digests before passing temporary session choices. This job exercises `--print`. The inactive control expects no guest dispatch. Each explicitly selected session must call each guest twice, keep Go on the built-in path and return all five expected symbols. Every session must leave the installed files intact. The check inspects requests and process output for private approvals and paths. It does not audit local log files. A CLI timeout reports the operation without its arguments.
 
-Use this check only for disposable CI inputs. If either fingerprint, package or route differs, regenerate the complete test set and investigate the producer and host logs. The test makes no persistent choices. [Release acceptance](tasks/language-extraction.md#resume-from-this-repository) still requires the public plugin files.
+Use this check only for disposable CI inputs. If either fingerprint, package or route differs, regenerate the complete test set and investigate the producer and host logs. Linux and macOS also save choices inside the temporary profile and discard it at the end of the check. [Release acceptance](tasks/language-extraction.md#resume-from-this-repository) still requires the public plugin files.
 
 ## Check the same downloads on four more runners
 
-The Linux x86_64 job runs both sessions before upload. The four `installed languages` jobs use the same [CLI pins](../.github/computer-hosts.json) on Linux arm64, Intel and Apple silicon macOS, and Windows x86_64. Each runner downloads the three artifacts produced by that Linux job. The language packages stay portable.
+The Linux x86_64 job checks both installation orders before upload. The four `installed languages` jobs use the same [CLI pins](../.github/computer-hosts.json) on Linux arm64, Intel and Apple silicon macOS, and Windows x86_64. Each runner downloads the three artifacts produced by that Linux job. The language packages stay portable.
 
 1. Open the producer's **Check installed Rust and Python with the published Linux CLI** step. Keep the build record digest with the commit, run ID and attempt. The producer passes the checked record and disposable signing receipts to the other jobs. The earlier archive regression test uses separate roots.
 2. Match the build record digest in each session job to the producer. Each job checks its target, all 20 files and the two signing receipts before using the published CLI. Both installation orders must report the inactive control, four guest calls after selection and a built-in Go result.
 3. If an attempt changes, rerun all jobs together. A consumer cannot combine an earlier producer with the current attempt. Investigate mismatched files before replacing a pin.
 
-Every installation and session preview uses an explicit private store. The CLI requires a language selection to accept `--bundle-root`. Windows can resolve the default store from the OS profile, so its control uses `--no-saved-languages`. Limit the Windows check to a fresh GitHub-hosted runner since the CLI may also use the OS profile for logs and local state. Unix runs the original control against a temporary home. Selected sessions use the explicit store on every platform. The [language task](tasks/language-extraction.md#installed-sessions-on-five-platforms) retains release acceptance with Talos.
+Installation, `bundle session` and explicit `--use-language` runs name a private store. The CLI accepts `--bundle-root` only with a language selection. Windows can resolve the default store from the OS profile, so its control uses `--no-saved-languages` and the check ends after explicit selection. Limit the Windows check to a fresh GitHub-hosted runner since the CLI may also use the OS profile for logs and local state. The [language task](tasks/language-extraction.md#installed-sessions-on-five-platforms) retains release acceptance with Talos.
+
+### Saved choices in Linux and macOS CI
+
+For each installation order, the pinned CLI uses the same store through the disposable home's default path. The script checks each preview against the installed package, the prior selection digest and the expected generation change. A preview must leave the store intact. Approval must change only the chosen `selection.json` to the proposed digest.
+
+1. Prepare both records. A new `--print` process must still dispatch zero guest calls.
+2. Remember each language with its own approval. Both guests must handle two symbol requests each on restart. Run once with `--no-saved-languages` and expect zero guest calls. Restart normally and require both guests again.
+3. Forget the first language. A new process must use only the other guest and still return the expected symbols for all three languages. Look for both `Passed saved restart` lines in each Linux and macOS job.
+
+Keep the [manual TUI checks](#check-saved-choices-across-restarts) for interactive startup, upgrade and rollback.
 
 ## Check an installed session
 
