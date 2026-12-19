@@ -12,6 +12,23 @@ Record the prior settings, the change and readback under #80. Verify the pull re
 
 No workflow gains write permissions. Leave production key custody, signing, tag and draft creation, upload, publication and actual host acceptance open. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns the official trust list, verification and installation.
 
+### Repository settings on 2026-12-19
+
+[#130](https://github.com/wjhuang88/talos-plugins/pull/130) merged at [d590b955](https://github.com/wjhuang88/talos-plugins/commit/d590b955b895d9b82df9c1488f92c3dc000a47e3) after independent review. The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50480575894) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50481107645) each passed nine checks. Each set of 20 files matched its build record. Both retained the two reviewed 0.3.0 archives. Both orders passed offline installation, upgrade and rollback. The five published CLI receipts matched.
+
+Before configuration, main was unprotected and the repository had no rulesets, environments, tags or releases. Immutable releases were off. After the maintainer authorized safeguards for this repository, the operator applied the settings and read them back using GitHub CLI 2.108.0.
+
+| Control | GitHub evidence |
+|---|---|
+| [Main](https://github.com/wjhuang88/talos-plugins/rules/29980493) | Branch protected. The effective rules require PRs, resolved review threads, merge commits and `Language delivery` from GitHub Actions (15368). No bypass. |
+| [Create](https://github.com/wjhuang88/talos-plugins/rules/29980488) and [retain](https://github.com/wjhuang88/talos-plugins/rules/29980490) | Active for both language snapshot patterns. The owner is the sole exception for creation. No exception for changes or deletion. No tag created to test the rules. |
+| `language-release` (31395755764) | Only branch `main` (policy 71687895). Sole maintainer review with self-review allowed. Administrator bypass disabled. |
+| Repository | Immutable releases enabled for all future releases. Actions defaults remain read-only with PR approval disabled. |
+
+The initial environment read showed administrator bypass enabled. The [Go client](https://github.com/google/go-github/blob/698cfac0acf03ef30a8aa625f8f5e5ea62fe0c7a/github/repos_environments.go#L191-L195) includes `can_admins_bypass` even though the [OpenAPI snapshot](https://github.com/github/rest-api-description/blob/d8b85842374ccd9fcb57bcaddae461ed98274794/descriptions/api.github.com/api.github.com.json) omitted it. An explicit update preserved the reviewer and branch restriction. Fresh reads with both API versions returned `false`.
+
+[Verify the settings](../releases/README.md#verify-repository-protections) before a transfer. The live command returned the protected main commit and all three rulesets. The offline checks include changed controls, a moving branch and failed reads. No workflow has been granted publishing rights. Keep #80 open for independent key recovery, the restricted publisher, approval of each snapshot and actual draft and public acceptance.
+
 ## Transfer one language snapshot
 
 [Claim #122](https://github.com/wjhuang88/talos-plugins/pull/122) assigns wjhuang88 / Codex the transfer of approved public files to an existing GitHub draft and verification of draft and public downloads on merge. [Decision 016](../decisions/016-language-transfer.md) defines the operator boundary under #80. [Download acceptance](#download-comparison-acceptance-on-2026-12-19) released #119.

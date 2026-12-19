@@ -1,6 +1,6 @@
 # 017 Protect publication of official language snapshots
 
-Status: Proposed in [#130](https://github.com/wjhuang88/talos-plugins/pull/130) for [#80](../tasks/github-releases.md#protect-language-publication). Requires independent technical and security review. This is an infrastructure change.
+Status: Accepted at [d590b955](https://github.com/wjhuang88/talos-plugins/commit/d590b955b895d9b82df9c1488f92c3dc000a47e3) in [#130](https://github.com/wjhuang88/talos-plugins/pull/130) for [#80](../tasks/github-releases.md#protect-language-publication). The implementation needs its own technical and security review. This is an infrastructure change.
 
 ## Scope and rationale
 
