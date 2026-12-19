@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before checking a GitHub download
+
+At `1ed23277` no numbered iteration is active, in review, planned or blocked. Keep #4 with #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. On merge [#119](../tasks/github-releases.md#check-a-github-download) takes up the released #80 assignment for offline verification of one language snapshot.
+
 ## Offline Computer recordings
 
 [PR #115](../tasks/computer-extraction.md#recording-acceptance-on-2026-12-19) verified three recordings on six targets. Claim #113 is released. Keep #10 open for live and installed acceptance.

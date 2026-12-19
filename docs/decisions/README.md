@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 015](015-language-downloads.md) covers offline comparison of a reviewed GitHub release with one language download.
+
 [Decision 014](014-computer-recordings.md) defines offline examples from the local Computer simulator.
 
 [Decision 013](013-language-trial.md) covers public key separation and renewal dates in the two language plans.

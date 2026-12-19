@@ -4,6 +4,14 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Check a GitHub download
+
+[Claim #119](https://github.com/wjhuang88/talos-plugins/pull/119) assigns wjhuang88 / Codex the offline download check under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 015](../decisions/015-language-downloads.md) defines the review inputs, GitHub evidence and limits. The [plan comparison](#public-plan-acceptance-on-2026-12-18) released #111.
+
+Document the Rust command in the README and [release procedure](../releases/README.md). Exercise both languages with disposable signatures. Cover draft and public snapshots, renewal with an unchanged package, signed withdrawal, repair, root rotation and mismatches in source, phase, tag, files and pins. Check rejection of incomplete or mixed evidence and linked inputs. Run locked tests, formatting, strict Clippy, governance, CI and download acceptance. Compare the restored repositories with the originals and test with the published Kit and host. Record the implementation, independent security and API review, checks and rehearsal limits here before releasing the claim.
+
+Keep #80 open for protected publication, permanent custody and qualification of actual public downloads. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns host approval and installation.
+
 ## Review both language plans
 
 [Claim #111](https://github.com/wjhuang88/talos-plugins/pull/111) assigns wjhuang88 / Codex the offline comparison of the Rust and Python trial plans under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 013](../decisions/013-language-trial.md) defines the input, clock and limits. Claim #102 ended with the [asset handoff](#renewable-asset-acceptance-on-2026-12-18).
