@@ -131,6 +131,25 @@ Preserve `transfer.jsonl` privately. An upload records the reviewed inputs, each
 
 Stop on any failure. An attempt without an acknowledgement can mean GitHub received the file. Preserve the draft and receipts, inspect GitHub independently and use `check-draft` if every file arrived. Never restart uploads against a partial draft, reuse a failed tag or overwrite attachments. Keep exclusive access through verification. GitHub offers no transaction across requests. The [offline tests](../../scripts/test_language_transfer.py) use a simulated service and disposable files. They cannot establish actual GitHub protections, publication authority or host compatibility.
 
+## Review one prepared draft
+
+The [publisher template](publish-language.yml) is inactive. [Decision 018](../decisions/018-restricted-publisher.md) covers offline rehearsal. Enabling a publisher and releasing each snapshot require separate decisions.
+
+On the same trusted workstation, complete [the transfer checks](#transfer-one-signed-language-snapshot) first. Keep the verified draft under exclusive control. Set its target to the full reviewed main commit, use a nonempty title and a text body, and leave prerelease off. Set `BUILD` to the numeric ID of the successful `Language bundles` push run on that commit. With the inputs above and the output of `transfer_snapshot check-draft draft-check`, run the [read-only checker](../../scripts/check_language_draft.py).
+
+```sh
+python3 -B scripts/check_language_draft.py "$LANGUAGE" "$SNAPSHOT" "$RELEASE_ID" \
+    "$COMMIT" "$ROOT_SHA256" "$ASSETS_SHA256" "$BUILD" draft-check --packager "$PACKAGER"
+```
+
+The Rust packager rechecks the downloaded files and saved evidence. The checker reads the live draft, all asset pages, tag, protected branch and build. It requires the nine successful jobs for this workflow and attempt. Retain the `review` digest independently. It binds the source, run and attempt, tag object, release ID, title, notes, initial root, inventory and attachment IDs. A replacement upload invalidates the digest even if its bytes match. Any change requires a fresh review. The output always reports `publication_authorized=false`.
+
+For a future activation, review the exact workflow, job permissions, runner tools, repository protections and release environment again. Only the maintainer may dispatch the reviewed job from the current protected main commit. Before approving the environment, compare the seven inputs and review digest with the independent record. Confirm production custody, recovery, freshness, the timestamp-last acknowledgements and Kit and installed-host results. These inputs are public. Keep private material off the runner.
+
+The template checks the draft again and sends one request for the existing release ID with `make_latest` set to `"false"`. It checks the response and rereads the immutable release. GitHub cannot lock the draft across these calls. A timeout, redirect or failed comparison can leave a published release. Inspect its state independently, retain all records and never retry automatically. Run `check-public`, verify GitHub's attestation and qualify the real downloads with the Kit and Talos before announcement.
+
+Run `python3 -B scripts/test_language_draft.py -v` after building the packager and the two disposable repositories. The test runs the template's Python step against simulated GitHub responses. It cannot confirm live runner permissions, approval, service behavior or production trust.
+
 ## Check a downloaded GitHub snapshot
 
 Use [decision 015](../decisions/015-language-downloads.md) before approval of a draft and again after publication. Start with the independently reviewed language, snapshot version, existing release ID, full source commit, initial root and asset inventory digests. The release ID is the positive numeric GitHub ID. Keep those inputs fixed across checks. The snapshot can renew an older package or withdraw every target. Review its version independently of the package versions and signed metadata numbers.

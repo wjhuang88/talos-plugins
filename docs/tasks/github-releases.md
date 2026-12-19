@@ -12,6 +12,14 @@ Use the existing operator tools to bind a reviewed language draft to the exact s
 
 Keep activation, production custody and signing, real tags, drafts, publication and installed-host acceptance separate. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains publisher admission and runtime behavior.
 
+### Local publisher rehearsal on 2026-12-19
+
+[Claim #133](https://github.com/wjhuang88/talos-plugins/pull/133) reached main at [`2efd45fc`](https://github.com/wjhuang88/talos-plugins/commit/2efd45fc3e06d7987a840e3ea58bbd615c6735c6). Both the [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50484734039) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50485340624) passed nine checks. The [local rehearsal](../releases/README.md#review-one-prepared-draft) used the 20 files from the main build, record SHA-256 `bc49726742f887896456b79d55960d7f5e9d52d20093739b5da43b6d89c54e17`, the locked Rust packager and the published Linux x86_64 musl CLI and Kit from Talos 0.12.0-preview.2.
+
+In a network-isolated workspace with an empty tool search path, disposable signers prepared an initial snapshot, a renewal, a withdrawal, a correction and a root rotation for each language. The template sent one simulated publication request per verified draft. All ten public copies matched the reviewed files. The Kit checked the restored packages. Talos retained exclusions and the other language, rejected stale evidence and accepted recovery with fresh approval.
+
+Seven offline tests cover changed inputs, a replaced asset, an unexpected actor or ref, a different build attempt, incomplete checks, a changed download, redirects, lost replies and a mismatched public result. Actionlint 1.7.12 accepted the template. A separate read-only query matched all nine jobs of [a real main run](https://github.com/wjhuang88/talos-plugins/actions/runs/50483241717). The release responses, environment and approvals were simulated. Keep activation, real signing and publication under #80.
+
 ## Protect language publication
 
 On merge [claim #130](https://github.com/wjhuang88/talos-plugins/pull/130) assigns wjhuang88 / Codex the repository protections and operator check in [decision 017](../decisions/017-publication-protection.md). The [transfer exercise](#transfer-acceptance-on-2026-12-19) released #122. The maintainer authorized applying the available safeguards to this repository. Keep any setting the service cannot enforce visible as a publication blocker.

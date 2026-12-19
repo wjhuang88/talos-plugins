@@ -239,6 +239,8 @@ Release operators first [verify the repository protections](docs/releases/README
 
 Release operators can [transfer one approved snapshot](docs/releases/README.md#transfer-one-signed-language-snapshot) to an existing empty GitHub draft and check the downloaded files. The script records each upload and sends the signed timestamp last. Use the read-only modes to check a completed draft and the immutable public release separately.
 
+Release operators can [review a completed draft](docs/releases/README.md#review-one-prepared-draft) against its downloaded files and main build. The publication template is inactive. CI exercises it against a simulated service.
+
 Use [`release-check-download`](docs/releases/README.md#check-a-downloaded-github-snapshot) to compare one downloaded snapshot with a reviewed tag, source commit, release ID, initial root and inventory. Capture the draft and public evidence separately. Restore the files for the Kit and Talos after each check.
 
 ## Rehearse GitHub Release assets
