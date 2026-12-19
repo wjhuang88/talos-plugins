@@ -4,6 +4,10 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Rehearse the restricted publisher
+
+The next assignment under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) covers offline rehearsal of the restricted publication job for an existing language draft. [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. The assignment becomes effective only on merge. Leave workflows with write access, production signing, actual tags, draft creation and public releases for separate decisions.
+
 ## Protect language publication
 
 On merge [claim #130](https://github.com/wjhuang88/talos-plugins/pull/130) assigns wjhuang88 / Codex the repository protections and operator check in [decision 017](../decisions/017-publication-protection.md). The [transfer exercise](#transfer-acceptance-on-2026-12-19) released #122. The maintainer authorized applying the available safeguards to this repository. Keep any setting the service cannot enforce visible as a publication blocker.
