@@ -84,6 +84,35 @@ Copy only the flat files into a clean directory. For Rust run the following with
 
 Compare `restored/metadata/` and `restored/targets/` with the original repository. A mismatch, linked file, extra entry, missing file or existing destination stops restoration. Leave the original and any earlier verified copy intact. Use the [pinned Kit](../../.github/testkit-release.json) on every restored TBND. Talos checks the publisher pin, signatures, freshness, eligibility and rollback history in an isolated store. Matching the inventory proves file equality only. Rehearsals grant no publication authority. For an approved publication upload the timestamp last and repeat verification on actual downloads.
 
+## Check a downloaded GitHub snapshot
+
+Use [decision 015](../decisions/015-language-downloads.md) before approval of a draft and again after publication. Start with the independently reviewed language, snapshot version, existing release ID, full source commit, initial root and asset inventory digests. The release ID is the positive numeric GitHub ID. Keep those inputs fixed across checks. The snapshot can renew an older package or withdraw every target. Review its version independently of the package versions and signed metadata numbers.
+
+For each phase use a fresh private working directory and physical paths without links. The following read-only example assumes that an authorized operator has already created a tag and a complete draft. Substitute the reviewed values in the shell variables. The local `gh` and Git commands collect evidence for the operator. The packager itself runs offline.
+
+```sh
+set -eu
+tag="bundle-talos-language-$LANGUAGE-v$SNAPSHOT"
+repo=wjhuang88/talos-plugins
+mkdir evidence
+git ls-remote --tags --exit-code "https://github.com/$repo.git" \
+  "refs/tags/$tag" "refs/tags/$tag^{}" > evidence/tag.txt
+gh api --hostname github.com "repos/$repo/releases/$RELEASE_ID" > evidence/release.json
+gh api --hostname github.com --paginate --slurp \
+  "repos/$repo/releases/$RELEASE_ID/assets?per_page=100" > evidence/assets.json
+```
+
+Download all attachments into a separate empty `downloaded` directory. Use the numeric release ID for the draft and the exact public tag for the public check. Exclude GitHub's generated source archives. Keep the upload log showing that the signed timestamp went last. Record the collection time and phase. Use `draft` or `public` for `PHASE`.
+
+```sh
+./talos-plugin-package release-check-download "$LANGUAGE" "$SNAPSHOT" \
+  "$RELEASE_ID" "$PHASE" "$COMMIT" "$ROOT_SHA256" "$ASSETS_SHA256" evidence downloaded
+```
+
+Use `rust` or `python`, three decimal version fields, a 40-character lowercase Git commit and two 64-character lowercase SHA-256 values. The tag file may contain the reference and its peeled object, up to 1 KiB. Each JSON file can be up to 2 MiB. Keep every page, with 100 entries per full page. Keep the directory stable until verification and restoration finish.
+
+The command checks the resolved tag, release ID and phase, both GitHub inventories and the exact local files. It checks public download URLs against the reviewed tag. It prints one JSON record with the tag, source, release ID, phase, bundle ID, initial root, inventory digest, signed file version number, file count and target count. Keep it with the review. On error stop, preserve the last verified release and check the source records. Run [restoration](#stage-and-restore-renewable-assets), the pinned Kit and Talos separately. Saved responses cannot establish the authenticity of the capture, upload order, tag protection or publication authority.
+
 ## Platform archives
 
 The [TBND producer](../tasks/tbnd.md) owns signing test metadata for the exact `.tbnd` bytes under target custom schema 2. Official releases require separate key custody and authorization.

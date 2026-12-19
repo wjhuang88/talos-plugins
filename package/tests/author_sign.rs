@@ -8,6 +8,9 @@ use std::{
     process::{Command, Output},
 };
 
+#[path = "author_sign/download.rs"]
+mod download;
+
 const TOOL: &str = env!("CARGO_BIN_EXE_talos-plugin-package");
 const ROLES: [&str; 4] = ["root", "targets", "snapshot", "timestamp"];
 const NAME: &str = "example-solo-1.0.0-portable.tbnd";
@@ -732,6 +735,7 @@ fn github_assets_round_trip_and_preserve_empty_withdrawal() {
             fs::read(p.path("first/state.json")).unwrap()
         );
         let pin = stage["assets_sha256"].as_str().unwrap();
+        download::accepted(&p, "first", &stage, 1);
         let flat = entries(&p.path("first/assets"));
         assert_eq!(flat.len(), 5);
         let mut manifest = json!({"bundle_id":p.plan["bundle_id"],"files":{},"schema_version":1});
@@ -764,6 +768,7 @@ fn github_assets_round_trip_and_preserve_empty_withdrawal() {
         }
         p.sign_release(true);
         let withdrawal = success(p.invoke(RELEASE_STAGE, "withdrawal"));
+        download::accepted(&p, "withdrawal", &withdrawal, 0);
         let next = withdrawal["assets_sha256"].as_str().unwrap();
         assert_ne!(next, pin);
         p.reject_restore(language, pin, "withdrawal/assets");

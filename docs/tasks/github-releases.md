@@ -12,6 +12,12 @@ Document the Rust command in the README and [release procedure](../releases/READ
 
 Keep #80 open for protected publication, permanent custody and qualification of actual public downloads. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns host approval and installation.
 
+### Local download check on 2026-12-19
+
+[Claim #119](https://github.com/wjhuang88/talos-plugins/commit/0817192981ea4f55bc45c028dfe3f1265c84f3c8) reached main before implementation. Run `cargo test --locked -p talos-plugin-package --test author_sign` for the [download comparison](../releases/README.md#check-a-downloaded-github-snapshot) and restoration tests. The pagination test uses 201 small files to check missing pages and crossed asset IDs. It makes no claim about package eligibility.
+
+The [main downloads](https://github.com/wjhuang88/talos-plugins/actions/runs/50442133872) matched 20 files with build record SHA-256 `0ed54e6c7fd3a3ba5b6876e93799f192639097068039049f8a3ad8ad4be38f8c`. A Linux rehearsal used temporary signatures and the published v0.12.0-preview.2 CLI and Kit in an isolated profile without network access. For each language test an initial export, renewal with the same payload, signed withdrawal, synthetic repair and root rotation. Compare simulated draft and public records independently with each staged inventory. All 20 comparisons matched. Changing the tag version, release ID, phase, source commit, root or inventory pin individually caused rejection in each case. All ten restored repositories matched the source bytes. Every restored package passed the Kit. Talos retained the disabled choice and the other language during recovery. Actual GitHub uploads, protection, custody and public downloads remain open under #80.
+
 ## Review both language plans
 
 [Claim #111](https://github.com/wjhuang88/talos-plugins/pull/111) assigns wjhuang88 / Codex the offline comparison of the Rust and Python trial plans under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 013](../decisions/013-language-trial.md) defines the input, clock and limits. Claim #102 ended with the [asset handoff](#renewable-asset-acceptance-on-2026-12-18).

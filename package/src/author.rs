@@ -54,6 +54,7 @@ pub(super) enum Action {
     Stage,
     Restore,
     CheckPlans,
+    CheckDownload,
 }
 
 impl Publisher {
@@ -380,6 +381,9 @@ fn private_stage(parent: &Path) -> Result<tempfile::TempDir> {
 pub(super) fn run(publisher: Publisher, action: Action, args: &[OsString]) -> Result<Value> {
     if action == Action::CheckPlans {
         return trial::check(args, Timestamp::now());
+    }
+    if action == Action::CheckDownload {
+        return assets::check_download(args);
     }
     if action == Action::Restore {
         return assets::restore(args);

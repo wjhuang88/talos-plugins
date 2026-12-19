@@ -7,9 +7,12 @@ use input::MIB;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, ffi::OsString, fs, path::Path};
 
+mod download;
+pub(super) use download::check_download;
+
 type Inventory = BTreeMap<String, Value>;
 
-fn digest(id: &str, files: Inventory) -> String {
+fn digest(id: &str, files: &Inventory) -> String {
     hash(&canonical(
         &json!({"schema_version":1, "bundle_id":id, "files":files}),
     ))
@@ -35,7 +38,7 @@ pub(super) fn stage<'a>(
     if input::names(&flat, files.len())?.iter().ne(files.keys()) {
         return Err("unexpected release assets".into());
     }
-    Ok(digest(id, files))
+    Ok(digest(id, &files))
 }
 
 pub(super) fn check_dirs(path: &Path) -> Result<()> {
@@ -73,11 +76,7 @@ pub(super) fn restore(args: &[OsString]) -> Result<Value> {
     let [language, pin, assets, output] = args else {
         return Err("expected rust|python ASSETS_SHA256 ASSETS NEW_REPOSITORY".into());
     };
-    let id = match language.to_str() {
-        Some("rust") => "talos-language-rust",
-        Some("python") => "talos-language-python",
-        _ => return Err("expected rust or python".into()),
-    };
+    let id = language_id(language)?;
     let pin = pin.to_str().ok_or("invalid assets digest")?;
     input::hex32(pin)?;
     let assets = Path::new(assets);
@@ -88,10 +87,35 @@ pub(super) fn restore(args: &[OsString]) -> Result<Value> {
     }
     let parent = output_parent(output, &[assets])?;
     let stage = private_stage(&parent)?;
-    let metadata = stage.path().join("metadata");
-    let targets = stage.path().join("targets");
-    fs::create_dir(&metadata)?;
-    fs::create_dir(&targets)?;
+    let checked = inspect(assets, id, pin, Some(stage.path()))?;
+    require_new(output)?;
+    fs::rename(stage.path(), output)?;
+    let _ = stage.keep();
+    Ok(
+        json!({"assets_sha256":pin,"bundle_id":id,"version":checked.version,"targets":checked.targets}),
+    )
+}
+
+fn language_id(language: &OsString) -> Result<&'static str> {
+    match language.to_str() {
+        Some("rust") => Ok("talos-language-rust"),
+        Some("python") => Ok("talos-language-python"),
+        _ => Err("expected rust or python".into()),
+    }
+}
+
+struct Checked {
+    version: u64,
+    targets: usize,
+    files: Inventory,
+}
+
+// Both commands must examine the same bytes. Only restoration has a private output directory.
+fn inspect(assets: &Path, id: &str, pin: &str, destination: Option<&Path>) -> Result<Checked> {
+    if let Some(dir) = destination {
+        fs::create_dir(dir.join("metadata"))?;
+        fs::create_dir(dir.join("targets"))?;
+    }
     let names = input::names(assets, 33 + 3 + 256)?;
     let mut files = Inventory::new();
     let mut roots = 0;
@@ -117,7 +141,9 @@ pub(super) fn restore(args: &[OsString]) -> Result<Value> {
             if hash(&bytes) != prefix {
                 return Err("target digest mismatch".into());
             }
-            write_checked(&targets.join(name), &bytes)?;
+            if let Some(dir) = destination {
+                write_checked(&dir.join("targets").join(name), &bytes)?;
+            }
             bytes
         } else {
             if let Some(s) = name.strip_suffix(".root.json") {
@@ -137,7 +163,9 @@ pub(super) fn restore(args: &[OsString]) -> Result<Value> {
                 return Err("unexpected release asset".into());
             }
             let bytes = read_unlinked(&source, MIB)?;
-            write_checked(&metadata.join(name), &bytes)?;
+            if let Some(dir) = destination {
+                write_checked(&dir.join("metadata").join(name), &bytes)?;
+            }
             bytes
         };
         files.insert(name.clone(), entry(&bytes));
@@ -149,12 +177,13 @@ pub(super) fn restore(args: &[OsString]) -> Result<Value> {
         || !names.contains("timestamp.json")
         || !names.contains(&format!("{version}.snapshot.json"))
         || !names.contains(&format!("{version}.targets.json"))
-        || digest(id, files) != pin
+        || digest(id, &files) != pin
     {
         return Err("release assets differ from reviewed inventory".into());
     }
-    require_new(output)?;
-    fs::rename(stage.path(), output)?;
-    let _ = stage.keep();
-    Ok(json!({"assets_sha256":pin,"bundle_id":id,"version":version,"targets":count}))
+    Ok(Checked {
+        version,
+        targets: count,
+        files,
+    })
 }
