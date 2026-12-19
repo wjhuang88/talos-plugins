@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 018](018-restricted-publisher.md) covers offline rehearsal of a restricted release job for one reviewed language draft.
+
 [Decision 017](017-publication-protection.md) covers repository protections and read-only checks before language publication.
 
 [Decision 016](016-language-transfer.md) covers ordered transfer to a language draft and verification of draft and public downloads.

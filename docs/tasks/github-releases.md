@@ -6,7 +6,11 @@ Status: In Progress
 
 ## Rehearse the restricted publisher
 
-The next assignment under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) covers offline rehearsal of the restricted publication job for an existing language draft. [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. The assignment becomes effective only on merge. Leave workflows with write access, production signing, actual tags, draft creation and public releases for separate decisions.
+On merge [claim #133](https://github.com/wjhuang88/talos-plugins/pull/133) assigns wjhuang88 / Codex the offline rehearsal in [decision 018](../decisions/018-restricted-publisher.md). [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. Keep #80 in progress.
+
+Use the existing operator tools to bind a reviewed language draft to the exact source, main CI, tag, root, inventory, attachments and release text. Deliver an inactive workflow template, an offline test with a simulated GitHub service, read-only CI coverage, README and [release instructions](../releases/README.md). Verify rejection before the write on any mismatch, one publication request on success, no retry on an uncertain result and comparison of the immutable public response. Cover both languages, renewal and withdrawal. Record the test results and independent technical, security and API review.
+
+Keep activation, production custody and signing, real tags, drafts, publication and installed-host acceptance separate. [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) retains publisher admission and runtime behavior.
 
 ## Protect language publication
 
