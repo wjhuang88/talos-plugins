@@ -29,6 +29,21 @@ The initial environment read showed administrator bypass enabled. The [Go client
 
 [Verify the settings](../releases/README.md#verify-repository-protections) before a transfer. The live command returned the protected main commit and all three rulesets. The offline checks include changed controls, a moving branch and failed reads. No workflow has been granted publishing rights. Keep #80 open for independent key recovery, the restricted publisher, approval of each snapshot and actual draft and public acceptance.
 
+### Protection acceptance on 2026-12-19
+
+[PR #131](https://github.com/wjhuang88/talos-plugins/pull/131) delivered the [read-only check](../releases/README.md#verify-repository-protections) at [`0f4c194c`](https://github.com/wjhuang88/talos-plugins/commit/0f4c194cc0bcfbace550c90d9e8629873d392287). Independent technical, security and API review covered the fixed GitHub reads, enforcement on both tag patterns, release environment, Actions permissions and failure cases. The maintainer authorized merging after checks. The [merge](https://github.com/wjhuang88/talos-plugins/commit/d41fb2bfce25b4cb17d065ea55c30cd7f4175031) preserved the reviewed tree.
+
+GitHub blocked the PR while checks were pending. After all nine passed, [rule suite 5951293049](https://api.github.com/repos/wjhuang88/talos-plugins/rulesets/rule-suites/5951293049) recorded the change from `d590b955` to `d41fb2bf` on `main`. All four rules in [29980493](https://github.com/wjhuang88/talos-plugins/rules/29980493) passed without bypass, including the PR and required status checks. Live reads before and after the merge confirmed the corresponding protected commit and returned `settings_verified=true` and `publication_authorized=false`.
+
+| Language build | Build record SHA-256 |
+|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50481889289) | `5528067140913ef409447490006cc0dc25450f88973a677ef1b447a3dea95937` |
+| [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/50483241717) | `2dc898e7bfed632a522c8c3207e8985e135a13f19deb32e121fea18cce98a81f` |
+
+All nine checks passed on each commit. Both runs passed the four offline protection tests. Three downloads per run matched all 20 files. The published Kit and CLI checked the disposable candidates in isolation. Five platform receipts per run confirmed both installation orders, restart, upgrade and rollback.
+
+This releases [claim #130](https://github.com/wjhuang88/talos-plugins/pull/130). Keep [#80](https://github.com/wjhuang88/talos-plugins/issues/80) open for production custody and recovery, a restricted publisher, approval of each snapshot and qualification of actual draft and public downloads. No plugin tag, draft or release was created.
+
 ## Transfer one language snapshot
 
 [Claim #122](https://github.com/wjhuang88/talos-plugins/pull/122) assigns wjhuang88 / Codex the transfer of approved public files to an existing GitHub draft and verification of draft and public downloads on merge. [Decision 016](../decisions/016-language-transfer.md) defines the operator boundary under #80. [Download acceptance](#download-comparison-acceptance-on-2026-12-19) released #119.
