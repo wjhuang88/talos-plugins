@@ -4,6 +4,14 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Transfer one language snapshot
+
+[Claim #122](https://github.com/wjhuang88/talos-plugins/pull/122) assigns wjhuang88 / Codex the transfer of approved public files to an existing GitHub draft and verification of draft and public downloads on merge. [Decision 016](../decisions/016-language-transfer.md) defines the operator boundary under #80. [Download acceptance](#download-comparison-acceptance-on-2026-12-19) released #119.
+
+Deliver the operator script, tests, read-only CI coverage, README and [release procedure](../releases/README.md). Verify an explicit transfer against an isolated service double. Exercise both languages and the full renewal and recovery sequence with disposable signatures. Check download evidence with the Rust packager, released Kit and Talos. Record upload order, interrupted transfers, mismatches and actual limits. Require independent technical, security and API review, governance checks and CI before merge. Record the implementation and acceptance here before releasing the assignment.
+
+This assignment excludes creating tags or drafts, configuring repository protections, changing write permissions, production signing and executing live transfers or publication. Keep #80 open for those decisions and real acceptance. Talos owns installation and user approval under [#1189](https://github.com/wjhuang88/talos/issues/1189).
+
 ## Check a GitHub download
 
 [Claim #119](https://github.com/wjhuang88/talos-plugins/pull/119) assigns wjhuang88 / Codex the offline download check under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 015](../decisions/015-language-downloads.md) defines the review inputs, GitHub evidence and limits. The [plan comparison](#public-plan-acceptance-on-2026-12-18) released #111.
