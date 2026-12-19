@@ -84,6 +84,20 @@ Copy only the flat files into a clean directory. For Rust run the following with
 
 Compare `restored/metadata/` and `restored/targets/` with the original repository. A mismatch, linked file, extra entry, missing file or existing destination stops restoration. Leave the original and any earlier verified copy intact. Use the [pinned Kit](../../.github/testkit-release.json) on every restored TBND. Talos checks the publisher pin, signatures, freshness, eligibility and rollback history in an isolated store. Matching the inventory proves file equality only. Rehearsals grant no publication authority. For an approved publication upload the timestamp last and repeat verification on actual downloads.
 
+## Verify repository protections
+
+From a trusted checkout on a POSIX operator machine, use Python 3.14 and GitHub CLI with read access to repository administration, environments and Actions settings. Do not give those credentials to PR jobs or the installed Talos application.
+
+```sh
+python3 -B scripts/check_release_protection.py
+```
+
+The [read-only check](../../scripts/check_release_protection.py) applies [decision 017](../decisions/017-publication-protection.md). It reads the plugin repository identity, protected main commit, required PR and GitHub Actions check, both language tag rulesets, deployment reviewer and branch, administrator bypass flag, immutable release setting and Actions defaults. Keep the JSON result and UTC check time with the review. A changed main commit during the check, missing fields or inaccessible settings stop the command. If a rule or environment is replaced, review its new identity and policy before updating the pinned IDs. Never infer a disabled bypass from an omitted field.
+
+Before each transfer, compare the recorded main commit with the approved build and verify the exact tag and version, signed history, independent root and recovery evidence. Check the actual publisher workflow, including the `language-release` environment, initiating ref, approval and job permissions. The environment applies only to jobs that reference it. Workflow permissions can override repository defaults. A sole reviewer can confirm their own deployment. The report cannot establish independent custody or authorize publication. Recheck after any change.
+
+Use `python3 -B scripts/test_release_protection.py -v` for offline tests. CI uses fixtures and never reads administration settings.
+
 ## Transfer one signed language snapshot
 
 The [operator script](../../scripts/transfer_language_release.py) implements [decision 016](../decisions/016-language-transfer.md). Only `upload-draft` sends files to GitHub. It can write to an **existing empty draft** using credentials already available to GitHub CLI. It never creates a release, edits a tag or publishes a draft. The other commands read release assets into a new local directory. No command here grants approval.
