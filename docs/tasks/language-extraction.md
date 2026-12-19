@@ -10,6 +10,17 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Repeat the checks with released bytes before cutover.
 
+### Upgrade and rollback of a saved language
+
+[PR #128](https://github.com/wjhuang88/talos-plugins/pull/128) merged at [78a52b87](https://github.com/wjhuang88/talos-plugins/commit/78a52b871a0cfc58ad39d21fd368278df32f364e). [Both runs](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7863358533) passed all nine checks. Each of the five published CLI targets verified both installation orders, saved choices across restarts, a one-session bypass and forgetting one language. Both sets of 20 files passed the offline download checks.
+
+| Run | Build record SHA-256 |
+|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50460318107) | `c2ceac8cf7c246c25a2849035ced06ce8daea8a8fcf1e1b7748e536a821fb5fb` |
+| [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50460874176) | `6807008a06ba1b4a404048a6b46825e4f1783112dd7cd5f001d2dccc8581ad4c` |
+
+At `78a52b87` there are no numbered active, review, planned or blocked iterations. Keep the [existing assignments](../BOARD.md) and continue [#4](https://github.com/wjhuang88/talos-plugins/issues/4) under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). The [session check](../language-ci.md#saved-choices-on-five-platforms) now exercises a version change after both languages have been saved. The published Linux x86_64 CLI required a fresh choice after upgrading and again after rolling back either language. The other guest continued to handle requests. Require both orders in all five native jobs. Keep public releases, final host acceptance and producer retirement open under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
+
 ### Windows default store in producer CI
 
 [PR #127](https://github.com/wjhuang88/talos-plugins/pull/127) merged at [32b5a787](https://github.com/wjhuang88/talos-plugins/commit/32b5a7875da6323d170491b6f6ae9c94e77da984). [Both builds](https://github.com/wjhuang88/talos-plugins/issues/4#issuecomment-7863177834) passed nine checks, the five pinned CLI comparisons and the offline download checks. Linux and macOS covered saved restarts. The Windows runner still used a bypass control.
