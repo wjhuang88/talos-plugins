@@ -12,6 +12,14 @@ Deliver the operator script, tests, read-only CI coverage, README and [release p
 
 This assignment excludes creating tags or drafts, configuring repository protections, changing write permissions, production signing and executing live transfers or publication. Keep #80 open for those decisions and real acceptance. Talos owns installation and user approval under [#1189](https://github.com/wjhuang88/talos/issues/1189).
 
+### Local transfer exercise on 2026-12-19
+
+[Claim #122](https://github.com/wjhuang88/talos-plugins/commit/19169037d21723f56abbe160f59e6183bbee9801) reached main before implementation. Use the [operator procedure](../releases/README.md#transfer-one-signed-language-snapshot) only on reviewed files. To repeat the offline tests, build the locked packager and disposable candidates as in [language CI](../../.github/workflows/language.yml), then run `python3 -B scripts/test_language_transfer.py -v`. This uses the real Rust packager and simulated GitHub requests.
+
+On Linux the seven tests covered both languages, wrong review inputs including the initial root, occupied drafts, a changed inventory before and after the timestamp, lost acknowledgements, malformed responses, corrupt downloads, pagination and a stalled command. The [main build](https://github.com/wjhuang88/talos-plugins/actions/runs/50446397171) supplied 20 files with build record SHA-256 `de9b7916fb95219b08f832ef876392bfbdaf30dbb7ea71acdb5b31ea5225667b`. A network-isolated run used fresh disposable signatures for each language, including renewal, withdrawal, a simulated repair and root rotation. All ten simulated drafts recorded the timestamp last. The 50 acknowledged files matched 150 file reads across transfer, draft recheck and public recheck. Each public copy restored byte for byte. The [published preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) Kit verified the packages and Talos checked installation and recovery in an isolated store.
+
+Separately, GitHub CLI 2.108.0 retrieved the 519-byte macOS ARM Kit record and the 16,538,824-byte Linux x86_64 musl Kit binary from the Talos preview by numeric asset ID. Both matched their published SHA-256. These were read-only checks. No plugin tag, draft, upload or public download has been qualified on GitHub.
+
 ## Check a GitHub download
 
 [Claim #119](https://github.com/wjhuang88/talos-plugins/pull/119) assigns wjhuang88 / Codex the offline download check under [#80](https://github.com/wjhuang88/talos-plugins/issues/80) on merge. [Decision 015](../decisions/015-language-downloads.md) defines the review inputs, GitHub evidence and limits. The [plan comparison](#public-plan-acceptance-on-2026-12-18) released #111.

@@ -84,6 +84,39 @@ Copy only the flat files into a clean directory. For Rust run the following with
 
 Compare `restored/metadata/` and `restored/targets/` with the original repository. A mismatch, linked file, extra entry, missing file or existing destination stops restoration. Leave the original and any earlier verified copy intact. Use the [pinned Kit](../../.github/testkit-release.json) on every restored TBND. Talos checks the publisher pin, signatures, freshness, eligibility and rollback history in an isolated store. Matching the inventory proves file equality only. Rehearsals grant no publication authority. For an approved publication upload the timestamp last and repeat verification on actual downloads.
 
+## Transfer one signed language snapshot
+
+The [operator script](../../scripts/transfer_language_release.py) implements [decision 016](../decisions/016-language-transfer.md). Only `upload-draft` sends files to GitHub. It can write to an **existing empty draft** using credentials already available to GitHub CLI. It never creates a release, edits a tag or publishes a draft. The other commands read release assets into a new local directory. No command here grants approval.
+
+Before any write, verify the production signing and recovery record, tag protections, [immutable release setting](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), restricted publisher, approved source, exact build, pinned Kit and installed host results. Obtain a maintainer decision for this transfer. A single operator must control the private working directory and draft through the entire check. Keep temporary candidates out of this procedure. See [#80](../tasks/github-releases.md) for outstanding requirements.
+
+On a POSIX publishing machine use a trusted tools checkout and physical paths without links. Use Python 3.14, Git, GitHub CLI with access to the selected draft and the locked Rust packager. Confirm the tools, Git configuration and GitHub account before use. Restrict write access to the approved job. Keep all private keys and publisher history off that machine. Use a directory containing only the public files from `release-stage`. Each operation needs the original reviewed files. Check the packager and the values below independently of GitHub.
+
+```sh
+set -eu
+cargo build --locked -p talos-plugin-package
+PACKAGER="$PWD/target/debug/talos-plugin-package"
+transfer_snapshot() {
+    python3 -B scripts/transfer_language_release.py "$1" "$LANGUAGE" "$SNAPSHOT" \
+        "$RELEASE_ID" "$COMMIT" "$ROOT_SHA256" "$ASSETS_SHA256" "$ASSETS" "$2" \
+        --packager "$PACKAGER"
+}
+```
+
+Set `ASSETS` to the staged public directory. Review `LANGUAGE` (`rust` or `python`), `SNAPSHOT`, `RELEASE_ID`, `COMMIT`, `ROOT_SHA256` and `ASSETS_SHA256` as described [below](#check-a-downloaded-github-snapshot). Use an unused private output directory for each command. Keep the same values throughout.
+
+| When | Command | Expected result |
+|---|---|---|
+| Authorized operator with an empty draft | `transfer_snapshot upload-draft draft-transfer` | Check the reviewed files and initial root, compare the tag and empty draft, send each file once and read back the completed draft. |
+| Independently checking a complete draft | `transfer_snapshot check-draft draft-check` | Verify all draft assets without adding files to GitHub. |
+| After separate approval and public release | `transfer_snapshot check-public public-check` | Require an immutable release, the same release ID and exact tag URLs. Verify the public assets again. |
+
+Each output holds `verified/` from the staged source, `evidence/` with the tag, release and all asset pages, and `downloaded/` from GitHub. The script addresses each [asset](https://docs.github.com/en/rest/releases/assets) by numeric ID. It runs the offline check below on the downloaded bytes and prints the resulting JSON. Each invocation of Git, GitHub CLI or the packager has a 180-second deadline. The tool bounds each response by the expected file length, 1 KiB for the tag or 2 MiB for a GitHub JSON response.
+
+Preserve `transfer.jsonl` privately. An upload records the reviewed inputs, each attempt, the acknowledged file name, ID, byte count and SHA-256, then the final verification. Compare the acknowledgements with the draft. The operator checks the intermediate inventory before uploading `timestamp.json` last. Each check needs a final `verified` record and a successful exit. Restore from `downloaded/` for the Kit and Talos checks. Verify the [GitHub release attestation](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity) separately. Establish trust using the independently reviewed initial root.
+
+Stop on any failure. An attempt without an acknowledgement can mean GitHub received the file. Preserve the draft and receipts, inspect GitHub independently and use `check-draft` if every file arrived. Never restart uploads against a partial draft, reuse a failed tag or overwrite attachments. Keep exclusive access through verification. GitHub offers no transaction across requests. The [offline tests](../../scripts/test_language_transfer.py) use a simulated service and disposable files. They cannot establish actual GitHub protections, publication authority or host compatibility.
+
 ## Check a downloaded GitHub snapshot
 
 Use [decision 015](../decisions/015-language-downloads.md) before approval of a draft and again after publication. Start with the independently reviewed language, snapshot version, existing release ID, full source commit, initial root and asset inventory digests. The release ID is the positive numeric GitHub ID. Keep those inputs fixed across checks. The snapshot can renew an older package or withdraw every target. Review its version independently of the package versions and signed metadata numbers.
