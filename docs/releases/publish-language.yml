@@ -1,0 +1,92 @@
+# Inactive under decision 018. Activation requires a separate review.
+name: Publish one reviewed language draft
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        type: choice
+        required: true
+        options: [rust, python]
+      snapshot:
+        description: Three-part repository snapshot version
+        required: true
+        type: string
+      release_id:
+        description: Existing GitHub draft ID
+        required: true
+        type: string
+      commit:
+        description: Reviewed full main commit
+        required: true
+        type: string
+      root:
+        description: Independently reviewed initial root SHA-256
+        required: true
+        type: string
+      inventory:
+        description: Approved public inventory SHA-256
+        required: true
+        type: string
+      build:
+        description: Successful main Language bundles run ID
+        required: true
+        type: string
+      review:
+        description: Digest from the independent draft check
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: language-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.repository_id == '1492908369' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor_id == '6157210' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: language-release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck and publish the existing draft once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_INPUTS: ${{ toJSON(inputs) }}
+        shell: python3 -B {0}
+        run: |
+          import http.client
+          import os
+          import sys
+          sys.path.insert(0, "scripts")
+          import check_language_draft as draft
+          from transfer_language_release import MIB, REPO, check_tag, decode, require
+
+          args, expected, files, attempt = draft.dispatch()
+          print(f"Publishing {args.tag} from {args.commit} by ID {args.release_id}, review {expected}", flush=True)
+          connection = http.client.HTTPSConnection("api.github.com", timeout=60)
+          try:
+              connection.request("PATCH", f"/repos/{REPO}/releases/{args.release_id}",
+                                 body=b'{"draft":false,"make_latest":"false"}',
+                                 headers={"User-Agent": "talos-plugins-release",
+                                          "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                                          "Content-Type": "application/json"})
+              response = connection.getresponse()
+              require(response.status == 200, "inspect the release before any further action")
+              data = response.read(2 * MIB + 1)
+              require(len(data) <= 2 * MIB, "oversized publication response")
+          finally:
+              connection.close()
+          tag = check_tag(args.tag, args.commit)
+          actual, _ = draft.review(args, decode(data), tag, attempt, False)
+          require(actual == expected, "unexpected publication response")
+          draft.confirm(args, expected, files, attempt, draft=False)
+          print("Verify the public downloads, attestation, Kit and installed host before announcement.")
