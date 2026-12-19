@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Restricted publisher rehearsal
+
+[PR #134](../tasks/github-releases.md#publisher-acceptance-on-2026-12-19) verified the inactive template with both languages. Claim #133 is released. Keep #80 open for production custody, activation and verification of actual releases.
+
 ## Inventory before rehearsing the publisher
 
 At `9b748ddf` no numbered iteration is active, in review, planned or blocked. Keep #4 with #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. On merge [#133](../tasks/github-releases.md#rehearse-the-restricted-publisher) resumes #80 for offline rehearsal after #130 was released.

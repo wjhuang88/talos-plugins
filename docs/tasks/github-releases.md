@@ -20,6 +20,21 @@ In a network-isolated workspace with an empty tool search path, disposable signe
 
 Seven offline tests cover changed inputs, a replaced asset, an unexpected actor or ref, a different build attempt, incomplete checks, a changed download, redirects, lost replies and a mismatched public result. Actionlint 1.7.12 accepted the template. A separate read-only query matched all nine jobs of [a real main run](https://github.com/wjhuang88/talos-plugins/actions/runs/50483241717). The release responses, environment and approvals were simulated. Keep activation, real signing and publication under #80.
 
+### Publisher acceptance on 2026-12-19
+
+[PR #134](https://github.com/wjhuang88/talos-plugins/pull/134) delivered the [draft check and inactive workflow](../releases/README.md#review-one-prepared-draft) at [`bbba3230`](https://github.com/wjhuang88/talos-plugins/commit/bbba32306685c2ededffcd4175ee098ec54ee92a). Independent technical, security and API review covered the read-only check, the simulated publication request and handling of an uncertain outcome. The maintainer authorized the [merge](https://github.com/wjhuang88/talos-plugins/commit/06827071188928e4e94262ff2171a1e728942f25) after checks. Its tree matched the reviewed change. All four main protections passed in [rule suite 5951727606](https://api.github.com/repos/wjhuang88/talos-plugins/rulesets/rule-suites/5951727606).
+
+| Language build | Build record SHA-256 | First language in the offline publication exercise |
+|---|---|---|
+| [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50486580752) | `f857f15f36a57e07027c9e78e7ff7c947f4e5f8d37113ed6404e990f9f26c111` | Rust |
+| [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/50487299073) | `8901bb47d7096270d8d65ef0dec2bcdae215c969daf271a4ecf962605ce25341` | Python |
+
+Each build passed all nine checks, including seven offline publisher tests in the build job. Three downloads per build matched all 20 files. The five platform receipts for each build confirmed both installation orders, restart, upgrade and rollback with the published Talos preview and disposable candidates.
+
+The [offline exercise](#local-publisher-rehearsal-on-2026-12-19) ran again on each set of downloads. Each run covered ten snapshots across Rust and Python. Initial publication, renewal, withdrawal, correction and root rotation each produced one simulated publication request per language. The withdrawn snapshots had zero targets. The restored files matched and the published Kit and CLI verified recovery in isolation.
+
+This releases [claim #133](https://github.com/wjhuang88/talos-plugins/pull/133). Keep [#80](https://github.com/wjhuang88/talos-plugins/issues/80) open. The template remains outside `.github/workflows`. Production custody and recovery, activation, approval of each signed snapshot, real draft and immutable release verification, attestation and installed-host acceptance remain open. No plugin tag, draft or release was created.
+
 ## Protect language publication
 
 On merge [claim #130](https://github.com/wjhuang88/talos-plugins/pull/130) assigns wjhuang88 / Codex the repository protections and operator check in [decision 017](../decisions/017-publication-protection.md). The [transfer exercise](#transfer-acceptance-on-2026-12-19) released #122. The maintainer authorized applying the available safeguards to this repository. Keep any setting the service cannot enforce visible as a publication blocker.
