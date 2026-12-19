@@ -1,6 +1,6 @@
 # 016 Transfer one approved language snapshot to a GitHub draft
 
-Status: Proposed under [#80](../tasks/github-releases.md#transfer-one-language-snapshot) in [#122](https://github.com/wjhuang88/talos-plugins/pull/122). The assignment takes effect on merge. Review the implementation separately. Publishing, provisioning access and approving production inputs require separate maintainer decisions.
+Status: Accepted for the operator procedure under [#80](../tasks/github-releases.md#transfer-one-language-snapshot) at [19169037](https://github.com/wjhuang88/talos-plugins/commit/19169037d21723f56abbe160f59e6183bbee9801) in [#122](https://github.com/wjhuang88/talos-plugins/pull/122). Review the implementation separately. Publishing, provisioning access and approving production inputs require separate maintainer decisions.
 
 ## Why
 

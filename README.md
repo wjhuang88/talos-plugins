@@ -235,6 +235,8 @@ For the Rust and Python release rehearsal, use [the release signing procedure](d
 
 Use [`release-stage` and `release-restore`](docs/releases/README.md#stage-and-restore-renewable-assets) for renewable GitHub assets. Stage one language, retain its inventory digest independently and restore from the flat files before Kit and host verification. The commands work offline with the Rust packager. Only files inside `assets/` belong in a draft.
 
+Release operators can [transfer one approved snapshot](docs/releases/README.md#transfer-one-signed-language-snapshot) to an existing empty GitHub draft and check the downloaded files. The script records each upload and sends the signed timestamp last. Use the read-only modes to check a completed draft and the immutable public release separately.
+
 Use [`release-check-download`](docs/releases/README.md#check-a-downloaded-github-snapshot) to compare one downloaded snapshot with a reviewed tag, source commit, release ID, initial root and inventory. Capture the draft and public evidence separately. Restore the files for the Kit and Talos after each check.
 
 ## Rehearse GitHub Release assets
