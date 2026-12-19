@@ -1,13 +1,16 @@
 """Reject plausible output without the matching language routes and preview."""
 import hashlib
 import json
+import os
+from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 import traceback
 import unittest
 from unittest.mock import patch
 
 from check_language_sessions import (approval, check_result, check_roots, choice_approval, host_target,
-                                     receive, run_cli, session_receipt)
+                                     receive, run_cli, session_profile, session_receipt)
 
 
 def report(preview):
@@ -16,6 +19,42 @@ def report(preview):
 
 
 class LanguageSession(unittest.TestCase):
+    def test_windows_profile_requires_a_clean_hosted_runner(self):
+        with TemporaryDirectory() as folder:
+            profile = Path(folder).resolve()
+            state = profile / ".talos"
+            env = dict(RUNNER_ENVIRONMENT="github-hosted", RUNNER_OS="Windows", GITHUB_ACTIONS="true",
+                       TALOS_TEST_PROFILE=str(profile), USERPROFILE=str(profile))
+            for wrong in (dict(RUNNER_ENVIRONMENT="self-hosted"), dict(TALOS_TEST_PROFILE=""),
+                          dict(USERPROFILE=str(profile.parent)), dict(GITHUB_ACTIONS="false")):
+                with patch.dict(os.environ, {**env, **wrong}), self.assertRaises(ValueError):
+                    with session_profile(profile, windows=True):
+                        self.fail("unexpected profile accepted")
+                self.assertFalse(state.exists())
+            with patch.dict(os.environ, env):
+                for _ in range(2):
+                    with session_profile(profile, windows=True) as current:
+                        self.assertEqual(current, profile)
+                        (state / "config.toml").write_text("fixture")
+                    self.assertFalse(state.exists())
+                state.mkdir()
+                existing = state / "config.toml"
+                existing.write_text("preserve")
+                with self.assertRaises(FileExistsError), session_profile(profile, windows=True):
+                    self.fail("existing profile accepted")
+                self.assertEqual(existing.read_text(), "preserve")
+
+    def test_windows_profile_keeps_a_replacement_directory(self):
+        with TemporaryDirectory() as folder:
+            profile = Path(folder).resolve()
+            state = profile / ".talos"
+            with patch.dict(os.environ, RUNNER_ENVIRONMENT="github-hosted", RUNNER_OS="Windows",
+                            GITHUB_ACTIONS="true", TALOS_TEST_PROFILE=str(profile), USERPROFILE=str(profile)):
+                with self.assertRaisesRegex(ValueError, "changed identity"), session_profile(profile, windows=True):
+                    state.rename(profile / "original")
+                    state.mkdir()
+                self.assertTrue(state.is_dir())
+
     def test_cross_platform_receipt_is_bound_to_the_same_build_attempt(self):
         source = "d" * 40
         record = b"one line\nanother\n"

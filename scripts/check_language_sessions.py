@@ -1,5 +1,6 @@
 """Check two CI language candidates in a disposable preview session."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import http.server
 import json
@@ -165,17 +166,43 @@ def probe(cli, env, workspace, languages, flags, private, active):
     check_result(languages, replies, run.stderr, active=active)
 
 
-def exercise(cli, root, rows, work, order):
-    profile = work / "profile"
+@contextmanager
+def session_profile(work, *, windows):
+    if not windows:
+        profile = work / "profile"
+        profile.mkdir(mode=0o700)
+        yield profile
+        return
+
+    # The pinned CLI uses Windows' known profile folder, ignoring a temporary HOME.
+    if (os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+            or os.environ.get("RUNNER_OS") != "Windows" or os.environ.get("GITHUB_ACTIONS") != "true"):
+        raise ValueError("use an ephemeral hosted Windows runner")
+    profile = Path(os.environ.get("TALOS_TEST_PROFILE", ""))
+    if (not profile.is_absolute() or profile != Path(os.environ["USERPROFILE"])
+            or profile.resolve(strict=True) != profile):
+        raise ValueError("unexpected Windows profile")
+    state = profile / ".talos"
+    state.mkdir(mode=0o700)  # Refuse any existing file, directory or link.
+    created = state.lstat()
+    yield profile
+    # Keep cleanup on the same volume. On failure leave the VM to dispose of its state.
+    if not os.path.samestat(created, state.lstat()):
+        raise ValueError("runner state changed identity")
+    with TemporaryDirectory(dir=profile) as retired:
+        state.rename(Path(retired) / "state")
+
+
+def exercise(cli, root, rows, work, order, profile):
     workspace = work / "workspace"
-    profile.mkdir(mode=0o700)
     workspace.mkdir(mode=0o700)
     (workspace / "sample.rs").write_text("fn rust_sample() {}\n")
     (workspace / "sample.py").write_text("def python_sample():\n    pass\n")
     (workspace / "sample.go").write_text("package main\nfunc go_sample() {}\n")
     env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-    for key in ("HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA"):
-        env[key] = str(profile)
+    env.update(HOME=str(profile), USERPROFILE=str(profile))
+    for key in ("TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA"):
+        env[key] = str(work)
     env.update(PATH="", RUST_LOG="off,talos_plugin::language=trace")
     store = profile / ".talos/bundles"
     private = [str(store), str(root), "approval_sha256", "initial_root_sha256"]
@@ -226,12 +253,9 @@ def exercise(cli, root, rows, work, order):
         if inventory() != before:
             raise ValueError("session changed the installed packages")
 
-    # Windows can ignore USERPROFILE when resolving the default store.
-    session(["--no-saved-languages"] if os.name == "nt" else [], ())
+    session([], ())
     session(["--bundle-root", store, *flags], order)
     print(f"Passed {order[0]} first, inactive control and four guest calls with built-in Go")
-    if os.name == "nt":
-        return
 
     def edit(action, language):
         identity = identities[language]
@@ -274,8 +298,6 @@ def check_roots(rows, signatures):
 def verify(root, record, signatures, archive_dir, target=TARGET):
     if target != host_target(platform.system(), platform.machine()):
         raise ValueError("CLI target differs from the runner")
-    if os.name == "nt" and os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
-        raise ValueError("use an ephemeral hosted Windows runner")
     rows = read_record(record)
     check_roots(rows, signatures)
     for folder in ("bundles", "signed"):
@@ -299,7 +321,8 @@ def verify(root, record, signatures, archive_dir, target=TARGET):
         print(f"Talos {pins['version']} {target} SHA-256 {pin['sha256']}, build record SHA-256 {digest(record)}")
         for order in (LANGUAGES, LANGUAGES[::-1]):
             with TemporaryDirectory(dir=work) as test:
-                exercise(cli, root, rows, Path(test), order)
+                with session_profile(Path(test), windows=os.name == "nt") as profile:
+                    exercise(cli, root, rows, Path(test), order, profile)
     for folder in ("bundles", "signed"):
         compare(root / folder, under(rows, folder + "/"))
 

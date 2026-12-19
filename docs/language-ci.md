@@ -194,15 +194,17 @@ The Linux x86_64 job checks both installation orders before upload. The four `in
 2. Match the build record digest in each session job to the producer. Each job checks its target, all 20 files and the two signing receipts before using the published CLI. Both installation orders must report the inactive control, four guest calls after selection and a built-in Go result.
 3. If an attempt changes, rerun all jobs together. A consumer cannot combine an earlier producer with the current attempt. Investigate mismatched files before replacing a pin.
 
-Installation, `bundle session` and explicit `--use-language` runs name a private store. The CLI accepts `--bundle-root` only with a language selection. Windows can resolve the default store from the OS profile, so its control uses `--no-saved-languages` and the check ends after explicit selection. Limit the Windows check to a fresh GitHub-hosted runner since the CLI may also use the OS profile for logs and local state. The [language task](tasks/language-extraction.md#installed-sessions-on-five-platforms) retains release acceptance with Talos.
+Installation, `bundle session` and explicit `--use-language` runs name a private store. The CLI accepts `--bundle-root` only with a language selection. The control without choices and the saved restarts use the CLI's default store. Linux and macOS set a fresh temporary home for each order. The [language task](tasks/language-extraction.md#installed-sessions-on-five-platforms) retains release acceptance with Talos.
 
-### Saved choices in Linux and macOS CI
+Use the Windows check only on a fresh GitHub-hosted Windows runner. The [published CLI](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/crates/talos-cli/src/bundle.rs) resolves the default store through [the Windows profile folder](https://docs.rs/dirs/7.0.0/dirs/fn.home_dir.html). The workflow compares that folder with `USERPROFILE`. The script requires a new `.talos` directory for each order. An existing path, an unexpected profile or a replacement directory stops the job. Discard a failed runner and rerun the full workflow. Never clear an existing profile to run this check.
+
+### Saved choices on five platforms
 
 For each installation order, the pinned CLI uses the same store through the disposable home's default path. The script checks each preview against the installed package, the prior selection digest and the expected generation change. A preview must leave the store intact. Approval must change only the chosen `selection.json` to the proposed digest.
 
 1. Prepare both records. A new `--print` process must still dispatch zero guest calls.
 2. Remember each language with its own approval. Both guests must handle two symbol requests each on restart. Run once with `--no-saved-languages` and expect zero guest calls. Restart normally and require both guests again.
-3. Forget the first language. A new process must use only the other guest and still return the expected symbols for all three languages. Look for both `Passed saved restart` lines in each Linux and macOS job.
+3. Forget the first language. A new process must use only the other guest and still return the expected symbols for all three languages. Look for both `Passed saved restart` lines in all five jobs.
 
 Keep the [manual TUI checks](#check-saved-choices-across-restarts) for interactive startup, upgrade and rollback.
 

@@ -223,6 +223,13 @@ jobs:
         with:
           name: talos-language-python
           path: target/signed/talos-language-python
+      - name: Identify the disposable Windows profile
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        shell: pwsh
+        run: |
+          $testProfile = [Environment]::GetFolderPath('UserProfile')
+          if (!$testProfile -or $testProfile -ne $env:USERPROFILE) { throw "Unexpected runner profile" }
+          "TALOS_TEST_PROFILE=$testProfile" >> $env:GITHUB_ENV
       - name: Check the producer downloads with the published CLI
         shell: bash
         env:
