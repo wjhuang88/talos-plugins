@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before transferring a language snapshot
+
+At `73798b97` there are no numbered active, review, planned or blocked iterations. Keep #4 with #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. [Claim #122](../tasks/github-releases.md#transfer-one-language-snapshot) takes up #80 on merge after #119 was released.
+
 ## GitHub download check results
 
 [PR #120](../tasks/github-releases.md#download-comparison-acceptance-on-2026-12-19) verified both phases offline with simulated GitHub records. Claim #119 is released. Actual publication and public download qualification remain open under #80.
