@@ -1,8 +1,10 @@
-"""Check two CI language candidates in one disposable Linux preview session."""
+"""Check two CI language candidates in a disposable preview session."""
 import argparse
 import hashlib
 import http.server
 import json
+import os
+import platform
 from pathlib import Path
 import re
 import subprocess
@@ -16,10 +18,36 @@ from verify_language_downloads import compare, read_record, under
 from verify_published_kit import download
 
 
+def host_target(system, machine):
+    targets = {("Linux", "x86_64"): TARGET, ("Linux", "aarch64"): "aarch64-unknown-linux-musl",
+               ("Darwin", "arm64"): "aarch64-apple-darwin", ("Darwin", "x86_64"): "x86_64-apple-darwin",
+               ("Windows", "AMD64"): "x86_64-pc-windows-msvc"}
+    if (system, machine) not in targets:
+        raise ValueError("unsupported language session runner")
+    return targets[system, machine]
+
+
+def session_receipt(source, run, attempt, record, signatures):
+    """Pass the verified text between jobs without changing the three public artifacts."""
+    return json.dumps(dict(source=source, run=run, attempt=attempt, record=record.decode("ascii"),
+                           sha256=hashlib.sha256(record).hexdigest(), signatures=signatures))
+
+
+def receive(receipt, source, run, attempt):
+    data = json.loads(receipt, object_pairs_hook=unique_fields)
+    record = data["record"].encode("ascii")
+    if (not re.fullmatch("[a-f0-9]{40}", source)
+            or not all(re.fullmatch("[1-9][0-9]*", n) for n in (run, attempt))
+            or [data["source"], data["run"], data["attempt"]] != [source, run, attempt]
+            or hashlib.sha256(record).hexdigest() != data["sha256"]):
+        raise ValueError("expected the current producer attempt and exact build record")
+    return record, data["signatures"]
+
+
 def run_cli(operation, command, *, cwd, env, timeout):
     try:
         return subprocess.run(command, cwd=cwd, env=env, timeout=timeout, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True)
+                              capture_output=True, encoding="utf-8")
     except subprocess.TimeoutExpired:
         # Raise outside the handler so the exception chain cannot retain the arguments.
         pass
@@ -66,7 +94,7 @@ def probe(cli, env, workspace, languages, flags, private):
                 self.send_error(400)
                 return
             raw = self.rfile.read(length)
-            if any(value.encode() in raw for value in private):
+            if any(value.encode() in raw or json.dumps(value)[1:-1].encode() in raw for value in private):
                 self.send_error(400)
                 return
             last = json.loads(raw)["messages"][-1]
@@ -113,7 +141,7 @@ def probe(cli, env, workspace, languages, flags, private):
     if (run.returncode or requests != len(languages) + 1 or "SESSION_OK" not in run.stdout
             or any(value in run.stdout + run.stderr for value in private)):
         raise ValueError("language session failed or disclosed private evidence")
-    check_result(languages, replies, run.stderr, active=bool(flags))
+    check_result(languages, replies, run.stderr, active="--use-language" in flags)
 
 
 def exercise(cli, root, rows, work, order):
@@ -124,12 +152,15 @@ def exercise(cli, root, rows, work, order):
     (workspace / "sample.rs").write_text("fn rust_sample() {}\n")
     (workspace / "sample.py").write_text("def python_sample():\n    pass\n")
     (workspace / "sample.go").write_text("package main\nfunc go_sample() {}\n")
-    env = dict(HOME=str(profile), PATH="", RUST_LOG="off,talos_plugin::language=trace")
+    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+    for key in ("HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA"):
+        env[key] = str(profile)
+    env.update(PATH="", RUST_LOG="off,talos_plugin::language=trace")
     store = profile / ".talos/bundles"
     private = [str(store), str(root), "approval_sha256", "initial_root_sha256"]
 
     def admin(*args):
-        result = run_cli(args[0], [cli, "bundle", *args], cwd=workspace, env=env, timeout=45)
+        result = run_cli(args[0], [cli, "bundle", *args, "--root", store], cwd=workspace, env=env, timeout=45)
         if result.returncode:
             raise ValueError(f"bundle {args[0]} failed")
         return result.stdout
@@ -166,8 +197,12 @@ def exercise(cli, root, rows, work, order):
 
     before = inventory()
     sequence = [*order, "go", *order]
+    # The Windows default store uses the OS profile and can ignore USERPROFILE.
     for choices in ([], flags):
-        probe(cli, env, workspace, sequence, choices, private)
+        options = ["--bundle-root", store, *choices] if choices else []
+        if not options and os.name == "nt":
+            options = ["--no-saved-languages"]
+        probe(cli, env, workspace, sequence, options, private)
         if inventory() != before:
             raise ValueError("session changed the installed packages")
     print(f"Passed {order[0]} first, inactive control and four guest calls with built-in Go")
@@ -184,7 +219,11 @@ def check_roots(rows, signatures):
         raise ValueError("expected distinct language signing roots")
 
 
-def verify(root, record, signatures, archive_dir):
+def verify(root, record, signatures, archive_dir, target=TARGET):
+    if target != host_target(platform.system(), platform.machine()):
+        raise ValueError("CLI target differs from the runner")
+    if os.name == "nt" and os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        raise ValueError("use an ephemeral hosted Windows runner")
     rows = read_record(record)
     check_roots(rows, signatures)
     for folder in ("bundles", "signed"):
@@ -194,8 +233,10 @@ def verify(root, record, signatures, archive_dir):
     if (not re.fullmatch("[0-9a-f]{40}", pins["source_commit"])
             or any(pins[field] != kit[field] for field in ("version", "source_commit"))):
         raise ValueError("CLI and Kit refer to different releases")
-    pin = pins["targets"][TARGET]
-    if pin["archive"] != "talos-x86_64-linux.tar.gz" or pin["binary"] != "talos":
+    pin = pins["targets"][target]
+    arch, system = target.split("-")[:2]
+    suffix = {"unknown": "linux.tar.gz", "apple": "darwin.tar.gz", "pc": "windows.zip"}[system]
+    if pin["archive"] != f"talos-{arch}-{suffix}" or pin["binary"] != ("talos.exe" if system == "pc" else "talos"):
         raise ValueError("unexpected CLI archive name")
     with TemporaryDirectory() as directory:
         work = Path(directory).resolve()
@@ -203,7 +244,7 @@ def verify(root, record, signatures, archive_dir):
             download(work, pin["archive"], pins["version"], pin["archive_bytes"])
             archive_dir = work
         cli = unpack(archive_dir / pin["archive"], pin, work)
-        print(f"Talos {pins['version']} {TARGET} SHA-256 {pin['sha256']}, build record SHA-256 {digest(record)}")
+        print(f"Talos {pins['version']} {target} SHA-256 {pin['sha256']}, build record SHA-256 {digest(record)}")
         for order in (LANGUAGES, LANGUAGES[::-1]):
             with TemporaryDirectory(dir=work) as test:
                 exercise(cli, root, rows, Path(test), order)
@@ -213,7 +254,25 @@ def verify(root, record, signatures, archive_dir):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--archive-dir", type=Path, help="directory containing the pinned Linux CLI archive")
+    parser.add_argument("--archive-dir", type=Path, help="directory containing the pinned CLI archive")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--producer", action="store_true", help="pass verified inputs to other CI jobs")
+    mode.add_argument("--consumer", metavar="TARGET", help="check CI downloads on this target")
     args = parser.parse_args()
     root = Path("target").resolve(strict=True)
-    verify(root, root / "language-files.txt", (root / "language-signing.txt").read_text(), args.archive_dir)
+    record = root / "language-files.txt"
+    if args.consumer or args.producer:
+        identity = os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
+    if args.consumer:
+        if args.consumer != host_target(platform.system(), platform.machine()):
+            raise ValueError("expected the native CI target")
+        raw, signatures = receive(os.environ["LANGUAGE_RECEIPT"], *identity)
+        with record.open("xb") as stream:
+            stream.write(raw)
+    else:
+        signatures = (root / "language-signing.txt").read_text(encoding="ascii")
+    verify(root, record, signatures, args.archive_dir, args.consumer or TARGET)
+    if args.producer:
+        receipt = session_receipt(*identity, record.read_bytes(), signatures)
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+            print("receipt=" + receipt, file=output)

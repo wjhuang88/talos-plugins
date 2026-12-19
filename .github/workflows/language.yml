@@ -42,6 +42,8 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
   build:
     needs: [governance, scope]
+    outputs:
+      receipt: ${{ steps.sessions.outputs.receipt }}
     if: needs.scope.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -146,10 +148,13 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < target/language-files.txt
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - name: Check installed Rust and Python with the published Linux CLI
+        id: sessions
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           python3 -B scripts/test_language_sessions.py
-          python3 -B scripts/check_language_sessions.py | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -B scripts/check_language_sessions.py --producer | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Rehearse flat GitHub assets without publishing
         run: |
           python3 -B scripts/test_github_release.py -v
@@ -181,6 +186,53 @@ jobs:
             target/signed/talos-language-python/metadata/timestamp.json
             target/signed/talos-language-python/targets/*.tbnd
           if-no-files-found: error
+  sessions:
+    name: installed languages (${{ matrix.target }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: language-development-bundles
+          path: target/bundles
+      - uses: actions/download-artifact@v4
+        with:
+          name: talos-language-rust
+          path: target/signed/talos-language-rust
+      - uses: actions/download-artifact@v4
+        with:
+          name: talos-language-python
+          path: target/signed/talos-language-python
+      - name: Check the producer downloads with the published CLI
+        shell: bash
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET: ${{ matrix.target }}
+          LANGUAGE_RECEIPT: ${{ needs.build.outputs.receipt }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          python -B scripts/check_language_sessions.py --consumer "$TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
   macos:
     name: macOS language producer
     needs: [governance, scope]
@@ -232,7 +284,7 @@ jobs:
           git diff --quiet HEAD --
   gate:
     name: Language delivery
-    needs: [governance, scope, build, macos]
+    needs: [governance, scope, build, macos, sessions]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -243,10 +295,11 @@ jobs:
           REQUIRED: ${{ needs.scope.outputs.build }}
           BUILD: ${{ needs.build.result }}
           MACOS: ${{ needs.macos.result }}
+          SESSIONS: ${{ needs.sessions.result }}
         run: |
-          echo "governance=$GOVERNANCE scope=$SCOPE required=$REQUIRED build=$BUILD macos=$MACOS"
+          echo "governance=$GOVERNANCE scope=$SCOPE required=$REQUIRED build=$BUILD macos=$MACOS sessions=$SESSIONS"
           [[ "$GOVERNANCE" == success && "$SCOPE" == success ]] || exit 1
-          case "$GITHUB_EVENT_NAME:$REQUIRED:$BUILD:$MACOS" in
-            pull_request:false:skipped:skipped|*:true:success:success) exit 0 ;;
+          case "$GITHUB_EVENT_NAME:$REQUIRED:$BUILD:$MACOS:$SESSIONS" in
+            pull_request:false:skipped:skipped:skipped|*:true:success:success:success) exit 0 ;;
             *) exit 1 ;;
           esac
