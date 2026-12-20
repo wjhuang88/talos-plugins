@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Inventory before developer previews
+
+At `b1fee3d0` no numbered iteration is active, in review, planned or blocked. Retain #4 under claim #6, #26, #31 and #50 closed, #9 and #81 at intake and #10 released. After #133 was released, [#138](../tasks/github-releases.md#developer-preview-publication) resumes #80 on merge for local developer preparation and restricted publication of approved previews.
+
 ## Restricted publisher rehearsal
 
 [PR #134](../tasks/github-releases.md#publisher-acceptance-on-2026-12-19) verified the inactive template with both languages. Claim #133 is released. Keep #80 open for production custody, activation and verification of actual releases.

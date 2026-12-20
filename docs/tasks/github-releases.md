@@ -4,6 +4,16 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Developer preview publication
+
+[Claim #138](https://github.com/wjhuang88/talos-plugins/pull/138) assigns wjhuang88 / Codex the [developer preview procedure](../decisions/019-developer-preview.md) on merge after #133 was released. The maintainer authorized local custody and activation after review. Work mode is Standard. Keep #80 open through delivery.
+
+1. Test and activate the restricted, manually dispatched job for prereleases only. Bind the preview flag to the reviewed digest. Check changes before and after the write, both languages, branch and identity restrictions, environment protection, rejection of re-runs and ambiguous outcomes. Run the offline draft and transfer tests, workflow lint, locked workspace checks, read-only CI, independent security and API review, then recheck the protected branch and workflow. Update the README, release guide and handoff.
+2. Verify the actual build and both original 0.3.0 archives with the published CLI and Kit. Use fresh local keys, verify encrypted file restoration, check the plans, independently verify signatures and reproduce the complete public inventories. Keep the custody record and release history private. Hand off only public evidence for each ID. Track platform admission in [Talos #1189](https://github.com/wjhuang88/talos/issues/1189).
+3. Stop before a permanent tag or transfer without approval of the actual snapshot and its limitations. After authorized transfer, record the draft verification and obtain the publication decision. Verify the downloads, release attestation and installed behavior. Keep each receipt with the exact commit, tag, deadlines and next step. Preserve partial results. Do not automatically retry a write.
+
+Only the job activation and developer preparation are authorized here. No service provisioning, spending, stable release, host trust update or automatic selection. On failure preserve history, suspend promotion and follow decision 019. Use a separate worktree for each review stage. Record remaining work under #80 and leave the existing producers in place.
+
 ## Rehearse the restricted publisher
 
 On merge [claim #133](https://github.com/wjhuang88/talos-plugins/pull/133) assigns wjhuang88 / Codex the offline rehearsal in [decision 018](../decisions/018-restricted-publisher.md). [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. Keep #80 in progress.
