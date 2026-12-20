@@ -11,6 +11,17 @@ Use one repository per Bundle ID. Start with a reviewed TBND, such as `example-s
 3. Bind `1.root.json` to its own root quorum. Sign targets with the exact logical filename, length, SHA-256 and custom schema 2 identity. Snapshot links to those exact targets bytes. Timestamp links to that snapshot. Place versioned roles under `metadata/` and the digest-prefixed TBND under `targets/`. Validate the entire public set before publishing `metadata/timestamp.json` last. Reject missing, unexpected or private material.
 4. Give operators the author identity, Bundle ID and SHA-256 of the exact initial root through an independent authenticated channel. A mirror may carry all public bytes. A fingerprint from that mirror alone cannot authenticate the author. Test an offline installation using the original pin. The host records trust per ID. Installation grants no execution authority.
 
+## Applying for a Talos listing
+
+Proposed under [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Today an author can use [offline signing](../author-signing.md) without a Talos account. The proposed application would register the right to publish a specific Bundle ID through a Talos channel. The author keeps all private keys and recovery material. Talos would issue only an authorization for the reviewed identity and scope.
+
+1. Generate separate role keys on developer-controlled signing devices. Protect backups independently and verify recovery. Use the [external signer workflow](../decisions/006-external-author-signing.md) to review and sign canonical metadata locally. Supply only public inputs and detached signatures to the packager.
+2. Apply with a verified developer identity, exact Bundle ID, distribution origin, signed public root and fingerprint of the complete initial `metadata/1.root.json`. Confirm the fingerprint independently. After rotation supply every intervening root. Never attach a private key, passphrase, backup, publisher state or signing device location.
+3. Review a short-lived challenge for this application. Reconstruct the dedicated enrollment message locally from its purpose, audience, applicant, ID, origin, initial fingerprint, current root version and digest, nonce and expiry. Never sign arbitrary bytes supplied by a remote caller. Return detached signatures meeting the current targets threshold. Talos would verify the signatures, reject reused challenges and check identity, namespace and origin separately. The exact message format and verification policy still need security review.
+4. Keep the approved scope and revision with the release record. Submit each release with its own signed metadata, TBND digest, provenance and Kit results. Keep the author keys out of GitHub, the build, upload jobs and installed Talos. A listing alone grants no official designation, automatic installation or execution rights.
+
+The Talos host owns the [publisher mapping](https://github.com/wjhuang88/talos/blob/2072c5f0d60077c3ed1d3ddb4e931434a7a654da/docs/decisions/131-installed-publisher.md). Verify that a second applicant cannot reuse a proof or take a reserved ID. After key rotation preserve the initial fingerprint and prove control under the new policy. On compromise suspend publication and notify the reviewer. Losing the root quorum requires a new recovery decision. Revoking a listing and withdrawing a package version have separate effects. No application endpoint or production trust is enabled by this proposal.
+
 ## Changes and recovery
 
 | Event | Publisher action | Host acceptance |

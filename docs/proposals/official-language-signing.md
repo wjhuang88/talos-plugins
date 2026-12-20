@@ -16,6 +16,12 @@ Use a separate [TUF repository](https://github.com/wjhuang88/talos/blob/3f654982
 
 Talos owns admission. For a first version, propose distributing the reviewed mapping in an independently authenticated host release. Require fresh signed metadata as well. Changing the qualified version or sites would require a new authenticated host release until an independent update channel is approved. Leave official offers empty until the host owner accepts a mapping. A local installation under another root remains a separate operator choice. Preserve its trust history and report the conflict. Keep [independent author signing](../decisions/006-external-author-signing.md) separate.
 
+## Official developers keep their keys locally
+
+The maintainers of the Rust and Python packages are their developers. Under the proposed [listing process](independent-publishers.md#applying-for-a-talos-listing) they would prove control of each reserved ID separately. A Talos reviewer checks the public evidence and decides whether to recognize each publisher and release. Keep signing keys under the developer's control even when one person also maintains Talos. Record each decision separately.
+
+Use the [reserved-ID release commands](../decisions/011-language-release-signatures.md) for official candidates. Independent authors retain their own IDs and [offline workflow](../author-signing.md). A local signer gives the packager only detached signatures. The [restricted publisher](../decisions/018-restricted-publisher.md) receives no private keys. Single-machine tests can demonstrate interoperability. Keep those roots out of production and verify the following storage and recovery requirements before a first release.
+
 ## Who signs and who renews
 
 On 2026-12-18 the maintainer selected a one-person custody review for both languages. Use disposable keys for this trial. [Decision 011](../decisions/011-language-release-signatures.md) already supports the key counts. One person controlling all the keys can authorize a release alone. Two signatures protect against loss or compromise of a single key only if their storage and recovery paths are independent.
