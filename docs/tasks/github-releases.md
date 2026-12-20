@@ -4,6 +4,10 @@ Status: In Progress
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 
+## Developer preview publication
+
+The maintainer delegated the developer workflow for Rust and Python to Codex on 2026-12-20. The next assignment covers local developer signing and recovery checks and a manually dispatched publisher for reviewed GitHub prereleases. It takes effect only after the claim merges. Keep production trust and approval of each snapshot separate.
+
 ## Rehearse the restricted publisher
 
 On merge [claim #133](https://github.com/wjhuang88/talos-plugins/pull/133) assigns wjhuang88 / Codex the offline rehearsal in [decision 018](../decisions/018-restricted-publisher.md). [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. Keep #80 in progress.
