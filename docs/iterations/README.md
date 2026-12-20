@@ -8,7 +8,7 @@ At `b1fee3d0` no numbered iteration is active, in review, planned or blocked. Re
 
 ## Restricted publisher rehearsal
 
-[PR #134](../tasks/github-releases.md#publisher-acceptance-on-2026-12-19) verified the inactive template with both languages. Claim #133 is released. Keep #80 open for production custody, activation and verification of actual releases.
+[PR #134](../tasks/github-releases.md#publisher-acceptance-on-2026-12-19) verified the inactive template with both languages. Claim #133 is released. Track subsequent preview activation and actual release verification under [#138](../tasks/github-releases.md#developer-preview-publication). Stable custody remains open.
 
 ## Inventory before rehearsing the publisher
 

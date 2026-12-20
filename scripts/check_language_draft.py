@@ -70,7 +70,7 @@ def review(args, release, tag, attempt, draft):
     url = f"{API}/{rid}"
     require(type(release["id"]) is int and release["id"] == rid and release["url"] == url
             and release["assets_url"] == url + "/assets" and release["tag_name"] == args.tag
-            and release["target_commitish"] == args.commit and release["prerelease"] is False
+            and release["target_commitish"] == args.commit and release["prerelease"] is True
             and release["draft"] is draft and release["immutable"] is (not draft)
             and (release["published_at"] is None if draft else
                  isinstance(release["published_at"], str) and bool(release["published_at"]))
@@ -90,7 +90,8 @@ def review(args, release, tag, attempt, draft):
             and digest(manifest) == args.inventory, "unreviewed assets")
     identity = dict(repository=REPO, release_id=rid, tag=args.tag, tag_object=tag.decode("ascii"),
                     source=args.commit, build=int(args.build), attempt=attempt, title=release["name"],
-                    notes=release["body"], root=args.root, inventory=args.inventory,
+                    notes=release["body"], prerelease=release["prerelease"],
+                    root=args.root, inventory=args.inventory,
                     asset_ids={k: v[0] for k, v in entries.items()})
     return digest(identity), files
 

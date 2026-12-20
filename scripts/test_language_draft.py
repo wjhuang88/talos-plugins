@@ -1,4 +1,4 @@
-"""Run the inactive publication step against the transfer fixture without network access."""
+"""Run the manual prerelease job against the transfer fixture without network access."""
 from contextlib import redirect_stdout
 from copy import deepcopy
 import http.client
@@ -15,14 +15,14 @@ from unittest.mock import patch
 import check_language_draft as draft
 import test_language_transfer as fixture
 
-TEMPLATE = Path("docs/releases/publish-language.yml")
+WORKFLOW = Path(".github/workflows/publish-language.yml")
 PACKAGER = Path("target/debug/talos-plugin-package").resolve()
 
 
 class Publisher(fixture.GitHub):
     def __init__(self, tag, commit, release_id):
         super().__init__(tag, commit, release_id)
-        self.details = dict(target_commitish=commit, name=tag, body="Reviewed notes", prerelease=False)
+        self.details = dict(target_commitish=commit, name=tag, body="Reviewed notes", prerelease=True)
         self.run = dict(id=73, workflow_id=450684647, path=".github/workflows/language.yml",
                         repository={"id": 1492908369}, head_repository={"id": 1492908369},
                         event="push", head_branch="main", head_sha=commit, run_attempt=1,
@@ -59,6 +59,10 @@ class Publisher(fixture.GitHub):
         response = self.invoke(["gh", "api", "--hostname", "github.com", self.url], 2**21)
         if self.fail == "wrong reply":
             response = fixture.encode(dict(json.loads(response), id=1))
+        if self.fail == "stable reply":
+            response = fixture.encode(dict(json.loads(response), prerelease=False))
+        if self.fail == "stable after reply":
+            self.details["prerelease"] = False
         if self.fail == "changed after reply":
             self.details["body"] = "new notes"
         return SimpleNamespace(status=self.status, read=lambda n: response[:n])
@@ -84,17 +88,17 @@ def exercise(service, values, **override):
                GITHUB_WORKFLOW_REF=draft.REPO + "/.github/workflows/publish-language.yml@refs/heads/main",
                GH_TOKEN="disposable", REVIEW_INPUTS=json.dumps(values))
     env.update(override)
-    code = dedent(TEMPLATE.read_text().split("        run: |\n")[1])
+    code = dedent(WORKFLOW.read_text().split("        run: |\n")[1])
     with (patch.dict(os.environ, env, clear=True), patch.object(sys, "path", sys.path.copy()),
           patch.object(draft.controls, "read", service.read),
           patch.object(draft.transfer, "run", service.invoke),
           patch.object(http.client, "HTTPSConnection", return_value=service) as connection,
           redirect_stdout(io.StringIO())):
-        exec(compile(code, str(TEMPLATE), "exec"), {})
+        exec(compile(code, str(WORKFLOW), "exec"), {})
         connection.assert_called_once_with("api.github.com", timeout=60)
     assert service.closed and service.sent == [
         ("PATCH", f"/repos/wjhuang88/talos-plugins/releases/{service.release_id}",
-         {"draft": False, "make_latest": "false"})]
+         {"draft": False, "prerelease": True, "make_latest": "false"})]
 
 
 class Publication(unittest.TestCase):
@@ -159,7 +163,7 @@ class Publication(unittest.TestCase):
         self.assertFalse(self.service.sent)
 
     def test_draft_drift(self):
-        for change in (dict(name="changed"), dict(body="changed"), dict(prerelease=True),
+        for change in (dict(name="changed"), dict(body="changed"), dict(prerelease=False), dict(prerelease=1),
                        dict(target_commitish="main"), dict(immutable=True)):
             with patch.dict(self.service.details, change), self.assertRaises(ValueError):
                 exercise(self.service, self.values)
@@ -179,7 +183,8 @@ class Publication(unittest.TestCase):
 
     def test_uncertain_result_stops(self):
         for status, failure in ((302, ""), (503, ""), (200, "no reply"), (200, "wrong reply"),
-                                (200, "mutable"), (200, "changed after reply")):
+                                (200, "mutable"), (200, "changed after reply"),
+                                (200, "stable reply"), (200, "stable after reply")):
             service = deepcopy(self.service)
             service.status, service.fail = status, failure
             with self.subTest(status=status, failure=failure), self.assertRaises((ValueError, TimeoutError)):
@@ -187,10 +192,21 @@ class Publication(unittest.TestCase):
             self.assertTrue(service.closed)
             self.assertEqual(len(service.sent), 1)
 
-    def test_inactive_job(self):
-        self.assertFalse(Path(".github/workflows/publish-language.yml").exists())
-        workflow = TEMPLATE.read_text()
-        self.assertIn("on:\n  workflow_dispatch:", workflow)
+    def test_only_manual_protected_job(self):
+        self.assertFalse(Path("docs/releases/publish-language.yml").exists())
+        workflow = WORKFLOW.read_text()
+        self.assertEqual([line for line in workflow.split("\non:\n", 1)[1].split("permissions:", 1)[0].splitlines()
+                          if line.startswith("  ") and not line.startswith("   ")], ["  workflow_dispatch:"])
+        for condition in ("github.event_name == 'workflow_dispatch'", "github.triggering_actor == 'wjhuang88'",
+                          "github.repository_id == '1492908369'", "github.ref == 'refs/heads/main'",
+                          "github.ref_protected", "github.actor_id == '6157210'", "github.run_attempt == '1'"):
+            self.assertIn(condition, workflow)
+        self.assertIn("permissions: {}", workflow)
+        self.assertIn("concurrency:\n  group: language-release\n  cancel-in-progress: false\n", workflow)
+        self.assertIn("    permissions:\n      contents: write\n      actions: read\n", workflow)
+        self.assertIn("      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 ", workflow)
+        self.assertIn("          ref: ${{ github.sha }}\n", workflow)
+        self.assertEqual(workflow.count("uses:"), 1)
         self.assertIn("    environment: language-release\n", workflow)
         self.assertIn("          persist-credentials: false\n", workflow)
         self.assertEqual(workflow.count("write"), 1)

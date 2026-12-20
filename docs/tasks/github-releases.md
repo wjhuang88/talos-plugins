@@ -14,6 +14,12 @@ Status: In Progress
 
 Only the job activation and developer preparation are authorized here. No service provisioning, spending, stable release, host trust update or automatic selection. On failure preserve history, suspend promotion and follow decision 019. Use a separate worktree for each review stage. Record remaining work under #80 and leave the existing producers in place.
 
+### Preview job candidate
+
+The [manual workflow](../../.github/workflows/publish-language.yml) requires the owner, protected main, a first attempt and environment approval. The operator checks the exact commit and preview flag before sending files. The independent review digest covers that flag. The job sends at most one publication request and requires an immutable prerelease in the response and readback. A stable draft previously passed transfer while the inactive template refused a preview. The [transfer](../../scripts/test_language_transfer.py) and [draft](../../scripts/test_language_draft.py) regressions now cover both errors.
+
+Follow the [preview procedure](../releases/README.md#developer-previews). Retain this claim through the main workflow check, independent build and signing verification, approval and actual download qualification. Simulated service tests cannot establish publication or platform recognition.
+
 ## Rehearse the restricted publisher
 
 On merge [claim #133](https://github.com/wjhuang88/talos-plugins/pull/133) assigns wjhuang88 / Codex the offline rehearsal in [decision 018](../decisions/018-restricted-publisher.md). [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. Keep #80 in progress.
