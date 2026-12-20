@@ -1,5 +1,4 @@
-# Inactive under decision 018. Activation requires a separate review.
-name: Publish one reviewed language draft
+name: Publish one reviewed language preview
 on:
   workflow_dispatch:
     inputs:
@@ -43,7 +42,9 @@ concurrency:
 jobs:
   publish:
     if: >-
+      github.event_name == 'workflow_dispatch' &&
       github.repository_id == '1492908369' &&
+      github.triggering_actor == 'wjhuang88' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
       github.actor_id == '6157210' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
@@ -75,7 +76,7 @@ jobs:
           connection = http.client.HTTPSConnection("api.github.com", timeout=60)
           try:
               connection.request("PATCH", f"/repos/{REPO}/releases/{args.release_id}",
-                                 body=b'{"draft":false,"make_latest":"false"}',
+                                 body=b'{"draft":false,"prerelease":true,"make_latest":"false"}',
                                  headers={"User-Agent": "talos-plugins-release",
                                           "Authorization": "Bearer " + os.environ["GH_TOKEN"],
                                           "Content-Type": "application/json"})

@@ -1,10 +1,10 @@
 # 018 Rehearse publication of one approved language draft
 
-Status: Accepted for offline rehearsal at [2efd45fc](https://github.com/wjhuang88/talos-plugins/commit/2efd45fc3e06d7987a840e3ea58bbd615c6735c6) in [#133](https://github.com/wjhuang88/talos-plugins/pull/133) under [#80](../tasks/github-releases.md#rehearse-the-restricted-publisher). Infrastructure only. Enabling the job and publishing a snapshot each require a separate decision.
+Status: Accepted for offline rehearsal at [2efd45fc](https://github.com/wjhuang88/talos-plugins/commit/2efd45fc3e06d7987a840e3ea58bbd615c6735c6) in [#133](https://github.com/wjhuang88/talos-plugins/pull/133) under [#80](../tasks/github-releases.md#rehearse-the-restricted-publisher). Infrastructure only. Enabling the job and publishing a snapshot each require a separate decision. [Decision 019](019-developer-preview.md) supersedes the inactive status only for reviewed developer previews.
 
 ## What the job may do
 
-[Decision 016](016-language-transfer.md) stops after checking an existing draft. [Decision 017](017-publication-protection.md) protects the branch, tags and environment. A draft can still change between approval and publication. Keep an inactive [workflow template](../releases/publish-language.yml) outside `.github/workflows`. Test it with a simulated service. Active jobs keep read-only credentials.
+[Decision 016](016-language-transfer.md) stops after checking an existing draft. [Decision 017](017-publication-protection.md) protects the branch, tags and environment. A draft can still change between approval and publication. Keep an inactive [workflow template](https://github.com/wjhuang88/talos-plugins/blob/0288f16285c45f6c6b39d56930d294e39c7ea945/docs/releases/publish-language.yml) outside `.github/workflows`. Test it with a simulated service. Active jobs keep read-only credentials.
 
 Use the following procedure for one Rust or Python snapshot, including a renewal or withdrawal. The maintainer controls the draft exclusively from final review through publication.
 

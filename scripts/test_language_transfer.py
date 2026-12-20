@@ -25,6 +25,8 @@ class GitHub:
         self.url = f"https://api.github.com/repos/wjhuang88/talos-plugins/releases/{release_id}"
         self.upload = f"https://uploads.github.com/repos/wjhuang88/talos-plugins/releases/{release_id}/assets"
         self.draft = True
+        self.prerelease = True
+        self.target = commit
         self.uploaded = []
         self.contents = {}
         self.release_id = release_id
@@ -72,7 +74,8 @@ class GitHub:
         assets = self.assets()
         if url == self.url:
             return encode(dict(id=self.release_id, url=self.url, draft=self.draft,
-                               tag_name=self.tag, immutable=not self.draft and self.fail != "mutable",
+                               tag_name=self.tag, prerelease=self.prerelease, target_commitish=self.target,
+                               immutable=not self.draft and self.fail != "mutable",
                                assets=assets, assets_url=self.url + "/assets",
                                upload_url=self.upload + ("bad" if self.fail == "host" else "{?name,label}"),
                                published_at=None if self.draft else "2026-12-19T00:00:00Z"))
@@ -152,6 +155,26 @@ class Transfer(unittest.TestCase):
             self.assertEqual(self.service.reads, 3 * len(order))
             for name in order:
                 self.assertEqual((self.source / name).read_bytes(), (self.out / "downloaded" / name).read_bytes())
+
+    def test_refuse_branch_target_before_upload(self):
+        self.service.target = "main"
+        with self.assertRaises(ValueError):
+            self.call()
+        self.assertFalse(self.service.uploaded)
+
+    def test_refuse_stable_draft_and_public_release(self):
+        self.service.prerelease = False
+        with self.assertRaises(ValueError):
+            self.call()
+        self.assertFalse(self.service.uploaded)
+        self.service.prerelease = True
+        self.call()
+        self.service.prerelease = False
+        with self.assertRaises(ValueError):
+            self.call("check-draft")
+        self.service.draft = False
+        with self.assertRaises(ValueError):
+            self.call("check-public")
 
     def test_stop_before_first_write(self):
         for i, bad in enumerate(["python", "1.0.0", "0854", "2" * 40, "3" * 64, "4" * 64]):

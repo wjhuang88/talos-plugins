@@ -239,7 +239,7 @@ Release operators first [verify the repository protections](docs/releases/README
 
 Release operators can [transfer one approved snapshot](docs/releases/README.md#transfer-one-signed-language-snapshot) to an existing empty GitHub draft and check the downloaded files. The script records each upload and sends the signed timestamp last. Use the read-only modes to check a completed draft and the immutable public release separately.
 
-Release operators can [review a completed draft](docs/releases/README.md#review-one-prepared-draft) against its downloaded files and main build. The publication template is inactive. CI exercises it against a simulated service.
+Release operators can [review a completed draft](docs/releases/README.md#review-one-prepared-draft) against its downloaded files and main build. The [manual job](.github/workflows/publish-language.yml) publishes only an approved developer preview from protected main. It requires the maintainer and a separate environment review. CI exercises the job with a simulated service. [Preview keys](docs/decisions/019-developer-preview.md) stay with the developer. Use a separate Talos store and independently verify the initial root.
 
 Use [`release-check-download`](docs/releases/README.md#check-a-downloaded-github-snapshot) to compare one downloaded snapshot with a reviewed tag, source commit, release ID, initial root and inventory. Capture the draft and public evidence separately. Restore the files for the Kit and Talos after each check.
 

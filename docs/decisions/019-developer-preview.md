@@ -1,6 +1,6 @@
 # 019 Publish language developer previews from a reviewed draft
 
-Status: Proposed under [#80](../tasks/github-releases.md#developer-preview-publication) in [#138](https://github.com/wjhuang88/talos-plugins/pull/138). Effective on merge after independent technical and security review. On 2026-12-20 the maintainer delegated the official developer workflow, designated the local workstation as trusted and authorized activation of the restricted job after review. Each real snapshot still needs a maintainer release decision.
+Status: Accepted under [#80](../tasks/github-releases.md#developer-preview-publication) in [#138](https://github.com/wjhuang88/talos-plugins/pull/138). Merged at [0288f162](https://github.com/wjhuang88/talos-plugins/commit/0288f16285c45f6c6b39d56930d294e39c7ea945) after independent technical and security review. On 2026-12-20 the maintainer delegated the official developer workflow, designated the local workstation as trusted and authorized activation of the restricted job after review. Each real snapshot still needs a maintainer release decision.
 
 ## Developer custody
 

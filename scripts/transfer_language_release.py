@@ -116,6 +116,7 @@ def capture(args, files, tag, draft):
     require(type(release["id"]) is int and str(release["id"]) == args.release_id
             and release["url"] == release_url and release["assets_url"] == release_url + "/assets"
             and release["tag_name"] == tag and release["draft"] is draft
+            and release["prerelease"] is True and release["target_commitish"] == args.commit
             and (release["published_at"] is None) == draft
             and release["immutable"] is (not draft), "wrong release or phase")
     if args.action == "upload-draft":
