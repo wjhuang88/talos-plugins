@@ -2,7 +2,7 @@
 
 Owner: wjhuang88
 
-The initial channel for official packages, including first setup, is [GitHub Releases](../tasks/github-releases.md). The [regional requirement](../tasks/distribution-followup.md) is deferred and does not gate the initial GitHub channel.
+Use [GitHub Release assets](../tasks/language-extraction.md#current-language-handoff) directly for the migration, one language on demand. [Publisher trust](../tasks/github-releases.md) and [platform selection](../tasks/distribution-followup.md) are independent deferred requirements.
 
 Register each request with its source, user-visible outcome and acceptance before assigning a delivery slice.
 

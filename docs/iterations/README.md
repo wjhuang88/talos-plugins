@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Migration scope on 2026-12-21
+
+At `5cb96f91` no numbered iteration is active, in review, planned or blocked. Keep [#4](../tasks/language-extraction.md#current-language-handoff) under #6. Release [#144](../tasks/github-releases.md#hold-on-2026-12-21) and pause #80. Keep #81 and #9 unclaimed, #10 released and #26, #31 and #50 closed. Existing public assets and ordinary builds cover the inputs for the direct host checks. Retain the earlier plans below as history.
+
 ## Two-version preview inventory
 
 At `80ae63c4` no numbered iteration is active, in review, planned or blocked. Retain [#4](../tasks/language-extraction.md#four-entry-points-on-five-targets) under #6, #26, #31 and #50 closed, #9 and #81 unclaimed and #10 released. The [next #80 assignment](../tasks/github-releases.md#two-version-language-previews) covers only the 0.3.2 previews and their 0.3.0 rollback after #138 was released.
