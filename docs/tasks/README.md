@@ -2,7 +2,7 @@
 
 Owner: wjhuang88
 
-Use [#80](github-releases.md) to prepare GitHub Release files for official downloads and initial setup. Keep [#81](distribution-followup.md) for later platform selection and mainland measurements.
+Start with [direct language delivery #4](language-extraction.md#current-language-handoff). Leave [signed publishing #80](github-releases.md) and [platform selection #81](distribution-followup.md) deferred.
 
 At each handoff record revisions in both repositories, completed validation, remaining dependencies, next command and accountable actor.
 
@@ -10,7 +10,7 @@ At each handoff record revisions in both repositories, completed validation, rem
 
 The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. The [published Kit record](../language-ci.md#published-kit-record) pins Talos v0.12.0-preview.2. Check the [five platform results](language-extraction.md#upgrade-and-rollback-of-a-saved-language) before repeating the [installed checks](../language-ci.md#saved-choices-on-five-platforms) with a new candidate. Record the run and both artifact digests in the owner.
 
-For official delivery, start with the [repository protections](github-releases.md#protection-acceptance-on-2026-12-19) and [publisher rehearsal](github-releases.md#publisher-acceptance-on-2026-12-19). For [developer previews](github-releases.md#developer-preview-publication), the maintainer [checks the approved draft](../releases/README.md#review-one-prepared-draft) and authorizes a single protected run. Keep stable signing custody and approval of each snapshot separate.
+The previous [developer preview procedure](github-releases.md#developer-preview-publication) is retained for older clients. Do not run publishing, signing or key operations for the current handoff.
 
 ## Signed candidates
 

@@ -4,11 +4,13 @@ Receiving issue: [#4](https://github.com/wjhuang88/talos-plugins/issues/4). Host
 
 The receiving slice covers the two language guests, shared guest library, packager, standalone workspace, author instructions and producer CI. Use host source revision f46e3d0596c042d8b94bfba804a177fec1b55c1b and the existing explicit WASM ABI. Copy applicable license information and record the provenance of both symbol modules. Build each guest independently with the pinned toolchain, run locked tests and lint, then package the exact bytes. Validate from a fresh clone and retain CI evidence and checksums here.
 
-Host trust, discovery, Test Kit publication, product composition and final source removal retain their separate acceptance gates. Keep the host producer until replacement coverage passes. Release the claim after the receiving source and CI evidence are merged or explicitly handed off.
+[Talos #1189](https://github.com/wjhuang88/talos/issues/1189) owns host consumption and final removal of the duplicate producers. [Trust and signing](https://github.com/wjhuang88/talos/issues/1447) and [distribution platforms](distribution-followup.md) remain deferred independently of the migration.
 
 ## Current language handoff
 
-[Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). Authors can [build and check one language](../../README.md#build-and-check-one-language) independently. The [published CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) installed and used both [0.3.0 previews](../releases/language-0.3.0.md) together on five targets. Keep the original producer until the host accepts replacement coverage and rollback. For a repeat run, [check the grants and both releases](../language-ci.md#check-the-public-030-previews) before starting the workflow.
+[Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). [Build and check one language](../../README.md#build-and-check-one-language) without a Talos checkout. For the 2026-12-21 migration use just the versioned [Rust](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd) or [Python](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.0/fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd) 0.3.0 TBND. Each direct HTTPS request followed one GitHub redirect and returned HTTP 200. Rust returned 535,922 bytes and Python 430,942 bytes. Both matched the [published archives](../releases/language-0.3.0.md) byte for byte. The filename prefix is part of the existing asset name. This path does not authenticate the publisher.
+
+[PR #145](https://github.com/wjhuang88/talos-plugins/pull/145) merged at [5cb96f91](https://github.com/wjhuang88/talos-plugins/commit/5cb96f91d93e603fd84ef476d44d6262049ab121). All nine jobs passed on the [candidate](https://github.com/wjhuang88/talos-plugins/actions/runs/50769201271) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50770825983). Both builds matched the two plain 0.3.2 inputs below. Use them to check replacement and restore the public 0.3.0 packages. No second public release is needed. The previous five-platform checks used the existing signed CLI. Check the new host path separately for offline restart, both languages together, isolation and removal before retiring duplicate production. Keep prior evidence and older client procedures below as history.
 
 ### Portable 0.3.2 build inputs
 
@@ -21,7 +23,7 @@ The local locked build from a clean export with Rust 1.99.0 and Ubuntu Clang/LLV
 | Rust | 535922 | `e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47` |
 | Python | 430942 | `8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933` |
 
-The locked workspace and individual guest suites, strict Clippy, formatting, archive and notice tests, nine offline Kit inputs and both rehearsal layouts passed. Compare the reviewed main build with these inputs and the [original module hashes](../releases/language-0.3.0.md) before developer signing. The opt-in public CI step still checks the original two previews. The actual release, rollback and host switch require separate evidence.
+The locked workspace and individual guest suites, strict Clippy, formatting, archive and notice tests, nine offline Kit inputs and both rehearsal layouts passed. The [original module hashes](../releases/language-0.3.0.md) still match. Developer signing is deferred. The opt-in public CI step still checks the original two previews. The actual release, rollback and host switch require separate evidence.
 
 ### Four entry points on five targets
 

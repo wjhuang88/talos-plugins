@@ -1,6 +1,14 @@
-# Prepare official Bundle assets for GitHub Releases
+# Signed GitHub publishing and developer keys
 
-Status: In Progress
+Status: Deferred / Released
+
+## Hold on 2026-12-21
+
+[Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) now retains the signed release work for [Talos #1447](https://github.com/wjhuang88/talos/issues/1447). Release [claim #144](https://github.com/wjhuang88/talos-plugins/pull/144) without completing the original two-version signing plan. [#145](https://github.com/wjhuang88/talos-plugins/pull/145) built the two ordinary 0.3.2 inputs. Neither has a developer signature, tag, uploaded asset or public release. The 0.3.0 public previews and their existing expiry rules are unchanged.
+
+Keep the plans, tools and records below for later review. Do not resume signing, use keys, change repository settings or publish as part of this migration. [Language delivery](language-extraction.md#current-language-handoff) uses the GitHub Release TBND directly. [Platform selection](distribution-followup.md) remains independent. A future signing effort needs a separate decision and assignment.
+
+## Previous scope
 
 [Receiving #80](https://github.com/wjhuang88/talos-plugins/issues/80) and [Talos #1189](https://github.com/wjhuang88/talos/issues/1189) cover the initial official channel for signed packages and first setup. Use [decision 008](../decisions/008-github-releases.md). Talos owns retrieval, approval, installation and startup behavior.
 

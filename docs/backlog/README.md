@@ -2,7 +2,7 @@
 
 Owner: wjhuang88
 
-[GitHub Releases #80](../tasks/github-releases.md) comes first for official delivery. [Platform selection #81](../tasks/distribution-followup.md) stays deferred. Talos owns automatic handling of the GitHub download route and the first setup experience.
+[Language #4](../tasks/language-extraction.md#current-language-handoff) supplies the GitHub Release archives for direct host downloads. [Signed publishing #80](../tasks/github-releases.md) is deferred under [Talos #1447](https://github.com/wjhuang88/talos/issues/1447). [Platform selection #81](../tasks/distribution-followup.md) remains independent and deferred.
 
 For each candidate name the source, receiving owner, dependencies, acceptance and disposition. Update the owner before the Board.
 
