@@ -10,6 +10,19 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). Authors can [build and check one language](../../README.md#build-and-check-one-language) independently. The [published CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) installed and used both [0.3.0 previews](../releases/language-0.3.0.md) together on five targets. Keep the original producer until the host accepts replacement coverage and rollback. For a repeat run, [check the grants and both releases](../language-ci.md#check-the-public-030-previews) before starting the workflow.
 
+### Portable 0.3.2 build inputs
+
+[Claim #144](https://github.com/wjhuang88/talos-plugins/pull/144) reached main at [122b9a06](https://github.com/wjhuang88/talos-plugins/commit/122b9a06df7bcc1b48c99e390c058245175f2c0a). The language build stays under #6. For the [two-version previews](github-releases.md#two-version-language-previews), change only the two package versions in the producer. Skip 0.3.1 because it was a synthetic upgrade. Keep 0.3.3 for disposable CI only.
+
+The local locked build from a clean export with Rust 1.99.0 and Ubuntu Clang/LLVM 21.1.8-6ubuntu1 produced these unsigned TBND inputs. The [independent decoder](../../scripts/check_language_set.py) checked both versions against the same WASM, license and notices. Comparing each archive with the public 0.3.0 download found exactly one changed byte in the manifest version and identical compressed data. There is no change in language behavior.
+
+| Guest | Bytes | 0.3.2 TBND SHA-256 |
+|---|---:|---|
+| Rust | 535922 | `e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47` |
+| Python | 430942 | `8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933` |
+
+The locked workspace and individual guest suites, strict Clippy, formatting, archive and notice tests, nine offline Kit inputs and both rehearsal layouts passed. Compare the reviewed main build with these inputs and the [original module hashes](../releases/language-0.3.0.md) before developer signing. The opt-in public CI step still checks the original two previews. The actual release, rollback and host switch require separate evidence.
+
 ### Four entry points on five targets
 
 [#143](https://github.com/wjhuang88/talos-plugins/pull/143) merged at [80ae63c4](https://github.com/wjhuang88/talos-plugins/commit/80ae63c48f3cfc0f1c9e93113c750583d4e2f669). After rechecking both developer grants and all ten public files, we ran the [public check](../language-ci.md#check-the-public-030-previews) with the [five pinned CLI binaries](../../.github/computer-hosts.json). Only the manual run below used public downloads. Both [0.3.0 previews](../releases/language-0.3.0.md) passed on Linux and macOS x86_64 and arm64 and Windows x64.

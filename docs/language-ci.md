@@ -1,6 +1,6 @@
 # Language producer and consumer handoff
 
-For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The [opt-in check](#check-the-public-030-previews) uses these public downloads. The regular CI candidates use different roots and include a synthetic upgrade.
+For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The [opt-in check](#check-the-public-030-previews) uses these public downloads. Regular CI builds 0.3.2 with disposable roots and a synthetic 0.3.3 upgrade. For [release preparation](tasks/github-releases.md#two-version-language-previews), compare each original 0.3.2 archive with the independent build and its WASM with the corresponding public 0.3.0 module. Exclude both synthetic versions (0.3.1 and 0.3.3) and all CI metadata.
 
 ## Receiving checks
 
@@ -148,7 +148,7 @@ python3 -B scripts/verify_language_downloads.py record.txt rust-download \
   --language rust --kit "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256"
 
 # The same six files in a flat rehearsal directory
-python3 -B scripts/verify_language_downloads.py record.txt bundle-talos-language-rust-v0.3.1 \
+python3 -B scripts/verify_language_downloads.py record.txt bundle-talos-language-rust-v0.3.3 \
   --language rust --github-assets --kit "$KIT_PATH" "$KIT_VERSION" "$KIT_SHA256"
 ```
 
@@ -258,12 +258,12 @@ Check `/plugins` for the two bound versions. Exercise both highlighters and symb
 
 ## Check saved choices across restarts
 
-Use the [host from #1402](https://github.com/wjhuang88/talos/blob/08d64ff0bf2eccaf629e10ed114affa4a3266038/docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language) or a compatible build for this optional host check. Start with the independently verified test roots and both installed 0.3.0 packages in **a disposable user's default store**. A saved choice applies across workspaces, including scripted runs. Upgrade all clients sharing the store first. Older clients can reject the entire inventory after migration. Keep publisher evidence and approvals private.
+Use the [host from #1402](https://github.com/wjhuang88/talos/blob/08d64ff0bf2eccaf629e10ed114affa4a3266038/docs/reference/LOCAL-BUNDLES.md#remember-an-installed-language) or a compatible build for this optional host check. Start with the independently verified test roots and both installed 0.3.2 test packages in **a disposable user's default store**. A saved choice applies across workspaces, including scripted runs. Upgrade all clients sharing the store first. Older clients can reject the entire inventory after migration. Keep publisher evidence and approvals private.
 
 1. For an older selection run `talos bundle prepare-choice rust`. Review the migration and repeat with `--approve` and that preview's `approval_sha256`. Skip preparation if the selection already has a generation. Check that preparation alone leaves the guest inactive.
 2. Run `talos bundle remember rust`. Check the publisher pin, version, expiry, hashes and source access. If accepted, repeat with `--approve` and the new digest. Repeat both steps independently for `python`.
 3. Check `talos bundle list`, restart with `talos --tui` and inspect `/plugins` before and after a permitted symbol query for each language. Verify independent first use. Restart with `talos --tui --no-saved-languages` and check that neither guest is bound. The saved records should survive this run.
-4. Review `talos bundle forget rust` and repeat with its own approval. On restart only the Python choice should remain. Rust should still be installed. Upgrade Python to the signed 0.3.1 candidate. Check that the previous choice is gone. A rollback also requires a fresh decision.
+4. Review `talos bundle forget rust` and repeat with its own approval. On restart only the Python choice should remain. Rust should still be installed. Upgrade Python to the synthetic 0.3.3 candidate. Check that the previous choice is gone. A rollback also requires a fresh decision.
 
 Record the host and build identifiers with the [observations](tasks/language-extraction.md#saved-choices-on-2026-12-18). Keep this separate from standalone guest builds. The Test Kit checks package compatibility. Only a host session can establish which guest actually handled a request.
 
@@ -272,9 +272,9 @@ Record the host and build identifiers with the [observations](tasks/language-ext
 This optional handoff belongs to [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Guest authors can run the [standalone checks](#check-one-download-with-the-standalone-kit) independently.
 
 1. In a temporary export of the selected Talos revision, exclude the entire `plugins/` tree. With the locked dependencies already cached and an empty target directory, run `cargo build --release --locked --offline -p talos-cli --bin talos`. Record the host revision, platform and binary digest.
-2. Give the CLI a private profile and one verified language repository at a time. Check the initial fingerprint independently. Install each 0.3.0 test package, then remove access to the downloads. Keep source checkouts, interpreters, shell tools and external network access out of the client environment.
+2. Give the CLI a private profile and one verified language repository at a time. Check the initial fingerprint independently. Install each 0.3.2 test package, then remove access to the downloads. Keep source checkouts, interpreters, shell tools and external network access out of the client environment.
 3. Use a loopback model fixture to request `list_symbols` on known Rust, Python and Go functions. Compare dispatch before and after [saving the choices](#check-saved-choices-across-restarts). Capture `talos_plugin::language` trace events and function names for each CLI mode. Matching output alone can come from a built-in parser.
-4. With only the Rust download available, upgrade to 0.3.1 and roll back. Verify Python still handles its requests and Rust requires fresh approval. Record the [result](tasks/language-extraction.md#host-build-without-the-producer-on-2026-12-18) with the exact build attempt and digests. Repeat with released bytes before retiring the original producer.
+4. With only the Rust download available, upgrade to synthetic 0.3.3 and roll back. Verify Python still handles its requests and Rust requires fresh approval. Record the [result](tasks/language-extraction.md#host-build-without-the-producer-on-2026-12-18) with the exact build attempt and digests. Repeat with released bytes before retiring the original producer.
 
 ## Check an embedded session
 
