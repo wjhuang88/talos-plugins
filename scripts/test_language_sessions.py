@@ -9,7 +9,8 @@ import traceback
 import unittest
 from unittest.mock import patch
 
-from check_language_sessions import (approval, check_result, check_roots, choice_approval, host_target,
+from check_language_sessions import (ENTRY_POINTS, approval, check_reply, check_result, check_roots,
+                                     choice_approval, host_target, session_input,
                                      receive, run_cli, session_profile, session_receipt, version_approval)
 
 
@@ -173,6 +174,68 @@ class LanguageSession(unittest.TestCase):
         for changed in (dict(forget, language="python"), dict(forget, identity=inspected)):
             with self.assertRaises(ValueError):
                 choice_approval(report(changed), "forget", expected, prior, 2)
+
+    def test_entry_points_supply_distinct_input_and_require_their_own_reply(self):
+        self.assertEqual(ENTRY_POINTS, ("print", "pipe", "inline", "rpc"))
+        self.assertEqual(session_input("print"), (["--print", "probe"], None))
+        self.assertEqual(session_input("pipe"), ([], "probe\n"))
+        self.assertEqual(session_input("inline"), (["--inline"], "probe\n/quit\n"))
+        flags, request = session_input("rpc")
+        self.assertEqual(flags, ["--mode", "rpc"])
+        self.assertEqual(json.loads(request), dict(jsonrpc="2.0", id=2, method="agent.run",
+                                                   params=dict(prompt="probe", stream=False)))
+        self.assertTrue(request.endswith("\n"))
+        inline = "Talos inline mode. Type /quit to exit.\n\n> SESSION_OK\n> "
+        for mode in ("print", "pipe"):
+            check_reply(mode, "SESSION_OK\n")
+            for wrong in ("", inline, "error: SESSION_OK", "SESSION_OK\nSESSION_OK"):
+                with self.subTest(mode=mode), self.assertRaises(ValueError):
+                    check_reply(mode, wrong)
+        check_reply("inline", inline)
+        for wrong in ("SESSION_OK", inline.replace("SESSION_OK", "error: SESSION_OK"), inline + "again"):
+            with self.assertRaises(ValueError):
+                check_reply("inline", wrong)
+        with self.assertRaises(ValueError):
+            session_input("typo")
+
+    def test_rpc_requires_one_correlated_success_without_reporting_private_output(self):
+        result = dict(turn_id="turn-1", result="SESSION_OK")
+        frame = dict(jsonrpc="2.0", id=2, result=result)
+        valid = json.dumps(frame)
+        check_reply("rpc", valid + "\n")
+        for wrong in [json.dumps(frame, indent=2), valid + "\n" + valid,
+                      valid.replace('"id": 2', '"id": 4, "id": 2'),
+                      "SESSION_OK", "null", "{}", "[]", "privateSESSION_OK", ""]:
+            with self.assertRaises(ValueError):
+                check_reply("rpc", wrong)
+        for mutation in [dict(id=3), dict(id=2.0), dict(jsonrpc="1.0"), dict(error="privateSESSION_OK"),
+                         dict(result="SESSION_OK"), dict(result={**result, "error": "failed"}),
+                         dict(result=dict(turn_id=" ", result="SESSION_OK")),
+                         dict(result=dict(turn_id="turn-1", result="failure SESSION_OK"))]:
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                check_reply("rpc", json.dumps({**frame, **mutation}))
+        with self.assertRaises(ValueError) as caught:
+            check_reply("rpc", "privateSESSION_OK")
+        self.assertNotIn("private", str(caught.exception))
+        self.assertIsNone(caught.exception.__context__)
+
+    def test_decoded_rpc_turn_id_cannot_echo_an_escaped_windows_path(self):
+        private = r"C:\Users\runner\.talos\bundles"
+        frame = dict(jsonrpc="2.0", id=2, result=dict(turn_id=private, result="SESSION_OK"))
+        encoded = json.dumps(frame)
+        self.assertNotIn(private, encoded)
+        with self.assertRaises(ValueError) as caught:
+            check_reply("rpc", encoded)
+        self.assertNotIn("runner", str(caught.exception))
+
+    def test_pipe_reaches_stdin_and_administration_keeps_stdin_closed(self):
+        with patch("subprocess.run") as run:
+            run_cli("session", ["talos"], cwd=".", env={}, timeout=90, input_text="probe\n")
+            self.assertIsNone(run.call_args.kwargs["stdin"])
+            self.assertEqual(run.call_args.kwargs["input"], "probe\n")
+            run_cli("status", ["talos"], cwd=".", env={}, timeout=45)
+            self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
+            self.assertIsNone(run.call_args.kwargs["input"])
 
     def test_requires_guest_dispatch_and_the_correct_symbols(self):
         languages = ["rust", "python", "go"]
