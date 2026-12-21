@@ -175,6 +175,8 @@ In a fresh private store, run `bundle verify` before installing the original and
 
 ## Check the public 0.3.0 previews
 
+The [first manual run](tasks/language-extraction.md#public-installation-on-2026-12-21) records the executable SHA-256, native job and observed behavior for each target. Recheck the approvals and release state for every repeat.
+
 Before testing, verify both [public releases](releases/language-0.3.0.md), confirm that the two preview grants still apply and check for withdrawal notices. Stop on revocation or any change. The CLI has no built-in publisher record. The [test](../scripts/check_published_languages.py) pins both initial roots, four metadata files per release, TBND sizes and digests and the two guest digests. These pins apply only to the reviewed 0.3.0 previews. The test stops at the earlier grant expiry on 2027-01-19 at 14:10 UTC. A disconnected client may miss a withdrawal.
 
 On a reviewed revision, run **Language bundles** manually with the [pinned Kit](../.github/testkit-release.json) version and executable SHA-256 and select **public_previews**. This opt-in step uses the same five native jobs and read-only access. Ordinary builds keep testing disposable candidates independently. Inspect the public preparation and result lines in all five jobs. Only a run with the extra step successful on every architecture qualifies the previews. No publication or signing occurs.

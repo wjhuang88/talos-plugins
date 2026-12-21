@@ -4,7 +4,7 @@ This repository receives the official language guests, Browser and Computer exec
 
 Install the [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) or [Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0) **0.3.0 developer preview** on demand. Each signed portable `.tbnd` contains one language. Read the [release record](docs/releases/language-0.3.0.md) for expiry, verification and recovery. Use a separate private store, authenticate each initial root independently and [review the exact download](https://github.com/wjhuang88/talos/blob/7d0d89e83c765afe62403779b4faf64fb7d596bc/docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases). The host has no built-in publisher entry. Installation leaves the plugin inactive.
 
-For development, [check both versions of one signed CI artifact with the standalone Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit). Those CI roots are disposable. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
+The [five-platform check](docs/tasks/language-extraction.md#public-installation-on-2026-12-21) records the published CLI and the behavior of both previews together. For development, [check both versions of one signed CI artifact with the standalone Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit). Those CI roots are disposable. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
 
 [Project documentation](docs/README.md) lists the accountable maintainer and the entry point for each record.
 
