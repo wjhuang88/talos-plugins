@@ -6,7 +6,7 @@ Status: In Progress
 
 ## Two-version language previews
 
-This proposal resumes #80 for wjhuang88 / Codex after [#138](#preview-acceptance-on-2026-12-21) was released. On 2026-12-21 the maintainer requested separate Rust and Python 0.3.2 candidates with unchanged guest code and a return path to [0.3.0](../releases/language-0.3.0.md). Keep [#4](language-extraction.md#four-entry-points-on-five-targets) responsible for the two builds. This assignment takes effect only on main.
+On merge of [#144](https://github.com/wjhuang88/talos-plugins/pull/144), the assignment resumes #80 for wjhuang88 / Codex after [#138](#preview-acceptance-on-2026-12-21) was released. On 2026-12-21 the maintainer requested separate Rust and Python 0.3.2 candidates with unchanged guest code and a return path to [0.3.0](../releases/language-0.3.0.md). Keep [#4](language-extraction.md#four-entry-points-on-five-targets) responsible for the two builds. This assignment takes effect only on main.
 
 1. From a reviewed build with all nine jobs passing, verify the original 0.3.2 archives and match both WASM digests against the first release. Reject the old synthetic 0.3.1, the new synthetic upgrade and all CI signatures.
 2. For each language use the [renewable export](../releases/README.md#prepare-a-renewable-language-candidate) with its own retained history and initial root. Retain exactly the authenticated 0.3.0 archive and the reviewed 0.3.2 archive. Verify both with the published Kit. The [first draft limit](../releases/README.md#developer-previews) applied to 0.3.0. This update needs six assets per language under [decision 008](../decisions/008-github-releases.md#file-mapping), including four metadata files. Upload the timestamp last if approved.
