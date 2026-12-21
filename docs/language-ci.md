@@ -203,7 +203,7 @@ Both the [disposable check](../scripts/check_language_sessions.py) and the [manu
 | Print | `--print probe` with closed stdin | The single completion marker |
 | Pipe | Send `probe` and a newline on stdin with no mode flag | The same marker |
 | Inline | Send `probe` and `/quit` on separate lines to `--inline` | Inline banner and prompts with the marker between them |
-| RPC | Send one non-streaming `agent.run` line to `--mode rpc` | One JSON-RPC 2.0 success matching the request ID, a turn ID and the final marker |
+| RPC | Send one non-streaming `agent.run` line to `--mode rpc` | One JSON-RPC 2.0 success matching the request ID, the [pinned CLI’s turn ID](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/crates/talos-rpc/src/methods/agent.rs#L88) format `turn-<digits>` and the final marker |
 
 For each entry point expect zero guest calls before selection, four after explicit selection, four on a saved restart and zero with `--no-saved-languages`. Check the trace order, all five symbol results and the store after each process. A correct symbol name by itself can come from the built-in provider. A stray marker, a missing reply or a mismatched RPC frame fails the check. The remaining restart, forget and candidate version changes use print mode. Keep [interactive TUI acceptance](#check-an-installed-session) separate.
 

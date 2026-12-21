@@ -199,7 +199,7 @@ class LanguageSession(unittest.TestCase):
             session_input("typo")
 
     def test_rpc_requires_one_correlated_success_without_reporting_private_output(self):
-        result = dict(turn_id="one", result="SESSION_OK")
+        result = dict(turn_id="turn-1", result="SESSION_OK")
         frame = dict(jsonrpc="2.0", id=2, result=result)
         valid = json.dumps(frame)
         check_reply("rpc", valid + "\n")
@@ -211,13 +211,22 @@ class LanguageSession(unittest.TestCase):
         for mutation in [dict(id=3), dict(id=2.0), dict(jsonrpc="1.0"), dict(error="privateSESSION_OK"),
                          dict(result="SESSION_OK"), dict(result={**result, "error": "failed"}),
                          dict(result=dict(turn_id=" ", result="SESSION_OK")),
-                         dict(result=dict(turn_id="one", result="failure SESSION_OK"))]:
+                         dict(result=dict(turn_id="turn-1", result="failure SESSION_OK"))]:
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 check_reply("rpc", json.dumps({**frame, **mutation}))
         with self.assertRaises(ValueError) as caught:
             check_reply("rpc", "privateSESSION_OK")
         self.assertNotIn("private", str(caught.exception))
         self.assertIsNone(caught.exception.__context__)
+
+    def test_decoded_rpc_turn_id_cannot_echo_an_escaped_windows_path(self):
+        private = r"C:\Users\runner\.talos\bundles"
+        frame = dict(jsonrpc="2.0", id=2, result=dict(turn_id=private, result="SESSION_OK"))
+        encoded = json.dumps(frame)
+        self.assertNotIn(private, encoded)
+        with self.assertRaises(ValueError) as caught:
+            check_reply("rpc", encoded)
+        self.assertNotIn("runner", str(caught.exception))
 
     def test_pipe_reaches_stdin_and_administration_keeps_stdin_closed(self):
         with patch("subprocess.run") as run:

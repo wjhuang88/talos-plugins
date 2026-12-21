@@ -146,7 +146,7 @@ def check_reply(mode, output):
             if (reply["jsonrpc"] == "2.0" and type(reply["id"]) is int and reply["id"] == 2
                     and isinstance(result, dict) and set(result) == {"turn_id", "result"}
                     and result["result"] == "SESSION_OK" and isinstance(result["turn_id"], str)
-                    and result["turn_id"].strip()):
+                    and re.fullmatch(r"turn-[0-9]{1,20}", result["turn_id"])):
                 return
     raise ValueError("unexpected language session reply")
 
