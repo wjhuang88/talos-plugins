@@ -133,8 +133,8 @@ Use the files from one build together. Each package contains one portable WASM g
 
 | Language | Bundle and component ID | Portable file in `target/bundles` |
 |---|---|---|
-| Rust | `talos-language-rust` | `talos-language-rust-0.3.0-portable.tbnd` |
-| Python | `talos-language-python` | `talos-language-python-0.3.0-portable.tbnd` |
+| Rust | `talos-language-rust` | `talos-language-rust-0.3.2-portable.tbnd` |
+| Python | `talos-language-python` | `talos-language-python-0.3.2-portable.tbnd` |
 
 Use the same [TBND v1 file](https://github.com/wjhuang88/talos/blob/53fd55efb0869d3a448ab67bf214f5ce57e733fe/docs/decisions/118-tbnd.md) on every compatible host. Native executables need a separate file per qualified target. The first 16 bytes contain the magic `TBND` and three little-endian 32-bit integers for the envelope version, manifest length and compressed length. The UTF-8 TOML manifest uses schema 3. One Zstandard frame contains the three entries in ASCII path order. Only the packager links the Rust level 9 compressor. A regular WASM input may contain up to 16 MiB. Rebuild old ZIP candidates from source.
 
@@ -189,9 +189,9 @@ Keep each unpacked directory stable while checking it. The first command checks 
 Use a Test Kit whose [qualification record](docs/language-ci.md#published-kit-record) specifies `bundle_schemas` as `{"directory": 1, "tbnd": 1, "manifest": 3, "native_manifest": 4}`. The two language packages still use manifest schema 3. The native field describes a separate offline check in the same Kit.
 
 ```sh
-talos-plugin-testkit validate target/bundles/talos-language-rust-0.3.0-portable.tbnd
-talos-plugin-testkit verify target/bundles/talos-language-rust-0.3.0-portable.tbnd
-talos-plugin-testkit verify target/bundles/talos-language-python-0.3.0-portable.tbnd
+talos-plugin-testkit validate target/bundles/talos-language-rust-0.3.2-portable.tbnd
+talos-plugin-testkit verify target/bundles/talos-language-rust-0.3.2-portable.tbnd
+talos-plugin-testkit verify target/bundles/talos-language-python-0.3.2-portable.tbnd
 ```
 
 To check a downloaded executable against a version and SHA-256 obtained from a trusted release, use the following Bash command on Linux or macOS. The script checks a private copy of the executable before running it, then verifies the example, both unpacked bundles and each portable TBND file. Choose the executable and matching JSON for your platform from [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2).
@@ -219,7 +219,7 @@ done
 python3 scripts/check_language_set.py target/bundles --signed target/signed
 ```
 
-Each invocation checks the development module against its exact Cargo build, reconstructs the corresponding TBND and compares all bytes before signing. A single invocation needs only its own language inputs. Use the actual build directory if you set `CARGO_TARGET_DIR`. Each test repository has its own four disposable keys, one initial root and two eligible files. The first rehearsal uses 0.3.0 and synthetic 0.3.1. Its target names are `<sha256>.talos-language-<language>-<version>-portable.tbnd`. Never reuse a destination, a previous combined root or another language's approval.
+Each invocation checks the development module against its exact Cargo build, reconstructs the corresponding TBND and compares all bytes before signing. A single invocation needs only its own language inputs. Use the actual build directory if you set `CARGO_TARGET_DIR`. Each test repository has its own four disposable keys, one initial root and two eligible files. The current rehearsal uses 0.3.2 and synthetic 0.3.3. Keep these test repositories separate from the [two-version preview procedure](docs/tasks/github-releases.md#two-version-language-previews). The target names in each test repository are `<sha256>.talos-language-<language>-<version>-portable.tbnd`. Never reuse a destination, a previous combined root or another language's approval.
 
 To include both original files and both synthetic upgrades in the Kit check, pass the parent of the two signed repositories as the fifth argument. The four-argument form checks development inputs only.
 
@@ -247,14 +247,14 @@ Use [`release-check-download`](docs/releases/README.md#check-a-downloaded-github
 
 ## Rehearse GitHub Release assets
 
-After generating both test repositories, create one build record and choose a new directory per tag. For the current 0.3.0 inputs, 0.3.1 is a synthetic upgrade. Run this in a private checkout with no concurrent writers.
+After generating both test repositories, create one build record and choose a new directory per tag. For the current 0.3.2 inputs, 0.3.3 is a synthetic upgrade. Run this in a private checkout with no concurrent writers.
 
 ```sh
 python3 -B scripts/record_language_files.py
 python3 -B scripts/stage_github_release.py rust target/language-files.txt target \
-  target/bundle-talos-language-rust-v0.3.1
+  target/bundle-talos-language-rust-v0.3.3
 python3 -B scripts/stage_github_release.py python target/language-files.txt target \
-  target/bundle-talos-language-python-v0.3.1
+  target/bundle-talos-language-python-v0.3.3
 ```
 
 Each directory contains four metadata files and two hash-prefixed TBND files. [Check one directory with the Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit) using `--github-assets` and the matching build record. These are disposable rehearsal assets. Never publish them. The command works offline, creates no Git tag and uses no release credentials. Python 3.14 is a build requirement only. See [how to verify a round trip](docs/language-ci.md#offline-release-rehearsal) and the [publication requirements](docs/releases/README.md).
