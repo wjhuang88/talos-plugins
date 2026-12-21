@@ -10,6 +10,11 @@ on:
         description: Trusted SHA-256 of the Linux x86_64 musl Test Kit executable
         required: true
         type: string
+      public_previews:
+        description: Also install and exercise both reviewed 0.3.0 GitHub prereleases on disposable runners
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main]
   pull_request:
@@ -154,7 +159,16 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B scripts/test_language_sessions.py
+          python3 -B scripts/test_published_languages.py
           python3 -B scripts/check_language_sessions.py --producer | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check published language previews on this runner
+        if: github.event_name == 'workflow_dispatch' && inputs.public_previews
+        shell: bash
+        env:
+          TARGET: x86_64-unknown-linux-musl
+        run: |
+          set -euo pipefail
+          python -B scripts/check_published_languages.py "$TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Rehearse flat GitHub assets without publishing
         run: |
           python3 -B scripts/test_github_release.py -v
@@ -242,6 +256,14 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           python -B scripts/check_language_sessions.py --consumer "$TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check published language previews on this runner
+        if: github.event_name == 'workflow_dispatch' && inputs.public_previews
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python -B scripts/check_published_languages.py "$TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
   macos:
     name: macOS language producer
     needs: [governance, scope]

@@ -1,6 +1,6 @@
 # Language producer and consumer handoff
 
-For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The CI procedures below use different roots and include a synthetic upgrade.
+For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The [opt-in check](#check-the-public-030-previews) uses these public downloads. The regular CI candidates use different roots and include a synthetic upgrade.
 
 ## Receiving checks
 
@@ -172,6 +172,25 @@ To inspect the two reports manually, use a Kit supporting TBND v1, manifest sche
 For each file, match the first line to the expected Bundle ID, version and full TBND SHA-256 from **Checked language candidate files**. The second line must name the same ID, `language.rust` or `language.python` as selected, ABI 2 and the digest recorded for `target/bundles/<language>/provider.wasm`. Both versions in this rehearsal use the same module. Stop on any mismatch. A successful probe checks the guest contract. Use the [host procedure](https://github.com/wjhuang88/talos/blob/3f65498286add0d4b50859c1edcde2fa65a74a46/docs/reference/OFFLINE-BUNDLES.md) with the independently checked test root to verify the publisher and test installation separately.
 
 In a fresh private store, run `bundle verify` before installing the original and again before the upgrade. Check each installation preview and approve it separately. After each change, restart the CLI and run `bundle list` with the same store. Expect the selected ID to show `verified` and the other language to show `missing`. With no earlier version, a rollback preview can exit successfully with a reason in `preview.blocked`. Leave that preview unapproved. After the upgrade, use `bundle rollback` to preview restoration of the retained original. Check that `blocked` is null and review the proposed version and digest before approving. Between upgrade and rollback approval, `bundle verify` rejects a request for the older version as a downgrade.
+
+## Check the public 0.3.0 previews
+
+Before testing, verify both [public releases](releases/language-0.3.0.md), confirm that the two preview grants still apply and check for withdrawal notices. Stop on revocation or any change. The CLI has no built-in publisher record. The [test](../scripts/check_published_languages.py) pins both initial roots, four metadata files per release, TBND sizes and digests and the two guest digests. These pins apply only to the reviewed 0.3.0 previews. The test stops at the earlier grant expiry on 2027-01-19 at 14:10 UTC. A disconnected client may miss a withdrawal.
+
+On a reviewed revision, run **Language bundles** manually with the [pinned Kit](../.github/testkit-release.json) version and executable SHA-256 and select **public_previews**. This opt-in step uses the same five native jobs and read-only access. Ordinary builds keep testing disposable candidates independently. Inspect the public preparation and result lines in all five jobs. Only a run with the extra step successful on every architecture qualifies the previews. No publication or signing occurs.
+
+For a Linux x86_64 check use a disposable account or isolated environment with Python 3.14 and curl for the test harness, system certificates, GitHub access and loopback networking. Other targets use the native triple in the [CLI record](../.github/computer-hosts.json). Windows requires a clean GitHub-hosted runner as described [below](#check-the-same-downloads-on-four-more-runners).
+
+```sh
+python3 -B scripts/test_published_languages.py
+python3 -B scripts/check_published_languages.py x86_64-unknown-linux-musl
+```
+
+The test compares the CLI archive and executable with their pins, then launches Talos with an empty PATH and a disposable profile. It verifies a read-only offer before approving one exact GitHub download. A second check compares the inactive installation, publisher status, selection, trust, receipt and guest identity before passing a separate session choice. Both installation orders must show four guest symbol calls per explicitly selected session. With no choices before and after, the same requests must make zero guest calls. Go stays built in.
+
+In the same disposable profile, migrating the selections must leave both guests inactive. After a separate choice for each, a restart must use both. A one-time bypass skips both and the following restart must use both again. Forgetting the first choice must leave just the second guest in use. Forgetting both returns dispatch to the built-ins. Only the approved selection can change in each step. Every session uses a fresh CLI process.
+
+The [loopback test model](../scripts/check_language_sessions.py) uses generated source samples. The download uses the live network. The test does not establish interactive acceptance, regional availability or rollback to another public release.
 
 ## Test installed candidates in Linux CI
 

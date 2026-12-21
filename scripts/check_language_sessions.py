@@ -209,7 +209,7 @@ def session_profile(work, *, windows):
         state.rename(Path(retired) / "state")
 
 
-def exercise(cli, root, rows, work, order, profile):
+def session_workspace(work, profile):
     workspace = work / "workspace"
     workspace.mkdir(mode=0o700)
     (workspace / "sample.rs").write_text("fn rust_sample() {}\n")
@@ -220,7 +220,28 @@ def exercise(cli, root, rows, work, order, profile):
     for key in ("TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA"):
         env[key] = str(work)
     env.update(PATH="", RUST_LOG="off,talos_plugin::language=trace")
-    store = profile / ".talos/bundles"
+    return workspace, env, profile / ".talos/bundles"
+
+
+def edit_choice(admin, inventory, private, identity, action, generation):
+    """Change one selection in the disposable default store after checking its exact preview."""
+    language = identity["language"]
+    store = Path(identity["store"])
+    selection = store / identity["bundle_id"] / "selection.json"
+    before = inventory()
+    report = json.loads(admin(action, language, default=True), object_pairs_hook=unique_fields)
+    decision = choice_approval(report, action, identity, before[selection], generation)
+    if inventory() != before:
+        raise ValueError("choice preview changed the store")
+    proposed = report["preview"]["proposed_selection_sha256"]
+    private.extend([decision, before[selection], proposed])
+    admin(action, language, "--approve", decision, default=True)
+    if inventory() != {**before, selection: proposed}:
+        raise ValueError("expected only the approved selection to change")
+
+
+def exercise(cli, root, rows, work, order, profile):
+    workspace, env, store = session_workspace(work, profile)
     private = [str(store), str(root), "approval_sha256", "initial_root_sha256"]
 
     def admin(*args, default=False):
@@ -286,18 +307,7 @@ def exercise(cli, root, rows, work, order, profile):
     print(f"Passed {order[0]} first, inactive control and four guest calls with built-in Go")
 
     def edit(action, language, generation):
-        identity = identities[language]
-        selection = store / identity["bundle_id"] / "selection.json"
-        before = inventory()
-        report = json.loads(admin(action, language, default=True), object_pairs_hook=unique_fields)
-        decision = choice_approval(report, action, identity, before[selection], generation)
-        if inventory() != before:
-            raise ValueError("choice preview changed the store")
-        proposed = report["preview"]["proposed_selection_sha256"]
-        private.extend([decision, before[selection], proposed])
-        admin(action, language, "--approve", decision, default=True)
-        if inventory() != {**before, selection: proposed}:
-            raise ValueError("expected only the approved selection to change")
+        edit_choice(admin, inventory, private, identities[language], action, generation)
 
     for language in order:
         edit("prepare-choice", language, None)
@@ -340,13 +350,11 @@ def check_roots(rows, signatures):
         raise ValueError("expected distinct language signing roots")
 
 
-def verify(root, record, signatures, archive_dir, target=TARGET):
+@contextmanager
+def published_cli(target, archive_dir=None):
+    """Check the native target and both CLI digests before using a temporary executable."""
     if target != host_target(platform.system(), platform.machine()):
         raise ValueError("CLI target differs from the runner")
-    rows = read_record(record)
-    check_roots(rows, signatures)
-    for folder in ("bundles", "signed"):
-        compare(root / folder, under(rows, folder + "/"))
     pins = json.loads(PINS.read_bytes(), object_pairs_hook=unique_fields)
     kit = json.loads(PINS.with_name("testkit-release.json").read_bytes(), object_pairs_hook=unique_fields)
     if (not re.fullmatch("[0-9a-f]{40}", pins["source_commit"])
@@ -363,7 +371,16 @@ def verify(root, record, signatures, archive_dir, target=TARGET):
             download(work, pin["archive"], pins["version"], pin["archive_bytes"])
             archive_dir = work
         cli = unpack(archive_dir / pin["archive"], pin, work)
-        print(f"Talos {pins['version']} {target} SHA-256 {pin['sha256']}, build record SHA-256 {digest(record)}")
+        yield work, cli, pins["version"], pin["sha256"]
+
+
+def verify(root, record, signatures, archive_dir, target=TARGET):
+    rows = read_record(record)
+    check_roots(rows, signatures)
+    for folder in ("bundles", "signed"):
+        compare(root / folder, under(rows, folder + "/"))
+    with published_cli(target, archive_dir) as (work, cli, version, checksum):
+        print(f"Talos {version} {target} SHA-256 {checksum}, build record SHA-256 {digest(record)}")
         for order in (LANGUAGES, LANGUAGES[::-1]):
             with TemporaryDirectory(dir=work) as test:
                 with session_profile(Path(test), windows=os.name == "nt") as profile:
