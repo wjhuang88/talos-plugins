@@ -8,7 +8,27 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 ## Current language handoff
 
-[Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). A plugin author can now [build and check one language](../../README.md#build-and-check-one-language) without the other language's outputs. A source build of Talos can use both [installed language packages](#installed-language-sessions-on-2026-12-14) together with separate explicit approvals. Track [public download qualification](#verify-public-packages-with-the-five-published-clis) separately from the CI candidates.
+[Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). Authors can [build and check one language](../../README.md#build-and-check-one-language) independently. The [published CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) installed and used both [0.3.0 previews](../releases/language-0.3.0.md) together on five targets. Keep the original producer until the host accepts replacement coverage and rollback. For a repeat run, [check the grants and both releases](../language-ci.md#check-the-public-030-previews) before starting the workflow.
+
+### Public installation on 2026-12-21
+
+[PR #141](https://github.com/wjhuang88/talos-plugins/pull/141) merged at [9da6c8a8](https://github.com/wjhuang88/talos-plugins/commit/9da6c8a86759d86cc54cd3de0e59127d6b12890c). The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/50716587319) and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/50717681504) checks exercised disposable candidates. Only the [manual run 50718339172](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172) enabled `public_previews`. All nine jobs passed on attempt 1. Each job below ran the additional public step and matched the [CLI pins](../../.github/computer-hosts.json) from Talos `bd9248f79a5dab4fd004543553781aefd23b33de`.
+
+| Target | Job | CLI executable SHA-256 |
+|---|---:|---|
+| `aarch64-apple-darwin` | [156505994419](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172/job/156505994419) | `4da45b16821a872d7f0997c42fce0e926e18081c74927ad117a5bbb8a505c4d9` |
+| `aarch64-unknown-linux-musl` | [156505994428](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172/job/156505994428) | `435cb8b2d7333c4e1d85467a97c3fe4b3d6d1eb7a3f5f4f39dea4839f430b65b` |
+| `x86_64-apple-darwin` | [156505994544](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172/job/156505994544) | `8428f90652f27064359a0d11a53afab5797e28d110f067dd3b7c10d6e9bcc035` |
+| `x86_64-pc-windows-msvc` | [156505994659](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172/job/156505994659) | `5bc2c7f2124e73eaba8ac07b67f5c9d7d68bc19b89ad398d2036fd6568a94608` |
+| `x86_64-unknown-linux-musl` | [156504661189](https://github.com/wjhuang88/talos-plugins/actions/runs/50718339172/job/156504661189) | `cf3f43247927003433ae56a7e833f5a215ca8c90757b13b73321c360759a5a5c` |
+
+On each target the [public check](../../scripts/check_published_languages.py) downloaded and installed the exact [Rust](../releases/language-0.3.0.md#rust) and [Python](../releases/language-0.3.0.md#python) releases in both orders. Each order ran nine fresh `--print` sessions. The explicit choice, saved restart and restart after bypass each dispatched four symbol calls to the two guests. Forgetting one language left two calls to the other. The five remaining sessions dispatched none. Go stayed built in throughout. That gives 28 verified guest calls per target across 18 sessions. The model ran on loopback.
+
+The same workflow built separate CI candidates. The build record SHA-256 was `75bcd0229ed3303dde1180d5bf199e46f7eef71832599f898f72f354498bb03c`. The three downloaded archives matched their GitHub digests and all 20 recorded files passed verification. The [pinned Linux Test Kit](../../.github/testkit-release.json) checked nine inputs offline. The upgrade and rollback used synthetic 0.3.1 packages with disposable roots. Neither public release has a predecessor.
+
+A separate network-isolated Linux x86_64 check used copies of the two installed public packages and the same published CLI with an empty PATH, read-only OS certificates and a loopback model. Both orders covered `--print`, piped input, inline, RPC and the TUI. Each entry point ran once per order with no choice, explicit choices, saved choices, a one-session bypass and both choices forgotten. The 30 control sessions made zero guest calls. The 20 selected sessions made 120 guest calls, including 56 in the TUI across symbol listing, imports, references, symbol lookup and highlighting. The rendered `/plugins` panel showed the bound versions and the explicit or saved source. The installed files stayed unchanged during each session.
+
+Keep [Talos #616](https://github.com/wjhuang88/talos/issues/616) responsible for host routing, permission checks and static grammar retirement. The Linux check establishes dispatch for these samples. Visual parity, interactive checks on other platforms, regional availability and real public rollback remain open. Keep release operations with [#80](github-releases.md).
 
 ### Verify public packages with the five published CLIs
 

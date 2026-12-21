@@ -4,7 +4,7 @@ Owner: wjhuang88
 
 ## Developer preview handoff
 
-[PR #139](../tasks/github-releases.md#preview-acceptance-on-2026-12-21) delivered the restricted publisher at `41d9ac7c`. Both [0.3.0 previews](../releases/language-0.3.0.md) passed public download and installed session checks on Linux x86_64. Claim #138 is released. Continue installed language qualification under #4 and claim #6. Stable publication and independent recovery remain open under #80.
+[PR #139](../tasks/github-releases.md#preview-acceptance-on-2026-12-21) delivered the restricted publisher at `41d9ac7c`. Both [0.3.0 previews](../releases/language-0.3.0.md) passed public download and installed session checks on Linux x86_64, followed by [all five published CLIs](../tasks/language-extraction.md#public-installation-on-2026-12-21). Claim #138 is released. Keep #4 with claim #6 for replacement and rollback evidence. Stable publication and independent recovery remain open under #80.
 
 ## Inventory before developer previews
 
