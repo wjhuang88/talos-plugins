@@ -45,9 +45,10 @@ def receive(receipt, source, run, attempt):
     return record, data["signatures"]
 
 
-def run_cli(operation, command, *, cwd, env, timeout):
+def run_cli(operation, command, *, cwd, env, timeout, input_text=None):
     try:
-        return subprocess.run(command, cwd=cwd, env=env, timeout=timeout, stdin=subprocess.DEVNULL,
+        return subprocess.run(command, cwd=cwd, env=env, timeout=timeout, input=input_text,
+                              stdin=subprocess.DEVNULL if input_text is None else None,
                               capture_output=True, encoding="utf-8")
     except subprocess.TimeoutExpired:
         # Raise outside the handler so the exception chain cannot retain the arguments.
@@ -113,8 +114,46 @@ def check_result(languages, replies, stderr, *, active):
             raise ValueError("wrong symbol result")
 
 
-def probe(cli, env, workspace, languages, flags, private, active):
+ENTRY_POINTS = ("print", "pipe", "inline", "rpc")
+
+
+def session_input(mode):
+    if mode == "print":
+        return ["--print", "probe"], None
+    if mode == "pipe":
+        return [], "probe\n"
+    if mode == "inline":
+        return ["--inline"], "probe\n/quit\n"
+    if mode == "rpc":
+        request = dict(jsonrpc="2.0", id=2, method="agent.run", params=dict(prompt="probe", stream=False))
+        return ["--mode", "rpc"], json.dumps(request) + "\n"
+    raise ValueError("unknown language session mode")
+
+
+def check_reply(mode, output):
+    if mode in ("print", "pipe") and output.strip() == "SESSION_OK":
+        return
+    if mode == "inline" and output.strip() == "Talos inline mode. Type /quit to exit.\n\n> SESSION_OK\n>":
+        return
+    if mode == "rpc" and len(output.splitlines()) == 1:
+        # Non-streaming agent.run must return one success for our request.
+        try:
+            reply = json.loads(output, object_pairs_hook=unique_fields)
+        except (ValueError, RecursionError):
+            reply = None
+        if isinstance(reply, dict) and set(reply) == {"jsonrpc", "id", "result"}:
+            result = reply["result"]
+            if (reply["jsonrpc"] == "2.0" and type(reply["id"]) is int and reply["id"] == 2
+                    and isinstance(result, dict) and set(result) == {"turn_id", "result"}
+                    and result["result"] == "SESSION_OK" and isinstance(result["turn_id"], str)
+                    and result["turn_id"].strip()):
+                return
+    raise ValueError("unexpected language session reply")
+
+
+def probe(cli, env, workspace, languages, flags, private, active, *, mode="print"):
     """A local model requests only list_symbols on the three files in this workspace."""
+    extra, input_text = session_input(mode)
     replies = []
     requests = 0
     paths = {"rust": "sample.rs", "python": "sample.py", "go": "sample.go"}
@@ -171,14 +210,15 @@ def probe(cli, env, workspace, languages, flags, private, active):
         thread = threading.Thread(target=server.serve_forever, args=(0.05,))
         thread.start()
         try:
-            run = run_cli("session", [cli, "--no-context", "--no-init", *flags, "--print", "probe"],
-                          cwd=workspace, env=env, timeout=90)
+            run = run_cli("session", [cli, "--no-context", "--no-init", *flags, *extra],
+                          cwd=workspace, env=env, timeout=90, input_text=input_text)
         finally:
             server.shutdown()
             thread.join()
-    if (run.returncode or requests != len(languages) + 1 or "SESSION_OK" not in run.stdout
+    if (run.returncode or requests != len(languages) + 1
             or any(value in run.stdout + run.stderr for value in private)):
-        raise ValueError("language session failed or disclosed private evidence")
+        raise ValueError(f"{mode} session failed or disclosed private evidence")
+    check_reply(mode, run.stdout)
     check_result(languages, replies, run.stderr, active=active)
 
 
@@ -296,14 +336,15 @@ def exercise(cli, root, rows, work, order, profile):
         private.append(choice)
         flags.extend(["--use-language", f"{language}={choice}"])
 
-    def session(options, active):
-        before = inventory()
-        probe(cli, env, workspace, [*order, "go", *order], options, private, active)
-        if inventory() != before:
-            raise ValueError("session changed the installed packages")
+    def session(options, active, modes=("print",)):
+        for mode in modes:
+            before = inventory()
+            probe(cli, env, workspace, [*order, "go", *order], options, private, active, mode=mode)
+            if inventory() != before:
+                raise ValueError("session changed the installed packages")
 
-    session([], ())
-    session(["--bundle-root", store, *flags], order)
+    session([], (), ENTRY_POINTS)
+    session(["--bundle-root", store, *flags], order, ENTRY_POINTS)
     print(f"Passed {order[0]} first, inactive control and four guest calls with built-in Go")
 
     def edit(action, language, generation):
@@ -314,8 +355,9 @@ def exercise(cli, root, rows, work, order, profile):
     session([], ())
     for language in order:
         edit("remember", language, 1)
-    session([], order)
-    session(["--no-saved-languages"], ())
+    session([], order, ENTRY_POINTS)
+    session(["--no-saved-languages"], (), ENTRY_POINTS)
+    print(f"Passed print, pipe, inline and RPC with {order[0]} first: inactive, explicit, saved and bypass")
     session([], order)
 
     first, other = order

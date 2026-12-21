@@ -7,8 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check_computer_host import check_file, digest
-from check_language_sessions import (approval, edit_choice, probe, published_cli, run_cli, session_profile,
-                                     session_workspace)
+from check_language_sessions import (ENTRY_POINTS, approval, edit_choice, probe, published_cli, run_cli,
+                                     session_profile, session_workspace)
 from check_testkit_release import unique_fields
 
 VERSION = "0.3.0"
@@ -141,15 +141,16 @@ def exercise(cli, work, profile, order):
         flags.extend(["--use-language", f"{language}={choice}"])
         private.extend([pin["root"], pin["archive"], decision, choice, origin(name)])
 
-    def session(options, active):
-        check_deadline()
-        before = inventory()
-        probe(cli, env, workspace, [*order, "go", *order], options, private, active)
-        if inventory() != before:
-            raise ValueError("session changed the installed packages")
+    def session(options, active, modes=("print",)):
+        for mode in modes:
+            check_deadline()
+            before = inventory()
+            probe(cli, env, workspace, [*order, "go", *order], options, private, active, mode=mode)
+            if inventory() != before:
+                raise ValueError("session changed the installed packages")
 
-    session([], ())
-    session(flags, order)
+    session([], (), ENTRY_POINTS)
+    session(flags, order, ENTRY_POINTS)
     session([], ())
     print(f"Public {VERSION} {order[0]} first, two inactive controls, four guest calls and built-in Go")
     for identity in identities.values():
@@ -157,8 +158,9 @@ def exercise(cli, work, profile, order):
     session([], ())
     for identity in identities.values():
         edit_choice(admin, inventory, private, identity, "remember", 1)
-    session([], order)
-    session(["--no-saved-languages"], ())
+    session([], order, ENTRY_POINTS)
+    session(["--no-saved-languages"], (), ENTRY_POINTS)
+    print(f"Public {VERSION} {order[0]} first passed print, pipe, inline and RPC in all four states")
     session([], order)
     first, other = order
     edit_choice(admin, inventory, private, identities[first], "forget", 2)
