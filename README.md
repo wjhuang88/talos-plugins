@@ -2,7 +2,9 @@
 
 This repository receives the official language guests, Browser and Computer executors, their backend tests, packaging and signed Bundle releases. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
 
-This repository builds the Rust and Python language guests independently and packages each in its own portable `.tbnd` file. Download only the language you request. With one signed CI artifact, [check both versions using the standalone Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit). The first planned release supports both languages in one Talos session. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
+Install the [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) or [Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0) **0.3.0 developer preview** on demand. Each signed portable `.tbnd` contains one language. Read the [release record](docs/releases/language-0.3.0.md) for expiry, verification and recovery. Use a separate private store, authenticate each initial root independently and [review the exact download](https://github.com/wjhuang88/talos/blob/7d0d89e83c765afe62403779b4faf64fb7d596bc/docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases). The host has no built-in publisher entry. Installation leaves the plugin inactive.
+
+For development, [check both versions of one signed CI artifact with the standalone Kit](docs/language-ci.md#check-one-download-with-the-standalone-kit). Those CI roots are disposable. See the [migration register](docs/migration.md) for accepted components and pending gates. Contributors start with [AGENTS.md](AGENTS.md).
 
 [Project documentation](docs/README.md) lists the accountable maintainer and the entry point for each record.
 

@@ -20,6 +20,14 @@ The [manual workflow](../../.github/workflows/publish-language.yml) requires the
 
 Follow the [preview procedure](../releases/README.md#developer-previews). Retain this claim through the main workflow check, independent build and signing verification, approval and actual download qualification. Simulated service tests cannot establish publication or platform recognition.
 
+### Preview acceptance on 2026-12-21
+
+[Claim #138](https://github.com/wjhuang88/talos-plugins/pull/138) reached main at [0288f162](https://github.com/wjhuang88/talos-plugins/commit/0288f16285c45f6c6b39d56930d294e39c7ea945). [Implementation #139](https://github.com/wjhuang88/talos-plugins/pull/139) merged [c51176b6](https://github.com/wjhuang88/talos-plugins/commit/c51176b6823d6e4d73f2013f7a1a64838c7f0dc9) at [41d9ac7c](https://github.com/wjhuang88/talos-plugins/commit/41d9ac7cee3fe34f26836d36205d5e02992ebac6) after the restricted publisher tests, workflow lint, locked checks, independent technical, security and API review and maintainer decision. All nine [main jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/50598062168) passed on attempt 1. The operator checked the deployed workflow, tag rules, immutable setting, protected main and environment before transfer and publication.
+
+The maintainer confirmed each root separately and accepted the single-workstation limitation. Each of the 16 fresh role keys passed local file recovery and signature verification. The [Rust](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7888428801) and [Python](https://github.com/wjhuang88/talos/issues/1189#issuecomment-7888429650) applications received separate developer preview decisions after proof of possession. The maintainer authorized the two permanent tags and transfers, then approved publication of the two specific verified drafts separately from that decision.
+
+The [release record](../releases/language-0.3.0.md) covers the live runs, attachment digests, proof checks, published host behavior and deadlines. This releases [claim #138](https://github.com/wjhuang88/talos-plugins/pull/138). Keep [#80](https://github.com/wjhuang88/talos-plugins/issues/80) in progress for renewal, independent recovery, stable qualification and future releases. Keep installed publisher policy and setup with [Talos #1189](https://github.com/wjhuang88/talos/issues/1189). Neither language enters first setup.
+
 ## Rehearse the restricted publisher
 
 On merge [claim #133](https://github.com/wjhuang88/talos-plugins/pull/133) assigns wjhuang88 / Codex the offline rehearsal in [decision 018](../decisions/018-restricted-publisher.md). [Protection acceptance](#protection-acceptance-on-2026-12-19) released #130. Keep #80 in progress.
