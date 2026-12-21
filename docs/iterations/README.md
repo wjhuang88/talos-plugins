@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Two-version preview inventory
+
+At `80ae63c4` no numbered iteration is active, in review, planned or blocked. Retain [#4](../tasks/language-extraction.md#four-entry-points-on-five-targets) under #6, #26, #31 and #50 closed, #9 and #81 unclaimed and #10 released. The [next #80 assignment](../tasks/github-releases.md#two-version-language-previews) covers only the 0.3.2 previews and their 0.3.0 rollback after #138 was released.
+
 ## Developer preview handoff
 
 [PR #139](../tasks/github-releases.md#preview-acceptance-on-2026-12-21) delivered the restricted publisher at `41d9ac7c`. Both [0.3.0 previews](../releases/language-0.3.0.md) passed public download and installed session checks on Linux x86_64, followed by [all five published CLIs](../tasks/language-extraction.md#public-installation-on-2026-12-21). Claim #138 is released. Keep #4 with claim #6 for replacement and rollback evidence. Stable publication and independent recovery remain open under #80.

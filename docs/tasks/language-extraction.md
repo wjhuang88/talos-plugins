@@ -10,6 +10,22 @@ Host trust, discovery, Test Kit publication, product composition and final sourc
 
 [Issue #4](https://github.com/wjhuang88/talos-plugins/issues/4) remains open under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6). Authors can [build and check one language](../../README.md#build-and-check-one-language) independently. The [published CLI](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) installed and used both [0.3.0 previews](../releases/language-0.3.0.md) together on five targets. Keep the original producer until the host accepts replacement coverage and rollback. For a repeat run, [check the grants and both releases](../language-ci.md#check-the-public-030-previews) before starting the workflow.
 
+### Four entry points on five targets
+
+[#143](https://github.com/wjhuang88/talos-plugins/pull/143) merged at [80ae63c4](https://github.com/wjhuang88/talos-plugins/commit/80ae63c48f3cfc0f1c9e93113c750583d4e2f669). After rechecking both developer grants and all ten public files, we ran the [public check](../language-ci.md#check-the-public-030-previews) with the [five pinned CLI binaries](../../.github/computer-hosts.json). Only the manual run below used public downloads. Both [0.3.0 previews](../releases/language-0.3.0.md) passed on Linux and macOS x86_64 and arm64 and Windows x64.
+
+In each installation order, print, pipe, inline and RPC checked inactive, explicit, saved and bypassed selections. Five extra print sessions checked that explicit use did not persist, preparation left both inactive, restart resumed saved choices and forgetting each language removed only its own dispatch. The [probe](../../scripts/check_published_languages.py) checked 42 sessions and 76 guest calls per target across both orders. Go remained built in.
+
+All nine jobs passed on the first attempt of each run. The build records below cover the disposable inputs. We checked all 20 files per run against the three downloaded archives, reproduced the eight development files and four TBND files from the reviewed tree, and checked nine inputs per run with the pinned Linux Kit offline.
+
+| Run | Build record SHA-256 |
+|---|---|
+| [pull_request](https://github.com/wjhuang88/talos-plugins/actions/runs/50756576949) | `a1c28293fda81b896740a925abf650a92819fceefde7fd360fb560a9e558af9e` |
+| [push](https://github.com/wjhuang88/talos-plugins/actions/runs/50759403200) | `c5d4e4d5c8a120beea5e17edceaafb2d831268eb3f75cc791a4fdcd7bab804e6` |
+| [workflow_dispatch](https://github.com/wjhuang88/talos-plugins/actions/runs/50759973116) | `bb402242c006e89caea2310d5d413e01ce686107872092fade5a0ce58def872b` |
+
+The synthetic upgrades in those records cannot qualify a public rollback. Keep the original host producer until the [two-version check](github-releases.md#two-version-language-previews) and replacement coverage pass. Interactive coverage outside Linux remains separate.
+
 ### CLI entry points for installed languages
 
 At [ef1a2b45](https://github.com/wjhuang88/talos-plugins/commit/ef1a2b454adc4f75ae1180ba837c9941e0781192) there are no numbered active, review, planned or blocked iterations. Keep the [other assignments](../BOARD.md) unchanged. Continue [#4](https://github.com/wjhuang88/talos-plugins/issues/4) under [claim #6](https://github.com/wjhuang88/talos-plugins/pull/6) for producer CI. The earlier five native runs checked print mode. Pipe, inline and RPC had separate Linux evidence. Test all four entry points on each existing runner using the [pinned CLI](../../.github/computer-hosts.json). Check both orders with inactive, explicit, saved and one-run bypass choices. Keep [Talos #616](https://github.com/wjhuang88/talos/issues/616) responsible for host behavior.
