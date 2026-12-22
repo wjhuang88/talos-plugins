@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Producer transfer on 2026-12-22
+
+At `90697170` no numbered iteration is active, in review, planned or blocked. The [language handoff](../tasks/language-extraction.md#current-language-handoff) closes #4 and claim #6. The [Computer source transfer](../tasks/computer-extraction.md#producer-transfer-on-2026-12-22) leaves #10 open with its previous assignment released. Keep #9 and #81 unclaimed, #80 deferred and #26, #31 and #50 closed. The earlier plans below describe their original scope.
+
 ## Migration scope on 2026-12-21
 
 At `5cb96f91` no numbered iteration is active, in review, planned or blocked. Keep [#4](../tasks/language-extraction.md#current-language-handoff) under #6. Release [#144](../tasks/github-releases.md#hold-on-2026-12-21) and pause #80. Keep #81 and #9 unclaimed, #10 released and #26, #31 and #50 closed. Existing public assets and ordinary builds cover the inputs for the direct host checks. Retain the earlier plans below as history.

@@ -2,7 +2,13 @@
 
 The [current migration](https://github.com/wjhuang88/talos/issues/1189) uses a single portable `.tbnd` on demand from GitHub Releases. Direct 0.3.0 files are available for [Rust](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd) and [Python](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.0/fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd). A direct file download does not verify publisher identity. Follow the [handoff record](docs/tasks/language-extraction.md#current-language-handoff) for host support. [Trust and keys](https://github.com/wjhuang88/talos/issues/1447) and [platform selection](docs/tasks/distribution-followup.md) are deferred.
 
-This repository receives the official language guests, Browser and Computer executors, their backend tests, packaging and GitHub Release assets. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
+This repository maintains the official language guests, Computer helper, backend tests, packaging and GitHub Release assets. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
+
+On a [Talos build containing 56b45f39](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/docs/reference/LANGUAGE-DOWNLOAD.md#add-a-github-release), use `talos bundle add rust` or `talos bundle add python`. Each command fetches only the selected 0.3.0 file. Start a new CLI or TUI session to use the language offline. The isolated guest receives matching source on first use. Run `talos bundle list` to inspect local packages or `talos bundle remove rust` to remove just the Rust download for future sessions. The current CLI path needs no external interpreter, signing setup or plugin checkout.
+
+Developers can [build a single guest](#build-and-check-one-language) or [test the Computer simulator](#build-the-computer-helper) in this checkout alone. [Browser backend work](docs/tasks/browser-extraction.md) is separate.
+
+### Earlier signed CLI
 
 With the existing Talos v0.12.0-preview.2 signed client, install the [Rust](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-rust-v0.3.0) or [Python](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-language-python-v0.3.0) **0.3.0 developer preview** on demand. Each signed portable `.tbnd` contains one language. Read the [release record](docs/releases/language-0.3.0.md) for expiry, verification and recovery. Use a separate private store, authenticate each initial root independently and [review the exact download](https://github.com/wjhuang88/talos/blob/7d0d89e83c765afe62403779b4faf64fb7d596bc/docs/reference/LANGUAGE-DOWNLOAD.md#use-github-releases). The host has no built-in publisher entry. Installation leaves the plugin inactive.
 
@@ -148,7 +154,7 @@ cargo run --locked -p talos-plugin-package -- archive rust \
 python3 scripts/check_language_set.py target/bundles --language rust --archive target/rust-copy.tbnd
 ```
 
-The printed SHA-256 identifies a local candidate. See the [source transfer record](docs/tasks/language-extraction.md) for outstanding publisher and installed-host checks.
+The printed SHA-256 identifies a local candidate. See the [source transfer record](docs/tasks/language-extraction.md) for host checks and the separate publisher backlog.
 
 ## Build and check one language
 

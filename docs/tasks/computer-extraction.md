@@ -2,7 +2,13 @@
 
 [Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host domain owner](https://github.com/wjhuang88/talos/issues/1192) owns the public contracts and integrated device acceptance. The [delivery owner](https://github.com/wjhuang88/talos/issues/1189) owns the common process carrier and verified installation.
 
-The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. Compare both trees with the domain owner before switching producers.
+The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
+
+## Producer transfer on 2026-12-22
+
+The [last host copy](https://github.com/wjhuang88/talos/tree/f0fd1fd558a40d90edd90353f80d148c1d75c35f/plugins/computer) contained 53 files. Of these, 52 match the [receiving tree](https://github.com/wjhuang88/talos-plugins/tree/90697170abd34de8a2866a201301fe59e409de86/computer) byte for byte. The README here adds instructions. [Talos #1451](https://github.com/wjhuang88/talos/pull/1451) at [56b45f39](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a) removed duplicate source and producer checks. Use the [helper guide](../../computer/README.md) in this repository and the [SDK example](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/crates/talos-core/examples/computer_helper_interop.rs) for host interoperability.
+
+The [Computer CI run](https://github.com/wjhuang88/talos-plugins/actions/runs/50443370543) covered six builds and five published host checks. The exported helper passed 13 default fixture tests, 10 Linux adapter tests and a local host SDK exchange. No real desktop was used. Keep [#10](https://github.com/wjhuang88/talos-plugins/issues/10) open for backend qualification and [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) for contracts, device evidence and product integration. The language installer cannot execute a native helper. Earlier references below to a pending source transfer are historical.
 
 ## Record local Computer replies
 

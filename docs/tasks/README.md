@@ -2,11 +2,11 @@
 
 Owner: wjhuang88
 
-Start with [direct language delivery #4](language-extraction.md#current-language-handoff). Leave [signed publishing #80](github-releases.md) and [platform selection #81](distribution-followup.md) deferred.
+[Direct language delivery #4](language-extraction.md#current-language-handoff) is complete. New guest work starts in this repository. Leave [signed publishing #80](github-releases.md) and [platform selection #81](distribution-followup.md) deferred.
 
 At each handoff record revisions in both repositories, completed validation, remaining dependencies, next command and accountable actor.
 
-## Resume language delivery
+## Develop language packages
 
 The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. The [published Kit record](../language-ci.md#published-kit-record) pins Talos v0.12.0-preview.2. Check the [five platform results](language-extraction.md#upgrade-and-rollback-of-a-saved-language) before repeating the [installed checks](../language-ci.md#saved-choices-on-five-platforms) with a new candidate. Record the run and both artifact digests in the owner.
 
