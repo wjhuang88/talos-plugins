@@ -20,7 +20,9 @@ Original project work is licensed under [Apache-2.0](LICENSE). Imported componen
 
 ## Build the Computer helper
 
-For a real, operator-approved Linux session, [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session) or [embed the Rust backend](computer/README.md#embed-the-backend-in-rust). The supervised path requires a source build of Talos, a trusted archive digest and an explicit application PID. It retains uncertain writes for manual recovery. The [isolated qualification](computer/README.md#qualify-a-disposable-desktop) uses only a disposable desktop. Public release and macOS and Windows interactive checks remain with [#10](https://github.com/wjhuang88/talos-plugins/issues/10).
+[Download Computer 0.1.0 for Linux x86_64 GNU](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.1.0/talos-computer-0.1.0-x86_64-unknown-linux-gnu.tbnd) and follow the [verification and session instructions](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0). This developer preview requires glibc 2.39 or newer and a compatible Talos source build. The published Talos v0.12.0-preview.4 CLI lacks the session command. Read the [acceptance record](docs/releases/computer-0.1.0.md) before use.
+
+For a real, operator-approved Linux session, you can also [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session) or [embed the Rust backend](computer/README.md#embed-the-backend-in-rust). The supervised path requires a source build of Talos, a trusted archive digest and an explicit application PID. It retains uncertain writes for manual recovery. The [isolated qualification](computer/README.md#qualify-a-disposable-desktop) uses only a disposable desktop. Stable release and macOS and Windows interactive checks remain with [#10](https://github.com/wjhuang88/talos-plugins/issues/10).
 
 From a fresh checkout, run the fixture in its own Rust workspace. It uses a simulated desktop and needs no Talos checkout or desktop permission.
 

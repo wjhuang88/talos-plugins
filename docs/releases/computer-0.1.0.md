@@ -1,8 +1,8 @@
 # Talos Computer 0.1.0 developer preview
 
-[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) cover the [approved scope](../tasks/computer-extraction.md#linux-preview-assignment). The maintainer approved one GitHub immutable prerelease after exact artifact acceptance. Use [the versioned release](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0) once published. Verify the GitHub attestation before using the native helper. This direct preview has no independent Talos signature.
+[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) and [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) cover the [approved scope](../tasks/computer-extraction.md#linux-preview-assignment). The maintainer approved one GitHub immutable prerelease after exact artifact acceptance. Use [the versioned release](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0). Verify the GitHub attestation before using the native helper. This direct preview has no independent Talos signature.
 
-## Candidate evidence
+## Build evidence
 
 The clean [source checkout](https://github.com/wjhuang88/talos-plugins/tree/ccd4dd65b4dd994bee49cf9124edcb7622865f1d) passed [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51300927830) and [language](https://github.com/wjhuang88/talos-plugins/actions/runs/51300927774) CI. Follow the [remapped build](../../computer/README.md#use-a-local-linux-session) with Rust 1.99.0. The sole target is x86_64-unknown-linux-gnu with AT-SPI. The executable needs libgcc_s.so.1 and references GLIBC_2.39. The locked Linux graph has 45 runtime dependencies excluding procedural macros. Both unresolved historical MIT notices concern macOS only.
 
@@ -20,3 +20,7 @@ All seven [isolated checks](../../computer/README.md#qualify-a-disposable-deskto
 ## Publication and withdrawal
 
 The [restricted job](../../.github/workflows/publish-computer.yml) accepts only the reviewed draft, source and three files on a maintainer dispatch from protected main. Before dispatch confirm immutable releases are enabled. Compare the public tag with the source, run `gh release verify bundle-talos-computer-v0.1.0` and verify downloaded assets with `gh release verify-asset`. Preserve the immutable tag. If withdrawn, stop recommending the file, close sessions, independently reconcile pending writes and remove local copies. There is no older release. Publish corrections under a new version.
+
+## Public verification on 2026-12-23
+
+[Publisher #155](https://github.com/wjhuang88/talos-plugins/pull/155) merged at `ae2556cb6fe4c4f4b014974643efd498e62c186a`. The [restricted run](https://github.com/wjhuang88/talos-plugins/actions/runs/51335998862) published GitHub release 494490080 at 12:48:05 UTC. GitHub reported an immutable prerelease. Tag `bundle-talos-computer-v0.1.0` points to the source above. All three anonymous downloads matched the reviewed local files byte for byte. Both `gh release verify` and `gh release verify-asset` succeeded for the release and all three files. The [public TBND](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.1.0/talos-computer-0.1.0-x86_64-unknown-linux-gnu.tbnd) passed the same installed CLI inspection and all seven isolated interaction groups again.

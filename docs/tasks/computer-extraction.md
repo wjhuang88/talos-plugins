@@ -56,6 +56,8 @@ Before release, repeat the integrated checks on disposable Windows UIA and macOS
 
 Use source `ccd4dd65b4dd994bee49cf9124edcb7622865f1d` with the remapped digest above. Require green source CI, installed Talos verification in the disposable desktop, an explicit first-release withdrawal plan and a restricted publishing job. Check the draft against the reviewed bytes and metadata. Verify the public tag, GitHub attestation and downloaded asset digests. Record the receipt here. Keep the other platform gates open.
 
+[Published and verified on 2026-12-23](../releases/computer-0.1.0.md#public-verification-on-2026-12-23) under [#154](https://github.com/wjhuang88/talos-plugins/pull/154). The public download passed the installed session tests. Keep #10 open for stable packaging, remaining notice sources and device checks.
+
 ### Native dependency review on 2026-12-23
 
 [Claim #151](https://github.com/wjhuang88/talos-plugins/pull/151) assigns wjhuang88 / Codex the native dependency and notice checks for [#10](https://github.com/wjhuang88/talos-plugins/issues/10) on merge. [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) retains permissions and installed acceptance. Preserve the [#148 release record](#linux-session-acceptance-on-2026-12-23).
