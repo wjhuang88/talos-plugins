@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Computer 0.1.0 Linux developer preview](computer-0.1.0.md) records the qualified bytes and withdrawal procedure.
+
 For this migration use [one existing GitHub Release TBND](../tasks/language-extraction.md#current-language-handoff). No new release, trust setup or key operation is needed. [Signed publishing](../tasks/github-releases.md) and [other platforms](../tasks/distribution-followup.md) are deferred. The procedures below describe earlier signed clients and separately authorized releases.
 
 For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and the eligible rollback release or [recovery plan](#language-release-units).
