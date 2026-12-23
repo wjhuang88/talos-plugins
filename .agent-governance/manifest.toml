@@ -56,7 +56,7 @@ source = "https://github.com/wjhuang88/talos/issues/1192"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/10"
 state = "Claimed"
 actor = "wjhuang88 / Codex"
-claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/151"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/154"
 
 [[claims]]
 slice = "github-releases"

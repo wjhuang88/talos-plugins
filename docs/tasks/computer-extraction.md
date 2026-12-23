@@ -50,6 +50,12 @@ For each run we checked six simulator downloads, 18 protocol recording digests, 
 
 Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction record covers GNU x86_64 with GTK and Xvfb. Require separate measurements before claiming musl, other architectures or full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
+### Linux preview assignment
+
+[Claim #154](https://github.com/wjhuang88/talos-plugins/pull/154) extends the current wjhuang88 / Codex assignment under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) on merge. Retain [#151](https://github.com/wjhuang88/talos-plugins/pull/151) for notice evidence. [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) owns the consumer. The maintainer authorized one immutable GitHub developer prerelease of the real `talos-computer` 0.1.0 Linux x86_64 GNU AT-SPI package after verification of the exact bytes. Exclude other targets, simulator packages, independent signing repositories and stable distribution.
+
+Use source `ccd4dd65b4dd994bee49cf9124edcb7622865f1d` with the remapped digest above. Require green source CI, installed Talos verification in the disposable desktop, an explicit first-release withdrawal plan and a restricted publishing job. Check the draft against the reviewed bytes and metadata. Verify the public tag, GitHub attestation and downloaded asset digests. Record the receipt here. Keep the other platform gates open.
+
 ### Native dependency review on 2026-12-23
 
 [Claim #151](https://github.com/wjhuang88/talos-plugins/pull/151) assigns wjhuang88 / Codex the native dependency and notice checks for [#10](https://github.com/wjhuang88/talos-plugins/issues/10) on merge. [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) retains permissions and installed acceptance. Preserve the [#148 release record](#linux-session-acceptance-on-2026-12-23).
