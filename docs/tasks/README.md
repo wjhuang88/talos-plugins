@@ -18,7 +18,7 @@ The [publisher task](signed-candidates.md#cross-repository-qualification) record
 
 ## Native components
 
-Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Host composition and device acceptance remain with the linked domain owners.
+Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Talos owns host composition. [Computer #10](computer-extraction.md#remaining-release-and-device-work) owns release, rollback and further device qualification.
 
 ## Historical language baseline
 
