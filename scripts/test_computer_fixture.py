@@ -26,7 +26,7 @@ TARGETS = {
 }
 
 
-def build(target):
+def build(target, *, session=False):
     host = subprocess.check_output(["rustc", "-vV"], cwd=COMPUTER, text=True)
     # The hosted Linux runners use a GNU compiler and run same-CPU musl builds.
     expected_host = target.removesuffix("-musl") + "-gnu" if target.endswith("-musl") else target
@@ -38,13 +38,19 @@ def build(target):
     flags = [f"--remap-path-prefix={REPO}=source", f"--remap-path-prefix={cargo}=cargo"]
     env = os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--no-default-features", "--target", target]
+    if session:
+        if "-linux-" not in target:
+            raise ValueError("live Computer package checks require a Linux runner")
+        common.extend(["--features", "atspi"])
     subprocess.run(["cargo", "build", "--release", "--target-dir", "target", *common],
                    cwd=COMPUTER, env=env, check=True)
     tree = subprocess.check_output(["cargo", "tree", *common, "--prefix", "none",
                                     "--edges", "normal,no-proc-macro"], cwd=COMPUTER, text=True)
-    listed = [line.strip() for line in NOTICES.read_text().splitlines() if line.startswith("  ")]
-    if sorted(set(tree.splitlines()[1:])) != listed:
-        raise ValueError("review the Computer fixture notice inventory")
+    notices = NOTICES.with_name("COMPUTER-LINUX-NOTICES.txt") if session else NOTICES
+    header = notices.read_text().split("========================================", 1)[0]
+    listed = [line.strip() for line in header.splitlines() if line.startswith("  ")]
+    if sorted({row.removesuffix(" (*)") for row in tree.splitlines()[1:]}) != listed:
+        raise ValueError("review the Computer notice inventory")
     suffix = ".exe" if target.endswith("-msvc") else ""
     helper = COMPUTER / "target" / target / "release" / ("talos-computer-helper" + suffix)
     if helper.is_symlink() or not helper.is_file() or not 0 < helper.stat().st_size <= 64 * 1024**2:
@@ -102,19 +108,22 @@ def recordings(helper, target):
     return samples
 
 
-def check(archive, target, helper):
-    entry = f"plugins/{PLUGIN}/helper" + (".exe" if target.endswith("-msvc") else "")
+def check(archive, target, helper, *, session=False):
+    plugin = "talos-computer" if session else PLUGIN
+    capability = "computer" if session else "test.computer"
+    notices = NOTICES.with_name("COMPUTER-LINUX-NOTICES.txt") if session else NOTICES
+    entry = f"plugins/{plugin}/helper" + (".exe" if target.endswith("-msvc") else "")
     expected = {entry: helper, "assets/license": REPO / "LICENSE",
-                "assets/third-party-notices.txt": NOTICES}
+                "assets/third-party-notices.txt": notices}
 
     def record(name):
         data = expected[name].read_bytes()
         return dict(entry=name, size=len(data), digest="sha256:" + sha256(data).hexdigest())
 
     manifest = dict(schema_version=4,
-                    bundle=dict(id=PLUGIN, version="0.1.0", host_protocol_min=1,
+                    bundle=dict(id=plugin, version="0.1.0", host_protocol_min=1,
                                 host_protocol_max=1, target=target),
-                    components=[dict(id=PLUGIN, capability="test.computer",
+                    components=[dict(id=plugin, capability=capability,
                                      capability_version="1.0.0", abi=1, carrier="helper",
                                      target=target, **record(entry))],
                     assets=[record(name) for name in expected if name.startswith("assets/")])
@@ -179,6 +188,7 @@ def qualify(target):
     # Only run this runner's newly built simulator, never a downloaded helper.
     recordings(helper, target)
     archive = REPO / "target" / f"{PLUGIN}-0.1.0-{target}.tbnd"
+    archive.parent.mkdir(exist_ok=True)  # Cargo may use a separate CARGO_TARGET_DIR.
     command = ["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
                "computer-fixture", target, helper]
     with TemporaryDirectory() as temp:
@@ -213,12 +223,28 @@ def qualify(target):
             print(f"{TARGETS[target]}={row}", file=output)
 
 
+def check_session(target):
+    helper, tested = build(target, session=True)
+    # Keep this candidate local. Never sign, upload or run the native desktop build here.
+    with TemporaryDirectory() as temp:
+        archive = Path(temp) / "session.tbnd"
+        subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
+                        "computer", target, helper, archive], cwd=REPO, check=True)
+        digest = check(archive, target, helper, session=True)
+        if sha256(helper.read_bytes()).hexdigest() != tested:
+            raise ValueError("session helper changed")
+        print(f"Checked local Computer {target} helper {tested} archive {digest}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=TARGETS)
     parser.add_argument("--recordings", type=Path, help="save examples to a new private directory")
+    parser.add_argument("--session", action="store_true", help="check only a local Linux candidate")
     args = parser.parse_args()
-    if args.recordings is None:
+    if args.session:
+        check_session(args.target)
+    elif args.recordings is None:
         qualify(args.target)
     else:
         simulator, _ = build(args.target)

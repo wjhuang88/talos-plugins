@@ -97,23 +97,31 @@ jobs:
       - name: Test Linux adapters and check the probes
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: |
-          cargo test --locked --features x11,atspi --lib
+          cargo test --locked --features x11,atspi --all-targets
           cargo check --locked --features x11,atspi --all-targets
       - name: Check Windows UI Automation and the standalone probe
         if: runner.os == 'Windows'
         run: |
           cargo check --locked --features windows-uia --all-targets
+          cargo test --locked --features windows-uia --lib
           cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets
       - name: Check macOS Accessibility and compile Swift probes
         if: matrix.target == 'aarch64-apple-darwin'
         run: |
           cargo check --locked --features macos-ax --all-targets
+          cargo test --locked --features macos-ax --lib
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      - name: Check a local AT-SPI package without desktop access
+        if: runner.os == 'Linux'
+        working-directory: .
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python -B scripts/test_computer_fixture.py "$TARGET" --session
       - name: Check the exact release fixture and its unsigned package
         id: fixture
         working-directory: .

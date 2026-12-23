@@ -51,3 +51,9 @@ pub enum WriteOutcome {
     /// The provider may have applied the value.
     Indeterminate,
 }
+
+mod domain;
+#[cfg(all(target_os = "linux", feature = "atspi"))]
+pub use domain::ComputerSession;
+#[doc(hidden)]
+pub use domain::fixture_main;

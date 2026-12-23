@@ -18,9 +18,54 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 
 | Platform | Commands |
 |---|---|
-| Linux | `cargo test --locked --features x11,atspi --lib` and `cargo check --locked --features x11,atspi --all-targets` |
+| Linux | `cargo test --locked --features x11,atspi --all-targets` and `cargo check --locked --features x11,atspi --all-targets` |
 | Windows MSVC | `cargo check --locked --features windows-uia --all-targets` and `cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets` |
 | macOS | `cargo check --locked --features macos-ax --all-targets` and compile each [Swift probe](qualification/macos/README.md) with `swiftc` |
+
+## Use a local Linux session
+
+The reusable backend and the supervised session use the same AT-SPI implementation. Select one trusted application PID. The supported operations are capabilities, open, window inventory, semantic observation, literal value replacement and close. The backend reports opaque identifiers. It does not read text, take screenshots, request focus, use the clipboard or inject global input. The OS session bus must be available over a local Unix socket. The application must expose a unique live AT-SPI owner and an identifiable editable control.
+
+For an isolated **Linux GNU x86_64** build use Rust 1.99.0 at the plugin repository root. Use a clean checkout, a new output file in a trusted directory and the matching Talos build. The optional build check uses Python 3.14. It remaps build paths, compares the locked runtime dependency list with the [notices](../package/COMPUTER-LINUX-NOTICES.txt) and verifies a temporary TBND against the helper and assets. It prints the helper and archive digests. Neither Talos nor the helper runs Python.
+
+```sh
+target=x86_64-unknown-linux-gnu
+python3 -B scripts/test_computer_fixture.py "$target" --session
+helper="$PWD/computer/target/$target/release/talos-computer-helper"
+cargo run --locked -p talos-plugin-package -- computer "$target" "$helper" "$PWD/session.tbnd"
+talos bundle inspect-native --target "$target" "$PWD/session.tbnd"
+```
+
+For a Rust-only build, replace the Python step with `cargo build --locked --manifest-path computer/Cargo.toml --target-dir computer/target --release --no-default-features --features atspi --target "$target"`. Verify the dependency inventory and exact digests independently. Paths and digests may differ. Package immediately after building. The simulator build uses the same output name. The packager validates the target name and copies the local file as data. Talos checks the executable header and target during inspection. Verify the actual features against your own build record. Do not substitute downloaded or simulated bytes.
+
+Compare the inspection report against the trusted build, including the full-file SHA-256. Only use your own reviewed native package. A digest cannot establish publisher identity. The supervised CLI requires the [Talos #1192 implementation](https://github.com/wjhuang88/talos/issues/1192). The released v0.12.0-preview.4 lacks this command. Use an interactive terminal with the independently checked digest and known application PID.
+
+```sh
+talos computer session --bundle "$PWD/session.tbnd" --sha256 "$digest" --pid "$pid"
+```
+
+Check the file and PID, then approve each request separately. Use `open`, `windows` and `observe 1` to identify targets. Enter `set 1 "Hello"` only for an independently identified first control. This replaces its entire value. Use `close` to end. An interrupted write may already have succeeded. Verify helper exit and inspect the application independently before `talos computer recover`. Start a new session and observe again. Never retry automatically. See the [host guide](https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md).
+
+Packaging also supports Linux x86_64 and aarch64 musl builds on matching GNU hosts. Interactive evidence here is for the GNU build above. The new session stays disabled on Windows and macOS. The existing platform probes are separate. [#10](../docs/tasks/computer-extraction.md#remaining-release-and-device-work) owns the other device checks and public release. No session package is uploaded by this workflow.
+
+### Embed the backend in Rust
+
+Link the `talos-computer-helper` crate with feature `atspi` on Linux from a trusted checkout. On a dedicated native thread, create `talos_computer_helper::ComputerSession::new(pid)`. Pass each independently approved original v1 byte slice, a finite `std::time::Instant` deadline and a shared `&AtomicBool` cancellation flag to `execute`. Parse the returned JSON string as a success object or a typed failure. Treat an error after possible dispatch as uncertain. Discard the session on interruption, loss of identity, uncertainty or close. The [qualification caller](qualification/linux/atspi/session.rs) shows the request sequence for one controlled application.
+
+The embedding application owns user consent, stable process selection, one-at-a-time dispatch, cancellation, durable pending state, independent readback and recovery. In-process code shares the caller's privileges and failure domain. Use the supervised helper when termination must be enforceable. The host starts it with `--session PID` on private framed pipes. Never expose this mode to a model or a shell as a permission shortcut.
+
+### Qualify a disposable desktop
+
+Use an isolated Arch Linux development environment with the standard `/usr/lib` layout, user namespaces, Bubblewrap, Xvfb, D-Bus tools including `dbus-monitor` and `gdbus`, GTK 4, AT-SPI and Python with PyGObject. From the repository root, use your own reviewed host, archive and trusted digest. Set `XVFB` if Xvfb is outside `/usr/bin`.
+
+```sh
+cargo build --locked --manifest-path computer/Cargo.toml --features atspi \
+  --target-dir computer/target --example qualify_session
+bash computer/qualification/linux/atspi/verify-session.sh \
+  "$talos" "$PWD/session.tbnd" "$digest" "$PWD/computer/target/debug/examples/qualify_session"
+```
+
+The runner uses a private display, bus and home, with only loopback for the provider fixture. Never run the inner Python driver directly. Expect seven passing groups. An independent GTK readback and a method-call counter verify the target and exactly five writes, including the single interrupted write. The runner stops its own fixture and kills its selected child to lose a reply. Rejection, stale targets, cancellation and recovery must add no writes. No live desktop permission or provider credential is required.
 
 ## Package the fixture
 

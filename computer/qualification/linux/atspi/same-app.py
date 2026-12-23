@@ -4,6 +4,11 @@ from gi.repository import Gtk, GLib
 Gtk.init()
 windows = {}
 def exit_during_change(entry):
+    if os.getenv("TALOS_DISPOSABLE_GTK") == "hold-reply" and entry.get_text() == "hold-目标":
+        # Stop only this disposable fixture after applying the value, before
+        # returning to GTK's AT-SPI handler. The independent runner resumes it.
+        report()
+        os.kill(os.getpid(), signal.SIGSTOP)
     if entry.get_text() == "disconnect-fixture":
         report()
         os._exit(0)
