@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Local session acceptance on 2026-12-23
+
+[PR #149](../tasks/computer-extraction.md#linux-session-acceptance-on-2026-12-23) and Talos #1483 passed isolated Linux acceptance. Claim #148 is released. Keep #10 open for release, rollback and the remaining device checks.
+
 ## Native session selection on 2026-12-23
 
 At `021ba1aa` no numbered iteration is active, in review, planned or blocked. Keep #4, #26, #31 and #50 closed, #9 and #81 unclaimed and #80 deferred. [#148](../tasks/computer-extraction.md#native-computer-session) reclaims only #10 for a reusable Rust session and real local package, effective at merge. Retain Windows and macOS interactive qualification and release in #10.

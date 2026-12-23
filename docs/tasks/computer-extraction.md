@@ -1,6 +1,8 @@
 # Computer receiving inventory
 
-[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host domain owner](https://github.com/wjhuang88/talos/issues/1192) owns the public contracts and integrated device acceptance. The [migration](https://github.com/wjhuang88/talos/issues/1189) transferred the producer. The live Computer carrier belongs to Talos #1192.
+Status: In Progress
+
+[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host team](https://github.com/wjhuang88/talos/issues/1192) owns the public contract, grants, supervision and integrated host behavior. The [migration](https://github.com/wjhuang88/talos/issues/1189) transferred the producer. Talos #1192 accepts the isolated Linux path. This repository owns the remaining release and device checks.
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
@@ -8,7 +10,7 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 
 [Host #1192](https://github.com/wjhuang88/talos/issues/1192) and [receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) need one real backend usable as a Rust library and from an on-demand helper. Keep permissions, process supervision and application acceptance with Talos. Preserve the no-device simulator and give real packages a distinct identity.
 
-The maintainer transferred formal release and the new Windows and macOS interactive checks to #10 on 2026-12-23. Windows cross-session cleanup stays under [#1267](https://github.com/wjhuang88/talos/issues/1267). This proposal assigns no work before its merge.
+The maintainer transferred formal release and the new Windows and macOS interactive checks to #10 on 2026-12-23. Windows cross-session cleanup stays under [#1267](https://github.com/wjhuang88/talos/issues/1267). The original assignment took effect on merge of #148 and ended with [Linux acceptance](#linux-session-acceptance-on-2026-12-23).
 
 [Claim #148](https://github.com/wjhuang88/talos-plugins/pull/148) assigns wjhuang88 / Codex this session, its local package and tests after merge. Follow [decision 020](../decisions/020-computer-session.md) and the [host claim](https://github.com/wjhuang88/talos/pull/1481). The v1 fixtures at both bases have tree `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. Check the merged contract before implementation.
 
@@ -18,15 +20,35 @@ The maintainer transferred formal release and the new Windows and macOS interact
 
 ### Local Linux session candidate on 2026-12-23
 
-[Claim #148](https://github.com/wjhuang88/talos-plugins/commit/b82cdd4d8c11dd29702b0604bd90268275bb9ac7) and [host #1481](https://github.com/wjhuang88/talos/commit/7010991939d240502520fe2e41e338ac260e476c) reached main before implementation. Follow the [build and verification steps](../../computer/README.md#use-a-local-linux-session). The reviewed source must match the final commit before releasing the claim.
+[Claim #148](https://github.com/wjhuang88/talos-plugins/commit/b82cdd4d8c11dd29702b0604bd90268275bb9ac7) and [host #1481](https://github.com/wjhuang88/talos/commit/7010991939d240502520fe2e41e338ac260e476c) reached main before implementation. Follow the [build and verification steps](../../computer/README.md#use-a-local-linux-session). The [acceptance record](#linux-session-acceptance-on-2026-12-23) identifies both merged revisions.
 
 Rust 1.99.0 produced the local x86_64 GNU Linux helper (5,172,680 bytes, SHA-256 `142795fe793318947b7cbc4d55165e6eca6d7c720615348f034e638102203483`) and TBND (1,423,576 bytes, `398a8cf50d447df3942d0489f644a71a9d92b066f18bcfc9ddc8b2472b7fb687`). Talos and its Kit reported the same static identity, license and notices. On Linux 7.3.9-arch1-1 with GTK 4.24.2 and AT-SPI 2.62.2 the [disposable runner](../../computer/README.md#qualify-a-disposable-desktop) created its own bus, Xvfb and same-user GTK application. This used explicit operator challenges inside the fixture. There was no user desktop or external model access.
 
 Independent readback covered A, B and an empty window. The method counter reached five for the delivered, interrupted, newly approved, Rust embedding and model cases together. Killing the selected helper after application but before acknowledgement left a pending record. Restart and declined recovery remained blocked. Confirmation after inspection never resent input. Reusing an old target, moving a control, destroying a window, declining, requesting pixels or cancelling approval added zero writes. The final model turn exposed only Computer and required five operation grants. The selected helper exited in every group. The x86_64 musl archive passed local packaging only.
 
+### Linux session acceptance on 2026-12-23
+
+[PR #149](https://github.com/wjhuang88/talos-plugins/pull/149) merged `62965e06a1fe59ea1ff5f8b69afd9450840d65eb` at [`6f1875ad`](https://github.com/wjhuang88/talos-plugins/commit/6f1875ad31f5ba5f1175eac65e18d8d593e7c2d7). All 21 checks passed on the PR and again on main. The [independent Agent review](https://github.com/wjhuang88/talos-plugins/pull/149#issuecomment-7982577103) covered the Rust API, framing, target binding, cancellation and recovery. The [sole maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/149#issuecomment-7982936845) was separate. [Talos #1483](https://github.com/wjhuang88/talos/pull/1483) merged the tested consumer `5c928235975ec9deaa95fdfe7eb92a60c5162ee8` at [`0d67b7ae`](https://github.com/wjhuang88/talos/commit/0d67b7ae99e1594670087718ac096201abc9e12f). This releases [claim #148](https://github.com/wjhuang88/talos-plugins/pull/148) for the local session. [#10](https://github.com/wjhuang88/talos-plugins/issues/10) stays open.
+
+The [build instructions](../../computer/README.md#use-a-local-linux-session) produced two local Linux x86_64 GNU builds. Each passed the [seven checks](../../computer/README.md#qualify-a-disposable-desktop) with a temporary offline Cargo installation of Talos. The [device and recovery results above](#local-linux-session-candidate-on-2026-12-23) apply to both. A fresh export reproduced the first package byte for byte. The second used the Rust-only instructions without path remapping. Its 45 normal dependencies excluding procedural macros matched the notices. Each run used its own reviewed digest. A separate Cargo project linked the helper crate with only the `atspi` feature and ran the qualification caller against the same isolated GTK fixture.
+
+| Local build | Helper SHA-256 | TBND SHA-256 |
+|---|---|---|
+| Remapped paths | `142795fe793318947b7cbc4d55165e6eca6d7c720615348f034e638102203483` | `398a8cf50d447df3942d0489f644a71a9d92b066f18bcfc9ddc8b2472b7fb687` |
+| Cargo only | `c2f951611fef0994bc66e856669cb84acb16edef8b18d55e3734bc598d26afae` | `2fc0acde627bbf8677ca141ef2d936b4fd1e9000aa5ea9b20fd5e916266d24f5` |
+
+The [candidate Linux x86_64 musl Kit](https://github.com/wjhuang88/talos/actions/runs/51268483696) at SHA-256 `4615f9365e13993efc9f9c36f1e6cc1e72727509fc50005ead90efdf5d6f9c5e` agreed with the installed CLI on both live packages offline. CI built its own Linux packages for static inspection only. The GNU digest there was `25da66843a62fcbaa0c7b1413e39d4d31cfd8a8964dbc85c4ec34a480f520ea7`. No CI session package was published or qualified for interaction.
+
+| Build | Computer fixtures | Language bundles |
+|---|---|---|
+| PR | [51268116894](https://github.com/wjhuang88/talos-plugins/actions/runs/51268116894) | [51268116902](https://github.com/wjhuang88/talos-plugins/actions/runs/51268116902) |
+| Main | [51270464163](https://github.com/wjhuang88/talos-plugins/actions/runs/51270464163) | [51270464064](https://github.com/wjhuang88/talos-plugins/actions/runs/51270464064) |
+
+For each run we checked six simulator downloads, 18 protocol recording digests, 12 static target reports and all 20 language files against that run's records. The Windows simulator differed only in COFF and debug timestamps and its CodeView identifier. The Linux GNU CLI kept the simulator inactive across installation, upgrade and rollback. Both language installation orders passed the isolated session checks. No downloaded Computer executable ran. The existing simulator checks confer no release approval.
+
 ### Remaining release and device work
 
-Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
+Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction record covers GNU x86_64 with GTK and Xvfb. Require separate measurements before claiming musl, other architectures or full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
 ## Producer transfer on 2026-12-22
 

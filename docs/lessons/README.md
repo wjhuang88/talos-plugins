@@ -4,6 +4,10 @@ Owner: wjhuang88
 
 Record the observed failure, its cause, correction and a regression check that would have detected it.
 
+## Wait for a changed control before checking stale input
+
+An early [Linux session run](../tasks/computer-extraction.md#linux-session-acceptance-on-2026-12-23) checked the window state too soon after asking GTK to destroy or move a control. Sending the signal did not establish that the GTK event loop had processed it. The [qualification driver](../../computer/qualification/linux/atspi/verify-session.py) now waits for independent readback of the expected change before approving the old target. It then requires a stale response, unchanged values and no additional bus call.
+
 ## Computer fixture build paths
 
 The [Computer fixture](../tasks/computer-extraction.md#fixture-packaging) first embedded absolute registry paths. With both checkout and Cargo paths remapped, moving the cache inside the checkout still changed the executable and TBND. The registry appeared under `source/isolated cargo/`. Rust applies the [last matching prefix](https://doc.rust-lang.org/rustc/remap-source-paths.html#--remap-path-prefix). Map the checkout first and Cargo home last in the [CI build](../../scripts/test_computer_fixture.py). Rebuilding from a clean export with a nested cache containing a space then matched both Linux digests. Compare the executable before investigating compression differences.
