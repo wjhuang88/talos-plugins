@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Additional Computer targets
+
+[Claim #157](../tasks/computer-extraction.md#additional-native-targets) selects Linux musl qualification and plugin-side Windows UIA and macOS AX sessions for #10. The [GNU release](../releases/computer-0.1.0.md) stays available. Keep the installed-host and device gates per target.
+
 ## Linux Computer developer preview
 
 [Claim #154](../tasks/computer-extraction.md#linux-preview-assignment) adds publication of one tested GNU x86_64 package to #10 after merge. Preserve the [notice review](../tasks/computer-extraction.md#native-dependency-review-on-2026-12-23).
