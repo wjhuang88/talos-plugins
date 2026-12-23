@@ -1,0 +1,15 @@
+# 020 Embed or launch the native Computer session
+
+Status: Accepted on reviewed merge of [#148](https://github.com/wjhuang88/talos-plugins/pull/148) under [#10](../tasks/computer-extraction.md#native-computer-session).
+
+## Decision
+
+[Host #1192](https://github.com/wjhuang88/talos/issues/1192) needs the same backend to serve a trusted Rust application and a separately supervised helper. Keep a standalone Cargo workspace with a reusable Rust API and thin executable entry point. The host chooses which code to trust, grants operations, owns cancellation and records uncertainty. An embedded caller shares privileges with the backend. Use the separate process for enforceable termination. Desktop APIs require native access. Do not add imports to Talos WASM, a dynamic Rust ABI, global input, a daemon, a shell, a runtime script interpreter or parent source dependencies.
+
+Use the [v1 domain](https://github.com/wjhuang88/talos/blob/b803fc26cf1575a347986f9da1e143d610bb8429/docs/decisions/111-computer-executor-domain-contract.md), [semantic observation](https://github.com/wjhuang88/talos/blob/b803fc26cf1575a347986f9da1e143d610bb8429/docs/decisions/115-computer-semantic-observation.md) and [1.0 envelope](https://github.com/wjhuang88/talos/blob/b803fc26cf1575a347986f9da1e143d610bb8429/docs/decisions/146-helper-protocol.md) under the [live host decision](https://github.com/wjhuang88/talos/pull/1481). Require a bounded handshake on dedicated pipes, new session and control identities and one sequential request at a time. Stop on invalid framing, interruption or uncertain delivery. Never retry. No native identity in the model payload. No implicit contact with an accessibility bus or grant prompt during discovery. Confine operations to one operator-selected application. Verify the live target and authorization before replacing a literal value. Refuse unsupported operations. Do not spawn descendants or expose caller data in diagnostics.
+
+Keep the [fixture](007-computer-fixture-package.md) unchanged in identity and independent of device features. Use one local schema 4 TBND per supported build, Bundle and sole component ID `talos-computer`, version `0.1.0`, capability `computer` version `1.0.0`, host protocol 1, helper ABI 1 and no executable resources. Reuse the TBND encoder. Include the project license and applicable notices. Keep this candidate local. The host checks the exact local package and its separately supplied digest before launching. No signing, publication, automatic downloads, desktop activation or changes to existing release jobs.
+
+## Validation
+
+Run locked tests, isolated Rust and helper exchanges, malformed, stale and cancellation cases, fresh-build packaging and Talos acceptance against the same Linux bytes. Require independent technical, security and API review and a distinct maintainer merge decision. Withdraw failed candidates and retain prior fixture checks. The maintainer assigned new Windows and macOS interactive checks and the subsequent public release to [#10](https://github.com/wjhuang88/talos-plugins/issues/10). Keep those gates open until measured.

@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 020](020-computer-session.md) covers embedding and supervised Computer sessions under #10.
+
 [Decision 019](019-developer-preview.md) covers local developer custody and restricted publication of reviewed language prereleases.
 
 [Decision 018](018-restricted-publisher.md) covers offline rehearsal of a restricted release job for one reviewed language draft.

@@ -1,6 +1,6 @@
 # Computer receiving inventory
 
-[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host domain owner](https://github.com/wjhuang88/talos/issues/1192) owns the public contracts and integrated device acceptance. The [delivery owner](https://github.com/wjhuang88/talos/issues/1189) owns the common process carrier and verified installation.
+[Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host domain owner](https://github.com/wjhuang88/talos/issues/1192) owns the public contracts and integrated device acceptance. The [migration](https://github.com/wjhuang88/talos/issues/1189) transferred the producer. The live Computer carrier belongs to Talos #1192.
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
@@ -9,6 +9,16 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 [Host #1192](https://github.com/wjhuang88/talos/issues/1192) and [receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) need one real backend usable as a Rust library and from an on-demand helper. Keep permissions, process supervision and application acceptance with Talos. Preserve the no-device simulator and give real packages a distinct identity.
 
 The maintainer transferred formal release and the new Windows and macOS interactive checks to #10 on 2026-12-23. Windows cross-session cleanup stays under [#1267](https://github.com/wjhuang88/talos/issues/1267). This proposal assigns no work before its merge.
+
+[Claim #148](https://github.com/wjhuang88/talos-plugins/pull/148) assigns wjhuang88 / Codex this session, its local package and tests after merge. Follow [decision 020](../decisions/020-computer-session.md) and the [host claim](https://github.com/wjhuang88/talos/pull/1481). The v1 fixtures at both bases have tree `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. Check the merged contract before implementation.
+
+1. Exercise the reusable native session and the supervised entry point from a clean locked checkout. Test invalid original bytes and frame limits, wrong sessions, stale and consumed targets, cancellation, terminal uncertainty and shutdown. Keep the existing simulator and its six target checks.
+2. Build a real local Linux TBND. Verify target, exact executable, dependencies and notices. Run the Talos consumer against these bytes in a private session. Require separate grants for semantic observation and replacement, independent GTK readback, zero changes to the other window, one actual write across a lost reply and recovery, and a delivered-receipt control.
+3. Document Rust embedding, build and use, user consent and limitations in the helper and root guides. Record both revisions, command, SHA-256, OS, application, permission state and outcomes here. Require governance tests, applicable CI and independent technical, security and API review. Record the sole maintainer's conditional merge authorization separately. Release this assignment only after recording tested evidence.
+
+### Remaining release and device work
+
+Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
 ## Producer transfer on 2026-12-22
 
