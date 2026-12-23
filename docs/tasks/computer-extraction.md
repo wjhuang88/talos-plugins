@@ -50,6 +50,32 @@ For each run we checked six simulator downloads, 18 protocol recording digests, 
 
 Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction record covers GNU x86_64 with GTK and Xvfb. Require separate measurements before claiming musl, other architectures or full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
+### Native dependency review on 2026-12-23
+
+[Claim #151](https://github.com/wjhuang88/talos-plugins/pull/151) assigns wjhuang88 / Codex the native dependency and notice checks for [#10](https://github.com/wjhuang88/talos-plugins/issues/10) on merge. [Talos #1192](https://github.com/wjhuang88/talos/issues/1192) retains permissions and installed acceptance. Preserve the [#148 release record](#linux-session-acceptance-on-2026-12-23).
+
+From a clean checkout, add a device-free check for the four target and feature pairs below. Compare locked normal dependencies with reviewed inventories, bind notice evidence to crate versions and flag unresolved sources. Test missing, extra and changed dependencies and missing notice evidence. Keep unresolved items visible even when the inventory matches. Record commands and CI results here. Leave lockfile changes, device access, signing and publication outside this assignment.
+
+At `b25ec752b83fbeebf54c22969db43bae1d92fbe9` on Linux with Rust 1.99.0, the SHA-256 of `computer/Cargo.lock` was `23e3652e2fa9854d5085df35c9650a47470b22305dc7ae6bcc663fe9649e8fb7`. All sampled graphs' cached crate archives matched their lockfile checksums. These results describe Cargo resolution only. Native builds and distribution review remain open.
+
+| Target | Feature | Crates | Inventory SHA-256 |
+|---|---|---:|---|
+| aarch64-apple-darwin | macos-ax | 28 | `01527de9e7076bf6b6e03cb7a5548dff75ff343b5ccb036dbc52bf147e58b64d` |
+| x86_64-apple-darwin | macos-ax | 28 | `01527de9e7076bf6b6e03cb7a5548dff75ff343b5ccb036dbc52bf147e58b64d` |
+| x86_64-pc-windows-msvc | windows-uia | 19 | `42368842aef5f6be9cf762b314ca084bba2382b680a3930f699fecf7ad5af332` |
+| x86_64-unknown-linux-gnu | atspi | 45 | `dc6f77fb8c9cb2a9098905aa03b0b3423189234483495a8e7a25cf236510ae24` |
+
+Run in `computer/` with `target` and `feature` set from one row. Drop the local root and Cargo's repeated dependency markers.
+
+```bash
+set -eo pipefail
+cargo tree --locked --no-default-features --features "$feature" --target "$target" \
+  -e normal,no-proc-macro --prefix none |
+  sed '1d;s/ (\*)$//' | LC_ALL=C sort -u | sha256sum
+```
+
+Six crate archives lacked a file whose name starts with LICENSE, LICENCE or COPYING (case insensitive). Review embedded notices and upstream sources for `accessibility 0.2.0`, `accessibility-sys 0.2.0`, `macos-accessibility-client 0.0.2` and `uiautomation 0.25.3`. The last two declare Apache-2.0 only. For the two historical MIT crates, both [block 0.1.6](https://github.com/SSheldon/rust-block/tree/47178790cfc9d4a8b092051d8b413b78bd31254a) and [malloc_buf 0.0.6](https://github.com/SSheldon/malloc_buf/tree/a7811e5f4c6f9685dd57ad9bfe34e9bf6b0ba4f9) also lack standalone license files at their tags. Confirm applicability before using the [later malloc_buf license](https://github.com/SSheldon/malloc_buf/commit/d9a3e539642bd90e07df458d226b19cdfa606863).
+
 ## Producer transfer on 2026-12-22
 
 The [last host copy](https://github.com/wjhuang88/talos/tree/f0fd1fd558a40d90edd90353f80d148c1d75c35f/plugins/computer) contained 53 files. Of these, 52 match the [receiving tree](https://github.com/wjhuang88/talos-plugins/tree/90697170abd34de8a2866a201301fe59e409de86/computer) byte for byte. The README here adds instructions. [Talos #1451](https://github.com/wjhuang88/talos/pull/1451) at [56b45f39](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a) removed duplicate source and producer checks. Use the [helper guide](../../computer/README.md) in this repository and the [SDK example](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/crates/talos-core/examples/computer_helper_interop.rs) for host interoperability.
