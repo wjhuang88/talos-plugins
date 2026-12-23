@@ -78,7 +78,21 @@ Six crate archives lacked a file whose name starts with LICENSE, LICENCE or COPY
 
 #### Native inventory implementation
 
-[Claim #151](https://github.com/wjhuang88/talos-plugins/pull/151) merged at `5b1327921d347909893e6f964aae1a6eb7c0e3c8` after nine successful checks. The [device-free check](../../computer/README.md#review-native-dependencies) matched all four inventory digests above on Linux. The [70 distinct records](../../package/COMPUTER-NATIVE-INVENTORY.tsv) include 64 with root notice files and six unresolved sources. Five local tests passed. Strict mode exited 1 with the six names above. The Computer workflow runs the comparison on its GNU Linux runner. Implementation CI and review remain pending. Keep the claim active.
+[Claim #151](https://github.com/wjhuang88/talos-plugins/pull/151) merged at `5b1327921d347909893e6f964aae1a6eb7c0e3c8` after nine successful checks. The [device-free check](../../computer/README.md#review-native-dependencies) matched all four inventory digests above on Linux. The [70 distinct records](../../package/COMPUTER-NATIVE-INVENTORY.tsv) include 64 with root notice files and six unresolved sources. Five local tests passed. Strict mode exited 1 with the six names above. The Computer workflow runs the comparison on its GNU Linux runner. [Implementation #152](https://github.com/wjhuang88/talos-plugins/pull/152) merged at `ccd4dd65b4dd994bee49cf9124edcb7622865f1d` after all 21 checks passed, including the [Computer workflow](https://github.com/wjhuang88/talos-plugins/actions/runs/51299446355).
+
+#### Native notice source review
+
+Under #151, compare the [preserved texts](../../package/computer-notices/) with the following sources at the revisions in the published crates' `.cargo_vcs_info.json`. The inventory binds the archive checksum and notice digest to each version. No lockfile or release payload changed.
+
+| Crate | Evidence and disposition |
+|---|---|
+| accessibility and accessibility-sys 0.2.0 | Both crates point to the same workspace. Select its [MIT option](https://github.com/eiz/accessibility/blob/63a4a9c4ecdc143bed1d65b989aa18bbc5fd8129/LICENSE-MIT) and preserve the full text including Mackenzie Straight's copyright. Git blob `79a8a204a4093da9d032addb8d09f3dca328024e`. |
+| uiautomation 0.25.3 | Preserve the exact [workspace Apache license](https://github.com/leexgone/uiautomation-rs/blob/56173c2ef461af24ca94500112f0ad81d182873c/LICENSE), including the Steven Lee appendix. Git blob `689d4aabe901b9d449fb0879167a5243c34a3481`. |
+| macos-accessibility-client 0.0.2 | The [upstream README](https://codeberg.org/fresskoma/macos-accessibility-client/src/commit/6f9ccbaf60a4682da92c5b63c76e9ad8017e20c9/README.md) and crate README share SHA-256 `c0249c1523372efba39a6311d8218b204b53249c9f1008e261437215952ec972`. Preserve Lucas Jenss's embedded notice and include Apache-2.0 terms when distributing. |
+| block 0.1.6 | Unresolved. [Proposed license #14](https://github.com/SSheldon/rust-block/pull/14) is unmerged. Obtain an applicable MIT notice for the tagged source before distribution. |
+| malloc_buf 0.0.6 | Unresolved. The maintainer merged [license PR #3](https://github.com/SSheldon/malloc_buf/pull/3) in 2020. The crate and tag share `src/lib.rs` blob `24066b69d418d50a507fb91c0db3d4f607590680`. The later license commit has `3116c4df48da76cb9633feb6f9fc4447baf732f5`. Confirm coverage of the older version before applying that notice. |
+
+Seven local notice tests passed. The default comparison reports two outstanding sources among 70 entries. Strict mode still exits 1. Keep #10 open for the historical notices, actual package contents and device acceptance.
 
 ## Producer transfer on 2026-12-22
 

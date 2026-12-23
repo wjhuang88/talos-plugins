@@ -24,13 +24,42 @@ def cargo(*args):
     return subprocess.check_output(["cargo", *args], cwd=WORKSPACE, text=True)
 
 
+# Only apply a workspace or embedded notice at the reviewed crate revision.
+ACCESSIBILITY_REV = "63a4a9c4ecdc143bed1d65b989aa18bbc5fd8129"
+REVIEWED = {
+    ("accessibility", "0.2.0"): (ACCESSIBILITY_REV, "accessibility-MIT.txt"),
+    ("accessibility-sys", "0.2.0"): (ACCESSIBILITY_REV, "accessibility-MIT.txt"),
+    ("uiautomation", "0.25.3"): ("56173c2ef461af24ca94500112f0ad81d182873c",
+                                "uiautomation-Apache-2.0.txt"),
+    ("macos-accessibility-client", "0.0.2"): ("6f9ccbaf60a4682da92c5b63c76e9ad8017e20c9",
+                                             "macos-accessibility-client.txt"),
+}
+
+
+def reviewed_notice(package, directory):
+    entry = REVIEWED.get((package["name"], package["version"]))
+    if not entry:
+        return "UNRESOLVED"
+    revision, filename = entry
+    vcs = json.loads((directory / ".cargo_vcs_info.json").read_bytes())
+    if vcs.get("git", {}).get("sha1") != revision or vcs["git"].get("dirty"):
+        raise ValueError(f"unexpected source revision for {filename}")
+    content = (ROOT / "package/computer-notices" / filename).read_bytes()
+    if not content.strip():
+        raise ValueError(f"empty notice: {filename}")
+    if package["name"] == "macos-accessibility-client":
+        if content not in (directory / "README.md").read_bytes():
+            raise ValueError("embedded README notice changed")
+    return f"reviewed/{filename}:{hashlib.sha256(content).hexdigest()}"
+
+
 def evidence(package):
     directory = Path(package["manifest_path"]).parent
     files = sorted(p for p in directory.iterdir()
                    if p.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE"))
                    and p.is_file())
     if not files:
-        return "UNRESOLVED"
+        return reviewed_notice(package, directory)
     records = []
     for path in files:
         content = path.read_bytes()

@@ -1,6 +1,7 @@
 """Device-free negative controls for native dependency review."""
 from contextlib import redirect_stderr
 import io
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -43,10 +44,36 @@ class NoticeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 check(pending, render(pending), strict=True)
 
+    def test_reviewed_notice_is_version_and_revision_specific(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = {"name": "accessibility", "version": "0.2.0",
+                       "manifest_path": str(root / "Cargo.toml")}
+            vcs = root / ".cargo_vcs_info.json"
+            vcs.write_text(json.dumps({"git": {"sha1": "63a4a9c4ecdc143bed1d65b989aa18bbc5fd8129"}}))
+            self.assertEqual(evidence(package), "reviewed/accessibility-MIT.txt:"
+                             "d1c601ed68df4536b2edf7b9934a2c4a205b3515411b1a4e212abe91c5cee212")
+            vcs.write_text('{"git":{"sha1":"other"}}')
+            with self.assertRaisesRegex(ValueError, "revision"):
+                evidence(package)
+            package["version"] = "0.2.1"
+            self.assertEqual(evidence(package), "UNRESOLVED")
+
+    def test_embedded_notice_must_match(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = {"name": "macos-accessibility-client", "version": "0.0.2",
+                       "manifest_path": str(root / "Cargo.toml")}
+            (root / ".cargo_vcs_info.json").write_text(
+                '{"git":{"sha1":"6f9ccbaf60a4682da92c5b63c76e9ad8017e20c9"}}')
+            (root / "README.md").write_text("missing")
+            with self.assertRaisesRegex(ValueError, "README"):
+                evidence(package)
+
     def test_notice_files(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            package = {"manifest_path": str(root / "Cargo.toml")}
+            package = {"name": "example", "version": "1", "manifest_path": str(root / "Cargo.toml")}
             self.assertEqual(evidence(package), "UNRESOLVED")
             license_file = root / "license-mit"
             license_file.write_bytes(b"first")
