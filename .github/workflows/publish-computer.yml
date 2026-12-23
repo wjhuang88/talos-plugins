@@ -1,0 +1,78 @@
+name: Publish qualified Computer 0.1.0 preview
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: computer-preview-0-1-0
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor_id == '6157210' && github.triggering_actor == 'wjhuang88' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Verify the reviewed draft and publish once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 -B {0}
+        run: |
+          import hashlib
+          import json
+          import os
+          import subprocess
+
+          source = "ccd4dd65b4dd994bee49cf9124edcb7622865f1d"
+          tag = "bundle-talos-computer-v0.1.0"
+          release = "releases/494490080"
+          expected = {
+              "talos-computer-0.1.0-x86_64-unknown-linux-gnu.tbnd":
+                  "398a8cf50d447df3942d0489f644a71a9d92b066f18bcfc9ddc8b2472b7fb687",
+              "SHA256SUMS": "7ab2d9f0268d70a542d262f24696763c8e43dd6a854387068a0916a894ea0261",
+              "provenance.json": "dc4b0252dc77781a71d6b7b03ad0c29f133e5a5894bce5dee237a750797c303d",
+          }
+
+          def api(path, *args):
+              return subprocess.check_output(["gh", "api", "repos/wjhuang88/talos-plugins/" + path, *args])
+
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+
+          def validate(data):
+              require(data["draft"] and data["prerelease"] and data["tag_name"] == tag
+                      and data["target_commitish"] == source and data["author"]["id"] == 6157210
+                      and data["name"] == "Talos Computer 0.1.0 (Linux x86_64 GNU developer preview)"
+                      and hashlib.sha256(data["body"].encode()).hexdigest() ==
+                      "102a2c683716837e382073a64e661f8fdb662747cb392045863b30317b864828",
+                      "Unexpected release metadata")
+              assets = data["assets"]
+              require(len(assets) == len(expected) and
+                      {a["name"] for a in assets} == set(expected), "Unexpected files")
+              for a in assets:
+                  require(a["state"] == "uploaded" and a["digest"] == "sha256:" + expected[a["name"]],
+                          "Unexpected asset digest")
+
+          for run_id in ("51300927830", "51300927774"):
+              run = json.loads(api("actions/runs/" + run_id))
+              require(run["head_sha"] == source and run["event"] == "push" and
+                      run["head_branch"] == "main" and run["conclusion"] == "success", "Source CI failed")
+          draft = json.loads(api(release))
+          validate(draft)
+          for asset in draft["assets"]:
+              content = api("releases/assets/" + str(asset["id"]), "-H", "Accept: application/octet-stream")
+              require(hashlib.sha256(content).hexdigest() == expected[asset["name"]], "Download mismatch")
+          require(json.loads(api("git/ref/heads/main"))["object"]["sha"] == os.environ["GITHUB_SHA"],
+                  "Main changed")
+          require(json.loads(api("git/matching-refs/tags/" + tag)) == [], "Tag already exists")
+          validate(json.loads(api(release)))
+          result = json.loads(api(release, "-X", "PATCH", "-F", "draft=false",
+                                  "-F", "prerelease=true", "-f", "make_latest=false"))
+          require(not result["draft"] and result["prerelease"] and result["immutable"],
+                  "Inspect the release before taking any further action")
+          print(result["html_url"])
