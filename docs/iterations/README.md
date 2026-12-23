@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Native dependency review on 2026-12-23
+
+[Claim #151](../tasks/computer-extraction.md#native-dependency-review-on-2026-12-23) selects a device-free inventory and notice check for Linux, Windows and macOS under #10. Implementation starts after merge.
+
 ## Local session acceptance on 2026-12-23
 
 [PR #149](../tasks/computer-extraction.md#linux-session-acceptance-on-2026-12-23) and Talos #1483 passed isolated Linux acceptance. Claim #148 is released. Keep #10 open for release, rollback and the remaining device checks.
