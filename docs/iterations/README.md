@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Linux Computer developer preview
+
+[Claim #154](../tasks/computer-extraction.md#linux-preview-assignment) adds publication of one tested GNU x86_64 package to #10 after merge. Preserve the [notice review](../tasks/computer-extraction.md#native-dependency-review-on-2026-12-23).
+
 ## Native dependency review on 2026-12-23
 
 [Claim #151](../tasks/computer-extraction.md#native-dependency-review-on-2026-12-23) selects a device-free inventory and notice check for Linux, Windows and macOS under #10. Implementation starts after merge.
