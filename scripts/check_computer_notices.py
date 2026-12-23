@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT / "computer"
 INVENTORY = ROOT / "package/COMPUTER-NATIVE-INVENTORY.tsv"
 TARGETS = {
-    "x86_64-unknown-linux-gnu": "atspi",
+    "x86_64-unknown-linux-musl": "atspi",
+    "aarch64-unknown-linux-musl": "atspi",
     "x86_64-pc-windows-msvc": "windows-uia",
     "aarch64-apple-darwin": "macos-ax",
     "x86_64-apple-darwin": "macos-ax",

@@ -1,0 +1,81 @@
+name: Qualify Computer on matching Linux musl hosts
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            image: sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            image: sha256:ce37a7687975666b0c8a9df65d81d466f03c8bc7296f4e1d36ecc5e4a592e0e7
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 105
+    env:
+      TARGET: ${{ matrix.target }}
+      TALOS_SOURCE: 78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: plugins
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: wjhuang88/talos
+          ref: ${{ env.TALOS_SOURCE }}
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Verify source, hardware and release targets
+        run: |
+          set -euo pipefail
+          test "$(git -C plugins rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C host rev-parse HEAD)" = "$TALOS_SOURCE"
+          test "$(uname -m)-unknown-linux-musl" = "$TARGET"
+          test "$(git -C host rev-parse HEAD:crates/talos-core/tests/fixtures/computer/v1)" = "$(git -C plugins rev-parse HEAD:computer/v1)"
+          sudo apt-get update
+          sudo apt-get install -y musl-tools pkg-config python3-yaml
+          /usr/bin/python3 -B plugins/scripts/check_computer_targets.py host/.github/workflows
+          cd plugins
+          rustup target add "$TARGET"
+          python -B scripts/check_computer_notices.py
+      - name: Install the matching Talos CLI and Test Kit
+        working-directory: host
+        run: |
+          set -euo pipefail
+          export "CC_${TARGET//-/_}=musl-gcc"
+          for crate in talos-cli talos-plugin-testkit; do
+            cargo install --locked --target "$TARGET" --path "crates/$crate" --root "$RUNNER_TEMP/install"
+          done
+          git diff --exit-code HEAD --
+      - name: Build, inspect and qualify only local bytes on an isolated GTK desktop
+        working-directory: plugins
+        env:
+          BASE: docker.io/library/debian@${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          root=computer/qualification/linux/atspi
+          docker build --build-arg BASE="$BASE" -f "$root/Containerfile" -t desktop:local "$root"
+          python -B scripts/qualify_computer_musl.py "$TARGET" "$RUNNER_TEMP/install/bin" "$RUNNER_TEMP/candidate"
+          git diff --exit-code HEAD --
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: computer-candidate-${{ matrix.target }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

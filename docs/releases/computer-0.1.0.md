@@ -19,7 +19,7 @@ All seven [isolated checks](../../computer/README.md#qualify-a-disposable-deskto
 
 ## Publication and withdrawal
 
-The [restricted job](../../.github/workflows/publish-computer.yml) accepts only the reviewed draft, source and three files on a maintainer dispatch from protected main. Before dispatch confirm immutable releases are enabled. Compare the public tag with the source, run `gh release verify bundle-talos-computer-v0.1.0` and verify downloaded assets with `gh release verify-asset`. Preserve the immutable tag. If withdrawn, stop recommending the file, close sessions, independently reconcile pending writes and remove local copies. There is no older release. Publish corrections under a new version.
+The [restricted job](https://github.com/wjhuang88/talos-plugins/blob/ae2556cb6fe4c4f4b014974643efd498e62c186a/.github/workflows/publish-computer.yml) accepts only the reviewed draft, source and three files on a maintainer dispatch from protected main. Before dispatch confirm immutable releases are enabled. Compare the public tag with the source, run `gh release verify bundle-talos-computer-v0.1.0` and verify downloaded assets with `gh release verify-asset`. Preserve the immutable tag. If withdrawn, stop recommending the file, close sessions, independently reconcile pending writes and remove local copies. There is no older release. Publish corrections under a new version.
 
 ## Public verification on 2026-12-23
 

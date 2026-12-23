@@ -1,4 +1,4 @@
-//! Rehearse a single native repository from the six tested, unsigned packages.
+//! Rehearse a single native repository from the five tested, unsigned packages.
 use super::read_unlinked as read;
 use super::{Artifact, Result, hash, inventory, publish_files, require_new};
 use crate::archive::{self, COMPUTER_TARGETS as TARGETS};
@@ -110,7 +110,7 @@ pub(crate) fn publish(
         files.push(Artifact::for_target(ID, "0.1.1", target, upgrade));
     }
     if lines.next() != Some("") || lines.next().is_some() {
-        return Err("expected exactly six terminated build records".into());
+        return Err("expected exactly five terminated build records".into());
     }
     publish_files(ID, &files, output)
 }

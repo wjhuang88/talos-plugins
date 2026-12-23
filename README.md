@@ -20,9 +20,9 @@ Original project work is licensed under [Apache-2.0](LICENSE). Imported componen
 
 ## Build the Computer helper
 
-[Download Computer 0.1.0 for Linux x86_64 GNU](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.1.0/talos-computer-0.1.0-x86_64-unknown-linux-gnu.tbnd) and follow the [verification and session instructions](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0). This developer preview requires glibc 2.39 or newer and a compatible Talos source build. The published Talos v0.12.0-preview.4 CLI lacks the session command. Read the [acceptance record](docs/releases/computer-0.1.0.md) before use.
+Computer packages follow the [five Talos release targets](computer/README.md#package-the-fixture). Both Linux targets use musl. Select the same architecture and ABI as the CLI. The [earlier GNU preview](docs/releases/computer-0.1.0.md) remains available for compatible source builds. The published Talos v0.12.0-preview.4 CLI lacks the session command.
 
-For a real, operator-approved Linux session, you can also [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session) or [embed the Rust backend](computer/README.md#embed-the-backend-in-rust). The supervised path requires a source build of Talos, a trusted archive digest and an explicit application PID. It retains uncertain writes for manual recovery. The [isolated qualification](computer/README.md#qualify-a-disposable-desktop) uses only a disposable desktop. Stable release and macOS and Windows interactive checks remain with [#10](https://github.com/wjhuang88/talos-plugins/issues/10).
+For a real, operator-approved Linux session, [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session) or [embed the Rust backend](computer/README.md#embed-the-backend-in-rust). The supervised path requires a source build of Talos, a trusted archive digest and an explicit application PID. It retains uncertain writes for manual recovery. The [isolated qualification](computer/README.md#qualify-a-disposable-desktop) uses only a disposable desktop. Stable release and macOS and Windows interactive checks remain with [#10](https://github.com/wjhuang88/talos-plugins/issues/10).
 
 From a fresh checkout, run the fixture in its own Rust workspace. It uses a simulated desktop and needs no Talos checkout or desktop permission.
 
@@ -36,12 +36,11 @@ Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native 
 
 ### Package the simulated Computer helper
 
-The prebuilt [Talos preview](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2) selects musl on Linux. A GNU build from Cargo selects GNU on Linux x86_64. For the prebuilt CLI on Linux x86_64, run `rustup target add x86_64-unknown-linux-musl` and set `target=x86_64-unknown-linux-musl` in place of the first line below.
-
-Run this Linux x86_64 GNU example from the repository root with Rust 1.99.0. Use only your own local build. Check for `{"completed":{}}` before packaging.
+Run this Linux x86_64 musl example from the repository root with Rust 1.99.0. Use only your own local build. Check for `{"completed":{}}` before packaging.
 
 ```sh
-target=x86_64-unknown-linux-gnu
+target=x86_64-unknown-linux-musl
+rustup target add "$target"
 cargo build --manifest-path computer/Cargo.toml --locked --release --no-default-features --target "$target"
 helper="computer/target/$target/release/talos-computer-helper"
 "$helper" < computer/v1/request.json
@@ -49,26 +48,26 @@ cargo run --locked -p talos-plugin-package -- computer-fixture "$target" "$helpe
 talos-plugin-testkit inspect-native --target "$target" fixture.tbnd
 ```
 
-The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). Use the [Linux Kit record](.github/testkit-release.json) only on Linux x86_64. Check the corresponding release record for other targets. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [six target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
+The last step needs a separately verified Kit supporting [native inspection](https://github.com/wjhuang88/talos/blob/8a523ac37c43bce7b44f83b414efb01f2f4ce2f7/docs/decisions/136-native-tbnd-inspection.md). Use the [Linux Kit record](.github/testkit-release.json) only on Linux x86_64. Check the corresponding release record for other targets. Expect `static-only publisher=unverified talos-computer-fixture`. Packaging copies bytes into a new file. It cannot establish their origin, architecture or behavior. Check the [five target names and CI procedure](computer/README.md#package-the-fixture) before comparing a download. Never run a helper from the archive.
 
 [Record local replies](computer/README.md#record-computer-replies) to compare a stale target with a lost or late reply using a separately verified protocol candidate.
 
-### Sign the six test packages together
+### Sign the five test packages together
 
-Use the [six separate runner records and unsigned packages](computer/README.md#sign-a-test-repository) from one successful Computer workflow attempt. From a private directory in a clean checkout at the tested commit with locked dependencies cached, run
+Use the [five separate runner records and unsigned packages](computer/README.md#sign-a-test-repository) from one successful Computer workflow attempt. From a private directory in a clean checkout at the tested commit with locked dependencies cached, run
 
 ```sh
 cargo run --offline --locked -p talos-plugin-package -- sign-computer-fixtures \
   "$source_sha" "$run_id" "$attempt" fixture-record.txt fixture-inputs signed
 ```
 
-The command checks the original bytes and makes a synthetic 0.1.1 for each 0.1.0. The new `signed` directory contains four public metadata files and twelve hash-prefixed targets. Save the printed root SHA-256 separately. Each test root expires after seven days. If a check fails or a root expires, recheck the inputs and start in a fresh directory. Never run the downloaded helpers. Use Talos for verification and inactive installation.
+The command checks the original bytes and makes a synthetic 0.1.1 for each 0.1.0. The new `signed` directory contains four public metadata files and ten hash-prefixed targets. Save the printed root SHA-256 separately. Each test root expires after seven days. If a check fails or a root expires, recheck the inputs and start in a fresh directory. Never run the downloaded helpers. Use Talos for verification and inactive installation.
 
 ### Check inactive installation on a matching runner
 
-Use Python 3.14 and a [pinned Talos preview download](.github/computer-hosts.json). Each [Computer workflow](.github/workflows/computer.yml) checks the same signed test repository with the matching released CLI on Linux musl x86_64 and arm64, Windows x86_64 and both Mac architectures. Keep the separate GNU check with a Cargo build.
+Use Python 3.14 and a [pinned Talos preview download](.github/computer-hosts.json). Each [Computer workflow](.github/workflows/computer.yml) checks the same signed test repository with the matching released CLI on Linux musl x86_64 and arm64, Windows x86_64 and both Mac architectures.
 
-For a local replay, use the producer revision, run number and attempt that supplied the six records above. Copy the root digest from the signing log. For example, on Linux x86_64 with the musl download, run these commands from the checkout root.
+For a local replay, use the producer revision, run number and attempt that supplied the five records above. Copy the root digest from the signing log. For example, on Linux x86_64 with the musl download, run these commands from the checkout root.
 
 ```bash
 export SOURCE="$source_sha" GITHUB_RUN_ID="$run_id" GITHUB_RUN_ATTEMPT="$attempt"

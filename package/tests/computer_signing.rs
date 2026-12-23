@@ -8,8 +8,7 @@ use std::{
 };
 
 const SOURCE: &str = "0123456789012345678901234567890123456789";
-const TARGETS: [&str; 6] = [
-    "x86_64-unknown-linux-gnu",
+const TARGETS: [&str; 5] = [
     "x86_64-unknown-linux-musl",
     "aarch64-unknown-linux-musl",
     "x86_64-pc-windows-msvc",
@@ -92,14 +91,14 @@ fn fresh_roots_cover_both_versions_of_every_tested_input() {
         let targets = repo.join("targets");
         assert_eq!(fs::read_dir(&repo).unwrap().count(), 2);
         assert_eq!(fs::read_dir(&metadata).unwrap().count(), 4);
-        assert_eq!(fs::read_dir(&targets).unwrap().count(), 12);
+        assert_eq!(fs::read_dir(&targets).unwrap().count(), 2 * TARGETS.len());
         let pin = sha(&fs::read(metadata.join("1.root.json")).unwrap());
         assert!(log.contains(&pin));
         pins.push(pin);
         let index: Value =
             serde_json::from_slice(&fs::read(metadata.join("1.targets.json")).unwrap()).unwrap();
         let entries = index["signed"]["targets"].as_object().unwrap();
-        assert_eq!(entries.len(), 12);
+        assert_eq!(entries.len(), 2 * TARGETS.len());
         for target in TARGETS {
             let mut original = fs::read(unsigned(root, target)).unwrap();
             for v in ["0.1.0", "0.1.1"] {
@@ -141,21 +140,22 @@ fn rejects_substituted_builds_and_malformed_or_incomplete_records() {
     let root = dir.path();
     let first = record.lines().next().unwrap();
     let rows: Vec<_> = record.lines().collect();
-    // Two valid native jobs can share an OS and CPU, but not their ABI or receipt.
+    // Same OS, different CPU. Never swap the two Linux receipts.
     let mut crossed = rows.clone();
     crossed.swap(0, 1);
     let mut fresh_attempt = rows.clone();
-    let last = rows[5].replace(" 100 1 ", " 100 2 ");
-    fresh_attempt[5] = &last;
+    let last = rows[TARGETS.len() - 1].replace(" 100 1 ", " 100 2 ");
+    fresh_attempt[TARGETS.len() - 1] = &last;
     for bad in [
         format!("{}\n", crossed.join("\n")),
         format!("{}\n", fresh_attempt.join("\n")),
         format!("{}\n", rows[..3].join("\n")),
-        record.replace(rows[5], rows[4]),
+        record.replace(rows[TARGETS.len() - 1], rows[0]),
         record.replacen(SOURCE, &"a".repeat(40), 1),
         record.replacen(" 100 1 ", " 101 1 ", 1),
         record.replacen(" 100 1 ", " 100 2 ", 1),
         record.replace(TARGETS[1], TARGETS[0]),
+        record.replace(TARGETS[0], "x86_64-unknown-linux-gnu"),
         record.replace(&sha(TARGETS[0].as_bytes()), &"0".repeat(64)),
         record.replace(&format!(" {} ", TARGETS[0].len()), " 67108865 "),
         record.replacen(first, "", 1),

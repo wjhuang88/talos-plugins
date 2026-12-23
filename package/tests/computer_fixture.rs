@@ -9,7 +9,7 @@ fn package(dir: &Path, target: &str, input: &str, output: &str) -> std::process:
         .expect("run fixture packager")
 }
 
-const LINUX: &str = "x86_64-unknown-linux-gnu";
+const LINUX: &str = "x86_64-unknown-linux-musl";
 
 #[test]
 fn fixture_identity_target_and_digest_are_reproducible() {
@@ -19,7 +19,6 @@ fn fixture_identity_target_and_digest_are_reproducible() {
     fs::write(root.join("fixture input"), b"test bytes").unwrap();
     for (target, suffix) in [
         (LINUX, ""),
-        ("x86_64-unknown-linux-musl", ""),
         ("aarch64-unknown-linux-musl", ""),
         ("x86_64-apple-darwin", ""),
         ("aarch64-apple-darwin", ""),
@@ -76,6 +75,7 @@ fn invalid_inputs_and_existing_outputs_are_left_alone() {
     for target in [
         "portable",
         "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
         "x86_64-unknown-linux-musl\n",
         "x86_64-pc-windows-gnu",
         "linux",
@@ -111,7 +111,12 @@ fn real_candidate_has_a_separate_identity_and_linux_notices() {
             .output()
             .unwrap()
     };
-    for target in ["portable", "aarch64-apple-darwin", "x86_64-pc-windows-msvc"] {
+    for target in [
+        "portable",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+    ] {
         assert!(!encode(target, "bad.tbnd").status.success());
         assert!(!root.join("bad.tbnd").exists());
     }

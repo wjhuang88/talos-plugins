@@ -26,10 +26,11 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 
 The reusable backend and the supervised session use the same AT-SPI implementation. Select one trusted application PID. The supported operations are capabilities, open, window inventory, semantic observation, literal value replacement and close. The backend reports opaque identifiers. It does not read text, take screenshots, request focus, use the clipboard or inject global input. The OS session bus must be available over a local Unix socket. The application must expose a unique live AT-SPI owner and an identifiable editable control.
 
-For an isolated **Linux GNU x86_64** build use Rust 1.99.0 at the plugin repository root. Use a clean checkout, a new output file in a trusted directory and the matching Talos build. The optional build check uses Python 3.14. It remaps build paths, compares the locked runtime dependency list with the [notices](../package/COMPUTER-LINUX-NOTICES.txt) and verifies a temporary TBND against the helper and assets. It prints the helper and archive digests. Neither Talos nor the helper runs Python.
+For an isolated **Linux musl x86_64 or aarch64** build use Rust 1.99.0 at the plugin repository root. Use a clean checkout, a new output file in a trusted directory and the matching Talos build. The optional build check uses Python 3.14. It remaps build paths, compares the locked runtime dependency list with the [notices](../package/COMPUTER-LINUX-NOTICES.txt) and verifies a temporary TBND against the helper and assets. It prints the helper and archive digests. Neither Talos nor the helper runs Python.
 
 ```sh
-target=x86_64-unknown-linux-gnu
+target="$(uname -m)-unknown-linux-musl"
+rustup target add "$target"
 python3 -B scripts/test_computer_fixture.py "$target" --session
 helper="$PWD/computer/target/$target/release/talos-computer-helper"
 cargo run --locked -p talos-plugin-package -- computer "$target" "$helper" "$PWD/session.tbnd"
@@ -46,7 +47,7 @@ talos computer session --bundle "$PWD/session.tbnd" --sha256 "$digest" --pid "$p
 
 Check the file and PID, then approve each request separately. Use `open`, `windows` and `observe 1` to identify targets. Enter `set 1 "Hello"` only for an independently identified first control. This replaces its entire value. Use `close` to end. An interrupted write may already have succeeded. Verify helper exit and inspect the application independently before `talos computer recover`. Start a new session and observe again. Never retry automatically. See the [host guide](https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md).
 
-Packaging also supports Linux x86_64 and aarch64 musl builds on matching GNU hosts. Interactive evidence here is for the GNU build above. The new session stays disabled on Windows and macOS. The existing platform probes are separate. [#10](../docs/tasks/computer-extraction.md#remaining-release-and-device-work) owns the other device checks and public release. No session package is uploaded by this workflow.
+Use a Talos CLI compiled for the same musl triple. In a compatible Talos source checkout, install musl-tools and pkg-config and run `cargo install --locked --target "$target" --path crates/talos-cli --root /your/private/prefix` with the matching C compiler. The [host guide](https://github.com/wjhuang88/talos/blob/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e/docs/reference/COMPUTER.md) covers manual TUI selection via `/computer enable SHA256 /absolute/file.tbnd`. Its automatic download only supports the previous GNU build. Windows and macOS installed sessions still need separate acceptance under [#10](../docs/tasks/computer-extraction.md#remaining-release-and-device-work).
 
 ### Embed the backend in Rust
 
@@ -67,6 +68,12 @@ bash computer/qualification/linux/atspi/verify-session.sh \
 
 The runner uses a private display, bus and home, with only loopback for the provider fixture. Never run the inner Python driver directly. Expect seven passing groups. An independent GTK readback and a method-call counter verify the target and exactly five writes, including the single interrupted write. The runner stops its own fixture and kills its selected child to lose a reply. Rejection, stale targets, cancellation and recovery must add no writes. No live desktop permission or provider credential is required.
 
+### Qualify the two Linux release targets
+
+The [manual workflow](../.github/workflows/qualify-computer-musl.yml) runs only for the maintainer on protected main. It builds the CLI and Test Kit from the same pinned Talos revision as each other. Each native runner builds its own static helper, compares the complete CLI and Kit inspection reports, tests fresh installation by direct file, withdrawal and restoration, then runs the seven groups in a non-root Debian container with no external network. Only the CLI, package and Rust test caller are mounted read-only. The evidence artifact contains the tested TBND and a JSON receipt. Passing the software checks alone does not authorize publication.
+
+To reproduce from a clean checkout with Python 3.14, follow the workflow's platform pins and build steps. Use the system Python with PyYAML to run `python3 -B scripts/check_computer_targets.py /path/to/talos/.github/workflows` from the plugin root. The same check in Computer CI compares CLI archive names and Test Kit targets on Talos main with both Computer matrices and the native notice inventory. Select the matching container image digest in `BASE` and the host revision in `TALOS_SOURCE`. Use `--runtime podman` for a locally built Podman image. Use only trusted locally built files.
+
 ## Review native dependencies
 
 Run from the repository root with Python 3.11 or newer and the pinned Rust toolchain. Cargo may download locked sources. No desktop or target SDK is required.
@@ -76,7 +83,7 @@ python3 -B scripts/test_computer_notices.py
 python3 -B scripts/check_computer_notices.py
 ```
 
-The [inventory](../package/COMPUTER-NATIVE-INVENTORY.tsv) covers normal dependencies excluding procedural macros for GNU Linux x86_64 (atspi), Windows MSVC x86_64 (windows-uia) and both Intel and Apple Silicon macOS (macos-ax). Each row records the Cargo.lock archive checksum, declared license, SHA-256 of each root LICENSE, LICENCE, COPYING or NOTICE file (including suffixes), and target membership. For crates without root files, `reviewed/` identifies a [preserved notice](../package/computer-notices/) tied to the exact crate version and source revision. The check reads the extracted sources selected by Cargo. It does not inspect linked binaries or decide whether the notices are legally sufficient.
+The [inventory](../package/COMPUTER-NATIVE-INVENTORY.tsv) covers normal dependencies excluding procedural macros for Linux musl on x86_64 and aarch64 (atspi), Windows MSVC x86_64 (windows-uia) and both Intel and Apple Silicon macOS (macos-ax). Each row records the Cargo.lock archive checksum, declared license, SHA-256 of each root LICENSE, LICENCE, COPYING or NOTICE file (including suffixes), and target membership. For crates without root files, `reviewed/` identifies a [preserved notice](../package/computer-notices/) tied to the exact crate version and source revision. The check reads the extracted sources selected by Cargo. It does not inspect linked binaries or decide whether the notices are legally sufficient.
 
 CI rejects drift and prints unresolved crates on a matching baseline. Use `python3 -B scripts/check_computer_notices.py --strict` to fail on any unresolved source or missing declaration. See the [open reviews](../docs/tasks/computer-extraction.md#native-notice-source-review) before distribution. For an intentional change, redirect `--print-inventory` to a temporary file and review the diff and original license texts before updating the baseline. Retain the packaged notice checks separately.
 
@@ -86,7 +93,6 @@ Use a clean plugin repository for this step. The helper itself still builds inde
 
 | Runner | Target | Helper name |
 |---|---|---|
-| Linux x86_64 GNU | `x86_64-unknown-linux-gnu` | `talos-computer-helper` |
 | Linux x86_64 GNU | `x86_64-unknown-linux-musl` | `talos-computer-helper` |
 | Linux ARM64 GNU | `aarch64-unknown-linux-musl` | `talos-computer-helper` |
 | Windows x86_64 MSVC | `x86_64-pc-windows-msvc` | `talos-computer-helper.exe` |
@@ -114,7 +120,7 @@ To repeat the [CI check](../scripts/test_computer_fixture.py) in a fresh checkou
 From the root of a trusted, clean checkout, choose a [matching target](#package-the-fixture). Use Python 3.14 for build verification and a new directory under a private, stable local parent. The following Linux x86_64 example runs a locally compiled simulator twice with device features off. It saves the recordings separately from packaging.
 
 ```sh
-python3 -B scripts/test_computer_fixture.py x86_64-unknown-linux-gnu --recordings examples-local
+python3 -B scripts/test_computer_fixture.py x86_64-unknown-linux-musl --recordings examples-local
 ```
 
 Check the files with a separately [verified candidate Kit](../docs/language-ci.md#check-a-protocol-candidate-offline) that supports [recorded messages](https://github.com/wjhuang88/talos/blob/4b02f1c30ac539d966f4655cb0101b28300cb747/docs/reference/HELPER-PROTOCOL.md). The published v0.12.0-preview.2 predates this command. With the candidate on your path, run each command separately.
@@ -131,26 +137,26 @@ For comparison with a matching Talos build, replace `talos-plugin-testkit` with 
 
 ## Sign a test repository
 
-Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the six unsigned artifacts. It runs the verified public Test Kit to inspect the packages and never runs downloaded helpers. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.
+Choose a single successful attempt of the [Computer workflow](../.github/workflows/computer.yml) and verify its commit, runner targets, test results and artifact digests. Each runner executes its own local build and reports the tested helper and archive. The signing job reads the records through job outputs separately from the five unsigned artifacts. It runs the verified public Test Kit to inspect the packages and never runs downloaded helpers. The public `computer-signed-rehearsal` artifact and unsigned inputs are retained for seven days.
 
-To repeat the signing step locally, check out that source with Rust 1.99.0 and the locked dependencies cached. Work in a private directory at the repository root with no concurrent writers. Set `source_sha` to the full lowercase commit SHA and `run_id` and `attempt` to the workflow's decimal run ID and attempt number. Copy the text **after** `Fixture record ` from the six native job logs into `fixture-record.txt`. Follow the [target table](#package-the-fixture) from top to bottom, one ASCII line per target with a final LF. Each line has these fields separated by single spaces.
+To repeat the signing step locally, check out that source with Rust 1.99.0 and the locked dependencies cached. Work in a private directory at the repository root with no concurrent writers. Set `source_sha` to the full lowercase commit SHA and `run_id` and `attempt` to the workflow's decimal run ID and attempt number. Copy the text **after** `Fixture record ` from the five native job logs into `fixture-record.txt`. Follow the [target table](#package-the-fixture) from top to bottom, one ASCII line per target with a final LF. Each line has these fields separated by single spaces.
 
 ```text
 SOURCE RUN_ID ATTEMPT TARGET HELPER_SHA256 HELPER_BYTES ARCHIVE_SHA256 ARCHIVE_BYTES
 ```
 
-Put only the six original downloads in `fixture-inputs/computer-fixture-TARGET/talos-computer-fixture-0.1.0-TARGET.tbnd` using the exact triples above. Use regular files and real directories. Keep the build record independent. A local record supplied by the package author alone cannot prove a native test.
+Put only the five original downloads in `fixture-inputs/computer-fixture-TARGET/talos-computer-fixture-0.1.0-TARGET.tbnd` using the exact triples above. Use regular files and real directories. Keep the build record independent. A local record supplied by the package author alone cannot prove a native test.
 
 ```sh
 cargo run --offline --locked -p talos-plugin-package -- sign-computer-fixtures \
   "$source_sha" "$run_id" "$attempt" fixture-record.txt fixture-inputs signed
 ```
 
-Verify the printed public root SHA-256 separately from the files. The command checks each helper digest and re-encodes the entire unsigned package with the reviewed assets. The upgrade changes only the version to 0.1.1. Expect `signed/metadata/{1.root.json,1.targets.json,1.snapshot.json,timestamp.json}` and twelve files in `signed/targets` named `SHA256.talos-computer-fixture-VERSION-TARGET.tbnd`. Four fresh Ed25519 keys sign the public metadata and stay in memory. Each run creates a different root and seven-day expiry. Compare the targets across runs. Do not compare the metadata bytes across runs.
+Verify the printed public root SHA-256 separately from the files. The command checks each helper digest and re-encodes the entire unsigned package with the reviewed assets. The upgrade changes only the version to 0.1.1. Expect `signed/metadata/{1.root.json,1.targets.json,1.snapshot.json,timestamp.json}` and ten files in `signed/targets` named `SHA256.talos-computer-fixture-VERSION-TARGET.tbnd`. Four fresh Ed25519 keys sign the public metadata and stay in memory. Each run creates a different root and seven-day expiry. Compare the targets across runs. Do not compare the metadata bytes across runs.
 
-Before upload the Linux x86_64 signing job checks all twelve targets against the runner records using the [published Kit](../.github/testkit-release.json). To repeat this static check on Linux x86_64, run `python3 -B scripts/verify_published_kit.py --computer fixture-record.txt signed` from the repository root. It downloads the pinned Kit and compares the source tag, JSON and executable before inspecting either version. Older three-target runs require their original signing command at the recorded commit.
+Before upload the Linux x86_64 signing job checks all ten targets against the runner records using the [published Kit](../.github/testkit-release.json). To repeat this static check on Linux x86_64, run `python3 -B scripts/verify_published_kit.py --computer fixture-record.txt signed` from the repository root. It downloads the pinned Kit and compares the source tag, JSON and executable before inspecting either version. Older runs with a different target set require their original signing command at the recorded commit.
 
-On mismatch, expiry or mixed attempts, discard the test set, repeat all six builds together if needed and use a fresh output directory. Never replace an existing repository. Use the two static checks above on all twelve files. The [host procedure](https://github.com/wjhuang88/talos/blob/7b5bf2e8af9a7cc5ff2ad7f1341f56cbb1f0f1ed/docs/reference/OFFLINE-BUNDLES.md) covers verification, platform selection and rollback in an isolated test store. The repository grants no production or desktop authority.
+On mismatch, expiry or mixed attempts, discard the test set, repeat all five builds together if needed and use a fresh output directory. Never replace an existing repository. Use the two static checks above on all ten files. The [host procedure](https://github.com/wjhuang88/talos/blob/7b5bf2e8af9a7cc5ff2ad7f1341f56cbb1f0f1ed/docs/reference/OFFLINE-BUNDLES.md) covers verification, platform selection and rollback in an isolated test store. The repository grants no production or desktop authority.
 
 ## Check the host SDK separately
 

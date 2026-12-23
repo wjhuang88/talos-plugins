@@ -15,9 +15,8 @@ from check_language_set import REPO, check_tbnd
 COMPUTER = REPO / "computer"
 NOTICES = REPO / "package/COMPUTER-FIXTURE-NOTICES.txt"
 PLUGIN = "talos-computer-fixture"
-# Job outputs must be distinct even for the same runner OS and CPU.
+# Build records follow the signed fixture order in package/src/archive.rs.
 TARGETS = {
-    "x86_64-unknown-linux-gnu": "linux_gnu_record",
     "x86_64-unknown-linux-musl": "linux_musl_record",
     "aarch64-unknown-linux-musl": "linux_arm_musl_record",
     "x86_64-pc-windows-msvc": "windows_record",
