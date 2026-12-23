@@ -1,8 +1,6 @@
 //! Session state shared by the authorized native helper entry points.
 use super::{Backend, ExecutionControl, Failure, Window};
-use talos_computer_helper::{
-    ElementRef, ObservationRef, WriteOutcome, semantic_binding::SemanticBinding,
-};
+use crate::{ElementRef, ObservationRef, WriteOutcome, semantic_binding::SemanticBinding};
 use uuid::Uuid;
 
 #[cfg(target_os = "macos")]
@@ -60,7 +58,7 @@ impl Backend for NativeSession {
         }
         let live = || session_live(control);
         #[cfg(target_os = "macos")]
-        let snapshot = talos_computer_helper::macos::observe(
+        let snapshot = crate::macos::observe(
             &self.application,
             &self.handle,
             window,
@@ -68,7 +66,7 @@ impl Backend for NativeSession {
             live,
         );
         #[cfg(target_os = "windows")]
-        let snapshot = talos_computer_helper::windows::observe(
+        let snapshot = crate::windows::observe(
             &self.api,
             self.pid,
             &self.handle,
@@ -91,17 +89,10 @@ impl Backend for NativeSession {
         let snapshot = self.snapshot.as_mut().ok_or(Failure::StaleTarget)?;
         let live = || session_live(control);
         #[cfg(target_os = "macos")]
-        let outcome = talos_computer_helper::macos::replace_value(
-            &self.application,
-            snapshot,
-            target,
-            text,
-            live,
-        );
+        let outcome = crate::macos::replace_value(&self.application, snapshot, target, text, live);
         #[cfg(target_os = "windows")]
-        let outcome = talos_computer_helper::windows::replace_value(
-            &self.api, self.pid, snapshot, target, text, live,
-        );
+        let outcome =
+            crate::windows::replace_value(&self.api, self.pid, snapshot, target, text, live);
         match outcome {
             WriteOutcome::Completed => Ok(()),
             WriteOutcome::Refused => Err(Failure::StaleTarget),
@@ -118,7 +109,7 @@ impl Backend for NativeSession {
 }
 
 /// Private two-window qualification entry. The launcher owns the target application.
-pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
+pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'static str> {
     let [pid, nonce, session, rest @ ..] = args else {
         return Err("expected fixture identity");
     };
@@ -141,7 +132,7 @@ pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
         if !rest.is_empty() {
             return Err("unexpected fixture arguments");
         }
-        if !talos_computer_helper::macos::trusted() {
+        if !crate::macos::trusted() {
             return Err("Accessibility permission denied");
         }
         if !console_session_live() {
@@ -150,18 +141,18 @@ pub(super) fn replay(args: &[String]) -> Result<(), &'static str> {
         // The driver can survive logout and keep stdin open indefinitely.
         std::thread::Builder::new()
             .name("console-session".into())
-            .spawn(|| {
+            .spawn(move || {
                 loop {
                     if !console_session_live() {
                         // End this standalone process even with a blocked pipe or AX call.
-                        std::process::exit(1);
+                        _on_logout();
                     }
                     std::thread::sleep(std::time::Duration::from_millis(250));
                 }
             })
             .map_err(|_| "fixture console monitor unavailable")?;
         let application = AXUIElement::application(pid as i32);
-        let mut matches = talos_computer_helper::macos::windows(&application, console_session_live)
+        let mut matches = crate::macos::windows(&application, console_session_live)
             .ok_or("fixture inventory unavailable")?
             .into_iter()
             .filter(|w| {

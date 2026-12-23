@@ -98,3 +98,34 @@ fn invalid_inputs_and_existing_outputs_are_left_alone() {
     reject(LINUX, "input", "result.tbnd");
     assert_eq!(fs::read(root.join("result.tbnd")).unwrap(), b"keep");
 }
+
+#[test]
+fn real_candidate_has_a_separate_identity_and_linux_notices() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("input"), b"local candidate").unwrap();
+    let encode = |target: &str, name: &str| {
+        Command::new(env!("CARGO_BIN_EXE_talos-plugin-package"))
+            .current_dir(root)
+            .args(["computer", target, "input", name])
+            .output()
+            .unwrap()
+    };
+    for target in ["portable", "aarch64-apple-darwin", "x86_64-pc-windows-msvc"] {
+        assert!(!encode(target, "bad.tbnd").status.success());
+        assert!(!root.join("bad.tbnd").exists());
+    }
+    assert!(encode(LINUX, "local.tbnd").status.success());
+    let bytes = fs::read(root.join("local.tbnd")).unwrap();
+    let size = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let manifest = std::str::from_utf8(&bytes[16..16 + size]).unwrap();
+    assert!(manifest.contains("capability = \"computer\""));
+    assert_eq!(manifest.matches("id = \"talos-computer\"").count(), 2);
+    assert!(!manifest.contains("fixture"));
+    assert!(manifest.contains(&format!(
+        "sha256:{}",
+        hex::encode(Sha256::digest(include_bytes!(
+            "../COMPUTER-LINUX-NOTICES.txt"
+        )))
+    )));
+}

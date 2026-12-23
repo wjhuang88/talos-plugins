@@ -20,6 +20,8 @@ Original project work is licensed under [Apache-2.0](LICENSE). Imported componen
 
 ## Build the Computer helper
 
+For a real, operator-approved Linux session, [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session) or [embed the Rust backend](computer/README.md#embed-the-backend-in-rust). The supervised path requires a source build of Talos, a trusted archive digest and an explicit application PID. It retains uncertain writes for manual recovery. The [isolated qualification](computer/README.md#qualify-a-disposable-desktop) uses only a disposable desktop. Public release and macOS and Windows interactive checks remain with [#10](https://github.com/wjhuang88/talos-plugins/issues/10).
+
 From a fresh checkout, run the fixture in its own Rust workspace. It uses a simulated desktop and needs no Talos checkout or desktop permission.
 
 ```sh

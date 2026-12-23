@@ -111,6 +111,51 @@ pub struct WindowInventory {
 }
 
 impl WindowInventory {
+    /// Bind exactly one registered accessibility connection owned by the
+    /// selected process on this bus. Never rediscover it on reconnect.
+    pub(crate) async fn for_pid(
+        connection: Connection,
+        session: uuid::Uuid,
+        pid: u32,
+        authorized: impl Fn() -> bool,
+    ) -> Option<Self> {
+        let owner = {
+            let registry = accessible(&connection, "org.a11y.atspi.Registry", ROOT)
+                .await
+                .ok()?;
+            let bus = zbus::fdo::DBusProxy::new(&connection).await.ok()?;
+            let mut found = None;
+            if !authorized() {
+                return None;
+            }
+            for index in 0..child_count(&registry, 165).await.ok()? {
+                if !authorized() {
+                    return None;
+                }
+                let (owner, root): (OwnedUniqueName, OwnedObjectPath) = registry
+                    .call("GetChildAtIndex", &(index as i32,))
+                    .await
+                    .ok()?;
+                if !authorized() {
+                    return None;
+                }
+                if bus
+                    .get_connection_unix_process_id(owner.as_ref().clone().into())
+                    .await
+                    .ok()?
+                    == pid
+                {
+                    if found.is_some() || root.as_str() != ROOT {
+                        return None;
+                    }
+                    found = Some(owner);
+                }
+            }
+            found?
+        };
+        authorized().then(|| Self::new(connection, session, owner))
+    }
+
     /// Construct an empty inventory without querying the desktop.
     /// The trusted caller must independently qualify this application instance on
     /// this connection for stable element identity across reparenting and destruction.

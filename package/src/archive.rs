@@ -1,4 +1,4 @@
-//! One independently built guest or simulated Computer helper per TBND.
+//! One independently built guest or Computer helper per TBND.
 
 use super::digest;
 use std::error::Error;
@@ -119,25 +119,60 @@ pub(super) fn encode_fixture(
     if !COMPUTER_TARGETS.contains(&target) {
         return Err("unsupported Computer fixture target".into());
     }
+    encode_computer(
+        target,
+        bytes,
+        version,
+        "talos-computer-fixture",
+        "test.computer",
+        FIXTURE_NOTICES,
+    )
+}
+
+/// Package the local AT-SPI build only. This does not confer execution rights.
+pub(super) fn computer(target: &str, input: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    if !COMPUTER_TARGETS.contains(&target) || !target.contains("-linux-") {
+        return Err("expected a supported Linux Computer target".into());
+    }
+    write_archive(output, || {
+        encode_computer(
+            target,
+            &super::read_input(input, 64)?,
+            "0.1.0",
+            "talos-computer",
+            "computer",
+            include_bytes!("../COMPUTER-LINUX-NOTICES.txt"),
+        )
+    })
+}
+
+fn encode_computer(
+    target: &str,
+    bytes: &[u8],
+    version: &str,
+    id: &str,
+    capability: &str,
+    notices: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let suffix = if target.ends_with("-msvc") {
         ".exe"
     } else {
         ""
     };
-    let entry = format!("plugins/talos-computer-fixture/helper{suffix}");
+    let entry = format!("plugins/{id}/helper{suffix}");
     let mut manifest = format!(
         r#"schema_version = 4
 
 [bundle]
-id = "talos-computer-fixture"
+id = "{id}"
 version = "{version}"
 host_protocol_min = 1
 host_protocol_max = 1
 target = "{target}"
 
 [[components]]
-id = "talos-computer-fixture"
-capability = "test.computer"
+id = "{id}"
+capability = "{capability}"
 capability_version = "1.0.0"
 carrier = "helper"
 abi = 1
@@ -152,9 +187,9 @@ digest = "{}"
     append_assets(
         &mut manifest,
         (LICENSE.len(), digest(LICENSE)),
-        (FIXTURE_NOTICES.len(), digest(FIXTURE_NOTICES)),
+        (notices.len(), digest(notices)),
     );
-    encode_tbnd(&manifest, entry, bytes, LICENSE, FIXTURE_NOTICES)
+    encode_tbnd(&manifest, entry, bytes, LICENSE, notices)
 }
 
 fn write_archive(
