@@ -4,6 +4,12 @@
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
+## Native Computer session
+
+[Host #1192](https://github.com/wjhuang88/talos/issues/1192) and [receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) need one real backend usable as a Rust library and from an on-demand helper. Keep permissions, process supervision and application acceptance with Talos. Preserve the no-device simulator and give real packages a distinct identity.
+
+The maintainer transferred formal release and the new Windows and macOS interactive checks to #10 on 2026-12-23. Windows cross-session cleanup stays under [#1267](https://github.com/wjhuang88/talos/issues/1267). This proposal assigns no work before its merge.
+
 ## Producer transfer on 2026-12-22
 
 The [last host copy](https://github.com/wjhuang88/talos/tree/f0fd1fd558a40d90edd90353f80d148c1d75c35f/plugins/computer) contained 53 files. Of these, 52 match the [receiving tree](https://github.com/wjhuang88/talos-plugins/tree/90697170abd34de8a2866a201301fe59e409de86/computer) byte for byte. The README here adds instructions. [Talos #1451](https://github.com/wjhuang88/talos/pull/1451) at [56b45f39](https://github.com/wjhuang88/talos/commit/56b45f39cbb36f14336d3860eb6c740c4685838a) removed duplicate source and producer checks. Use the [helper guide](../../computer/README.md) in this repository and the [SDK example](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/crates/talos-core/examples/computer_helper_interop.rs) for host interoperability.
