@@ -67,6 +67,19 @@ bash computer/qualification/linux/atspi/verify-session.sh \
 
 The runner uses a private display, bus and home, with only loopback for the provider fixture. Never run the inner Python driver directly. Expect seven passing groups. An independent GTK readback and a method-call counter verify the target and exactly five writes, including the single interrupted write. The runner stops its own fixture and kills its selected child to lose a reply. Rejection, stale targets, cancellation and recovery must add no writes. No live desktop permission or provider credential is required.
 
+## Review native dependencies
+
+Run from the repository root with Python 3.11 or newer and the pinned Rust toolchain. Cargo may download locked sources. No desktop or target SDK is required.
+
+```sh
+python3 -B scripts/test_computer_notices.py
+python3 -B scripts/check_computer_notices.py
+```
+
+The [inventory](../package/COMPUTER-NATIVE-INVENTORY.tsv) covers normal dependencies excluding procedural macros for GNU Linux x86_64 (atspi), Windows MSVC x86_64 (windows-uia) and both Intel and Apple Silicon macOS (macos-ax). Each row records the Cargo.lock archive checksum, declared license, SHA-256 of each root LICENSE, LICENCE, COPYING or NOTICE file (including suffixes), and target membership. The check reads the extracted sources selected by Cargo. It does not inspect linked binaries or decide whether the notices are legally sufficient.
+
+CI rejects drift and prints unresolved crates on a matching baseline. Use `python3 -B scripts/check_computer_notices.py --strict` to fail on any unresolved source or missing declaration. See the [open reviews](../docs/tasks/computer-extraction.md#native-dependency-review-on-2026-12-23) before distribution. For an intentional change, redirect `--print-inventory` to a temporary file and review the diff and original license texts before updating the baseline. Retain the packaged notice checks separately.
+
 ## Package the fixture
 
 Use a clean plugin repository for this step. The helper itself still builds independently. Match the runner OS and CPU to the selected target. For Linux musl use a GNU host on the same CPU and run `rustup target add "$target"` in the repository root first. Linux downloads of Talos v0.12.0-preview.2 require musl. The [Computer workflow](../.github/workflows/computer.yml) checks these builds.

@@ -10,6 +10,8 @@ on:
       - 'LICENSE'
       - '.gitattributes'
       - 'scripts/check_language_set.py'
+      - 'scripts/check_computer_notices.py'
+      - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
       - 'scripts/check_computer_host.py'
       - 'scripts/test_computer_host.py'
@@ -28,6 +30,8 @@ on:
       - 'LICENSE'
       - '.gitattributes'
       - 'scripts/check_language_set.py'
+      - 'scripts/check_computer_notices.py'
+      - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
       - 'scripts/check_computer_host.py'
       - 'scripts/test_computer_host.py'
@@ -94,6 +98,11 @@ jobs:
           cargo test --locked --no-default-features
           cargo run --locked --quiet --no-default-features < v1/request.json > "$RUNNER_TEMP/focus.json"
           jq -es 'length == 2 and .[0] == .[1]' v1/success.json "$RUNNER_TEMP/focus.json"
+      - name: Compare native dependency and notice inventories
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          python3 -B ../scripts/test_computer_notices.py
+          python3 -B ../scripts/check_computer_notices.py
       - name: Test Linux adapters and check the probes
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: |
