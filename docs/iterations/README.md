@@ -2,6 +2,10 @@
 
 Owner: wjhuang88
 
+## Native session selection on 2026-12-23
+
+At `021ba1aa` no numbered iteration is active, in review, planned or blocked. Keep #4, #26, #31 and #50 closed, #9 and #81 unclaimed and #80 deferred. [#148](../tasks/computer-extraction.md#native-computer-session) reclaims only #10 for a reusable Rust session and real local package, effective at merge. Retain Windows and macOS interactive qualification and release in #10.
+
 ## Producer transfer on 2026-12-22
 
 At `90697170` no numbered iteration is active, in review, planned or blocked. The [language handoff](../tasks/language-extraction.md#current-language-handoff) closes #4 and claim #6. The [Computer source transfer](../tasks/computer-extraction.md#producer-transfer-on-2026-12-22) leaves #10 open with its previous assignment released. Keep #9 and #81 unclaimed, #80 deferred and #26, #31 and #50 closed. The earlier plans below describe their original scope.
