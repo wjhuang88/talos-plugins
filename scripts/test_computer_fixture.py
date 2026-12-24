@@ -16,17 +16,18 @@ from check_language_set import REPO, check_tbnd
 COMPUTER = REPO / "computer"
 NOTICES = REPO / "package/COMPUTER-FIXTURE-NOTICES.txt"
 PLUGIN = "talos-computer-fixture"
+WINDOWS = "x86_64-pc-windows-msvc"
 # Build records follow the signed fixture order in package/src/archive.rs.
 TARGETS = {
     "x86_64-unknown-linux-musl": "linux_musl_record",
     "aarch64-unknown-linux-musl": "linux_arm_musl_record",
-    "x86_64-pc-windows-msvc": "windows_record",
+    WINDOWS: "windows_record",
     "aarch64-apple-darwin": "macos_arm_record",
     "x86_64-apple-darwin": "macos_intel_record",
 }
 
 
-def build(target, *, session=False):
+def build(target, *, session=False, target_dir=COMPUTER / "target"):
     host = subprocess.check_output(["rustc", "-vV"], cwd=COMPUTER, text=True)
     # The hosted Linux runners use a GNU compiler and run same-CPU musl builds.
     expected_host = target.removesuffix("-musl") + "-gnu" if target.endswith("-musl") else target
@@ -36,11 +37,14 @@ def build(target, *, session=False):
     cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
     # Rust uses the last match. A cache inside the checkout must map to cargo.
     flags = [f"--remap-path-prefix={REPO}=source", f"--remap-path-prefix={cargo}=cargo"]
+    if session and target == WINDOWS:
+        # Derive PE timestamps and the CodeView identifier from the link inputs.
+        flags.append("-Clink-arg=/Brepro")
     env = os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--no-default-features", "--target", target]
     if session:
         common.extend(["--features", FEATURES[target]])
-    subprocess.run(["cargo", "build", "--release", "--target-dir", "target", *common],
+    subprocess.run(["cargo", "build", "--release", "--target-dir", target_dir, *common],
                    cwd=COMPUTER, env=env, check=True)
     tree = subprocess.check_output(["cargo", "tree", *common, "--prefix", "none",
                                     "--edges", "normal,no-proc-macro"], cwd=COMPUTER, text=True)
@@ -50,11 +54,11 @@ def build(target, *, session=False):
     if sorted({row.removesuffix(" (*)") for row in tree.splitlines()[1:]}) != listed:
         raise ValueError("review the Computer notice inventory")
     suffix = ".exe" if target.endswith("-msvc") else ""
-    helper = COMPUTER / "target" / target / "release" / ("talos-computer-helper" + suffix)
+    helper = target_dir / target / "release" / ("talos-computer-helper" + suffix)
     if helper.is_symlink() or not helper.is_file() or not 0 < helper.stat().st_size <= 64 * 1024**2:
         raise ValueError("expected a bounded regular helper")
     data = helper.read_bytes()
-    for path in (cargo, REPO):
+    for path in (cargo, REPO, target_dir):
         if any(name.encode() in data for name in (str(path), path.as_posix())):
             raise ValueError("local build path in Computer fixture")
     return helper, sha256(data).hexdigest()
@@ -221,27 +225,42 @@ def qualify(target):
             print(f"{TARGETS[target]}={row}", file=output)
 
 
+def package_session(target, helper, archive):
+    subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
+                    "computer", target, helper, archive], cwd=REPO, check=True)
+    return check(archive, target, helper, session=True)
+
+
 def check_session(target, output=None):
     from check_computer_session import handshake, record
     helper, tested = build(target, session=True)
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
     with TemporaryDirectory() as temp:
-        directory = Path(temp)
-        if output is not None:
-            directory = output.absolute()
-            directory.mkdir(mode=0o700, parents=True)
-        archive = directory / f"talos-computer-0.1.0-{target}.tbnd"
-        subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
-                        "computer", target, helper, archive], cwd=REPO, check=True)
-        digest = check(archive, target, helper, session=True)
+        archive = Path(temp) / f"talos-computer-0.1.0-{target}.tbnd"
+        digest = package_session(target, helper, archive)
+        if target == WINDOWS and output is not None:
+            # Recompile into an empty directory before emitting a handoff record.
+            rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build")
+            if second != tested or rebuilt.read_bytes() != helper.read_bytes():
+                raise ValueError(f"Windows helper rebuild differs: {tested} vs {second}")
+            copy = Path(temp) / "rebuilt.tbnd"
+            if package_session(target, rebuilt, copy) != digest or copy.read_bytes() != archive.read_bytes():
+                raise ValueError("Windows session archive rebuild differs")
+            print(f"Reproduced Windows session helper {tested} and archive {digest}")
         if sha256(helper.read_bytes()).hexdigest() != tested:
             raise ValueError("session helper changed")
         print(f"Checked local Computer {target} helper {tested} archive {digest}")
         if output is not None:
             data = record(target, helper, archive, tested, digest)
             encoded = json.dumps(data, indent=2) + "\n"
-            (directory / f"{target}.json").write_text(encoded, encoding="utf-8", newline="\n")
+            output.mkdir(mode=0o700, parents=True)
+            with (output / archive.name).open("xb") as bundle:
+                bundle.write(archive.read_bytes())
+            if sha256((output / archive.name).read_bytes()).hexdigest() != digest:
+                raise ValueError("session archive changed on export")
+            with (output / f"{target}.json").open("x", encoding="utf-8", newline="\n") as receipt:
+                receipt.write(encoded)
             print(encoded)
 
 
