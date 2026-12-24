@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 021](021-computer-desktop-sessions.md) extends Computer sessions to Windows UIA and macOS AX candidates.
+
 [Decision 020](020-computer-session.md) covers embedding and supervised Computer sessions under #10.
 
 [Decision 019](019-developer-preview.md) covers local developer custody and restricted publication of reviewed language prereleases.

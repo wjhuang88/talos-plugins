@@ -1,7 +1,138 @@
 //! Window-bound UI Automation operations for an explicitly provisioned application.
 use uiautomation::{UIAutomation, UIElement, patterns::UIValuePattern};
 
-use crate::WriteOutcome;
+use crate::{WriteOutcome, domain::session::native::Desktop, semantic_binding::SemanticBinding};
+use std::{collections::HashSet, time::Instant};
+use uiautomation::types::{ControlType, TreeScope, UIProperty};
+
+mod platform;
+pub(crate) use platform::Apartment;
+
+struct Client {
+    api: UIAutomation,
+    _apartment: Apartment,
+}
+
+pub(crate) struct Application {
+    pid: u32,
+    process: platform::Process,
+    client: Option<Client>,
+}
+
+fn top_level(api: &UIAutomation, pid: u32, window: &UIElement) -> uiautomation::Result<bool> {
+    if window.get_process_id()? != pid || window.get_control_type()? != ControlType::Window {
+        return Ok(false);
+    }
+    let hwnd: isize = window.get_native_window_handle()?.into();
+    Ok(platform::owned_window(hwnd, pid)
+        && api.compare_elements(&api.element_from_handle(hwnd.into())?, window)?
+        && api.compare_elements(
+            &api.get_raw_view_walker()?.get_parent(window)?,
+            &api.get_root_element()?,
+        )?)
+}
+
+fn editable(
+    api: &UIAutomation,
+    pid: u32,
+    window: &UIElement,
+    child: &UIElement,
+) -> uiautomation::Result<bool> {
+    Ok(child.get_process_id()? == pid
+        && child.get_control_type()? == ControlType::Edit
+        && child.is_enabled()?
+        && !child.is_password()?
+        && api.compare_elements(&api.get_raw_view_walker()?.get_parent(child)?, window)?
+        && api.compare_elements(&api.get_control_view_walker()?.get_parent(child)?, window)?)
+}
+
+impl Desktop for Application {
+    type Handle = UIElement;
+
+    fn bind(pid: u32) -> Option<Self> {
+        Some(Self {
+            pid,
+            process: platform::Process::bind(pid)?,
+            client: None,
+        })
+    }
+
+    fn windows(&mut self, allowed: impl Fn() -> bool) -> Option<Vec<UIElement>> {
+        let live = || allowed() && self.process.authorized() && allowed();
+        if !live() {
+            return None;
+        }
+        if self.client.is_none() {
+            let apartment = Apartment::enter()?;
+            self.client = Some(Client {
+                api: UIAutomation::new_direct().ok()?,
+                _apartment: apartment,
+            });
+        }
+        let api = &self.client.as_ref()?.api;
+        let condition = api
+            .create_property_condition(UIProperty::ProcessId, (self.pid as i32).into(), None)
+            .ok()?;
+        if !live() {
+            return None;
+        }
+        let windows = api
+            .get_root_element()
+            .ok()?
+            .find_all(TreeScope::Children, &condition)
+            .ok()?;
+        if windows.len() > 165 {
+            return None;
+        }
+        let mut result = Vec::new();
+        let mut seen = HashSet::new();
+        for window in windows {
+            if !live() {
+                return None;
+            }
+            if top_level(api, self.pid, &window).ok()? {
+                let hwnd: isize = window.get_native_window_handle().ok()?.into();
+                if !seen.insert(hwnd) {
+                    return None;
+                }
+                result.push(window);
+            }
+        }
+        live().then_some(result)
+    }
+
+    fn observe(
+        &self,
+        handle: &UIElement,
+        window: crate::WindowRef,
+        expires: Instant,
+        allowed: impl Fn() -> bool,
+    ) -> Option<SemanticBinding<(UIElement, UIElement)>> {
+        observe(
+            &self.client.as_ref()?.api,
+            self.pid,
+            handle,
+            window,
+            expires,
+            || allowed() && self.process.authorized() && allowed(),
+        )
+    }
+
+    fn replace(
+        &self,
+        binding: &mut SemanticBinding<(UIElement, UIElement)>,
+        target: crate::ElementRef,
+        text: &str,
+        allowed: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        let Some(client) = &self.client else {
+            return WriteOutcome::Refused;
+        };
+        replace_value(&client.api, self.pid, binding, target, text, || {
+            allowed() && self.process.authorized() && allowed()
+        })
+    }
+}
 
 /// Replace an editable direct child's value after checking both retained identities.
 pub fn replace_value(
@@ -22,23 +153,23 @@ pub fn replace_value(
             if !authorized() || text.len() > 16 * 1024 || text.contains('\0') {
                 return Ok(false);
             }
-            let walker = api.get_control_view_walker()?;
-            if window.get_process_id()? != pid
-                || element.get_process_id()? != pid
-                || !api.compare_elements(&walker.get_parent(&element)?, &window)?
-            {
+            if !top_level(api, pid, &window)? || !editable(api, pid, &window, &element)? {
                 return Ok(false);
             }
             let value = element.get_pattern::<UIValuePattern>()?;
             if value.is_readonly()?
-                || !api.compare_elements(&walker.get_parent(&element)?, &window)?
+                || !top_level(api, pid, &window)?
+                || !editable(api, pid, &window, &element)?
                 || !authorized()
             {
                 return Ok(false);
             }
             dispatched = true;
             value.set_value(text)?;
-            Ok(authorized())
+            Ok(authorized()
+                && top_level(api, pid, &window)?
+                && editable(api, pid, &window, &element)?
+                && authorized())
         },
     ));
     match result {
@@ -58,10 +189,9 @@ pub fn observe(
     expires: std::time::Instant,
     authorized: impl Fn() -> bool,
 ) -> Option<crate::semantic_binding::SemanticBinding<(UIElement, UIElement)>> {
-    use uiautomation::types::{TreeScope, UIProperty};
     let live = || std::time::Instant::now() < expires && authorized();
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if !live() || window.get_process_id().ok()? != pid {
+        if !live() || !top_level(api, pid, window).ok()? {
             return None;
         }
         let condition = api
@@ -71,27 +201,30 @@ pub fn observe(
         if children.len() > 256 || !live() {
             return None;
         }
-        let walker = api.get_control_view_walker().ok()?;
         let mut controls = Vec::new();
         for child in children {
             if !live() {
                 return None;
             }
-            if child.get_process_id().ok()? != pid {
-                continue;
-            }
-            let parent = walker.get_parent(&child).ok()?;
-            if api.compare_elements(&parent, window).ok()?
+            if editable(api, pid, window, &child).ok()?
                 && !child
                     .get_pattern::<UIValuePattern>()
                     .ok()?
                     .is_readonly()
                     .ok()?
             {
+                // Compare retained identities without allocating provider runtime-ID arrays.
+                for (_, previous) in &controls {
+                    if std::time::Instant::now() >= expires
+                        || api.compare_elements(previous, &child).ok()?
+                    {
+                        return None;
+                    }
+                }
                 controls.push((window.clone(), child));
             }
         }
-        if !live() {
+        if !live() || !top_level(api, pid, window).ok()? || !live() {
             return None;
         }
         crate::semantic_binding::SemanticBinding::issue(reference, expires, controls)

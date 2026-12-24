@@ -34,6 +34,8 @@ cargo run --locked --quiet < v1/request.json
 
 Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native checks and the separate host SDK test. The [receiving task](docs/tasks/computer-extraction.md) tracks platform qualification and the remaining steps before users can install a signed helper.
 
+[Build Windows UIA and macOS AX candidates](computer/README.md#windows-and-macos-candidates) for no-device checks and local host integration under [Talos #1492](https://github.com/wjhuang88/talos/issues/1492). Interactive qualification and public releases remain pending.
+
 ### Package the simulated Computer helper
 
 Run this Linux x86_64 musl example from the repository root with Rust 1.99.0. Use only your own local build. Check for `{"completed":{}}` before packaging.

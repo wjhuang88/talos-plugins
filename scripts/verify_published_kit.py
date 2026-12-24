@@ -1,4 +1,4 @@
-"""Run the published Linux Test Kit against language candidates or simulated Computer packages."""
+"""Run the published Linux Test Kit against language candidates or Computer packages."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -21,7 +21,9 @@ def download(directory, name, version, limit):
                    check=True, timeout=180)
 
 
-def verify(pin, manual=None, *, computer=None):
+def verify(pin, manual=None, *, computer=None, sessions=None):
+    if sessions is not None and not computer:
+        raise ValueError("session checks require --computer")
     if computer and manual:
         raise ValueError("Computer checks require the pinned Kit")
     if manual is None:
@@ -57,6 +59,9 @@ def verify(pin, manual=None, *, computer=None):
             from verify_language_bundles import pinned_kit
             with pinned_kit(directory / ASSET, version, digest) as kit:
                 inspect_signed(kit, *computer)
+                if sessions is not None:
+                    from check_computer_session import inspect_candidates
+                    inspect_candidates(kit, sessions)
         else:
             subprocess.run(["scripts/verify-language-bundles.sh", directory / ASSET, version, digest,
                             "target/bundles", "target/signed"], check=True, stdout=sys.stderr, timeout=360)
@@ -71,8 +76,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--computer", nargs=2, metavar=("RECORD", "SIGNED"), type=Path)
     mode.add_argument("--manual", nargs=2, metavar=("VERSION", "SHA256"))
+    parser.add_argument("--sessions", type=Path)
     args = parser.parse_args()
     try:
-        print(verify(PIN, args.manual, computer=args.computer))
+        print(verify(PIN, args.manual, computer=args.computer, sessions=args.sessions))
     except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
         sys.exit(f"Test Kit verification failed: {error}")

@@ -100,7 +100,7 @@ fn invalid_inputs_and_existing_outputs_are_left_alone() {
 }
 
 #[test]
-fn real_candidate_has_a_separate_identity_and_linux_notices() {
+fn real_candidate_binds_identity_cpu_entry_and_platform_notices() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::write(root.join("input"), b"local candidate").unwrap();
@@ -111,26 +111,61 @@ fn real_candidate_has_a_separate_identity_and_linux_notices() {
             .output()
             .unwrap()
     };
-    for target in [
-        "portable",
-        "x86_64-unknown-linux-gnu",
-        "aarch64-apple-darwin",
-        "x86_64-pc-windows-msvc",
-    ] {
+    let linux: &[u8] = include_bytes!("../COMPUTER-LINUX-NOTICES.txt");
+    let mac: &[u8] = include_bytes!("../COMPUTER-MACOS-NOTICES.txt");
+    let windows: &[u8] = include_bytes!("../COMPUTER-WINDOWS-NOTICES.txt");
+    let targets = [
+        (LINUX, linux, 62),
+        ("aarch64-unknown-linux-musl", linux, 183),
+        ("x86_64-apple-darwin", mac, 7),
+        ("aarch64-apple-darwin", mac, 12),
+        ("x86_64-pc-windows-msvc", windows, 0),
+    ];
+    for (target, notices, arch) in targets {
+        // Inert header stubs exercise type selection. CI checks complete binaries.
+        let mut header = [0u8; 96];
+        match arch {
+            62 | 183 => {
+                header[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");
+                header[16..20].copy_from_slice(&[3, 0, arch, 0]);
+            }
+            7 | 12 => {
+                header[..8].copy_from_slice(&[0xcf, 0xfa, 0xed, 0xfe, arch, 0, 0, 1]);
+                header[12] = 2;
+            }
+            _ => {
+                header[..2].copy_from_slice(b"MZ");
+                header[60] = 64;
+                header[64..70].copy_from_slice(b"PE\0\0\x64\x86");
+                header[88..90].copy_from_slice(&[11, 2]);
+            }
+        }
+        fs::write(root.join("input"), &header[..8]).unwrap();
         assert!(!encode(target, "bad.tbnd").status.success());
-        assert!(!root.join("bad.tbnd").exists());
+        fs::write(root.join("input"), header).unwrap();
+        for other in [
+            "portable",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-pc-windows-msvc",
+        ]
+        .into_iter()
+        .chain(targets.iter().map(|row| row.0).filter(|t| *t != target))
+        {
+            assert!(!encode(other, "bad.tbnd").status.success());
+            assert!(!root.join("bad.tbnd").exists());
+        }
+        let name = format!("{target}.tbnd");
+        assert!(encode(target, &name).status.success());
+        let bytes = fs::read(root.join(&name)).unwrap();
+        let size = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+        let manifest = std::str::from_utf8(&bytes[16..16 + size]).unwrap();
+        assert!(manifest.contains("capability = \"computer\""));
+        assert_eq!(manifest.matches("id = \"talos-computer\"").count(), 2);
+        assert!(!manifest.contains("fixture"));
+        let suffix = if arch == 0 { ".exe" } else { "" };
+        assert!(manifest.contains(&format!(
+            "entry = \"plugins/talos-computer/helper{suffix}\""
+        )));
+        assert!(manifest.contains(&format!("sha256:{}", hex::encode(Sha256::digest(notices)))));
     }
-    assert!(encode(LINUX, "local.tbnd").status.success());
-    let bytes = fs::read(root.join("local.tbnd")).unwrap();
-    let size = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
-    let manifest = std::str::from_utf8(&bytes[16..16 + size]).unwrap();
-    assert!(manifest.contains("capability = \"computer\""));
-    assert_eq!(manifest.matches("id = \"talos-computer\"").count(), 2);
-    assert!(!manifest.contains("fixture"));
-    assert!(manifest.contains(&format!(
-        "sha256:{}",
-        hex::encode(Sha256::digest(include_bytes!(
-            "../COMPUTER-LINUX-NOTICES.txt"
-        )))
-    )));
 }

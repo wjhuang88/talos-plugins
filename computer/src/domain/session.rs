@@ -7,8 +7,16 @@ use std::{
 };
 use uuid::Uuid;
 
+#[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
 use linux::Platform;
+#[cfg(any(test, target_os = "windows", target_os = "macos"))]
+pub(crate) mod native;
+#[cfg(target_os = "windows")]
+type Platform = native::Inventory<crate::windows::Application>;
+#[cfg(target_os = "macos")]
+type Platform = native::Inventory<crate::macos::Application>;
 const REFERENCE_LIFETIME: Duration = Duration::from_secs(180);
 
 fn fresh() -> Result<Uuid, Failure> {
@@ -28,6 +36,8 @@ pub struct ComputerSession {
     platform: Platform,
     session: Option<Uuid>,
     ended: bool,
+    #[cfg(target_os = "macos")]
+    on_logout: Option<fn() -> !>,
     // Native handles and their runtime belong to this worker.
     _thread: std::marker::PhantomData<std::rc::Rc<()>>,
 }
@@ -43,8 +53,19 @@ impl ComputerSession {
             platform: Platform::new(pid).ok_or("application unavailable")?,
             session: None,
             ended: false,
+            #[cfg(target_os = "macos")]
+            on_logout: None,
             _thread: std::marker::PhantomData,
         })
+    }
+
+    /// Standalone process only. Begin console monitoring on the first granted inventory.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn supervised(pid: u32, on_logout: fn() -> !) -> Result<Self, &'static str> {
+        let mut session = Self::new(pid)?;
+        session.on_logout = Some(on_logout);
+        Ok(session)
     }
 
     /// Execute one host-approved v1 request from original bytes, returning a
@@ -59,6 +80,7 @@ impl ComputerSession {
         if self.ended {
             return Err("session ended");
         }
+        #[cfg(target_os = "linux")]
         if tokio::runtime::Handle::try_current().is_ok() {
             return Err("run on a dedicated native thread");
         }
@@ -123,6 +145,13 @@ impl Backend for ComputerSession {
     ) -> Result<Vec<Window>, Failure> {
         if self.session != Some(session) {
             return Err(Failure::StaleTarget);
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(on_logout) = self.on_logout.take() {
+            if control.stopped() || !crate::macos::console_session_live() {
+                return Err(Failure::StaleTarget);
+            }
+            crate::macos::monitor_logout(on_logout).map_err(|_| Failure::StaleTarget)?;
         }
         self.platform.windows(session, control)
     }

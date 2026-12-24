@@ -18,6 +18,8 @@ on:
       - 'scripts/check_computer_notices.py'
       - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
+      - 'scripts/check_computer_session.py'
+      - 'scripts/test_computer_session.py'
       - 'scripts/check_computer_host.py'
       - 'scripts/test_computer_host.py'
       - '.github/computer-hosts.json'
@@ -43,6 +45,8 @@ on:
       - 'scripts/check_computer_notices.py'
       - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
+      - 'scripts/check_computer_session.py'
+      - 'scripts/test_computer_session.py'
       - 'scripts/check_computer_host.py'
       - 'scripts/test_computer_host.py'
       - '.github/computer-hosts.json'
@@ -129,7 +133,7 @@ jobs:
         if: matrix.target == 'x86_64-unknown-linux-musl'
         run: |
           python3 -B ../scripts/test_computer_notices.py
-          python3 -B ../scripts/check_computer_notices.py
+          python3 -B ../scripts/check_computer_notices.py --strict
       - name: Test Linux adapters and check the probes
         if: runner.os == 'Linux'
         env:
@@ -141,25 +145,36 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           cargo check --locked --features windows-uia --all-targets
-          cargo test --locked --features windows-uia --lib
+          cargo test --locked --features windows-uia --all-targets
           cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets
       - name: Check macOS Accessibility and compile Swift probes
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: runner.os == 'macOS'
         run: |
           cargo check --locked --features macos-ax --all-targets
-          cargo test --locked --features macos-ax --lib
+          cargo test --locked --features macos-ax --all-targets
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Check a local AT-SPI package without desktop access
-        if: runner.os == 'Linux'
+      - name: Exercise the local framed helper without desktop access
         working-directory: .
         env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
           TARGET: ${{ matrix.target }}
-        run: python -B scripts/test_computer_fixture.py "$TARGET" --session
+        run: |
+          set -euo pipefail
+          python -B scripts/test_computer_session.py
+          python -B scripts/test_computer_fixture.py "$TARGET" --session --output target/computer-session
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: runner.os != 'Linux'
+        with:
+          name: computer-session-${{ matrix.target }}-${{ github.run_attempt }}
+          path: target/computer-session
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Check the exact release fixture and its unsigned package
         id: fixture
         working-directory: .
@@ -229,11 +244,18 @@ jobs:
           echo "root_pin=$root_pin" >> "$GITHUB_OUTPUT"
           python -B scripts/test_computer_host.py
           python -B scripts/test_computer_musl.py
-      - name: Inspect all signed targets with the published Test Kit
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: computer-session-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/session-inputs
+      - name: Inspect fixtures and local candidates with the published Test Kit
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           python -B scripts/verify_published_kit.py --computer \
-            "$RUNNER_TEMP/fixture-record.txt" "$RUNNER_TEMP/signed" | tee -a "$GITHUB_STEP_SUMMARY"
+            "$RUNNER_TEMP/fixture-record.txt" "$RUNNER_TEMP/signed" \
+            --sessions "$RUNNER_TEMP/session-inputs" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: computer-signed-rehearsal

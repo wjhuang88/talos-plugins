@@ -128,19 +128,58 @@ pub(super) fn encode_fixture(
     )
 }
 
-/// Package the local AT-SPI build only. This does not confer execution rights.
-pub(super) fn computer(target: &str, input: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
-    if !COMPUTER_TARGETS.contains(&target) || !target.contains("-linux-") {
-        return Err("expected a supported Linux Computer target".into());
+// Reject accidental cross-packaging early. The Kit independently checks the carrier.
+fn native_notices(target: &str, bytes: &[u8]) -> Option<&'static [u8]> {
+    let word = |offset: usize| {
+        let four = bytes.get(offset..offset.checked_add(4)?)?;
+        Some(u32::from_le_bytes(four.try_into().ok()?))
+    };
+    if !COMPUTER_TARGETS.contains(&target) {
+        return None;
     }
+    let intel = target.starts_with("x86_64-");
+    let notices: &[u8] = if target.ends_with("-linux-musl") {
+        let machine = if intel { 62 } else { 183 };
+        if !bytes.starts_with(b"\x7fELF\x02\x01\x01")
+            || !matches!(bytes.get(16..20)?, [2 | 3, 0, arch, 0] if *arch == machine)
+        {
+            return None;
+        }
+        include_bytes!("../COMPUTER-LINUX-NOTICES.txt")
+    } else if target.ends_with("-apple-darwin") {
+        let cpu = if intel { 0x01000007 } else { 0x0100000c };
+        if word(0)? != 0xfeedfacf || word(4)? != cpu || word(12)? != 2 {
+            return None;
+        }
+        include_bytes!("../COMPUTER-MACOS-NOTICES.txt")
+    } else {
+        let pe = word(60)? as usize;
+        if !bytes.starts_with(b"MZ")
+            || pe < 64
+            || word(pe)? != 0x4550
+            || word(pe + 4)? & 0xffff != 0x8664
+            || word(pe + 24)? & 0xffff != 0x20b
+        {
+            return None;
+        }
+        include_bytes!("../COMPUTER-WINDOWS-NOTICES.txt")
+    };
+    Some(notices)
+}
+
+/// Package the selected native build. This does not confer execution rights.
+pub(super) fn computer(target: &str, input: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
     write_archive(output, || {
+        let bytes = super::read_input(input, 64)?;
+        let notices = native_notices(target, &bytes)
+            .ok_or("unsupported or mismatched native Computer target")?;
         encode_computer(
             target,
-            &super::read_input(input, 64)?,
+            &bytes,
             "0.1.0",
             "talos-computer",
             "computer",
-            include_bytes!("../COMPUTER-LINUX-NOTICES.txt"),
+            notices,
         )
     })
 }

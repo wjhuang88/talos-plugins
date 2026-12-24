@@ -10,6 +10,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from check_computer_notices import TARGETS as FEATURES, notice_path
 from check_language_set import REPO, check_tbnd
 
 COMPUTER = REPO / "computer"
@@ -38,15 +39,13 @@ def build(target, *, session=False):
     env = os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--no-default-features", "--target", target]
     if session:
-        if "-linux-" not in target:
-            raise ValueError("live Computer package checks require a Linux runner")
-        common.extend(["--features", "atspi"])
+        common.extend(["--features", FEATURES[target]])
     subprocess.run(["cargo", "build", "--release", "--target-dir", "target", *common],
                    cwd=COMPUTER, env=env, check=True)
     tree = subprocess.check_output(["cargo", "tree", *common, "--prefix", "none",
                                     "--edges", "normal,no-proc-macro"], cwd=COMPUTER, text=True)
-    notices = NOTICES.with_name("COMPUTER-LINUX-NOTICES.txt") if session else NOTICES
-    header = notices.read_text().split("========================================", 1)[0]
+    notices = notice_path(target) if session else NOTICES
+    header = notices.read_text(encoding="utf-8").split("========================================", 1)[0]
     listed = [line.strip() for line in header.splitlines() if line.startswith("  ")]
     if sorted({row.removesuffix(" (*)") for row in tree.splitlines()[1:]}) != listed:
         raise ValueError("review the Computer notice inventory")
@@ -110,7 +109,7 @@ def recordings(helper, target):
 def check(archive, target, helper, *, session=False):
     plugin = "talos-computer" if session else PLUGIN
     capability = "computer" if session else "test.computer"
-    notices = NOTICES.with_name("COMPUTER-LINUX-NOTICES.txt") if session else NOTICES
+    notices = notice_path(target) if session else NOTICES
     entry = f"plugins/{plugin}/helper" + (".exe" if target.endswith("-msvc") else "")
     expected = {entry: helper, "assets/license": REPO / "LICENSE",
                 "assets/third-party-notices.txt": notices}
@@ -222,27 +221,42 @@ def qualify(target):
             print(f"{TARGETS[target]}={row}", file=output)
 
 
-def check_session(target):
+def check_session(target, output=None):
+    from check_computer_session import handshake, record
     helper, tested = build(target, session=True)
-    # Keep this candidate local. Never sign, upload or run the native desktop build here.
+    # The only executable under test is the one built locally in this checkout.
+    handshake(helper)
     with TemporaryDirectory() as temp:
-        archive = Path(temp) / "session.tbnd"
+        directory = Path(temp)
+        if output is not None:
+            directory = output.absolute()
+            directory.mkdir(mode=0o700, parents=True)
+        archive = directory / f"talos-computer-0.1.0-{target}.tbnd"
         subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
                         "computer", target, helper, archive], cwd=REPO, check=True)
         digest = check(archive, target, helper, session=True)
         if sha256(helper.read_bytes()).hexdigest() != tested:
             raise ValueError("session helper changed")
         print(f"Checked local Computer {target} helper {tested} archive {digest}")
+        if output is not None:
+            data = record(target, helper, archive, tested, digest)
+            encoded = json.dumps(data, indent=2) + "\n"
+            (directory / f"{target}.json").write_text(encoded, encoding="utf-8", newline="\n")
+            print(encoded)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=TARGETS)
-    parser.add_argument("--recordings", type=Path, help="save examples to a new private directory")
-    parser.add_argument("--session", action="store_true", help="check only a local Linux candidate")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--recordings", type=Path, help="save examples to a new private directory")
+    mode.add_argument("--session", action="store_true", help="check a local no-device candidate")
+    parser.add_argument("--output", type=Path, help="new candidate directory for --session")
     args = parser.parse_args()
     if args.session:
-        check_session(args.target)
+        check_session(args.target, args.output)
+    elif args.output is not None:
+        parser.error("--output requires --session")
     elif args.recordings is None:
         qualify(args.target)
     else:

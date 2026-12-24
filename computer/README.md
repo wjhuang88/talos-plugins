@@ -37,7 +37,7 @@ cargo run --locked -p talos-plugin-package -- computer "$target" "$helper" "$PWD
 talos bundle inspect-native --target "$target" "$PWD/session.tbnd"
 ```
 
-For a Rust-only build, replace the Python step with `cargo build --locked --manifest-path computer/Cargo.toml --target-dir computer/target --release --no-default-features --features atspi --target "$target"`. Verify the dependency inventory and exact digests independently. Paths and digests may differ. Package immediately after building. The simulator build uses the same output name. The packager validates the target name and copies the local file as data. Talos checks the executable header and target during inspection. Verify the actual features against your own build record. Do not substitute downloaded or simulated bytes.
+For a Rust-only build, replace the Python step with `cargo build --locked --manifest-path computer/Cargo.toml --target-dir computer/target --release --no-default-features --features atspi --target "$target"`. Verify the dependency inventory and exact digests independently. Paths and digests may differ. Package immediately after building. The simulator build uses the same output name. The packager checks the CPU and executable header against the target name. Talos checks the executable header and target during inspection. Verify the actual features against your own build record. Do not substitute downloaded or simulated bytes.
 
 Compare the inspection report against the trusted build, including the full-file SHA-256. Only use your own reviewed native package. A digest cannot establish publisher identity. The supervised CLI requires the [Talos #1192 implementation](https://github.com/wjhuang88/talos/issues/1192). The released v0.12.0-preview.4 lacks this command. Use an interactive terminal with the independently checked digest and known application PID.
 
@@ -74,6 +74,29 @@ The [manual workflow](../.github/workflows/qualify-computer-musl.yml) runs only 
 
 To reproduce from a clean checkout with Python 3.14, follow the workflow's platform pins and build steps. Use the system Python with PyYAML to run `python3 -B scripts/check_computer_targets.py /path/to/talos/.github/workflows` from the plugin root. The same check in Computer CI compares CLI archive names and Test Kit targets on Talos main with both Computer matrices and the native notice inventory. Select the matching container image digest in `BASE` and the host revision in `TALOS_SOURCE`. Use `--runtime podman` for a locally built Podman image. Use only trusted locally built files.
 
+## Windows and macOS candidates
+
+Use a clean checkout and a matching native runner with Rust 1.99.0 and Python 3.14. Run one command from the repository root with a new output directory. The runner selects the indicated feature automatically. The script builds with locked dependencies, checks the notice inventory, exercises a live non-graphical parent PID and packages the exact tested bytes.
+
+| Runner | Feature | Build and no-device check |
+|---|---|---|
+| Windows x64 MSVC | `windows-uia` | `python -B scripts/test_computer_fixture.py x86_64-pc-windows-msvc --session --output target/computer-session` |
+| Apple Silicon | `macos-ax` | `python3 -B scripts/test_computer_fixture.py aarch64-apple-darwin --session --output target/computer-session` |
+| Intel Mac | `macos-ax` | `python3 -B scripts/test_computer_fixture.py x86_64-apple-darwin --session --output target/computer-session` |
+
+The directory contains `talos-computer-0.1.0-TARGET.tbnd` and `TARGET.json`. Compare the SHA-256 of the full TBND and the helper with the separate build log. A rebuild can have a different digest, particularly on Windows. Use only the digest of the actual reviewed file. Run `talos-plugin-testkit inspect-native --target TARGET PATH.tbnd` and `talos bundle inspect-native --target TARGET PATH.tbnd`. Expect schema 4, plugin and component `talos-computer` 0.1.0, capability `computer` 1.0.0, ABI 1 and entry `plugins/talos-computer/helper` with `.exe` on Windows. The temporary Actions artifacts are untrusted data for static checks. Do not launch a downloaded artifact or confuse it with a public release.
+
+Use [the Rust session API](#embed-the-backend-in-rust) with the matching feature. On macOS migrate callers of the earlier AX element functions to `ComputerSession`. The framed helper takes only `--session PID` over dedicated stdin and stdout pipes. Preserve system environment variables on Windows. No special helper variables or device grants are needed for hello, capabilities, open, close and stop. No window or accessibility query occurs during this exchange. The first approved window inventory checks platform authorization. A stale target ends the session. A failed write after dispatch may already have taken effect.
+
+### Interactive acceptance still required
+
+Use a disposable unlocked desktop, one controlled application with independently observed text fields, a trusted local package and a compatible installed [Talos host](https://github.com/wjhuang88/talos/issues/1492). Verify exact package and application identity before granting each operation. Keep keyboard injection and capture disabled. Check the selected control independently before each literal replacement. Record the package, helper and host digests, OS, CPU, session and DPI or scale. Preserve the application counter and an unrelated sentinel. Require exactly one observed change, refusal on stale references, control movement, replacement or process exit, and zero changes on denial and cancellation. Drop a write reply, verify blocked restart, inspect the independent value and reconcile without replay. Verify process cleanup and host recovery separately.
+
+- Windows requires the same active nonzero session, user, default input desktop and integrity level with UIAccess disabled. Confirm rejection across integrity levels. Preserve the [UIA fixture controls](qualification/windows/uia/README.md) and [logoff follow-up](https://github.com/wjhuang88/talos/issues/1267).
+- macOS requires the same non-root console user and passive Accessibility authorization for the responsible process. Keep Screen Recording denied. Record the launcher, denial before approval, withdrawal after observation and [logout with a blocked pipe](qualification/macos/README.md#logout-with-the-driver-pipe-open). The helper checks the CoreGraphics session for login and console ownership and rejects a reported screen lock. The extra lock key can be absent. Confirm host supervision.
+
+These checks require separate operator and installed-host receipts. The older line-based qualification driver only exercises a private fixture. Never supply fixture titles or window handles to the framed helper.
+
 ## Review native dependencies
 
 Run from the repository root with Python 3.11 or newer and the pinned Rust toolchain. Cargo may download locked sources. No desktop or target SDK is required.
@@ -85,7 +108,7 @@ python3 -B scripts/check_computer_notices.py
 
 The [inventory](../package/COMPUTER-NATIVE-INVENTORY.tsv) covers normal dependencies excluding procedural macros for Linux musl on x86_64 and aarch64 (atspi), Windows MSVC x86_64 (windows-uia) and both Intel and Apple Silicon macOS (macos-ax). Each row records the Cargo.lock archive checksum, declared license, SHA-256 of each root LICENSE, LICENCE, COPYING or NOTICE file (including suffixes), and target membership. For crates without root files, `reviewed/` identifies a [preserved notice](../package/computer-notices/) tied to the exact crate version and source revision. The check reads the extracted sources selected by Cargo. It does not inspect linked binaries or decide whether the notices are legally sufficient.
 
-CI rejects drift and prints unresolved crates on a matching baseline. Use `python3 -B scripts/check_computer_notices.py --strict` to fail on any unresolved source or missing declaration. See the [open reviews](../docs/tasks/computer-extraction.md#native-notice-source-review) before distribution. For an intentional change, redirect `--print-inventory` to a temporary file and review the diff and original license texts before updating the baseline. Retain the packaged notice checks separately.
+CI runs `python3 -B scripts/check_computer_notices.py --strict` to reject drift, missing declarations and unresolved notices. It compares the packaged Windows and macOS texts to the reviewed sources. Use `--print-notices windows-uia` or `--print-notices macos-ax` for a fresh comparison. See the [review history](../docs/tasks/computer-extraction.md#native-notice-source-review). For an intentional change, redirect `--print-inventory` to a temporary file and review the diff and original license texts before updating the baseline. Retain the packaged notice checks separately.
 
 ## Package the fixture
 

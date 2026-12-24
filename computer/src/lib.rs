@@ -53,7 +53,11 @@ pub enum WriteOutcome {
 }
 
 mod domain;
-#[cfg(all(target_os = "linux", feature = "atspi"))]
+#[cfg(any(
+    all(target_os = "linux", feature = "atspi"),
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
 pub use domain::ComputerSession;
 #[doc(hidden)]
 pub use domain::fixture_main;
