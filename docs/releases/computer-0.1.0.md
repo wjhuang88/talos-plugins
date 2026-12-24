@@ -4,7 +4,7 @@
 
 ## Build evidence
 
-The clean [source checkout](https://github.com/wjhuang88/talos-plugins/tree/ccd4dd65b4dd994bee49cf9124edcb7622865f1d) passed [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51300927830) and [language](https://github.com/wjhuang88/talos-plugins/actions/runs/51300927774) CI. Follow the [remapped build](../../computer/README.md#use-a-local-linux-session) with Rust 1.99.0. The sole target is x86_64-unknown-linux-gnu with AT-SPI. The executable needs libgcc_s.so.1 and references GLIBC_2.39. The locked Linux graph has 45 runtime dependencies excluding procedural macros. Both unresolved historical MIT notices concern macOS only.
+The clean [source checkout](https://github.com/wjhuang88/talos-plugins/tree/ccd4dd65b4dd994bee49cf9124edcb7622865f1d) passed [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51300927830) and [language](https://github.com/wjhuang88/talos-plugins/actions/runs/51300927774) CI. For a current Linux target, use the [musl preview](computer-0.1.0-linux-musl.md). To reproduce this historical GNU build, follow the [original instructions](https://github.com/wjhuang88/talos-plugins/blob/ccd4dd65b4dd994bee49cf9124edcb7622865f1d/computer/README.md#use-a-local-linux-session) with Rust 1.99.0. The sole target is x86_64-unknown-linux-gnu with AT-SPI. The executable needs libgcc_s.so.1 and references GLIBC_2.39. The locked Linux graph has 45 runtime dependencies excluding procedural macros. Both unresolved historical MIT notices concern macOS only.
 
 | Artifact | SHA-256 |
 |---|---|

@@ -24,6 +24,8 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 
 ## Use a local Linux session
 
+Use the [published Linux musl files and verification steps](../docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) or build from reviewed source as described below. With the published file, substitute its absolute path for `session.tbnd` and use the SHA-256 of that exact archive.
+
 The reusable backend and the supervised session use the same AT-SPI implementation. Select one trusted application PID. The supported operations are capabilities, open, window inventory, semantic observation, literal value replacement and close. The backend reports opaque identifiers. It does not read text, take screenshots, request focus, use the clipboard or inject global input. The OS session bus must be available over a local Unix socket. The application must expose a unique live AT-SPI owner and an identifiable editable control.
 
 For an isolated **Linux musl x86_64 or aarch64** build use Rust 1.99.0 at the plugin repository root. Use a clean checkout, a new output file in a trusted directory and the matching Talos build. The optional build check uses Python 3.14. It remaps build paths, compares the locked runtime dependency list with the [notices](../package/COMPUTER-LINUX-NOTICES.txt) and verifies a temporary TBND against the helper and assets. It prints the helper and archive digests. Neither Talos nor the helper runs Python.
