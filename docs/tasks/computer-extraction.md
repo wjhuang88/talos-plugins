@@ -60,6 +60,8 @@ Claim [#157](https://github.com/wjhuang88/talos-plugins/pull/157) merged at `1e2
 
 The maintainer separately approved a supplemental immutable GitHub developer preview limited to the two Linux musl packages that pass [the full qualification](../../computer/README.md#qualify-the-two-linux-release-targets). The installed consumer requires version 0.1.0. Use a dedicated musl release tag, exact target filenames and digests. Keep stable, Windows and macOS publication out of this approval. The host and plugin Computer v1 trees match at `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. The static runtime notice includes [musl 1.2.5](https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5) and the LLVM exceptions from Rust 1.99.0.
 
+The [two native musl candidates](../releases/computer-0.1.0-linux-musl.md) from [#158](https://github.com/wjhuang88/talos-plugins/pull/158) passed seven isolated groups each with the matching installed Talos build. Draft 495465838 contains their exact bytes, checksums and provenance. Public verification is separate.
+
 #### Windows and macOS candidate handoff
 
 [Host COMPUTER-003](https://github.com/wjhuang88/talos/issues/1492) owns the installed path under [Talos #1192](https://github.com/wjhuang88/talos/issues/1192). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) under [#157](https://github.com/wjhuang88/talos-plugins/pull/157) owns [the native adapters](../decisions/021-computer-desktop-sessions.md) and the [candidate build and checks](../../computer/README.md#windows-and-macos-candidates). Keep the handoff on local 0.1.0 schema 4 packages and independent SHA-256 values for the exact native CPU. No protocol change. Retain earlier fixture evidence separately.
@@ -68,7 +70,7 @@ The locked graphs now contain 45 normal dependencies on Linux musl, 20 on Window
 
 ### Remaining release and device work
 
-Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction record covers GNU x86_64 with GTK and Xvfb. Require separate measurements before claiming musl, other architectures or full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
+Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
 ### Linux preview assignment
 
