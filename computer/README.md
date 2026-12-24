@@ -94,6 +94,12 @@ The directory contains `talos-computer-0.1.0-TARGET.tbnd` and `TARGET.json`. Com
 
 Use [the Rust session API](#embed-the-backend-in-rust) with the matching feature. On macOS migrate callers of the earlier AX element functions to `ComputerSession`. The framed helper takes only `--session PID` over dedicated stdin and stdout pipes. Preserve system environment variables on Windows. No special helper variables or device grants are needed for hello, capabilities, open, close and stop. No window or accessibility query occurs during this exchange. The first approved window inventory checks platform authorization. A stale target ends the session. A failed write after dispatch may already have taken effect.
 
+### Check a current build with the installed host
+
+The maintainer can dispatch [the Windows and macOS qualification](../.github/workflows/qualify-computer-desktop.yml) from protected main. Each fresh GitHub-hosted runner installs the locked Talos CLI and Kit from one reviewed host revision. The [host-owned driver](https://github.com/wjhuang88/talos/blob/83d4262f34b5f5420d242d95e79df95a6f90d1c6/scripts/accept_computer_host.py) builds the plugin from the selected main commit. It checks the actual TBND digest, a declined operation, capabilities, open, close, stop, loss of the selected process and the TUI picker. The Windows test terminal uses a pinned CI-only `pywinpty` wheel. Both inspectors must agree with the build record.
+
+Compare the run log with the three files in each temporary artifact. The original JSON describes the local build before host acceptance. The separate `installed-host.json` binds the passed checks to both commits, the CLI, Kit and exact TBND. It records the native OS, CPU, runner image version when supplied, debug host build and release helper build. Both records must have `device: false`. The driver has no window, control or write step. Keep the files for static inspection only. No workflow here can authorize a release.
+
 ### Interactive acceptance still required
 
 Build the [disposable WinForms or AppKit target](qualification/semantic/session.md) and use the matching installed host. The application verifies the effect separately. The hosted self-test runs only the in-memory readback rules.
