@@ -121,8 +121,12 @@ if args.count == 2 && args[1] == "--check" {
 }
 guard args.count == 3, args[1] == "--desktop",
       (["deliver", "refuse", "delay"] + mutations).contains(args[2]) else { exit(2) }
-let app = NSApplication.shared
-app.setActivationPolicy(.regular)
-let fixture = Fixture(args[2])
-DispatchQueue.main.async { fixture.show() }
-app.run()
+// The command-line entry is on the main thread. Keep the owner and all controls
+// on the AppKit actor until the app exits.
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let fixture = Fixture(args[2])
+    DispatchQueue.main.async { fixture.show() }
+    withExtendedLifetime(fixture) { app.run() }
+}

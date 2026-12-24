@@ -153,7 +153,8 @@ jobs:
         run: |
           $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           $output = Join-Path $env:RUNNER_TEMP 'session-app.exe'
-          & $compiler /nologo /platform:x64 /target:exe "/out:$output" /r:System.Windows.Forms.dll /r:System.Drawing.dll qualification/windows/uia/session-app.cs
+          $source = (Resolve-Path -LiteralPath 'qualification\windows\uia\session-app.cs').Path
+          & $compiler /nologo /platform:x64 /target:exe "/out:$output" /r:System.Windows.Forms.dll /r:System.Drawing.dll $source
           if ($LASTEXITCODE) { throw 'WinForms build failed' }
           & $output --check
           if ($LASTEXITCODE) { throw 'WinForms readback rules failed' }

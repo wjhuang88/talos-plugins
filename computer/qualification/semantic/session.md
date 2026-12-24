@@ -11,7 +11,8 @@ From the plugin root on Windows x64, build a normal unelevated WinForms process 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $app = Join-Path $env:TEMP ("talos-check-" + [Guid]::NewGuid() + ".exe")
-& $compiler /nologo /platform:x64 /target:exe "/out:$app" /r:System.Windows.Forms.dll /r:System.Drawing.dll computer/qualification/windows/uia/session-app.cs
+$source = (Resolve-Path -LiteralPath 'computer\qualification\windows\uia\session-app.cs').Path
+& $compiler /nologo /platform:x64 /target:exe "/out:$app" /r:System.Windows.Forms.dll /r:System.Drawing.dll $source
 if ($LASTEXITCODE) { throw 'Build failed' }
 Get-FileHash -Algorithm SHA256 -LiteralPath $app
 & $app --check
