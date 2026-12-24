@@ -39,7 +39,9 @@ cargo run --locked -p talos-plugin-package -- computer "$target" "$helper" "$PWD
 talos bundle inspect-native --target "$target" "$PWD/session.tbnd"
 ```
 
-For a Rust-only build, replace the Python step with `cargo build --locked --manifest-path computer/Cargo.toml --target-dir computer/target --release --no-default-features --features atspi --target "$target"`. Verify the dependency inventory and exact digests independently. Paths and digests may differ. Package immediately after building. The simulator build uses the same output name. The packager checks the CPU and executable header against the target name. Talos checks the executable header and target during inspection. Verify the actual features against your own build record. Do not substitute downloaded or simulated bytes.
+For a Rust-only build, replace the Python step with `cargo build --locked --manifest-path computer/Cargo.toml --target-dir computer/target --release --no-default-features --features atspi --target "$target"`. Verify the dependency inventory and exact digests independently. Paths and digests may differ. Package immediately after building. The simulator build uses the same output name.
+
+The Linux session packager requires a matching 64-bit CPU and a static executable. It accepts static PIE with relocation metadata and rejects an ELF interpreter or a shared library dependency, including a typical GNU build on the same CPU. A static header alone cannot identify the linked libc or enabled features. Verify the exact musl target, features and helper digest against your build record. Talos and the Kit check the executable and target independently. Do not substitute downloaded or simulated bytes.
 
 Compare the inspection report against the trusted build, including the full-file SHA-256. Only use your own reviewed native package. A digest cannot establish publisher identity. The supervised CLI requires the [Talos #1192 implementation](https://github.com/wjhuang88/talos/issues/1192). The released v0.12.0-preview.4 lacks this command. Use an interactive terminal with the independently checked digest and known application PID.
 

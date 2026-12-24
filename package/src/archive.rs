@@ -7,6 +7,8 @@ use std::io::Write;
 use std::path::Path;
 use zstd_pure_rs::prelude::{ERR_isError, ZSTD_compress, ZSTD_compressBound};
 
+mod linux;
+
 const LICENSE: &[u8] = include_bytes!("../../LICENSE");
 const FIXTURE_NOTICES: &[u8] = include_bytes!("../COMPUTER-FIXTURE-NOTICES.txt");
 pub(super) const FIXTURE_ASSETS_LEN: usize = LICENSE.len() + FIXTURE_NOTICES.len();
@@ -139,12 +141,7 @@ fn native_notices(target: &str, bytes: &[u8]) -> Option<&'static [u8]> {
     }
     let intel = target.starts_with("x86_64-");
     let notices: &[u8] = if target.ends_with("-linux-musl") {
-        let machine = if intel { 62 } else { 183 };
-        if !bytes.starts_with(b"\x7fELF\x02\x01\x01")
-            || !matches!(bytes.get(16..20)?, [2 | 3, 0, arch, 0] if *arch == machine)
-        {
-            return None;
-        }
+        linux::static_executable(bytes, if intel { 62 } else { 183 })?;
         include_bytes!("../COMPUTER-LINUX-NOTICES.txt")
     } else if target.ends_with("-apple-darwin") {
         let cpu = if intel { 0x01000007 } else { 0x0100000c };
