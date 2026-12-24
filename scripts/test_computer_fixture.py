@@ -10,7 +10,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from check_computer_notices import TARGETS as FEATURES, notice_path
+from check_computer_notices import TARGETS as FEATURES, notice_path, runtime_dependencies
 from check_language_set import REPO, check_tbnd
 
 COMPUTER = REPO / "computer"
@@ -46,12 +46,10 @@ def build(target, *, session=False, target_dir=COMPUTER / "target"):
         common.extend(["--features", FEATURES[target]])
     subprocess.run(["cargo", "build", "--release", "--target-dir", target_dir, *common],
                    cwd=COMPUTER, env=env, check=True)
-    tree = subprocess.check_output(["cargo", "tree", *common, "--prefix", "none",
-                                    "--edges", "normal,no-proc-macro"], cwd=COMPUTER, text=True)
     notices = notice_path(target) if session else NOTICES
     header = notices.read_text(encoding="utf-8").split("========================================", 1)[0]
     listed = [line.strip() for line in header.splitlines() if line.startswith("  ")]
-    if sorted({row.removesuffix(" (*)") for row in tree.splitlines()[1:]}) != listed:
+    if sorted(runtime_dependencies(*common)) != listed:
         raise ValueError("review the Computer notice inventory")
     suffix = ".exe" if target.endswith("-msvc") else ""
     helper = target_dir / target / "release" / ("talos-computer-helper" + suffix)

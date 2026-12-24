@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from check_computer_notices import check, evidence, render
+from check_computer_notices import check, evidence, render, runtime_dependencies
 
 
 class NoticeTests(unittest.TestCase):
@@ -18,6 +19,16 @@ class NoticeTests(unittest.TestCase):
 
     def test_matching(self):
         check(self.rows, self.expected, strict=True)
+
+    @patch("check_computer_notices.cargo")
+    def test_tree_collapses_only_plain_duplicate_markers(self, cargo):
+        cargo.return_value = ("root v1\nwindows-core v0.62.2\nwindows-core v0.62.2 (*)\n"
+                              "windows-core v0.62.1\nother v1 (*) extra\n")
+        flags = ("--locked", "--target", "x86_64-pc-windows-msvc", "--features", "windows-uia")
+        self.assertEqual(runtime_dependencies(*flags),
+                         {"windows-core v0.62.2", "windows-core v0.62.1", "other v1 (*) extra"})
+        cargo.assert_called_once_with("tree", "--color", "never", *flags, "--prefix", "none",
+                                      "--edges", "normal,no-proc-macro")
 
     def test_dependency_drift(self):
         extra = ("other v1.0.0", *self.row[1:])

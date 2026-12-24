@@ -30,6 +30,13 @@ def cargo(*args):
     return subprocess.check_output(["cargo", *args], cwd=WORKSPACE, text=True)
 
 
+def runtime_dependencies(*flags):
+    # Forced terminal color decorates Cargo's duplicate marker even in a pipe.
+    tree = cargo("tree", "--color", "never", *flags, "--prefix", "none",
+                 "--edges", "normal,no-proc-macro")
+    return {line.removesuffix(" (*)") for line in tree.splitlines()[1:]}
+
+
 # Only apply a workspace or embedded notice at the reviewed crate revision.
 ACCESSIBILITY_REV = "63a4a9c4ecdc143bed1d65b989aa18bbc5fd8129"
 REVIEWED = {
@@ -77,9 +84,7 @@ def evidence(package):
 
 def graph(target, feature, checksums):
     flags = ["--locked", "--no-default-features", "--features", feature]
-    tree = cargo("tree", *flags, "--target", target, "--prefix", "none",
-                 "--edges", "normal,no-proc-macro")
-    names = {line.removesuffix(" (*)") for line in tree.splitlines()[1:]}
+    names = runtime_dependencies(*flags, "--target", target)
     metadata = json.loads(cargo("metadata", *flags, "--format-version", "1",
                                 "--filter-platform", target))
     result = {}
