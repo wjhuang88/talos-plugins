@@ -13,8 +13,8 @@ use windows_sys::Win32::{
     System::{
         Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize},
         RemoteDesktop::{
-            ProcessIdToSessionId, WTS_CURRENT_SERVER_HANDLE, WTSActive, WTSConnectState,
-            WTSFreeMemory, WTSQuerySessionInformationW,
+            ProcessIdToSessionId, WTS_CURRENT_SERVER_HANDLE, WTS_SESSIONSTATE_UNLOCK, WTSActive,
+            WTSFreeMemory, WTSINFOEXW, WTSQuerySessionInformationW, WTSSessionInfoEx,
         },
         StationsAndDesktops::{
             CloseDesktop, DESKTOP_READOBJECTS, GetThreadDesktop, GetUserObjectInformationW, HDESK,
@@ -122,12 +122,24 @@ fn same_identity(process: HANDLE) -> bool {
         && same_sid(&own, &app, TokenIntegrityLevel)
 }
 
-fn active_session(pid: u32) -> bool {
+// A connected session can remain WTSActive while the workstation is locked.
+fn unlocked(record: &WTSINFOEXW, session: u32) -> bool {
+    if session == 0 || record.Level != 1 {
+        return false;
+    }
+    // SAFETY: level 1 selects this member of the Windows session data union.
+    let info = unsafe { &record.Data.WTSInfoExLevel1 };
+    info.SessionId == session
+        && info.SessionState == WTSActive
+        && info.SessionFlags == WTS_SESSIONSTATE_UNLOCK as i32
+}
+
+fn unlocked_session(pid: u32) -> bool {
     let (mut own, mut selected) = (0, 0);
     let mut state = null_mut();
     let mut size = 0;
-    // SAFETY: only local session queries. WTS returns an allocated enum buffer,
-    // which we check before reading and release on every successful query.
+    // SAFETY: WTSSessionInfoEx supplies a WTSINFOEXW on success. Check length and
+    // alignment before borrowing the record and free it before returning.
     unsafe {
         if ProcessIdToSessionId(pid, &mut selected) == 0
             || ProcessIdToSessionId(std::process::id(), &mut own) == 0
@@ -136,7 +148,7 @@ fn active_session(pid: u32) -> bool {
             || WTSQuerySessionInformationW(
                 WTS_CURRENT_SERVER_HANDLE,
                 selected,
-                WTSConnectState,
+                WTSSessionInfoEx,
                 &mut state,
                 &mut size,
             ) == 0
@@ -144,10 +156,12 @@ fn active_session(pid: u32) -> bool {
         {
             return false;
         }
-        let active = size as usize == size_of_val(&WTSActive)
-            && state.cast::<i32>().read_unaligned() == WTSActive;
+        let record = state.cast::<WTSINFOEXW>();
+        let ready = size as usize >= size_of::<WTSINFOEXW>()
+            && record.is_aligned()
+            && unlocked(&*record, selected);
         WTSFreeMemory(state.cast());
-        active
+        ready
     }
 }
 
@@ -218,7 +232,7 @@ impl Process {
 
     pub(super) fn authorized(&self) -> bool {
         self.live()
-            && active_session(self.pid)
+            && unlocked_session(self.pid)
             && same_identity(self.handle.as_raw_handle())
             && interactive()
             && self.live()
@@ -243,6 +257,39 @@ pub(super) fn owned_window(hwnd: isize, pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_selected_active_and_explicitly_unlocked_session_is_eligible() {
+        use windows_sys::Win32::System::RemoteDesktop::{
+            WTS_SESSIONSTATE_LOCK, WTS_SESSIONSTATE_UNKNOWN, WTSDisconnected, WTSINFOEX_LEVEL_W,
+            WTSINFOEX_LEVEL1_W,
+        };
+        let record = |id, state, flags| WTSINFOEXW {
+            Level: 1,
+            Data: WTSINFOEX_LEVEL_W {
+                WTSInfoExLevel1: WTSINFOEX_LEVEL1_W {
+                    SessionId: id,
+                    SessionState: state,
+                    SessionFlags: flags as i32,
+                    ..Default::default()
+                },
+            },
+        };
+        let mut active = record(5, WTSActive, WTS_SESSIONSTATE_UNLOCK);
+        assert!(unlocked(&active, 5));
+        assert!(!unlocked(&active, 4));
+        active.Level = 2;
+        assert!(!unlocked(&active, 5));
+        assert!(!unlocked(&record(0, WTSActive, WTS_SESSIONSTATE_UNLOCK), 0));
+        assert!(!unlocked(
+            &record(5, WTSDisconnected, WTS_SESSIONSTATE_UNLOCK),
+            5
+        ));
+        for flags in [WTS_SESSIONSTATE_LOCK, WTS_SESSIONSTATE_UNKNOWN, 2] {
+            assert!(!unlocked(&record(5, WTSActive, flags), 5));
+        }
+    }
+
     #[test]
     fn local_process_and_token_checks_do_not_use_a_desktop() {
         let process = Process::bind(std::process::id()).expect("bind self");
