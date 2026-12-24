@@ -99,6 +99,99 @@ fn invalid_inputs_and_existing_outputs_are_left_alone() {
     assert_eq!(fs::read(root.join("result.tbnd")).unwrap(), b"keep");
 }
 
+// Inert ELF64 data. Leave room for a third program header and an interpreter.
+fn linux_header(arch: u8, pie: bool) -> [u8; 384] {
+    let mut data = [0u8; 384];
+    data[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");
+    data[16..21].copy_from_slice(&[if pie { 3 } else { 2 }, 0, arch, 0, 1]);
+    data[24..32].copy_from_slice(&320u64.to_le_bytes());
+    data[32] = 64;
+    data[52..57].copy_from_slice(&[64, 0, 56, 0, if pie { 2 } else { 1 }]);
+    data[64] = 1; // PT_LOAD
+    data[68] = 5; // PF_R | PF_X
+    data[96..104].copy_from_slice(&384u64.to_le_bytes());
+    data[104..112].copy_from_slice(&384u64.to_le_bytes());
+    if pie {
+        data[120] = 2; // PT_DYNAMIC
+        data[128] = 232;
+        data[152] = 48;
+        data[160] = 48;
+        data[232..240].copy_from_slice(&0x6fff_fffbu64.to_le_bytes()); // DT_FLAGS_1
+        data[240..248].copy_from_slice(&0x0800_0000u64.to_le_bytes()); // DF_1_PIE
+    }
+    data
+}
+
+#[test]
+fn musl_session_rejects_dynamic_and_incomplete_linux_inputs_before_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for (target, arch) in [(LINUX, 62), ("aarch64-unknown-linux-musl", 183)] {
+        let encode = |input: &[u8], name: &str| {
+            fs::write(root.join("helper"), input).unwrap();
+            Command::new(env!("CARGO_BIN_EXE_talos-plugin-package"))
+                .current_dir(root)
+                .args(["computer", target, "helper", name])
+                .output()
+                .unwrap()
+        };
+        let reject = |data: &[u8]| {
+            let result = encode(data, "bad.tbnd");
+            assert_eq!(result.status.code(), Some(1));
+            assert!(result.stdout.is_empty());
+            assert!(!root.join("bad.tbnd").exists());
+        };
+        for pie in [true, false] {
+            let data = linux_header(arch, pie);
+            assert!(
+                encode(&data, &format!("{arch}-{pie}.tbnd"))
+                    .status
+                    .success()
+            );
+            for n in [19, 63, 119, 175, 383] {
+                reject(&data[..n]);
+            }
+            let mut interpreter = data;
+            // Keep PT_DYNAMIC intact. Only PT_INTERP should disqualify this image.
+            let pos = 64 + usize::from(data[56]) * 56;
+            interpreter[56] += 1;
+            interpreter[pos] = 3;
+            interpreter[pos + 8..pos + 16].copy_from_slice(&280u64.to_le_bytes());
+            let loader = b"/lib/ld-linux.so.2\0";
+            interpreter[pos + 32] = loader.len() as u8;
+            interpreter[280..280 + loader.len()].copy_from_slice(loader);
+            reject(&interpreter);
+            for offset in [32, 72, 96] {
+                let mut invalid = data;
+                invalid[offset..offset + 8].fill(255);
+                reject(&invalid);
+            }
+            let mut no_exec = data;
+            no_exec[68] = 4;
+            reject(&no_exec);
+        }
+        let mut duplicate = linux_header(arch, true);
+        duplicate[56] = 3;
+        duplicate.copy_within(120..176, 176);
+        reject(&duplicate);
+        let mut many = linux_header(arch, false).to_vec();
+        many.resize(64 + 1025 * 56, 0);
+        many[56..58].copy_from_slice(&1025u16.to_le_bytes());
+        reject(&many);
+        for (offset, value) in [
+            (248, 1),  // DT_NEEDED without PT_INTERP
+            (243, 0),  // shared object without DF_1_PIE
+            (152, 16), // missing DT_NULL
+            (152, 33), // partial dynamic entry
+            (129, 1),  // table outside the file
+        ] {
+            let mut invalid = linux_header(arch, true);
+            invalid[offset] = value;
+            reject(&invalid);
+        }
+    }
+}
+
 #[test]
 fn real_candidate_binds_identity_cpu_entry_and_platform_notices() {
     let dir = tempfile::tempdir().unwrap();
@@ -123,12 +216,9 @@ fn real_candidate_binds_identity_cpu_entry_and_platform_notices() {
     ];
     for (target, notices, arch) in targets {
         // Inert header stubs exercise type selection. CI checks complete binaries.
-        let mut header = [0u8; 96];
+        let mut header = [0u8; 384];
         match arch {
-            62 | 183 => {
-                header[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");
-                header[16..20].copy_from_slice(&[3, 0, arch, 0]);
-            }
+            62 | 183 => header = linux_header(arch, arch == 62),
             7 | 12 => {
                 header[..8].copy_from_slice(&[0xcf, 0xfa, 0xed, 0xfe, arch, 0, 0, 1]);
                 header[12] = 2;
