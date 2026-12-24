@@ -9,9 +9,54 @@ from unittest.mock import patch
 
 from check_computer_notices import TARGETS, WORKSPACE, notice_path
 from check_computer_session import EXCHANGE, RUST, digest, exchange, inspect_candidate, inspect_candidates
+from test_computer_fixture import WINDOWS, check_session
 
 
 class SessionTests(unittest.TestCase):
+    def test_windows_handoff_requires_fresh_identical_build_and_package(self):
+        for mismatch in ("helper", "archive", None):
+            with (self.subTest(mismatch=mismatch), TemporaryDirectory() as temp,
+                  patch("test_computer_fixture.build") as build,
+                  patch("test_computer_fixture.package_session") as package,
+                  patch("check_computer_session.handshake") as handshake,
+                  patch("check_computer_session.record", return_value={}) as record,
+                  patch("sys.stdout")):
+                root = Path(temp)
+                output = root / "output"
+
+                def compile_helper(target, *, session, target_dir=None):
+                    self.assertEqual(target, WINDOWS)
+                    self.assertTrue(session)
+                    if target_dir is not None:
+                        self.assertFalse(target_dir.exists())
+                        target_dir.mkdir()
+                    path = (target_dir or root) / "helper.exe"
+                    path.write_bytes(b"changed" if target_dir and mismatch == "helper" else b"helper")
+                    return path, digest(path)
+
+                def pack(target, helper, archive):
+                    self.assertEqual(helper.read_bytes(), b"helper")
+                    archive.write_bytes(b"changed" if package.call_count == 2 and mismatch == "archive"
+                                        else b"package")
+                    return digest(archive)
+
+                build.side_effect = compile_helper
+                package.side_effect = pack
+                receipt = output / f"{WINDOWS}.json"
+                if mismatch:
+                    with self.assertRaisesRegex(ValueError, "rebuild differs"):
+                        check_session(WINDOWS, output)
+                    record.assert_not_called()
+                    self.assertFalse(output.exists())
+                else:
+                    check_session(WINDOWS, output)
+                    record.assert_called_once()
+                    self.assertTrue(receipt.is_file())
+                    self.assertEqual((output / f"talos-computer-0.1.0-{WINDOWS}.tbnd").read_bytes(), b"package")
+                handshake.assert_called_once_with(root / "helper.exe")
+                self.assertEqual(build.call_count, 2)
+                self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)
+
     def test_unbound_and_truncated_replies(self):
         def read(data, kind="stop"):
             child = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(data))
