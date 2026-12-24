@@ -13,6 +13,7 @@ class TargetTests(unittest.TestCase):
         self.pins = json.loads((ROOT / ".github/computer-hosts.json").read_text())["targets"]
         self.computer = jobs(WORKFLOWS / "computer.yml")
         self.musl = jobs(WORKFLOWS / "qualify-computer-musl.yml")
+        self.desktop = jobs(WORKFLOWS / "qualify-computer-desktop.yml")
         self.kit = {"build": deepcopy(self.computer["helper"])}
         self.release = {}
         for target, pin in self.pins.items():
@@ -27,14 +28,14 @@ class TargetTests(unittest.TestCase):
 
     def compare(self):
         with redirect_stdout(io.StringIO()):
-            check(self.release, self.kit, self.computer, self.musl, self.pins)
+            check(self.release, self.kit, self.computer, self.musl, self.desktop, self.pins)
 
     def test_matching(self):
         self.compare()
 
     def test_abi_or_cpu_changes(self):
         for job in [self.computer["published"], self.computer["helper"],
-                    self.kit["build"], self.musl["qualify"]]:
+                    self.kit["build"], self.musl["qualify"], self.desktop["qualify"]]:
             rows = job["strategy"]["matrix"]["include"]
             original = deepcopy(rows)
             for other in ["x86_64-unknown-linux-gnu", rows[1]["target"]]:

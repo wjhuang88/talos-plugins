@@ -116,10 +116,8 @@ def record(target, helper, archive, tested, checksum):
                 device=False, installed_host=False)
 
 
-def inspect_candidate(kit, directory, target, source, run, attempt):
-    """Check a runner's package with the pinned Kit. Never launch a downloaded helper."""
-    from verify_language_bundles import require_output
-
+def candidate_report(directory, target, source, run, attempt):
+    """Validate the producer receipt and derive the exact expected static report."""
     name = f"talos-computer-0.1.0-{target}.tbnd"
     archive = directory / name
     receipt = directory / f"{target}.json"
@@ -148,6 +146,14 @@ def inspect_candidate(kit, directory, target, source, run, attempt):
               f"{size} sha256:{tested}\n")
     for entry, path in [("license", REPO / "LICENSE"), ("third-party-notices.txt", notice_path(target))]:
         report += f"asset assets/{entry} {path.stat().st_size} sha256:{digest(path)}\n"
+    return archive, data, report
+
+
+def inspect_candidate(kit, directory, target, source, run, attempt):
+    """Check a runner's package with the pinned Kit. Never launch a downloaded helper."""
+    from verify_language_bundles import require_output
+
+    archive, _, report = candidate_report(directory, target, source, run, attempt)
     require_output([kit, "inspect-native", "--target", target, archive], report,
                    f"unexpected Computer Test Kit report for {target}")
     print(report, end="")

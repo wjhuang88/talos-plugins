@@ -1,0 +1,88 @@
+name: Qualify Computer with installed Windows and macOS hosts
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      TALOS_SOURCE: 83d4262f34b5f5420d242d95e79df95a6f90d1c6
+      SOURCE: ${{ github.sha }}
+      COMPUTER_TARGET: ${{ matrix.target }}
+      CARGO_TERM_COLOR: never
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: wjhuang88/talos
+          ref: ${{ env.TALOS_SOURCE }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: target/computer-producer
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Verify both checkouts, the native CPU and the v1 contract
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$TALOS_SOURCE"
+          test "$(git -C target/computer-producer rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD:crates/talos-core/tests/fixtures/computer/v1)" = "$(git -C target/computer-producer rev-parse HEAD:computer/v1)"
+          rustc -vV | tr -d '\r' | grep -Fx "host: $COMPUTER_TARGET"
+      - name: Install the locked CLI and Kit from the same Talos revision
+        run: |
+          set -euo pipefail
+          for crate in talos-cli talos-plugin-testkit; do
+            bin="$crate"
+            if [[ "$crate" == talos-cli ]]; then bin=talos; fi
+            cargo install --debug --locked --path "crates/$crate" --target-dir target --root target/installed --bin "$bin"
+          done
+          git diff --exit-code HEAD --
+      - name: Provide the Windows test terminal for the Talos driver
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          echo 'pywinpty==3.1.2 --hash=sha256:980af688956fe78c87882682732e6eea45aa0b8d10a9628812e95878264d5204' > "$RUNNER_TEMP/terminal.txt"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/terminal.txt"
+      - name: Run the installed Talos driver on a fresh local build without desktop operations
+        run: |
+          set -euo pipefail
+          python -B scripts/accept_computer_host.py | tee "$RUNNER_TEMP/computer-host.log"
+          python -B target/computer-producer/scripts/qualify_computer_desktop.py
+          git diff --exit-code HEAD --
+          git -C target/computer-producer diff --exit-code HEAD --
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: computer-host-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            target/computer-producer/target/computer-session
+            target/computer-producer/target/installed-host.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

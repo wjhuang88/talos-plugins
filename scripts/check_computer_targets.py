@@ -52,7 +52,7 @@ def cli_archives(jobs):
     return result
 
 
-def check(release, kit, computer, musl, pins):
+def check(release, kit, computer, musl, desktop, pins):
     archives = {target: pin["archive"] for target, pin in pins.items()}
     actual = cli_archives(release)
     if not actual or archives != actual:
@@ -64,8 +64,11 @@ def check(release, kit, computer, musl, pins):
                         ("notices", set(TARGETS))]:
         if found != expected:
             raise ValueError(f"{name} target mismatch: {sorted(found ^ expected)}")
-    if targets(musl["qualify"]) != {t for t in expected if "-linux-" in t}:
+    linux = {t for t in expected if "-linux-" in t}
+    if targets(musl["qualify"]) != linux:
         raise ValueError("Linux session targets differ from the Linux CLI")
+    if targets(desktop["qualify"]) != expected - linux:
+        raise ValueError("Windows and macOS session targets differ from the CLI")
     for target, archive in sorted(actual.items()):
         print(f"{archive} -> {target}")
 
@@ -80,4 +83,5 @@ if __name__ == "__main__":
     host = parser.parse_args().talos_workflows
     check(jobs(host / "release.yml"), jobs(host / "plugin-testkit.yml"),
           jobs(WORKFLOWS / "computer.yml"), jobs(WORKFLOWS / "qualify-computer-musl.yml"),
+          jobs(WORKFLOWS / "qualify-computer-desktop.yml"),
           json.loads((ROOT / ".github/computer-hosts.json").read_text())["targets"])

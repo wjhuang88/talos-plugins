@@ -9,10 +9,57 @@ from unittest.mock import patch
 
 from check_computer_notices import TARGETS, WORKSPACE, notice_path
 from check_computer_session import EXCHANGE, RUST, digest, exchange, inspect_candidate, inspect_candidates
+import qualify_computer_desktop as desktop
 from test_computer_fixture import WINDOWS, check_session
 
 
 class SessionTests(unittest.TestCase):
+    def test_installed_runner_matches_os_and_cpu(self):
+        for target, system, arch in [(WINDOWS, "Windows", "X64"),
+                                     ("aarch64-apple-darwin", "macOS", "ARM64"),
+                                     ("x86_64-apple-darwin", "macOS", "X64")]:
+            env = dict(RUNNER_OS=system, RUNNER_ARCH=arch, ImageVersion="20261224.1")
+            with self.subTest(target=target), patch.dict("os.environ", env):
+                self.assertEqual(desktop.runner_info(target),
+                                 dict(os=system, arch=arch, image_version="20261224.1"))
+                for key in ["RUNNER_OS", "RUNNER_ARCH"]:
+                    with patch.dict("os.environ", {key: "other"}), self.assertRaises(ValueError):
+                        desktop.runner_info(target)
+
+    def test_host_acceptance_requires_the_tested_package_cli_and_all_checks(self):
+        build = dict(source="a" * 40, target=WINDOWS, sha256="b" * 64)
+        cli = "c" * 64
+        rows = [f"Local producer {build['source']} {WINDOWS} {build['sha256']}",
+                f"Installed Talos {cli}", *desktop.CHECKS]
+        log = "build log\r\n" + "\r\n".join(rows) + "\r\n"
+        self.assertEqual(desktop.host_checks(log, build, cli), desktop.CHECKS)
+        for value in [*build.values(), cli]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                desktop.host_checks(log.replace(value, "wrong"), build, cli)
+        for changed in [rows[:-1], rows[::-1], rows + [rows[-1]], rows + ["PASS unexpected"]]:
+            with self.subTest(rows=changed), self.assertRaises(ValueError):
+                desktop.host_checks("\n".join(changed), build, cli)
+
+    def test_installed_reports_match_the_whole_static_receipt(self):
+        report = "static-only\n"
+        with patch("qualify_computer_desktop.subprocess.run") as run:
+            run.return_value = SimpleNamespace(stdout=report.encode(), stderr=b"")
+            desktop.inspect("cli", "kit", WINDOWS, "test.tbnd", report)
+            tail = ["inspect-native", "--target", WINDOWS, "test.tbnd"]
+            self.assertEqual([call.args[0] for call in run.call_args_list],
+                             [["cli", "bundle", *tail], ["kit", *tail]])
+            for bad in [SimpleNamespace(stdout=b"", stderr=b""),
+                        SimpleNamespace(stdout=b"static-only\nextra", stderr=b""),
+                        SimpleNamespace(stdout=report.encode(), stderr=b"error")]:
+                for pair in [(bad, run.return_value), (run.return_value, bad)]:
+                    run.side_effect = pair
+                    with self.subTest(pair=pair), self.assertRaises(ValueError):
+                        desktop.inspect("cli", "kit", WINDOWS, "test.tbnd", report)
+
+    def test_no_installed_host_check_on_a_local_machine(self):
+        with patch.dict("os.environ", clear=True), self.assertRaisesRegex(ValueError, "hosted"):
+            desktop.main()
+
     def test_windows_handoff_requires_fresh_identical_build_and_package(self):
         for mismatch in ("helper", "archive", None):
             with (self.subTest(mismatch=mismatch), TemporaryDirectory() as temp,
