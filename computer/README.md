@@ -22,6 +22,16 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 | Windows MSVC | `cargo check --locked --features windows-uia --all-targets` and `cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets` |
 | macOS | `cargo check --locked --features macos-ax --all-targets` and compile each [Swift probe](qualification/macos/README.md) with `swiftc` |
 
+## Request the Linux preview in chat
+
+Use a Talos source build containing [e3a2384b](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). The published v0.12.0-preview.4 predates this feature. Start with a disposable, same-user AT-SPI application. The helper can replace the entire value of an editable control.
+
+1. Run `talos diagnostics computer` with the CLI you intend to use. For the [musl preview](../docs/releases/computer-0.1.0-linux-musl.md#qualified-packages), check for `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` and the AT-SPI download option. A local GNU build on the same CPU selects a different ABI.
+2. Run `talos --tui` and enter `/computer enable` without arguments. Before approving the first download, compare the URL, size and whole-file SHA-256 with the [release record](../docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). Talos fetches one matching file. It rechecks the private copy in `~/.talos/computer/` on each use and can reuse it offline. A failed check stops setup.
+3. Verify the application path and PID in the picker. Confirm the selection, then review each operation separately. Downloading the file does not start the helper. Use `/computer disable` to stop. If a write loses its receipt, follow the [recovery steps](https://github.com/wjhuang88/talos/blob/e3a2384b7cf68796823d6f4ef83690efbea39b3d/docs/reference/COMPUTER.md#recover-after-interruption) before taking further action.
+
+For a trusted local build, enter `/computer enable SHA256 /absolute/file.tbnd` with the digest of that file. This [local selection](https://github.com/wjhuang88/talos/blob/e3a2384b7cf68796823d6f4ef83690efbea39b3d/docs/reference/COMPUTER.md#use-computer-in-chat) bypasses the download cache. Windows and macOS require matching [local candidates](#windows-and-macos-candidates) and still await interactive acceptance.
+
 ## Use a local Linux session
 
 Use the [published Linux musl files and verification steps](../docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) or build from reviewed source as described below. With the published file, substitute its absolute path for `session.tbnd` and use the SHA-256 of that exact archive.
@@ -51,7 +61,7 @@ talos computer session --bundle "$PWD/session.tbnd" --sha256 "$digest" --pid "$p
 
 Check the file and PID, then approve each request separately. Use `open`, `windows` and `observe 1` to identify targets. Enter `set 1 "Hello"` only for an independently identified first control. This replaces its entire value. Use `close` to end. An interrupted write may already have succeeded. Verify helper exit and inspect the application independently before `talos computer recover`. Start a new session and observe again. Never retry automatically. See the [host guide](https://github.com/wjhuang88/talos/blob/main/docs/reference/COMPUTER.md).
 
-Use a Talos CLI compiled for the same musl triple. In a compatible Talos source checkout, install musl-tools and pkg-config and run `cargo install --locked --target "$target" --path crates/talos-cli --root /your/private/prefix` with the matching C compiler. The [host guide](https://github.com/wjhuang88/talos/blob/78570d5ab2eaf43a8aa6bd1b89d310fd1cdae35e/docs/reference/COMPUTER.md) covers manual TUI selection via `/computer enable SHA256 /absolute/file.tbnd`. Its automatic download only supports the previous GNU build. Windows and macOS installed sessions still need separate acceptance under [#10](../docs/tasks/computer-extraction.md#remaining-release-and-device-work).
+Use a Talos CLI compiled for the same musl triple. In a compatible Talos source checkout, install musl-tools and pkg-config and run `cargo install --locked --target "$target" --path crates/talos-cli --root /your/private/prefix --bin talos` with the matching C compiler. Run `/your/private/prefix/bin/talos diagnostics computer` to confirm the target before use.
 
 ### Embed the backend in Rust
 
