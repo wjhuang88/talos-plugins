@@ -4,7 +4,7 @@ use crate::{ElementRef, ObservationRef, WriteOutcome, semantic_binding::Semantic
 use uuid::Uuid;
 
 #[cfg(target_os = "macos")]
-type Handle = accessibility::AXUIElement;
+type Handle = crate::macos::Element;
 #[cfg(target_os = "windows")]
 type Handle = uiautomation::UIElement;
 
@@ -18,14 +18,12 @@ pub(super) struct NativeSession {
     #[cfg(target_os = "windows")]
     pub(super) pid: u32,
     pub(super) snapshot: Option<SemanticBinding<(Handle, Handle)>>,
+    #[cfg(target_os = "windows")]
+    _apartment: crate::windows::Apartment,
 }
 
 #[cfg(target_os = "macos")]
-fn console_session_live() -> bool {
-    use std::os::unix::fs::MetadataExt;
-    let uid = rustix::process::getuid().as_raw();
-    uid != 0 && std::fs::metadata("/dev/console").is_ok_and(|device| device.uid() == uid)
-}
+use crate::macos::console_session_live;
 
 fn session_live(control: &ExecutionControl<'_>) -> bool {
     #[cfg(target_os = "macos")]
@@ -128,7 +126,6 @@ pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'sta
     };
     #[cfg(target_os = "macos")]
     let mut backend = {
-        use accessibility::{AXAttribute, AXUIElement};
         if !rest.is_empty() {
             return Err("unexpected fixture arguments");
         }
@@ -138,27 +135,12 @@ pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'sta
         if !console_session_live() {
             return Err("fixture console session unavailable");
         }
-        // The driver can survive logout and keep stdin open indefinitely.
-        std::thread::Builder::new()
-            .name("console-session".into())
-            .spawn(move || {
-                loop {
-                    if !console_session_live() {
-                        // End this standalone process even with a blocked pipe or AX call.
-                        _on_logout();
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(250));
-                }
-            })
-            .map_err(|_| "fixture console monitor unavailable")?;
-        let application = AXUIElement::application(pid as i32);
+        crate::macos::monitor_logout(_on_logout)?;
+        let application = Handle::application(pid as i32).ok_or("fixture application missing")?;
         let mut matches = crate::macos::windows(&application, console_session_live)
             .ok_or("fixture inventory unavailable")?
             .into_iter()
-            .filter(|w| {
-                w.attribute(&AXAttribute::title())
-                    .is_ok_and(|name| name.to_string() == title)
-            });
+            .filter(|w| w.fixture_title(&title));
         let handle = matches.next().ok_or("fixture window missing")?;
         if matches.next().is_some() {
             return Err("ambiguous fixture");
@@ -176,7 +158,8 @@ pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'sta
             return Err("expected fixture HWND");
         };
         let hwnd: isize = hwnd.parse().map_err(|_| "invalid HWND")?;
-        let api = uiautomation::UIAutomation::new().map_err(|_| "UIA unavailable")?;
+        let apartment = crate::windows::Apartment::enter().ok_or("COM unavailable")?;
+        let api = uiautomation::UIAutomation::new_direct().map_err(|_| "UIA unavailable")?;
         let handle = api
             .element_from_handle(hwnd.into())
             .map_err(|_| "fixture window missing")?;
@@ -190,6 +173,7 @@ pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'sta
             handle,
             api,
             pid,
+            _apartment: apartment,
             snapshot: None,
         }
     };

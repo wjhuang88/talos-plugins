@@ -102,6 +102,9 @@ pub(super) fn run() -> Result<()> {
     if args.next().is_some() {
         return Err(INVALID);
     }
+    #[cfg(target_os = "macos")]
+    let mut backend = ComputerSession::supervised(pid, || std::process::exit(1))?;
+    #[cfg(not(target_os = "macos"))]
     let mut backend = ComputerSession::new(pid)?;
     let mut input = std::io::stdin();
     let mut output = std::io::stdout().lock();

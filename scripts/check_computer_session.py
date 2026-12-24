@@ -1,0 +1,162 @@
+"""Exercise the local framed helper without requesting any desktop access."""
+from hashlib import sha256
+import json
+import os
+import subprocess
+import threading
+import uuid
+
+from check_computer_notices import TARGETS, WORKSPACE, notice_path
+from check_language_set import REPO
+
+CAPABILITIES = ["capabilities", "open_session", "list_windows", "observe_semantic",
+                "set_value", "close_session"]
+EXCHANGE = ["hello", "capabilities", "open_session", "close_session", "stop"]
+RUST = "rustc 1.99.0 (b940084d7 2026-09-28)"
+
+
+def require(condition, detail):
+    if not condition:
+        raise ValueError(detail)
+
+
+def decode(data):
+    def fields(pairs):
+        result = dict(pairs)
+        require(len(result) == len(pairs), "duplicate Computer field")
+        return result
+
+    def reject(value):
+        raise ValueError("unexpected Computer number")
+
+    if isinstance(data, bytes):
+        data = data.decode("utf-8")
+    return json.loads(data, object_pairs_hook=fields, parse_float=reject, parse_constant=reject)
+
+
+def exchange(child, session, message):
+    data = json.dumps({"session": session, **message}).encode()
+    child.stdin.write(len(data).to_bytes(4, "big") + data)
+    child.stdin.flush()
+    prefix = child.stdout.read(4)
+    size = int.from_bytes(prefix, "big")
+    limit = 1024 if message["type"] == "hello" else 65536
+    require(len(prefix) == 4 and 1 <= size <= limit, "invalid Computer frame length")
+    body = child.stdout.read(size)
+    require(len(body) == size, "truncated Computer frame")
+    reply = decode(body)
+    require(type(reply) is dict and reply.get("session") == session, "wrong Computer session")
+    for key in ("id", "major", "minor", "max_frame"):
+        require(key not in reply or type(reply[key]) is int, "invalid Computer integer")
+    return reply
+
+
+def handshake(helper):
+    # The live target is this non-graphical parent. No lookup of any other application.
+    nonce = uuid.uuid4().hex
+    env = os.environ.copy()
+    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "AT_SPI_BUS_ADDRESS"):
+        env.pop(key, None)
+    with subprocess.Popen([helper, "--session", str(os.getpid())], env=env,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        timer = threading.Timer(20, child.kill)
+        timer.start()
+        try:
+            hello = dict(major=1, minor=0, capability="computer", max_frame=65536)
+            ready = exchange(child, nonce, dict(type="hello", **hello))
+            require(ready == dict(type="ready", session=nonce, **hello), "unexpected Computer ready")
+
+            def call(number, operation):
+                request = dict(version="talos.computer.executor/v1", operation=operation)
+                reply = exchange(child, nonce, dict(type="request", id=number, timeout_ms=5000,
+                                                    payload=json.dumps(request)))
+                payload = reply.pop("payload", None)
+                require(reply == dict(type="result", session=nonce, id=number)
+                        and isinstance(payload, str) and 1 <= len(payload.encode()) <= 16384,
+                        "unexpected Computer result frame")
+                return decode(payload)
+
+            require(call(1, {"capabilities": {}}) == {"capabilities": CAPABILITIES},
+                    "unexpected Computer capabilities")
+            result = call(2, {"open_session": {}})
+            identifier = result["session_opened"]
+            value = uuid.UUID(identifier)
+            require(value.version == 4 and str(value) == identifier and len(result) == 1,
+                    "invalid Computer session identity")
+            require(call(3, {"close_session": {"session": identifier}}) == {"completed": {}},
+                    "Computer close failed")
+            stopped = exchange(child, nonce, dict(type="stop"))
+            require(stopped == dict(type="stopped", session=nonce), "Computer stop failed")
+            child.stdin.close()
+            require(child.wait(timeout=5) == 0 and not child.stderr.read(1)
+                    and not child.stdout.read(1), "unexpected Computer shutdown")
+        finally:
+            timer.cancel()
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=5)
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def record(target, helper, archive, tested, checksum):
+    source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    require(source == os.environ.get("SOURCE", source), "wrong Computer source")
+    require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO),
+            "candidate requires a clean checkout")
+    return dict(source=source, target=target, feature=TARGETS[target],
+                run=os.environ.get("GITHUB_RUN_ID"), attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),
+                rust=subprocess.check_output(["rustc", "--version"], cwd=WORKSPACE, text=True).strip(),
+                lock_sha256=digest(WORKSPACE / "Cargo.lock"),
+                helper_sha256=tested, helper_bytes=helper.stat().st_size,
+                asset=archive.name, bytes=archive.stat().st_size, sha256=checksum,
+                notices_sha256=digest(notice_path(target)), exchange=EXCHANGE,
+                device=False, installed_host=False)
+
+
+def inspect_candidate(kit, directory, target, source, run, attempt):
+    """Check a runner's package with the pinned Kit. Never launch a downloaded helper."""
+    from verify_language_bundles import require_output
+
+    name = f"talos-computer-0.1.0-{target}.tbnd"
+    archive = directory / name
+    receipt = directory / f"{target}.json"
+    require(not directory.is_symlink() and directory.is_dir()
+            and set(directory.iterdir()) == {archive, receipt}, "unexpected session artifact")
+    for path, limit in [(archive, 128 * 1024**2), (receipt, 4096)]:
+        require(not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= limit,
+                "expected bounded session files")
+    data = decode(receipt.read_bytes())
+    expected = dict(source=source, target=target, feature=TARGETS[target], run=run, attempt=attempt,
+                    rust=RUST,
+                    lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=name,
+                    bytes=archive.stat().st_size, sha256=digest(archive),
+                    notices_sha256=digest(notice_path(target)), exchange=EXCHANGE,
+                    device=False, installed_host=False)
+    require(type(data) is dict and set(data) == set(expected) | {"helper_sha256", "helper_bytes"}
+            and all(type(data[k]) is type(v) and data[k] == v for k, v in expected.items()),
+            "unexpected Computer candidate record")
+    size, tested = data["helper_bytes"], data["helper_sha256"]
+    require(type(size) is int and 0 < size <= 64 * 1024**2
+            and isinstance(tested, str) and len(tested) == 64
+            and all(c in "0123456789abcdef" for c in tested), "invalid Computer helper record")
+    suffix = ".exe" if target.endswith("-msvc") else ""
+    report = (f"static-only publisher=unverified talos-computer 0.1.0 {target} sha256:{expected['sha256']}\n"
+              f"component talos-computer computer 1.0.0 ABI 1 plugins/talos-computer/helper{suffix} "
+              f"{size} sha256:{tested}\n")
+    for entry, path in [("license", REPO / "LICENSE"), ("third-party-notices.txt", notice_path(target))]:
+        report += f"asset assets/{entry} {path.stat().st_size} sha256:{digest(path)}\n"
+    require_output([kit, "inspect-native", "--target", target, archive], report,
+                   f"unexpected Computer Test Kit report for {target}")
+    print(report, end="")
+
+
+def inspect_candidates(kit, directory):
+    targets = [target for target, feature in TARGETS.items() if feature in ("macos-ax", "windows-uia")]
+    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+    paths = {target: directory / f"computer-session-{target}-{attempt}" for target in targets}
+    require(set(directory.iterdir()) == set(paths.values()), "missing or extra Computer session packages")
+    for target, path in paths.items():
+        inspect_candidate(kit, path, target, os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"], attempt)

@@ -19,6 +19,11 @@ TARGETS = {
     "x86_64-apple-darwin": "macos-ax",
 }
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+PLATFORMS = {"windows-uia": "Windows", "macos-ax": "macOS", "atspi": "Linux"}
+
+
+def notice_path(target):
+    return INVENTORY.with_name(f"COMPUTER-{PLATFORMS[TARGETS[target]].upper()}-NOTICES.txt")
 
 
 def cargo(*args):
@@ -108,6 +113,55 @@ def render(rows):
     return "\n".join(lines) + "\n"
 
 
+def notice_text(key, files, directory):
+    selected = []
+    for item in files.split(","):
+        name, digest = item.split(":")
+        if name.startswith("reviewed/"):
+            path = ROOT / "package/computer-notices" / name.removeprefix("reviewed/")
+        elif name.lower() == "license-mit":
+            path = directory / name
+        else:
+            continue
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(f"notice content changed for {key}")
+        selected.append("\n".join(line.rstrip() for line in raw.decode().splitlines()).strip("\n"))
+    if len(selected) != 1 or not selected[0]:
+        raise ValueError(f"review the license choice for {key}")
+    return selected[0]
+
+
+def desktop_notices(rows, feature):
+    targets = [t for t, f in TARGETS.items() if f == feature]
+    metadata = json.loads(cargo("metadata", "--locked", "--no-default-features",
+                                "--features", feature, "--format-version", "1",
+                                "--filter-platform", targets[0]))
+    directories = {f"{p['name']} v{p['version']}": Path(p["manifest_path"]).parent
+                   for p in metadata["packages"]}
+    entries = []
+    groups = {}
+    for (key, _, license_id, files), platforms in sorted(rows.items()):
+        if not set(targets).intersection(platforms):
+            continue
+        if not set(targets).issubset(platforms):
+            raise ValueError(f"notice sets differ across {feature} architectures")
+        if "MIT" not in license_id and (key, license_id) != ("uiautomation v0.25.3", "Apache-2.0"):
+            raise ValueError(f"unreviewed desktop license for {key}")
+        entries.append("  " + key)
+        content = notice_text(key, files, directories[key])
+        groups.setdefault(content, []).append(key)
+    if not entries:
+        raise ValueError("missing desktop notice inventory")
+    heading = (f"Third-party notices for the Talos Computer {PLATFORMS[feature]} helper\n\n"
+               "This inventory covers the normal dependencies excluding procedural macros\n"
+               f"of talos-computer-helper built with --no-default-features --features {feature}\n"
+               "from computer/Cargo.lock. Use the MIT option where available.\n")
+    blocks = [heading + "\n" + "\n".join(entries)]
+    blocks.extend("\n".join(names) + "\n\n" + text for text, names in groups.items())
+    return "\n\n========================================\n".join(blocks) + "\n"
+
+
 def check(rows, expected, strict=False):
     actual = render(rows)
     pending = [key for key, _, license_id, files in rows
@@ -127,12 +181,20 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--strict", action="store_true", help="fail on unresolved notices")
     mode.add_argument("--print-inventory", action="store_true", help="print candidate TSV for review")
+    mode.add_argument("--print-notices", choices=["macos-ax", "windows-uia"])
     args = parser.parse_args()
     rows = inventory()
     if args.print_inventory:
         sys.stdout.write(render(rows))
         return
     check(rows, INVENTORY.read_text(encoding="utf-8"), args.strict)
+    if args.print_notices:
+        sys.stdout.write(desktop_notices(rows, args.print_notices))
+        return
+    for feature in ("macos-ax", "windows-uia"):
+        path = notice_path(next(target for target, value in TARGETS.items() if value == feature))
+        if path.read_bytes() != desktop_notices(rows, feature).encode():
+            raise ValueError(f"review the packaged notices in {path.name}")
     print(f"Matched {len(rows)} crate records across {len(TARGETS)} targets")
 
 

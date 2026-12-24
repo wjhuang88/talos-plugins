@@ -14,8 +14,8 @@ serde_json = "1"
 uuid = { version = "1", features = ["serde"] }
 
 [features]
-macos-ax = ["dep:rustix", "dep:getrandom", "dep:accessibility", "dep:macos-accessibility-client", "dep:core-foundation"]
-windows-uia = ["dep:getrandom", "dep:uiautomation"]
+macos-ax = ["dep:rustix", "dep:getrandom", "dep:accessibility-sys", "dep:libc", "dep:core-foundation"]
+windows-uia = ["dep:getrandom", "dep:uiautomation", "dep:windows-sys"]
 atspi = ["dep:zbus", "dep:tokio", "dep:getrandom"]
 x11 = ["dep:x11rb"]
 
@@ -35,12 +35,17 @@ required-features = ["atspi"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 rustix = { version = "=1.1.6", features = ["process"], optional = true }
-accessibility = { version = "=0.2.0", optional = true }
-macos-accessibility-client = { version = "=0.0.2", optional = true }
+accessibility-sys = { version = "=0.2.0", optional = true }
+libc = { version = "=0.2.191", optional = true }
 core-foundation = { version = "=0.10.1", optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 uiautomation = { version = "=0.25.3", optional = true }
+windows-sys = { version = "=0.61.2", optional = true, features = [
+    "Win32_Foundation", "Win32_Security", "Win32_System_Com",
+    "Win32_System_RemoteDesktop", "Win32_System_Threading",
+    "Win32_System_StationsAndDesktops", "Win32_UI_WindowsAndMessaging",
+] }
 
 [[example]]
 name = "qualify_session"

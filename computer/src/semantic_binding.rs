@@ -1,13 +1,13 @@
 //! Retained native control identities for the current semantic snapshot.
 use crate::{ElementRef, ObservationRef};
-use std::{collections::HashMap, time::Instant};
+use std::{collections::HashSet, time::Instant};
 use uuid::Uuid;
 
 /// The active observation of a window and its single-use native control handles.
 pub struct SemanticBinding<T> {
     observation: ObservationRef,
     expires: Instant,
-    controls: HashMap<Uuid, T>,
+    controls: Vec<(Uuid, T)>,
 }
 
 impl<T> SemanticBinding<T> {
@@ -35,7 +35,10 @@ impl<T> SemanticBinding<T> {
 
     /// Return only the snapshot and element identities for the semantic receipt.
     pub fn receipt(&self) -> (ObservationRef, Vec<Uuid>) {
-        (self.observation, self.controls.keys().copied().collect())
+        (
+            self.observation,
+            self.controls.iter().map(|(id, _)| *id).collect(),
+        )
     }
 
     /// Bind controls to an already-issued snapshot; reject ambiguous element identities.
@@ -47,13 +50,16 @@ impl<T> SemanticBinding<T> {
         if controls.len() > 256 || expires <= Instant::now() {
             return None;
         }
-        let count = controls.len();
-        let controls: HashMap<_, _> = controls.into_iter().collect();
-        (controls.len() == count).then_some(Self {
-            observation,
-            expires,
-            controls,
-        })
+        // Preserve native child order for the operator's one-based selection.
+        let mut seen = HashSet::new();
+        controls
+            .iter()
+            .all(|(id, _)| seen.insert(*id))
+            .then_some(Self {
+                observation,
+                expires,
+                controls,
+            })
     }
 
     /// Check that the observation remains current at the native dispatch boundary.
@@ -70,7 +76,11 @@ impl<T> SemanticBinding<T> {
         if target.observation != self.observation {
             return None;
         }
-        self.controls.remove(&target.element)
+        let index = self
+            .controls
+            .iter()
+            .position(|(id, _)| *id == target.element)?;
+        Some(self.controls.remove(index).1)
     }
 }
 
@@ -79,6 +89,33 @@ mod tests {
     use super::*;
     use crate::WindowRef;
     use std::time::Duration;
+    #[test]
+    fn receipt_retains_the_issued_order_after_consumption() {
+        let observation = ObservationRef {
+            window: WindowRef {
+                session: Uuid::from_u128(1),
+                window: Uuid::from_u128(2),
+            },
+            observation: Uuid::from_u128(3),
+        };
+        let ids = [9, 4, 7].map(Uuid::from_u128);
+        let mut binding = SemanticBinding::new(
+            observation,
+            Instant::now() + Duration::from_secs(5),
+            ids.into_iter().enumerate().map(|(i, id)| (id, i)).collect(),
+        )
+        .unwrap();
+        assert_eq!(binding.receipt().1, ids);
+        assert_eq!(
+            binding.take(ElementRef {
+                observation,
+                element: ids[1]
+            }),
+            Some(1)
+        );
+        assert_eq!(binding.receipt().1, [ids[0], ids[2]]);
+    }
+
     #[test]
     fn native_control_is_session_snapshot_bound_and_consumed_once() {
         let observation = ObservationRef {

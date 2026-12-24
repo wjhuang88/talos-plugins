@@ -1,109 +1,170 @@
 //! Application-scoped macOS accessibility inventory.
-use accessibility::{AXAttribute, AXUIElement};
+mod ax;
+pub(crate) use ax::Element;
+pub(crate) use ax::console_session_live;
+pub use ax::trusted;
 
-/// Passively check the responsible process's AX grant without requesting a prompt.
-pub fn trusted() -> bool {
-    std::panic::catch_unwind(macos_accessibility_client::accessibility::application_is_trusted)
-        .unwrap_or(false)
+use crate::{
+    ElementRef, WindowRef, WriteOutcome, domain::session::native::Desktop,
+    semantic_binding::SemanticBinding,
+};
+use accessibility_sys::{
+    kAXChildrenAttribute, kAXRoleAttribute, kAXWindowRole, kAXWindowsAttribute,
+};
+use std::time::Instant;
+
+pub(crate) struct Application {
+    process: ax::Process,
+    root: Option<Element>,
 }
 
-/// Read retained windows from a previously bound application while its grant is live.
-pub fn windows(
-    application: &AXUIElement,
-    authorized: impl Fn() -> bool,
-) -> Option<Vec<AXUIElement>> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if !authorized() || !trusted() {
-            return None;
-        }
-        application.set_messaging_timeout(2.0).ok()?;
-        let windows = application.attribute(&AXAttribute::windows()).ok()?;
-        if windows.len() > 165 || !authorized() {
-            return None;
-        }
-        Some(windows.iter().map(|window| (*window).clone()).collect())
-    }))
-    .ok()
-    .flatten()
-}
+type Snapshot = SemanticBinding<(Element, Element)>;
 
-/// Replace a retained AX text field's value while it belongs to the original live window.
-pub fn replace_value(
-    application: &AXUIElement,
-    binding: &mut crate::semantic_binding::SemanticBinding<(AXUIElement, AXUIElement)>,
-    target: crate::ElementRef,
-    text: &str,
-    authorized: impl Fn() -> bool,
-) -> crate::WriteOutcome {
-    use crate::WriteOutcome;
-    use core_foundation::{base::TCFType, string::CFString};
-    let Some((window, field)) = binding.take(target) else {
-        return WriteOutcome::Refused;
-    };
-    let authorized = || binding.is_live() && authorized() && trusted();
-    let mut dispatched = false;
-    let confirmed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Option<bool> {
-        if text.len() > 16 * 1024 || text.contains('\0') || !authorized() {
+impl Desktop for Application {
+    type Handle = Element;
+
+    fn bind(pid: u32) -> Option<Self> {
+        Some(Self {
+            process: ax::Process::bind(pid)?,
+            root: None,
+        })
+    }
+
+    fn windows(&mut self, allowed: impl Fn() -> bool) -> Option<Vec<Element>> {
+        let live = || allowed() && self.process.live() && allowed();
+        if !live() || !trusted() {
             return None;
         }
-        let live = windows(application, &authorized)?;
-        if !live.contains(&window)
-            || field.attribute(&AXAttribute::role()).ok()?.to_string() != "AXTextField"
-            || !field.is_settable(&AXAttribute::value()).ok()?
-        {
+        if self.root.is_none() {
+            self.root = Some(Element::application(self.process.pid)?);
+        }
+        let application = self.root.as_ref()?;
+        if application.pid()? != self.process.pid {
             return None;
         }
-        let replacement = CFString::new(text).as_CFType();
-        if field.attribute(&AXAttribute::window()).ok()?.ne(&window) || !authorized() {
-            return None;
-        }
-        dispatched = true;
-        field
-            .set_attribute(&AXAttribute::value(), replacement)
-            .ok()?;
-        Some(authorized())
-    }));
-    match confirmed {
-        Ok(Some(true)) => WriteOutcome::Completed,
-        _ if dispatched => WriteOutcome::Indeterminate,
-        _ => WriteOutcome::Refused,
+        windows(application, live)
+    }
+
+    fn observe(
+        &self,
+        handle: &Element,
+        window: WindowRef,
+        expires: Instant,
+        allowed: impl Fn() -> bool,
+    ) -> Option<Snapshot> {
+        observe(self.root.as_ref()?, handle, window, expires, || {
+            allowed() && self.process.live() && allowed()
+        })
+    }
+
+    fn replace(
+        &self,
+        binding: &mut Snapshot,
+        target: ElementRef,
+        text: &str,
+        allowed: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        let Some(application) = &self.root else {
+            return WriteOutcome::Refused;
+        };
+        replace_value(application, binding, target, text, || {
+            allowed() && self.process.live() && allowed()
+        })
     }
 }
 
-/// Observe writable direct text fields in a retained window of the authorized application.
-pub fn observe(
-    application: &AXUIElement,
-    window: &AXUIElement,
-    reference: crate::WindowRef,
-    expires: std::time::Instant,
+/// Read retained windows from one bound application while its grant is live.
+pub(crate) fn windows(
+    application: &Element,
     authorized: impl Fn() -> bool,
-) -> Option<crate::semantic_binding::SemanticBinding<(AXUIElement, AXUIElement)>> {
-    let live = || std::time::Instant::now() < expires && authorized() && trusted();
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if !windows(application, &live)?.contains(window) {
+) -> Option<Vec<Element>> {
+    let live = || authorized() && trusted();
+    if !live() {
+        return None;
+    }
+    let pid = application.pid()?;
+    let windows = application.elements(kAXWindowsAttribute, 165)?;
+    for window in &windows {
+        if !live() || window.pid()? != pid || !window.matches(kAXRoleAttribute, kAXWindowRole)? {
             return None;
         }
-        let children = window.attribute(&AXAttribute::children()).ok()?;
-        if children.len() > 256 {
-            return None;
+    }
+    live().then_some(windows)
+}
+
+/// Replace a retained AX text field only while it remains a direct, editable child.
+pub(crate) fn replace_value(
+    application: &Element,
+    binding: &mut Snapshot,
+    target: ElementRef,
+    text: &str,
+    authorized: impl Fn() -> bool,
+) -> WriteOutcome {
+    let Some((window, field)) = binding.take(target) else {
+        return WriteOutcome::Refused;
+    };
+    let live = || binding.is_live() && authorized() && trusted() && authorized();
+    let attached = || -> Option<bool> {
+        if !live()
+            || !windows(application, live)?.contains(&window)
+            || !window.elements(kAXChildrenAttribute, 256)?.contains(&field)
+            || !live()
+        {
+            return Some(false);
         }
-        let mut controls = Vec::new();
-        for child in children.iter() {
-            if !live() {
-                return None;
-            }
-            if child.attribute(&AXAttribute::role()).ok()?.to_string() == "AXTextField"
-                && child.attribute(&AXAttribute::window()).ok()?.eq(window)
-                && child.is_settable(&AXAttribute::value()).ok()?
-            {
-                controls.push((window.clone(), (*child).clone()));
-            }
+        field.editable(application.pid()?, &window)
+    };
+    if text.len() > 16 * 1024 || text.contains('\0') || attached() != Some(true) {
+        return WriteOutcome::Refused;
+    }
+    match field.set_value(text, live) {
+        WriteOutcome::Completed if attached() != Some(true) || !live() => {
+            WriteOutcome::Indeterminate
         }
+        result => result,
+    }
+}
+
+/// Observe direct non-secure writable text fields in a live, authorized window.
+pub(crate) fn observe(
+    application: &Element,
+    window: &Element,
+    reference: WindowRef,
+    expires: Instant,
+    authorized: impl Fn() -> bool,
+) -> Option<Snapshot> {
+    let live = || Instant::now() < expires && authorized() && trusted();
+    if !windows(application, live)?.contains(window) {
+        return None;
+    }
+    let pid = application.pid()?;
+    let mut controls = Vec::new();
+    for child in window.elements(kAXChildrenAttribute, 256)? {
         if !live() {
             return None;
         }
-        crate::semantic_binding::SemanticBinding::issue(reference, expires, controls)
-    }))
-    .ok()
-    .flatten()
+        if child.editable(pid, window)? {
+            controls.push((window.clone(), child));
+        }
+    }
+    if !windows(application, live)?.contains(window) || !live() {
+        return None;
+    }
+    SemanticBinding::issue(reference, expires, controls)
+}
+
+// Only the separately supervised helper can end its process. Embedders own termination.
+pub(crate) fn monitor_logout(on_logout: fn() -> !) -> Result<(), &'static str> {
+    std::thread::Builder::new()
+        .name("console-session".into())
+        .spawn(move || {
+            loop {
+                if !console_session_live() {
+                    on_logout();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+        })
+        .map(|_| ())
+        .map_err(|_| "console monitor unavailable")
 }

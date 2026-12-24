@@ -1,5 +1,9 @@
 //! The live path must never silently select the fixture or touch the desktop on setup.
-#![cfg(all(target_os = "linux", feature = "atspi"))]
+#![cfg(any(
+    all(target_os = "linux", feature = "atspi"),
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};

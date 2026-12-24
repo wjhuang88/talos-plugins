@@ -1,6 +1,14 @@
-#[cfg(all(target_os = "linux", feature = "atspi"))]
-mod session;
-#[cfg(all(target_os = "linux", feature = "atspi"))]
+#[cfg(any(
+    all(target_os = "linux", feature = "atspi"),
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
+pub(crate) mod session;
+#[cfg(any(
+    all(target_os = "linux", feature = "atspi"),
+    all(target_os = "macos", feature = "macos-ax"),
+    all(target_os = "windows", feature = "windows-uia")
+))]
 pub use session::ComputerSession;
 #[cfg(any(
     all(target_os = "macos", feature = "macos-ax"),
