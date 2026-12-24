@@ -60,7 +60,7 @@ Claim [#157](https://github.com/wjhuang88/talos-plugins/pull/157) merged at `1e2
 
 The maintainer separately approved a supplemental immutable GitHub developer preview limited to the two Linux musl packages that pass [the full qualification](../../computer/README.md#qualify-the-two-linux-release-targets). The installed consumer requires version 0.1.0. Use a dedicated musl release tag, exact target filenames and digests. Keep stable, Windows and macOS publication out of this approval. The host and plugin Computer v1 trees match at `972c36d882dee84dec060ce4f8ca3f3f613b1f21`. The static runtime notice includes [musl 1.2.5](https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5) and the LLVM exceptions from Rust 1.99.0.
 
-The [two native musl candidates](../releases/computer-0.1.0-linux-musl.md) from [#158](https://github.com/wjhuang88/talos-plugins/pull/158) passed seven isolated groups each with the matching installed Talos build. Draft 495465838 contains their exact bytes, checksums and provenance. Public verification is separate.
+The [two published musl packages](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) from [#158](https://github.com/wjhuang88/talos-plugins/pull/158) passed seven isolated groups each with the matching installed Talos build. [#160](https://github.com/wjhuang88/talos-plugins/pull/160) delivered the restricted job. GitHub release 495465838 and all four public downloads passed attestation and byte verification. The host owner received both digests and exact URLs for automatic download work.
 
 #### Windows and macOS candidate handoff
 

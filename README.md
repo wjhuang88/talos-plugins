@@ -20,7 +20,7 @@ Original project work is licensed under [Apache-2.0](LICENSE). Imported componen
 
 ## Build the Computer helper
 
-Computer packages follow the [five Talos release targets](computer/README.md#package-the-fixture). Both Linux targets use musl. Select the same architecture and ABI as the CLI. The [earlier GNU preview](docs/releases/computer-0.1.0.md) remains available for compatible source builds. The published Talos v0.12.0-preview.4 CLI lacks the session command.
+Computer packages follow the [five Talos release targets](computer/README.md#package-the-fixture). Both Linux targets use musl. Download the [Linux 0.1.0 developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl) and [verify the file](docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) before use. Select the same architecture and ABI as the CLI. The [earlier GNU preview](docs/releases/computer-0.1.0.md) remains available for compatible source builds. The published Talos v0.12.0-preview.4 CLI lacks the session command.
 
 For a real, operator-approved Linux session, [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session) or [embed the Rust backend](computer/README.md#embed-the-backend-in-rust). The supervised path requires a source build of Talos, a trusted archive digest and an explicit application PID. It retains uncertain writes for manual recovery. The [isolated qualification](computer/README.md#qualify-a-disposable-desktop) uses only a disposable desktop. Stable release and macOS and Windows interactive checks remain with [#10](https://github.com/wjhuang88/talos-plugins/issues/10).
 
