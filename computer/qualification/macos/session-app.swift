@@ -20,8 +20,9 @@ final class ObservedField: NSTextField {
     var delay = false
 
     override func setAccessibilityValue(_ value: Any?) {
-        super.setAccessibilityValue(value)
         writes += 1
+        guard isEnabled, isEditable, let text = value as? String else { return }
+        stringValue = text
         print("TARGET AX setters=\(writes) expected=\(stringValue == expectedValue)")
         fflush(stdout)
         if delay && writes == 1 { Thread.sleep(forTimeInterval: 20) }
@@ -111,7 +112,22 @@ final class ObservedField: NSTextField {
 
 let args = CommandLine.arguments
 if args.count == 2 && args[1] == "--check" {
-    let ok = matches("refuse", initialValue, 0, true) && matches("deliver", expectedValue, 1, true)
+    let fieldOK = MainActor.assumeIsolated {
+        let field = ObservedField(frame: .zero)
+        field.stringValue = initialValue
+        field.setAccessibilityValue("different" as NSString)
+        guard field.stringValue == "different", field.writes == 1 else { return false }
+        field.setAccessibilityValue(expectedValue as NSString)
+        guard field.stringValue == expectedValue, field.writes == 2 else { return false }
+        field.setAccessibilityValue(NSNumber(value: 42))
+        field.isEnabled = false
+        field.setAccessibilityValue("disabled")
+        field.isEnabled = true
+        field.isEditable = false
+        field.setAccessibilityValue("read-only")
+        return field.stringValue == expectedValue && field.writes == 5
+    }
+    let ok = fieldOK && matches("refuse", initialValue, 0, true) && matches("deliver", expectedValue, 1, true)
         && matches("delay", expectedValue, 1, true) && !matches("refuse", expectedValue, 1, true)
         && !matches("deliver", expectedValue, 2, true) && !matches("deliver", expectedValue, 1, false)
         && !matches("deliver", initialValue, 1, true)
