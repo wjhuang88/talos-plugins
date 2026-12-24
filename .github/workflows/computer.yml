@@ -147,6 +147,17 @@ jobs:
           cargo check --locked --features windows-uia --all-targets
           cargo test --locked --features windows-uia --all-targets
           cargo check --locked --manifest-path qualification/windows/uia/Cargo.toml --all-targets
+      - name: Compile the WinForms acceptance target and check readback rules without a UI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $output = Join-Path $env:RUNNER_TEMP 'session-app.exe'
+          $source = (Resolve-Path -LiteralPath 'qualification\windows\uia\session-app.cs').Path
+          & $compiler /nologo /platform:x64 /target:exe "/out:$output" /r:System.Windows.Forms.dll /r:System.Drawing.dll $source
+          if ($LASTEXITCODE) { throw 'WinForms build failed' }
+          & $output --check
+          if ($LASTEXITCODE) { throw 'WinForms readback rules failed' }
       - name: Check macOS Accessibility and compile Swift probes
         if: runner.os == 'macOS'
         run: |
@@ -155,6 +166,7 @@ jobs:
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
+          "$RUNNER_TEMP/session-app" --check
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'

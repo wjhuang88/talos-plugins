@@ -92,6 +92,8 @@ Use [the Rust session API](#embed-the-backend-in-rust) with the matching feature
 
 ### Interactive acceptance still required
 
+Build the [disposable WinForms or AppKit target](qualification/semantic/session.md) and use the matching installed host. The application verifies the effect separately. The hosted self-test runs only the in-memory readback rules.
+
 Use a disposable unlocked desktop, one controlled application with independently observed text fields, a trusted local package and a compatible installed [Talos host](https://github.com/wjhuang88/talos/issues/1492). Verify exact package and application identity before granting each operation. Keep keyboard injection and capture disabled. Check the selected control independently before each literal replacement. Record the package, helper and host digests, OS, CPU, session and DPI or scale. Preserve the application counter and an unrelated sentinel. Require exactly one observed change, refusal on stale references, control movement, replacement or process exit, and zero changes on denial and cancellation. Drop a write reply, verify blocked restart, inspect the independent value and reconcile without replay. Verify process cleanup and host recovery separately.
 
 - Windows requires the same active nonzero session, user, default input desktop and integrity level with UIAccess disabled. Confirm rejection across integrity levels. Preserve the [UIA fixture controls](qualification/windows/uia/README.md) and [logoff follow-up](https://github.com/wjhuang88/talos/issues/1267).
