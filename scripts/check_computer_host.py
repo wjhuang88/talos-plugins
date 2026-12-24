@@ -146,7 +146,7 @@ def verify(target, signed, root_pin, row, source, run, attempt, *, archive_dir=N
     records = json.loads(PINS.read_text(encoding="utf-8"))
     if not re.fullmatch("[0-9a-f]{40}", records["source_commit"]):
         raise ValueError("invalid release commit")
-    if set(records["targets"]) != set(TARGETS) - {"x86_64-unknown-linux-gnu"}:
+    if set(records["targets"]) != set(TARGETS):
         raise ValueError("expected all five Talos CLI pins")
     pin = records["targets"][target]
     digest_0, length = build_record(target, row, source, run, attempt)
@@ -171,7 +171,7 @@ def verify(target, signed, root_pin, row, source, run, attempt, *, archive_dir=N
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=sorted(set(TARGETS) - {"x86_64-unknown-linux-gnu"}))
+    parser.add_argument("target", choices=sorted(TARGETS))
     parser.add_argument("signed", type=Path)
     parser.add_argument("--archive-dir", type=Path)
     options = parser.parse_args()

@@ -91,8 +91,7 @@ pub(super) fn package(
 }
 
 /// Supported Computer targets in the order of the signer's independent build records.
-pub(super) const COMPUTER_TARGETS: [&str; 6] = [
-    "x86_64-unknown-linux-gnu",
+pub(super) const COMPUTER_TARGETS: [&str; 5] = [
     "x86_64-unknown-linux-musl",
     "aarch64-unknown-linux-musl",
     "x86_64-pc-windows-msvc",

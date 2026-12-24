@@ -10,6 +10,11 @@ on:
       - 'LICENSE'
       - '.gitattributes'
       - 'scripts/check_language_set.py'
+      - 'scripts/check_computer_targets.py'
+      - 'scripts/test_computer_targets.py'
+      - 'scripts/qualify_computer_musl.py'
+      - 'scripts/test_computer_musl.py'
+      - '.github/workflows/qualify-computer-musl.yml'
       - 'scripts/check_computer_notices.py'
       - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
@@ -30,6 +35,11 @@ on:
       - 'LICENSE'
       - '.gitattributes'
       - 'scripts/check_language_set.py'
+      - 'scripts/check_computer_targets.py'
+      - 'scripts/test_computer_targets.py'
+      - 'scripts/qualify_computer_musl.py'
+      - 'scripts/test_computer_musl.py'
+      - '.github/workflows/qualify-computer-musl.yml'
       - 'scripts/check_computer_notices.py'
       - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
@@ -50,7 +60,6 @@ jobs:
     name: helper (${{ matrix.target }})
     # Each matrix entry sets only its own output.
     outputs:
-      linux_gnu_record: ${{ steps.fixture.outputs.linux_gnu_record }}
       linux_musl_record: ${{ steps.fixture.outputs.linux_musl_record }}
       linux_arm_musl_record: ${{ steps.fixture.outputs.linux_arm_musl_record }}
       windows_record: ${{ steps.fixture.outputs.windows_record }}
@@ -60,8 +69,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
           - runner: ubuntu-latest
             target: x86_64-unknown-linux-musl
           - runner: ubuntu-24.04-arm
@@ -91,23 +98,45 @@ jobs:
       - name: Test the v1 fixture without a desktop
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           rustc -Vv
-          cargo test --locked --no-default-features
-          cargo run --locked --quiet --no-default-features < v1/request.json > "$RUNNER_TEMP/focus.json"
+          cargo test --locked --no-default-features --target "$TARGET"
+          cargo run --locked --quiet --no-default-features --target "$TARGET" < v1/request.json > "$RUNNER_TEMP/focus.json"
           jq -es 'length == 2 and .[0] == .[1]' v1/success.json "$RUNNER_TEMP/focus.json"
+      - name: Compare CLI, Kit and Computer targets with Talos main
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api repos/wjhuang88/talos/commits/main --jq .sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "Talos release matrix at $sha"
+          for name in release plugin-testkit; do
+            gh api "repos/wjhuang88/talos/contents/.github/workflows/$name.yml?ref=$sha" \
+              -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/$name.yml"
+          done
+          if ! /usr/bin/python3 -c 'import yaml'; then
+            sudo apt-get update
+            sudo apt-get install -y python3-yaml
+          fi
+          /usr/bin/python3 -B ../scripts/test_computer_targets.py
+          /usr/bin/python3 -B ../scripts/check_computer_targets.py "$RUNNER_TEMP"
       - name: Compare native dependency and notice inventories
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        if: matrix.target == 'x86_64-unknown-linux-musl'
         run: |
           python3 -B ../scripts/test_computer_notices.py
           python3 -B ../scripts/check_computer_notices.py
       - name: Test Linux adapters and check the probes
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        if: runner.os == 'Linux'
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
-          cargo test --locked --features x11,atspi --all-targets
-          cargo check --locked --features x11,atspi --all-targets
+          cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
+          cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
       - name: Check Windows UI Automation and the standalone probe
         if: runner.os == 'Windows'
         run: |
@@ -182,7 +211,6 @@ jobs:
         id: sign
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
-          LINUX_GNU: ${{ needs.helper.outputs.linux_gnu_record }}
           LINUX_MUSL: ${{ needs.helper.outputs.linux_musl_record }}
           LINUX_ARM_MUSL: ${{ needs.helper.outputs.linux_arm_musl_record }}
           WINDOWS: ${{ needs.helper.outputs.windows_record }}
@@ -192,7 +220,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           git diff --exit-code HEAD --
-          printf '%s\n' "$LINUX_GNU" "$LINUX_MUSL" "$LINUX_ARM_MUSL" \
+          printf '%s\n' "$LINUX_MUSL" "$LINUX_ARM_MUSL" \
             "$WINDOWS" "$MACOS_ARM" "$MACOS_INTEL" > "$RUNNER_TEMP/fixture-record.txt"
           target/debug/talos-plugin-package sign-computer-fixtures \
             "$SOURCE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
@@ -200,6 +228,7 @@ jobs:
           root_pin="$(sha256sum "$RUNNER_TEMP/signed/metadata/1.root.json" | cut -d ' ' -f 1)"
           echo "root_pin=$root_pin" >> "$GITHUB_OUTPUT"
           python -B scripts/test_computer_host.py
+          python -B scripts/test_computer_musl.py
       - name: Inspect all signed targets with the published Test Kit
         run: |
           set -euo pipefail

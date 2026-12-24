@@ -13,10 +13,4 @@ exec timeout -k 5 150 bwrap --unshare-all --new-session --die-with-parent --clea
   --setenv GSK_RENDERER cairo --setenv DISPLAY :37 --setenv GTK_A11Y atspi --setenv GDK_BACKEND x11 \
   --ro-bind "${XVFB:-/usr/bin/Xvfb}" /xvfb --ro-bind "$here" /fixture \
   --ro-bind "$1" /talos --ro-bind "$2" /local.tbnd --ro-bind "$4" /embedded \
-  --setenv COMPUTER_SHA256 "$3" --chdir /tmp /usr/bin/bash -eu -c '
-    mkdir -m700 /tmp/home /tmp/runtime
-    mkdir -m1777 /tmp/.X11-unix
-    /xvfb :37 -screen 0 800x600x24 -nolisten tcp >/tmp/xlog 2>&1 &
-    for i in $(seq 1 100); do test -S /tmp/.X11-unix/X37 && break; sleep .05; done
-    test -S /tmp/.X11-unix/X37
-    exec dbus-run-session -- python3 /fixture/verify-session.py'
+  --setenv COMPUTER_SHA256 "$3" --chdir /tmp /usr/bin/bash /fixture/start-desktop.sh /xvfb

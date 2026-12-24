@@ -1,0 +1,12 @@
+# A disposable desktop for static musl binaries. The caller pins the native image.
+ARG BASE
+FROM ${BASE}
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    at-spi2-core ca-certificates dbus-bin dbus-daemon fonts-dejavu-core gir1.2-atspi-2.0 \
+    gir1.2-gtk-4.0 libglib2.0-bin python3-gi xvfb
+COPY same-app.py verify-session.py start-desktop.sh /fixture/
+ENV HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/runtime LANG=C.UTF-8 GSK_RENDERER=cairo \
+    DISPLAY=:37 GTK_A11Y=atspi GDK_BACKEND=x11
+USER nobody
+WORKDIR /tmp
+ENTRYPOINT ["/usr/bin/bash", "/fixture/start-desktop.sh", "/usr/bin/Xvfb"]
