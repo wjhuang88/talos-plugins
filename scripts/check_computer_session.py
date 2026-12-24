@@ -12,11 +12,26 @@ from check_language_set import REPO
 CAPABILITIES = ["capabilities", "open_session", "list_windows", "observe_semantic",
                 "set_value", "close_session"]
 EXCHANGE = ["hello", "capabilities", "open_session", "close_session", "stop"]
+RUST = "rustc 1.99.0 (b940084d7 2026-09-28)"
 
 
 def require(condition, detail):
     if not condition:
         raise ValueError(detail)
+
+
+def decode(data):
+    def fields(pairs):
+        result = dict(pairs)
+        require(len(result) == len(pairs), "duplicate Computer field")
+        return result
+
+    def reject(value):
+        raise ValueError("unexpected Computer number")
+
+    if isinstance(data, bytes):
+        data = data.decode("utf-8")
+    return json.loads(data, object_pairs_hook=fields, parse_float=reject, parse_constant=reject)
 
 
 def exchange(child, session, message):
@@ -25,11 +40,14 @@ def exchange(child, session, message):
     child.stdin.flush()
     prefix = child.stdout.read(4)
     size = int.from_bytes(prefix, "big")
-    require(len(prefix) == 4 and 1 <= size <= 65536, "invalid Computer frame length")
+    limit = 1024 if message["type"] == "hello" else 65536
+    require(len(prefix) == 4 and 1 <= size <= limit, "invalid Computer frame length")
     body = child.stdout.read(size)
     require(len(body) == size, "truncated Computer frame")
-    reply = json.loads(body)
+    reply = decode(body)
     require(type(reply) is dict and reply.get("session") == session, "wrong Computer session")
+    for key in ("id", "major", "minor", "max_frame"):
+        require(key not in reply or type(reply[key]) is int, "invalid Computer integer")
     return reply
 
 
@@ -54,8 +72,9 @@ def handshake(helper):
                                                     payload=json.dumps(request)))
                 payload = reply.pop("payload", None)
                 require(reply == dict(type="result", session=nonce, id=number)
-                        and isinstance(payload, str), "unexpected Computer result frame")
-                return json.loads(payload)
+                        and isinstance(payload, str) and 1 <= len(payload.encode()) <= 16384,
+                        "unexpected Computer result frame")
+                return decode(payload)
 
             require(call(1, {"capabilities": {}}) == {"capabilities": CAPABILITIES},
                     "unexpected Computer capabilities")
@@ -109,14 +128,15 @@ def inspect_candidate(kit, directory, target, source, run, attempt):
     for path, limit in [(archive, 128 * 1024**2), (receipt, 4096)]:
         require(not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= limit,
                 "expected bounded session files")
-    data = json.loads(receipt.read_bytes())
+    data = decode(receipt.read_bytes())
     expected = dict(source=source, target=target, feature=TARGETS[target], run=run, attempt=attempt,
+                    rust=RUST,
                     lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=name,
                     bytes=archive.stat().st_size, sha256=digest(archive),
                     notices_sha256=digest(notice_path(target)), exchange=EXCHANGE,
                     device=False, installed_host=False)
-    require(all(type(data.get(k)) is type(v) and data[k] == v for k, v in expected.items())
-            and set(data) == set(expected) | {"helper_sha256", "helper_bytes", "rust"},
+    require(type(data) is dict and set(data) == set(expected) | {"helper_sha256", "helper_bytes"}
+            and all(type(data[k]) is type(v) and data[k] == v for k, v in expected.items()),
             "unexpected Computer candidate record")
     size, tested = data["helper_bytes"], data["helper_sha256"]
     require(type(size) is int and 0 < size <= 64 * 1024**2

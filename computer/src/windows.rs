@@ -215,9 +215,7 @@ pub fn observe(
             {
                 // Compare retained identities without allocating provider runtime-ID arrays.
                 for (_, previous) in &controls {
-                    if std::time::Instant::now() >= expires
-                        || api.compare_elements(previous, &child).ok()?
-                    {
+                    if !live() || api.compare_elements(previous, &child).ok()? {
                         return None;
                     }
                 }

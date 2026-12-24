@@ -8,14 +8,14 @@ import unittest
 from unittest.mock import patch
 
 from check_computer_notices import TARGETS, WORKSPACE, notice_path
-from check_computer_session import EXCHANGE, digest, exchange, inspect_candidate, inspect_candidates
+from check_computer_session import EXCHANGE, RUST, digest, exchange, inspect_candidate, inspect_candidates
 
 
 class SessionTests(unittest.TestCase):
     def test_unbound_and_truncated_replies(self):
-        def read(data):
+        def read(data, kind="stop"):
             child = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(data))
-            return exchange(child, "correct", {"type": "stop"})
+            return exchange(child, "correct", {"type": kind})
 
         for body in (b"{}", b"[]", b'{"session":"wrong"}'):
             with self.assertRaisesRegex(ValueError, "wrong Computer session"):
@@ -23,6 +23,13 @@ class SessionTests(unittest.TestCase):
         for wire in (b"", b"\x00" * 4, b"\xff" * 4, b"\0\0\0\5{}"):
             with self.assertRaises(ValueError):
                 read(wire)
+        for extra in ('"session":"correct"', '"type":"ready","type":"ready"', '"id":true',
+                      '"major":true', '"minor":false', '"max_frame":65536.0', '"id":NaN'):
+            body = ('{"session":"correct",' + extra + '}').encode()
+            with self.assertRaises(ValueError):
+                read(len(body).to_bytes(4, "big") + body)
+        with self.assertRaisesRegex(ValueError, "length"):
+            read((1025).to_bytes(4, "big"), "hello")
 
     def test_require_complete_matrix(self):
         with TemporaryDirectory() as temp, patch.dict("os.environ", GITHUB_RUN_ATTEMPT="1"):
@@ -41,7 +48,7 @@ class SessionTests(unittest.TestCase):
                 data = dict(source="a" * 40, target=target, feature=feature, run="9", attempt="1",
                             lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=archive.name,
                             bytes=4, sha256=digest(archive), helper_sha256="b" * 64,
-                            helper_bytes=8, rust="test", notices_sha256=digest(notice_path(target)),
+                            helper_bytes=8, rust=RUST, notices_sha256=digest(notice_path(target)),
                             exchange=EXCHANGE, device=False, installed_host=False)
                 args = ("kit", root, target, data["source"], "9", "1")
                 receipt.write_text(json.dumps(data))
@@ -58,7 +65,7 @@ class SessionTests(unittest.TestCase):
                 for changed in [dict(source="f" * 40), dict(run="8"), dict(attempt="2"),
                                 dict(device=True), dict(installed_host=0), dict(exchange=EXCHANGE[:-1]),
                                 dict(sha256="0" * 64), dict(notices_sha256="1" * 64),
-                                dict(helper_bytes=True), dict(extra="x")]:
+                                dict(helper_bytes=True), dict(rust="other"), dict(extra="x")]:
                     receipt.write_text(json.dumps(data | changed))
                     with self.assertRaises(ValueError):
                         inspect_candidate(*args)
