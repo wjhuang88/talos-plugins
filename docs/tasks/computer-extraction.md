@@ -68,6 +68,20 @@ The [two native musl candidates](../releases/computer-0.1.0-linux-musl.md) from 
 
 The locked graphs now contain 45 normal dependencies on Linux musl, 20 on Windows and 16 on each Mac, excluding procedural macros. The 59 distinct records include Windows bindings already in the lockfile. Replacing the macOS wrappers removes the two unresolved sources from production builds. The [Mac](../../package/COMPUTER-MACOS-NOTICES.txt) and [Windows](../../package/COMPUTER-WINDOWS-NOTICES.txt) assets use the reviewed MIT or Apache-2.0 license text. The earlier [review](#native-notice-source-review) records the historical dependency graph. Preserve denial, withdrawal, logout, loss of acknowledgement and no-replay gates.
 
+#### Candidate checks on 2026-12-24
+
+[PR #159](https://github.com/wjhuang88/talos-plugins/pull/159) at `90bbc7d46f4fea1f3106b3ff2fa732e8df35ba4c` merged at `936f0deded569b8ad16bb745e3022a9e4aa3bab5` under [#157](https://github.com/wjhuang88/talos-plugins/pull/157). All 20 checks passed on the PR and main. Independent technical, API and safety reviews led to stable control ordering, balanced COM initialization, AX type checks, logout supervision, cancellation checks, strict JSON evidence and a common LF lockfile. The first Windows runner produced a different lockfile checksum after CRLF conversion. Requiring LF on checkout restored exact cross-runner comparisons. Only the final two runs below supply candidate receipts.
+
+| Target | [PR TBND SHA-256](https://github.com/wjhuang88/talos-plugins/actions/runs/51479148017) | [Main TBND SHA-256](https://github.com/wjhuang88/talos-plugins/actions/runs/51480671838) |
+|---|---|---|
+| Windows x64 | `7caeb6c3bfc79e50d4be8347c9c34e6b4794396ccda9d30fc121778a31a8a8fc` | `27970759b5eaca66749e96aa305da769309cf8184464ceab74c7653a5a4be053` |
+| Apple Silicon | `2555984ecab9752d50b14cd731be8821a2842cd51acb99d18821afc4715fddd8` | `2555984ecab9752d50b14cd731be8821a2842cd51acb99d18821afc4715fddd8` |
+| Intel Mac | `148c7e7c8751b1d45eb8a58476c3bb98844e070bad9c168ae230914dd26dcb52` | `148c7e7c8751b1d45eb8a58476c3bb98844e070bad9c168ae230914dd26dcb52` |
+
+The native runners exercised hello, capabilities, open, close and stop with a live parent PID. No device operation was requested. The pinned published Kit and independent installed CLI and Kit from Talos `78570d5a` verified all six downloaded archives as data. The [host owner](https://github.com/wjhuang88/talos/issues/1492) independently confirmed offline static inspection of both sets and will rebuild locally. The two commits have identical trees. Windows executables differed in 24 bytes confined to COFF and debug timestamps and the CodeView identifier. Use the matching build record for every package. No interactive session or public release is implied.
+
+The [disposable acceptance applications](../../computer/qualification/semantic/session.md) cover independent readback, protected controls, field movement and replacement, destruction and a delayed reply. The hosted checks exercise only their in-memory verdicts. Retain the installed-host and real desktop gates below.
+
 ### Remaining release and device work
 
 Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
