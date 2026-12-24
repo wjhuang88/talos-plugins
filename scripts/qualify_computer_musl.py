@@ -55,6 +55,24 @@ def inspect(cli, kit, candidate, target, sha, helper):
     return report.splitlines()
 
 
+GROUPS = (
+    "selection, denial, locking, empty, no pixels, accepted Unicode and consumed control",
+    "lost acknowledgement, independent readback, blocked restart, reconciliation, no replay",
+    "destroyed window and reparented control, no additional dispatch",
+    "fresh inventory, new grant, delivered receipt, shutdown and cleanup",
+    "Rust embedding in one process and independent GTK readback {sha}",
+    "cancellation before approval with no input and confirmed cleanup",
+    "local HTTP provider, only Computer exposed, five approvals and one replacement",
+)
+
+
+def verified_groups(log, sha):
+    checks = [row for row in log.splitlines() if row.startswith("PASS ")]
+    require(checks == ["PASS " + group.format(sha=sha) for group in GROUPS],
+            "incomplete session evidence")
+    return checks
+
+
 def qualify(target, tools, output, runtime, image):
     require(platform.system() == "Linux" and target == f"{platform.machine()}-unknown-linux-musl",
             "expected native Linux runner")
@@ -90,8 +108,7 @@ def qualify(target, tools, output, runtime, image):
                   "-v", f"{candidate}:/local.tbnd:ro", "-v", f"{embedded}:/embedded:ro",
                   "-e", f"COMPUTER_SHA256={sha}", image)
     print(versions, log, flush=True)
-    checks = [row for row in log.splitlines() if row.startswith("PASS ")]
-    require(len(checks) == 7 and any(sha in row for row in checks), "incomplete session evidence")
+    checks = verified_groups(log, sha)
     require(digest(helper) == tested and digest(candidate) == sha, "candidate changed")
     receipt = dict(source=source, host=os.environ["TALOS_SOURCE"], target=target,
                    run=os.environ.get("GITHUB_RUN_ID"), attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),

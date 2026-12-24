@@ -10,4 +10,4 @@ for i in $(seq 1 100); do
     sleep .05
 done
 test -S /tmp/.X11-unix/X37
-exec dbus-run-session -- python3 /fixture/verify-session.py
+exec timeout -k 5 135 dbus-run-session -- python3 /fixture/verify-session.py

@@ -52,6 +52,17 @@ class TargetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "archives"):
             self.compare()
 
+    def test_explicit_windows_target_must_match(self):
+        build = self.release["x86_64-pc-windows-msvc"]["steps"][1]
+        command = build["run"]
+        build["run"] = command + " --target=x86_64-pc-windows-msvc"
+        self.compare()
+        for flags in ["--target=aarch64-pc-windows-msvc", "--target",
+                      "--target=x86_64-pc-windows-msvc --target x86_64-pc-windows-msvc"]:
+            build["run"] = f"{command} {flags}"
+            with self.assertRaises(ValueError):
+                self.compare()
+
     def test_extra_archive(self):
         self.release["additional"] = {"steps": [
             {"run": "cargo build --release -p talos-cli --target x86_64-unknown-linux-gnu"},

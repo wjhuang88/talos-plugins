@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from qualify_computer_musl import check_executable, inspect
+from qualify_computer_musl import GROUPS, check_executable, inspect, verified_groups
 
 X86 = "x86_64-unknown-linux-musl"
 ARM = "aarch64-unknown-linux-musl"
@@ -24,6 +24,15 @@ class MuslTests(unittest.TestCase):
                     readelf.return_value = field
                     with self.assertRaisesRegex(ValueError, "dynamic"):
                         check_executable(binary, triple)
+
+    def test_every_group_once_for_this_digest(self):
+        rows = ["PASS " + item.format(sha="a" * 64) for item in GROUPS]
+        self.assertEqual(verified_groups("\n".join(rows), "a" * 64), rows)
+        for missing in [rows[:-1], [rows[4]] * 7, rows[::-1], rows + [rows[-1]]]:
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                verified_groups("\n".join(missing), "a" * 64)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            verified_groups("\n".join(rows), "b" * 64)
 
     def test_both_consumers_and_expected_bytes(self):
         with TemporaryDirectory() as root, patch("qualify_computer_musl.capture") as report:

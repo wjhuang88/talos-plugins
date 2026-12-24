@@ -30,8 +30,13 @@ def cli_archives(jobs):
             continue
         command, = commands
         args = shlex.split(command)
-        if "--target" in args:
-            target = args[args.index("--target") + 1]
+        flags = [i for i, arg in enumerate(args) if arg == "--target" or arg.startswith("--target=")]
+        if flags:
+            index, = flags
+            if args[index] == "--target" and index + 1 == len(args):
+                raise ValueError("missing Talos CLI target")
+            target = (args[index + 1] if args[index] == "--target"
+                      else args[index].removeprefix("--target="))
         elif job["runs-on"] == "windows-latest":
             # Talos uses the native Windows runner default and records it in the cache key.
             target, = (s["with"]["key"] for s in steps if "key" in s.get("with", {}))
