@@ -71,7 +71,8 @@ class TestKitRelease(unittest.TestCase):
 
         with patch("verify_language_bundles.require_output") as report, patch("sys.stderr"):
             inspect_signed(self.binary, record, self.root)
-            self.assertEqual(report.call_count, 12)
+            self.assertEqual(len(TARGETS), 5)
+            self.assertEqual(report.call_count, 2 * len(TARGETS))
             for call in report.call_args_list:
                 command, expected, _ = call.args
                 self.assertEqual(command[:3], [self.binary, "inspect-native", "--target"])
