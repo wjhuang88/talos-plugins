@@ -131,6 +131,8 @@ jobs:
           /usr/bin/python3 -B ../scripts/check_computer_targets.py "$RUNNER_TEMP"
       - name: Compare native dependency and notice inventories
         if: matrix.target == 'x86_64-unknown-linux-musl'
+        env:
+          CARGO_TERM_COLOR: always
         run: |
           python3 -B ../scripts/test_computer_notices.py
           python3 -B ../scripts/check_computer_notices.py --strict
@@ -173,6 +175,7 @@ jobs:
       - name: Exercise the local framed helper without desktop access
         working-directory: .
         env:
+          CARGO_TERM_COLOR: always
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
           TARGET: ${{ matrix.target }}
         run: |
