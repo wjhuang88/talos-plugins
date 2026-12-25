@@ -17,7 +17,7 @@ jobs:
       matrix:
         runner: [windows-2022, windows-2025]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       SOURCE: c39b34874ba5b23177eb6d1bcc79da910a843bd3
       ORIGINAL_HELPER: 4942cfcecf6be59f141c5f57a77417e8156e0e513095272dcbe7de83276d940e
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.14'
-      - name: Check native sources and report the toolsets on this image
+      - name: Check the pinned source and add supported MSVC components on the disposable runner
         shell: pwsh
         run: |
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_ARCH -ne 'X64') { throw 'wrong runner' }
@@ -41,6 +41,20 @@ jobs:
           $vs = & $tool -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (!$vs -or $LASTEXITCODE) { throw 'missing Visual Studio' }
           "VSROOT=$vs" >> $env:GITHUB_ENV
+          $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/setup.exe'
+          if ((Get-AuthenticodeSignature $setup).Status -ne 'Valid') { throw 'unverified installer' }
+          $versions = if ($env:ImageOS -eq 'win22' -or $vs.Contains('2022')) {
+            @('14.38.17.8', '14.42.17.12')
+          } else {
+            @('14.50.18.0', '14.51')
+          }
+          $install = @('modify', '--installPath', ('"' + $vs + '"'), '--quiet', '--norestart')
+          foreach ($v in $versions) {
+            $install += @('--add', "Microsoft.VisualStudio.Component.VC.$v.x86.x64")
+          }
+          $process = Start-Process -FilePath $setup -ArgumentList $install -PassThru -Wait
+          Write-Output "Visual Studio installer exit code $($process.ExitCode)"
+          if ($process.ExitCode -notin @(0, 3010)) { throw 'native toolset installation failed' }
           Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/link.exe" | ForEach-Object {
             $_.FullName
             $_.VersionInfo.FileVersion
@@ -82,10 +96,12 @@ jobs:
               return sha256(path.read_bytes()).hexdigest()
 
           for tools in sorted(vc.iterdir(), reverse=True):
+              if tools.name[:5] not in {"14.38", "14.42", "14.50", "14.51"}:
+                  continue
               for sdk in sorted(kits.iterdir(), reverse=True):
                   if (tools / "bin/Hostx64/x64/link.exe").is_file() and (sdk / "um/x64/kernel32.lib").is_file():
                       pairs.append((tools, sdk))
-          require(0 < len(pairs) <= 15, "unexpected toolsets")
+          require(len({t.name[:5] for t, s in pairs}) == 2 and len(pairs) <= 10, "unexpected toolsets")
           print("Toolsets", [(v.name, s.name) for v, s in pairs], flush=True)
           for tools, sdk in pairs:
               label = f"{tools.name} SDK {sdk.name}"
@@ -109,7 +125,7 @@ jobs:
                   probe.write_text("fn main() {}")
                   command = subprocess.check_output(["rustc", "--print", "link-args", "--target", WINDOWS,
                                                      "-o", root / "probe.exe", probe], text=True)
-                  print("Compiler linker", str(compiler), "version appears in command", tools.name in command, flush=True)
+                  require(tools.name in command, "wrong compiler linker")
                   exe, digest = build(WINDOWS, session=True, target_dir=root / "build")
                   archive = root / "test.tbnd"
                   packed = package_session(WINDOWS, exe, archive)
