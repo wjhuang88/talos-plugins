@@ -2,7 +2,7 @@
 
 Owner: wjhuang88
 
-The [Windows x64 preview record](computer-0.1.0-windows.md) covers [source acceptance](computer-0.1.0-windows.md#windows-source-acceptance) and [package verification](computer-0.1.0-windows.md#qualified-package).
+The [Windows x64 Computer 0.1.0 developer preview](computer-0.1.0-windows.md#public-verification-on-2026-12-25) includes [download and verification steps](computer-0.1.0-windows.md#download-and-verify). Review the [WinForms source acceptance and outstanding manual checks](computer-0.1.0-windows.md#windows-source-acceptance).
 
 The [macOS Computer 0.1.0 developer preview](computer-0.1.0-macos.md#public-verification-on-2026-12-25) includes both [verified downloads](computer-0.1.0-macos.md#download-and-verify). Review the [Apple Silicon observations and limits of Intel Mac secondary support](computer-0.1.0-macos.md#scope-of-approval) before use.
 

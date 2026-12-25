@@ -4,7 +4,7 @@ Status: In Progress
 
 [Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host team](https://github.com/wjhuang88/talos/issues/1192) owns the public contract, grants, supervision and integrated host behavior. The [migration](https://github.com/wjhuang88/talos/issues/1189) transferred the producer. Talos #1192 accepts the isolated Linux path. This repository owns the remaining release and device checks.
 
-For current delivery, use the [two published musl packages](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) and the [two published macOS packages](../releases/computer-0.1.0-macos.md#public-verification-on-2026-12-25). [Talos #1496](https://github.com/wjhuang88/talos/issues/1496) owns [on-demand Linux downloads](#linux-musl-downloads-on-2026-12-24). Both Macs require [explicit local selection](../../computer/README.md#use-the-macos-preview-in-chat). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks and [Windows x64 build comparison](#windows-build-comparison-on-2026-12-25). The historical six-target fixture records predate the [five-target alignment](#match-the-talos-release-targets).
+The [five Talos targets](#match-the-talos-release-targets) have public 0.1.0 developer previews. Use [on-demand downloads](#linux-musl-downloads-on-2026-12-24) for [Linux musl](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) under [Talos #1496](https://github.com/wjhuang88/talos/issues/1496). Select a verified local file for [macOS](../../computer/README.md#use-the-macos-preview-in-chat) or [Windows x64](../../computer/README.md#use-the-windows-preview-in-chat). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) retains the [remaining device checks](../../computer/README.md#interactive-acceptance). The historical six-target fixture records predate this alignment.
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
@@ -47,6 +47,20 @@ the preview.5 release source. The [ARM64](https://github.com/wjhuang88/talos/act
 and [x86_64](https://github.com/wjhuang88/talos/actions/runs/51722005310/job/159904307202)
 CLI builds use this file. Both [Mac package jobs](../releases/computer-0.1.0-macos.md#qualified-packages)
 tested the host with the fix.
+
+We compared both public CLI archives with the files inside the original
+[release run](https://github.com/wjhuang88/talos/actions/runs/51722005310)
+artifacts. Each archive matched byte for byte. The entire
+`crates/talos-tools/src/computer_host` directory has Git tree
+`9d5d561bc16e147f0cb1ab80ba6f4a565cd23b7d` at both revisions.
+
+| Public CLI archive | Actions artifact ID | SHA-256 of the unpacked CLI |
+|---|---|---|
+| [Apple Silicon](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.5/talos-aarch64-darwin.tar.gz) | `17825204747` | `2c877d92ce92bcdc7eb31ed6a7dec89373d69f10afbc04aea4b2d68d0bea140a` |
+| [Intel Mac](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.5/talos-x86_64-darwin.tar.gz) | `17826013966` | `c553e5fd3bf99cbdecb71a69068d7272807f2a66b20a964f6080a03279b5d6d2` |
+
+The CLI checks use the public [Talos release checksums](#talos-v0120-preview5-on-2026-12-25).
+GitHub's immutable plugin release attestation covers the plugin files only.
 
 ### Public Mac packages on 2026-12-25
 
@@ -248,7 +262,31 @@ For each run we checked six simulator downloads, 18 protocol recording digests, 
 
 1. Qualify real 0.1.0 AT-SPI packages for x86_64 and aarch64 Linux musl on matching CPUs. Rebuild from a clean locked checkout, compare notice inventories and Test Kit inspection, install the matching Talos consumer and run all seven private GTK groups. Record build, receipt, cleanup and restoration per target. Keep desktop access out of ordinary CI. Require separate maintainer approval, restricted publication and public download checks for additional previews.
 2. Connect the Windows UIA and macOS AX adapters to the Rust session and framed entry point under [decision 020](../decisions/020-computer-session.md). Preserve original-byte checks, opaque references, terminal uncertainty, privacy, the existing simulator and Linux path. Review dependency changes and applicable notices. Test the no-device path and candidate packaging on matching runners. Record limitations and isolated operator instructions.
-3. Keep interactive Windows and macOS acceptance separate. The [original CLI](https://github.com/wjhuang88/talos/blob/0d67b7ae99e1594670087718ac096201abc9e12f/crates/talos-cli/src/computer.rs) selected Linux only. The [new source build](https://github.com/wjhuang88/talos/blob/83d4262f34b5f5420d242d95e79df95a6f90d1c6/docs/reference/COMPUTER.md) also accepts matching local Windows and Mac packages. Require operator grants and device receipts before claiming desktop verification. The [Intel Mac preview](#macos-preview-support) has a separate publication rule. [Talos #1267](https://github.com/wjhuang88/talos/issues/1267) keeps Windows logoff ownership. Require review and applicable CI before merging each implementation.
+3. Keep interactive Windows and macOS acceptance separate. The [original CLI](https://github.com/wjhuang88/talos/blob/0d67b7ae99e1594670087718ac096201abc9e12f/crates/talos-cli/src/computer.rs) selected Linux only. The [new source build](https://github.com/wjhuang88/talos/blob/83d4262f34b5f5420d242d95e79df95a6f90d1c6/docs/reference/COMPUTER.md) also accepts matching local Windows and Mac packages. Require operator grants and device receipts before claiming desktop verification. The [Intel Mac preview](#macos-preview-support) has a separate publication rule. [Talos #1267](https://github.com/wjhuang88/talos/issues/1267) records the standalone logoff result. Require review and applicable CI before merging each implementation.
+
+#### Public Windows package on 2026-12-25
+
+[PR #180](https://github.com/wjhuang88/talos-plugins/pull/180) passed independent technical, security, API
+and release review. All 20 checks passed in [PR Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51804100171)
+and [language](https://github.com/wjhuang88/talos-plugins/actions/runs/51804100282) CI and again on
+[main Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51805178841) and
+[language](https://github.com/wjhuang88/talos-plugins/actions/runs/51805178592).
+[PR #181](https://github.com/wjhuang88/talos-plugins/pull/181) pinned the clarified logoff notes and made the
+tag and source explicit in the release request. Independent review and all
+nine applicable checks passed on the [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/51808413924)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/51809392313). The [single dispatch](https://github.com/wjhuang88/talos-plugins/actions/runs/51810296120/job/160173508662) from protected main
+`cd4d25319cb7de19bead9608fe6e156b6c5bda70` published the
+[Windows developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-windows).
+The tag points to the [#179 producer](#installed-windows-and-macos-hosts-on-2026-12-25).
+The [receipt](../releases/computer-0.1.0-windows.md#public-verification-on-2026-12-25)
+links the [accepted WinForms fix](#windows-source-acceptance-on-2026-12-25)
+to the public download and records the limits of the Sandbox evidence.
+
+We verified all three immutable prereleases, their 11 attachments and the
+anonymous downloads. The [preview.5 Linux x86_64 musl CLI and Kit](#talos-v0120-preview5-on-2026-12-25)
+checked the five published packages offline. All 20 original and restored
+inspections matched. The tools rejected all 80 wrong-target, missing,
+truncated, appended and modified inputs. No downloaded helper ran.
 
 #### Installed Windows and macOS hosts on 2026-12-25
 
@@ -360,7 +398,7 @@ The [follow-up installed-host checks](#installed-windows-and-macos-hosts-on-2026
 record Windows link inputs, withdrawal and restoration on all three desktop
 targets. Review behavioral changes against the [source evidence](#windows-source-acceptance-on-2026-12-25).
 Keep operator approval, uncertain-write reconciliation and
-[host cleanup](https://github.com/wjhuang88/talos/issues/1267) separate.
+[standalone logoff](#standalone-windows-logoff-on-2026-12-25) separate.
 
 #### Windows WinForms qualification on 2026-12-25
 
@@ -386,7 +424,7 @@ Unattended tests used fresh offline Windows Sandbox guests on build 26300.10251.
 - In run `da54588360` the installed CLI declined selection on an empty response. The TUI cancelled at the picker and at the verified application review. Both status checks reported Computer off. No helper started. Each target reported zero changes.
 - In run `7b215b5b1c` a new delayed fixture caused a real pending write. Declining CLI recovery preserved the journal. A new CLI session was refused. TUI status and enable both required recovery before selection. The only helper had already exited. Two independent readbacks agreed, the SDK fixture reconciled and the installed CLI then found an empty journal. One request, one actual change, no replay.
 
-The local evidence archive `WINDOWS-REPAIR-EVIDENCE.zip` (SHA-256 `69f4e16823b547db0593d933aeb15fb1fe8e043b82e74f49e5f11fe8e03e71af`) contains the run records, test sources, original failures and offline checks. The pre-integration archive uses decision number 022 for Windows. The merged Intel Mac decision now owns 022, so this change uses 023. These receipts cover local development bytes only. Operator approval in the installed CLI and TUI, operator confirmation of recovery, logoff and cross-session cleanup under [Talos #1267](https://github.com/wjhuang88/talos/issues/1267), signing and publication remain open. Review and CI apply to the submitted revision separately.
+The local evidence archive `WINDOWS-REPAIR-EVIDENCE.zip` (SHA-256 `69f4e16823b547db0593d933aeb15fb1fe8e043b82e74f49e5f11fe8e03e71af`) contains the run records, test sources, original failures and offline checks. The pre-integration archive uses decision number 022 for Windows. The merged Intel Mac decision now owns 022, so this change uses 023. These receipts cover the local development files. The [subsequent preview](#public-windows-package-on-2026-12-25) has its own verification. See the [standalone logoff result](#standalone-windows-logoff-on-2026-12-25). Manual CLI and TUI approval, manual recovery, managed logoff, cross-session cleanup and independent signing remain open.
 
 #### Match the Talos release targets
 
@@ -491,7 +529,7 @@ Five private decisions covered opening, listing, observing, replacing and closin
 
 ### Remaining release and device work
 
-The [Mac preview decision](../releases/computer-0.1.0-macos.md#scope-of-approval) accepts the recorded Apple Silicon evidence for this preview only. Retain full single-host Apple Silicon AX qualification for future work. The [Windows preview](../releases/computer-0.1.0-windows.md#scope-of-approval) uses the WinForms source results and separate native package verification. Retain manual Windows approvals and recovery as independent work. Apply the [secondary support policy](#macos-preview-support) to Intel Mac. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
+The [Mac preview decision](../releases/computer-0.1.0-macos.md#scope-of-approval) accepts the recorded Apple Silicon evidence for this preview only. Retain full single-host Apple Silicon AX qualification for future work. The [Windows preview](../releases/computer-0.1.0-windows.md#scope-of-approval) uses the WinForms source results and separate native package verification. Retain manual Windows approvals and recovery as independent work. Apply the [secondary support policy](#macos-preview-support) to Intel Mac. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Talos [closed #1267](https://github.com/wjhuang88/talos/issues/1267#issuecomment-8069909652) after the [standalone logoff test](#standalone-windows-logoff-on-2026-12-25). Keep #10 open for integrated checks, including managed logoff and session changes.
 
 ### Linux preview assignment
 
