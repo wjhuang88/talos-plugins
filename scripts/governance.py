@@ -16,7 +16,7 @@ def check_claim(root, register, claim, base):
     owner = claim.get("owner", "")
     if not re.fullmatch(r"docs/tasks/[a-z0-9-]+\.md", owner) or not (root / owner).is_file():
         raise ValueError(f"{name}: missing migration owner")
-    task = (root / owner).read_text()
+    task = (root / owner).read_text(encoding="utf-8")
     rows = [line for line in register.splitlines()
             if line.startswith("|") and f"({receiving})" in line]
     if len(rows) != 1 or f"({source})" not in rows[0] or f"({owner[5:]})" not in rows[0]:
@@ -55,25 +55,25 @@ def check_claim(root, register, claim, base):
 
 
 def validate(root, render, base="HEAD"):
-    data = tomllib.loads((root / ".agent-governance/manifest.toml").read_text())
+    data = tomllib.loads((root / ".agent-governance/manifest.toml").read_text(encoding="utf-8"))
     config = data["governance"]
-    router = (root / config["router"]).read_text()
+    router = (root / config["router"]).read_text(encoding="utf-8")
     index_path = Path(config["documentation"])
-    if f"({index_path})" not in router:
+    if f"({index_path.as_posix()})" not in router:
         raise ValueError("documentation index missing from task router")
-    index = (root / index_path).read_text()
+    index = (root / index_path).read_text(encoding="utf-8")
     required = {"requirements", "backlog", "roadmap", "iterations", "decisions",
                 "proposals", "tasks", "releases", "lessons"}
     if set(data["indexes"]) != required:
         raise ValueError("incomplete governance index registry")
     for category, filename in data["indexes"].items():
         path = Path(filename)
-        entry = (root / path).read_text()
-        if f"({path.relative_to(index_path.parent)})" not in index:
+        entry = (root / path).read_text(encoding="utf-8")
+        if f"({path.relative_to(index_path.parent).as_posix()})" not in index:
             raise ValueError(f"{category}: missing documentation index link")
         if f"Owner: {config['owner']}" not in entry.splitlines():
             raise ValueError(f"{category}: missing accountable maintainer")
-    register = (root / config["register"]).read_text()
+    register = (root / config["register"]).read_text(encoding="utf-8")
     board = ["# Plugin migration board", "", "| Slice | Host issue | Receiving issue | Claim |", "|---|---|---|---|"]
     seen = set()
     issues = set()
@@ -93,8 +93,8 @@ def validate(root, render, base="HEAD"):
     expected = "\n".join(board) + "\n"
     path = root / config["board"]
     if render:
-        path.write_text(expected)
-    elif path.read_text() != expected:
+        path.write_text(expected, encoding="utf-8", newline="\n")
+    elif path.read_text(encoding="utf-8") != expected:
         raise ValueError("board differs from manifest; regenerate with --render")
 
 if __name__ == "__main__":
