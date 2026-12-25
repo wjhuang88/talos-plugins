@@ -4,7 +4,7 @@ Status: In Progress
 
 [Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host team](https://github.com/wjhuang88/talos/issues/1192) owns the public contract, grants, supervision and integrated host behavior. The [migration](https://github.com/wjhuang88/talos/issues/1189) transferred the producer. Talos #1192 accepts the isolated Linux path. This repository owns the remaining release and device checks.
 
-For current delivery, use the [two published musl packages](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) and the [two published macOS packages](../releases/computer-0.1.0-macos.md#public-verification-on-2026-12-25). [Talos #1496](https://github.com/wjhuang88/talos/issues/1496) owns [on-demand Linux downloads](#linux-musl-downloads-on-2026-12-24). Both Macs require [explicit local selection](../../computer/README.md#use-the-macos-preview-in-chat). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks and [Windows x64 candidate](#current-desktop-candidates-on-2026-12-24). The historical six-target fixture records predate the [five-target alignment](#match-the-talos-release-targets).
+For current delivery, use the [two published musl packages](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) and the [two published macOS packages](../releases/computer-0.1.0-macos.md#public-verification-on-2026-12-25). [Talos #1496](https://github.com/wjhuang88/talos/issues/1496) owns [on-demand Linux downloads](#linux-musl-downloads-on-2026-12-24). Both Macs require [explicit local selection](../../computer/README.md#use-the-macos-preview-in-chat). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks and [Windows x64 build comparison](#windows-build-comparison-on-2026-12-25). The historical six-target fixture records predate the [five-target alignment](#match-the-talos-release-targets).
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
@@ -18,7 +18,7 @@ For Intel, require the [build and installed-host checks](../../computer/README.m
 and disclose the lack of interactive AX verification. No Intel desktop is available
 for operator testing. This replaces the earlier Intel device prerequisite for this preview only.
 
-The installed-host workflow pins [Talos #1507](https://github.com/wjhuang88/talos/pull/1507)
+The Mac release qualification pinned [Talos #1507](https://github.com/wjhuang88/talos/pull/1507)
 at `e72782b262e76fd45e823abd6fe7a50a035d50dc`. [Talos #1492](https://github.com/wjhuang88/talos/issues/1492)
 retains the explicit local package path and host permissions. The [two-package check](../../computer/README.md#compare-both-mac-packages-before-release)
 accepted the two [#171 main exports](https://github.com/wjhuang88/talos-plugins/actions/runs/51710555312)
@@ -236,6 +236,54 @@ For each run we checked six simulator downloads, 18 protocol recording digests, 
 2. Connect the Windows UIA and macOS AX adapters to the Rust session and framed entry point under [decision 020](../decisions/020-computer-session.md). Preserve original-byte checks, opaque references, terminal uncertainty, privacy, the existing simulator and Linux path. Review dependency changes and applicable notices. Test the no-device path and candidate packaging on matching runners. Record limitations and isolated operator instructions.
 3. Keep interactive Windows and macOS acceptance separate. The [original CLI](https://github.com/wjhuang88/talos/blob/0d67b7ae99e1594670087718ac096201abc9e12f/crates/talos-cli/src/computer.rs) selected Linux only. The [new source build](https://github.com/wjhuang88/talos/blob/83d4262f34b5f5420d242d95e79df95a6f90d1c6/docs/reference/COMPUTER.md) also accepts matching local Windows and Mac packages. Require operator grants and device receipts before claiming desktop verification. The [Intel Mac preview](#macos-preview-support) has a separate publication rule. [Talos #1267](https://github.com/wjhuang88/talos/issues/1267) keeps Windows logoff ownership. Require review and applicable CI before merging each implementation.
 
+#### Windows build comparison on 2026-12-25
+
+[PR #177](https://github.com/wjhuang88/talos-plugins/pull/177) merged
+`b3135fc572b1d80cf3cbc256f1f5911003a8fc4d` at
+[`c39b34874ba5b23177eb6d1bcc79da910a843bd3`](https://github.com/wjhuang88/talos-plugins/commit/c39b34874ba5b23177eb6d1bcc79da910a843bd3).
+It supersedes the [#166 Windows candidate](#current-desktop-candidates-on-2026-12-24).
+Independent technical, security and public API review found no new blocker in
+[decision 023](../decisions/023-winforms-window-identity.md). The production
+lockfile and v1 contract are unchanged. All 20 checks passed on each revision.
+The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/51731967640/job/159922871779)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/51733729031/job/159928453246)
+downloads matched their own Actions digests. The unpacked TBND and helper
+were byte-identical across both runs. The build records identify the distinct
+commits and runs.
+
+| Windows x64 MSVC candidate | Bytes | SHA-256 |
+|---|---:|---|
+| TBND | 260331 | `8e4e70a3cbd279be2ebe33dd53963efa774252eb28024703b976b382cf0de85d` |
+| PE helper | 601088 | `d985c44acfbe69893abe753a67f5d4f5bc7ddf292b391da618f227611cea5e4d` |
+
+The Windows jobs used Rust 1.99.0, MSVC linker 14.52 and the locked
+`windows-uia` feature. Both archives passed offline static inspection with the
+x86_64 musl CLI and Kit from Talos v0.12.0-preview.2 and v0.12.0-preview.5.
+For each archive all four inspectors accepted the original twice and rejected
+the other four targets, a truncated file, trailing data, damaged magic, changed
+payload and an absent file. These checks executed no downloaded helper.
+
+The [offline Windows Sandbox tests](#windows-winforms-qualification-on-2026-12-25)
+used different bytes. Their original files are unavailable for comparison.
+[Investigation #178](https://github.com/wjhuang88/talos-plugins/pull/178) ran
+[default and explicit linkers](https://github.com/wjhuang88/talos-plugins/actions/runs/51748770228),
+[paired native tools and libraries](https://github.com/wjhuang88/talos-plugins/actions/runs/51749893398)
+and [four additional toolsets](https://github.com/wjhuang88/talos-plugins/actions/runs/51750840169)
+on Windows Server 2022 and 2025 from the same `c39b3487` source. Across
+34 builds there were 22 distinct pairs, spanning MSVC 14.29, 14.38, 14.42,
+14.44, 14.50, 14.51 and 14.52. None matched either recorded device digest.
+The cause remains undetermined. Preserve the original observations separately.
+The investigation closed without merging its temporary workflow.
+
+For the next [installed-host checks](../../computer/README.md#check-a-current-build-with-the-installed-host)
+use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5)
+at `bcc02b95948378e70d42a3c512ff9da275591ad7`. Its driver and v1 fixtures
+match the Mac qualification revision. Record Windows link inputs and check
+local withdrawal and restoration on all three hosted desktop targets.
+Require fresh UIA evidence for any new Windows release bytes. Keep operator
+approval, uncertain-write reconciliation and [host cleanup](https://github.com/wjhuang88/talos/issues/1267)
+separate. No Windows publication is authorized by this comparison.
+
 #### Windows WinForms qualification on 2026-12-25
 
 At plugin base `7e99951d3e5672e045f1d1d9b473d01d0372d1b6` the local session package found both .NET Framework fixture windows but returned no windows in four PowerShell 7 cases. In the disposable Windows x64 26100.10251 guest, PowerShell 7.6.11 and 7.7.1 both exposed zero as the UIA PID. Independent USER32 checks still identified the creating process. Windows PowerShell 5.1 also lost the probe exit code before the launcher retained a process handle.
@@ -285,7 +333,7 @@ The locked graphs now contain 45 normal dependencies on Linux musl, 20 on Window
 #### Current desktop candidates on 2026-12-24
 
 For current Mac downloads and digests use the [published Mac pair](#public-mac-packages-on-2026-12-25).
-The earlier Apple Silicon package below uses a different SDK and digest.
+The earlier Apple Silicon package below uses a different SDK and digest. The [#177 Windows fix](#windows-build-comparison-on-2026-12-25) supersedes this Windows package.
 
 [PR #166](https://github.com/wjhuang88/talos-plugins/pull/166) at `4bed2c3acbc378366dce71da31ba0e19891f269a` merged at [`c7aa8e6b5cf288c6205e527b017ac567037db739`](https://github.com/wjhuang88/talos-plugins/commit/c7aa8e6b5cf288c6205e527b017ac567037db739). The [Windows adapter](../../computer/src/windows/platform.rs) now also requires an active, explicitly unlocked, matching nonzero session before UIA operations. The [PR job](https://github.com/wjhuang88/talos-plugins/actions/runs/51494298068/job/159137388319) and [main job](https://github.com/wjhuang88/talos-plugins/actions/runs/51495411544/job/159141037304) exercised synthetic WTS records, including locked, disconnected, unknown and mismatched states. Each reproduced both the helper and TBND from an empty target directory. A real session transition still requires a disposable Windows desktop.
 

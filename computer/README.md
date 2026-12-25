@@ -30,7 +30,7 @@ Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0
 2. Run `talos --tui` and enter `/computer enable` without arguments. Before approving the first download, compare the URL, size and whole-file SHA-256 with the [release record](../docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). Talos fetches one matching file. It rechecks the private copy in `~/.talos/computer/` on each use and can reuse it offline. A failed check stops setup.
 3. Verify the application path and PID in the picker. Confirm the selection, then review each operation separately. Downloading the file does not start the helper. Use `/computer disable` to stop. If a write loses its receipt, follow the [recovery steps](https://github.com/wjhuang88/talos/blob/e3a2384b7cf68796823d6f4ef83690efbea39b3d/docs/reference/COMPUTER.md#recover-after-interruption) before taking further action.
 
-For a trusted local build, enter `/computer enable SHA256 /absolute/file.tbnd` with the digest of that file. This [local selection](https://github.com/wjhuang88/talos/blob/e3a2384b7cf68796823d6f4ef83690efbea39b3d/docs/reference/COMPUTER.md#use-computer-in-chat) bypasses the download cache. Windows and macOS require matching [local candidates](#windows-and-macos-candidates) and still await interactive acceptance.
+For a trusted local build, enter `/computer enable SHA256 /absolute/file.tbnd` with the digest of that file. This [local selection](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/docs/reference/COMPUTER.md#use-computer-in-chat) bypasses the download cache. Use a [matching Windows candidate](#windows-and-macos-candidates) or the [macOS developer preview](#use-the-macos-preview-in-chat).
 
 ## Use a local Linux session
 
@@ -155,9 +155,16 @@ python3 -B scripts/test_computer_fixture.py x86_64-apple-darwin --build-only
 
 ### Check a current build with the installed host
 
-The maintainer can dispatch [the Windows and macOS qualification](../.github/workflows/qualify-computer-desktop.yml) from protected main. Each fresh GitHub-hosted runner installs the locked Talos CLI and Kit from one reviewed host revision. The [host-owned driver](https://github.com/wjhuang88/talos/blob/e72782b262e76fd45e823abd6fe7a50a035d50dc/scripts/accept_computer_host.py) builds the plugin from the selected main commit. It checks the actual TBND digest, a declined operation, capabilities, open, close, stop, loss of the selected process and the TUI picker. The Windows test terminal uses a pinned CI-only `pywinpty` wheel. Both inspectors must agree with the build record.
+The maintainer can dispatch [the Windows and macOS qualification](../.github/workflows/qualify-computer-desktop.yml) from protected main. Each fresh GitHub-hosted runner installs the locked Talos CLI and Kit from the [v0.12.0-preview.5 source](https://github.com/wjhuang88/talos/commit/bcc02b95948378e70d42a3c512ff9da275591ad7). The [host-owned driver](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/scripts/accept_computer_host.py) builds the plugin from the selected main commit. It checks the actual TBND digest, a declined operation, capabilities, open, close, stop, loss of the selected process and the TUI picker. The Windows test terminal uses a pinned CI-only `pywinpty` wheel. Both inspectors must agree with the build record.
 
 Compare the run log with the three files in each temporary artifact. The original JSON describes the local build before host acceptance. The separate `installed-host.json` binds the passed checks to both commits, the CLI, Kit and exact TBND. It records the native OS, CPU, runner image version when supplied, debug host build and release helper build. Both records must have `device: false`. The driver has no window, control or write step. Keep the files for static inspection only. No workflow here can authorize a release.
+
+On Windows the job selects the default x64 MSVC toolset with Windows SDK
+`10.0.26100.0` for the producer. Compare the `windows_inputs` record with the
+local toolset and SDK, the SHA-256 of `link.exe`, `msvcrt.lib`, `kernel32.lib`
+and `ucrt.lib`, then check both output digests. These files identify a subset
+of the link inputs. The [Windows build comparison](../docs/tasks/computer-extraction.md#windows-build-comparison-on-2026-12-25)
+distinguishes the original UIA evidence from the current hosted build.
 
 The manual job uses `macos-26` on Apple Silicon and `macos-15-intel` on Intel.
 To match the [Apple Silicon device package](../docs/tasks/computer-extraction.md#apple-silicon-package-reproduction),
@@ -165,13 +172,15 @@ set `DEVELOPER_DIR=/Library/Developer/CommandLineTools` in the build environment
 and check `xcrun --sdk macosx --show-sdk-version` for 26.5. Verify both digests
 even on a matching SDK. Routine CI still uses macOS 15 for compatibility.
 
-On both Macs the job also copies the local build into a fresh temporary
-profile and runs the installed CLI. After shutdown it removes the copy and
+On all three targets the job also copies the local build into a temporary
+directory and runs the installed CLI. Windows keeps the same disposable
+account and checks its journal. Each Mac uses a temporary home.
+After shutdown the job removes the copy and
 requires the specific package rejection from a new session. It restores the
 same bytes to the same path, opens and closes another CLI session, then
-enables and disables the TUI selection. Check `macos_sdk` and `local_file` in
-the installed-host record. This tests local package withdrawal. Accessibility
-revocation requires a separate operator session.
+enables and disables the TUI selection. Check `local_file` in the installed-host
+record and `macos_sdk` on Macs. This tests local package withdrawal.
+Desktop permission revocation requires a separate operator session.
 
 ### Compare both Mac packages before release
 

@@ -90,6 +90,39 @@ class SessionTests(unittest.TestCase):
                     with patch.dict("os.environ", {key: "other"}), self.assertRaises(ValueError):
                         desktop.runner_info(target)
 
+    def test_windows_inputs_bind_the_linker_libraries_and_pe_version(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            tools = root / "VC/14.52.37025"
+            version = "10.0.26100.0"
+            sdk = root / "Lib" / version
+            linker = tools / "bin/Hostx64/x64/link.exe"
+            imports = [tools / "lib/x64/msvcrt.lib", sdk / "um/x64/kernel32.lib",
+                       sdk / "ucrt/x64/ucrt.lib"]
+            for path in [linker, *imports]:
+                path.parent.mkdir(parents=True)
+                path.write_bytes(path.name.encode())
+            helper = root / "helper.exe"
+            pe = b"MZ" + bytes(58) + (64).to_bytes(4, "little")
+            pe += b"PE\0\0\x64\x86" + bytes(20) + bytes([14, 52])
+            helper.write_bytes(pe)
+            env = dict(VCToolsInstallDir=str(tools), WindowsSdkDir=str(root),
+                       WindowsSDKVersion=version + "\\", LIB=";".join(str(p.parent) for p in imports),
+                       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=str(linker))
+            with patch.dict("os.environ", env):
+                self.assertEqual(desktop.windows_inputs(helper), dict(
+                    msvc=tools.name, sdk=version, linker_sha256=digest(linker),
+                    msvcrt_sha256=digest(imports[0]), kernel32_sha256=digest(imports[1]),
+                    ucrt_sha256=digest(imports[2])))
+                for key in env:
+                    with patch.dict("os.environ", {key: "other"}), self.assertRaises(ValueError):
+                        desktop.windows_inputs(helper)
+                for wrong in [pe[:-1], pe[:-1] + bytes([44]), pe.replace(b"\x64\x86", b"\x64\xaa"),
+                              pe[:60] + b"\xff" * 4 + pe[64:], b"", b"xx" + pe[2:]]:
+                    helper.write_bytes(wrong)
+                    with self.assertRaises(ValueError):
+                        desktop.windows_inputs(helper)
+
     def test_host_acceptance_requires_the_tested_package_cli_and_all_checks(self):
         build = dict(source="a" * 40, target=WINDOWS, sha256="b" * 64)
         cli = "c" * 64
@@ -124,9 +157,17 @@ class SessionTests(unittest.TestCase):
         with patch.dict("os.environ", clear=True), self.assertRaisesRegex(ValueError, "hosted"):
             desktop.main()
 
-    def test_mac_withdrawal_requires_rejection_and_identical_restoration(self):
-        for fault in (None, "wrong pin", "missing rejection", "changed source", "pending", "staging"):
-            with self.subTest(fault=fault), TemporaryDirectory() as temp, patch("sys.stdout"):
+    def test_withdrawal_requires_rejection_and_identical_restoration(self):
+        faults = (None, "wrong pin", "missing rejection", "changed source", "pending", "staging",
+                  "pending on withdrawal")
+        for windows, fault in product((False, True), faults):
+            with (self.subTest(windows=windows, fault=fault), TemporaryDirectory() as temp,
+                  patch("sys.stdout"), patch.object(Path, "home", return_value=Path(temp) / "account")):
+                profile = Path.home()
+                if windows:
+                    store = profile / ".talos/computer"
+                    store.mkdir(parents=True)
+                    (store / "pending").write_bytes(b"")
                 source = Path(temp) / "fresh.tbnd"
                 source.write_bytes(b"reviewed")
                 pin = digest(source)
@@ -135,31 +176,36 @@ class SessionTests(unittest.TestCase):
 
                 def exercise(binary, home, cwd, path, checksum, *, lose_target):
                     self.assertFalse(lose_target)
-                    self.assertEqual((binary, cwd, path, checksum), (cli, home, home / source.name, pin))
+                    self.assertEqual(home, profile if windows else cwd)
+                    self.assertEqual((binary, path, checksum), (cli, cwd / source.name, pin))
                     self.assertEqual(path.read_bytes(), b"reviewed")
                     root = home / ".talos/computer"
                     root.mkdir(parents=True, exist_ok=True)
                     (root / "pending").write_bytes(b"")
-                    events.append(("exercise", home))
+                    events.append(("exercise", cwd))
 
                 terminal = Mock()
 
                 def missing(command, home, cwd):
-                    self.assertEqual(home, cwd)
-                    path = home / source.name
+                    self.assertEqual(home, profile if windows else cwd)
+                    path = cwd / source.name
                     self.assertFalse(path.exists())
                     self.assertEqual(command[:-1], [str(cli), "computer", "session", "--bundle",
                                                     str(path), "--sha256", pin, "--pid"])
-                    events.append(("absent", home))
+                    events.append(("absent", cwd))
                     if fault == "missing rejection":
                         terminal.expect.side_effect = ValueError("no rejection")
                     if fault == "changed source":
                         source.write_bytes(b"changed")
+                    if fault == "pending on withdrawal":
+                        (home / ".talos/computer/pending").write_bytes(b"unresolved")
                     return terminal
 
                 def chat(binary, home, cwd, path, checksum):
+                    self.assertEqual(home, profile if windows else cwd)
+                    self.assertEqual((binary, path, checksum), (cli, cwd / source.name, pin))
                     self.assertEqual(digest(path), checksum)
-                    events.append(("chat", home))
+                    events.append(("chat", cwd))
                     if fault == "pending":
                         (home / ".talos/computer/pending").write_bytes(b"unresolved")
                     if fault == "staging":
@@ -168,22 +214,34 @@ class SessionTests(unittest.TestCase):
                 driver = dict(exercise=exercise, Console=missing, chat=chat)
                 if fault:
                     with self.assertRaises(ValueError):
-                        desktop.mac_restore(driver, cli, source, "0" * 64 if fault == "wrong pin" else pin)
+                        desktop.restore(driver, cli, source, "0" * 64 if fault == "wrong pin" else pin,
+                                        windows=windows)
                     if fault == "wrong pin":
                         self.assertEqual(events, [])
-                    if fault in ("missing rejection", "changed source"):
+                    if fault in ("missing rejection", "changed source", "pending on withdrawal"):
                         self.assertEqual(len(events), 2)
                         terminal.close.assert_called_once_with()
                     continue
-                desktop.mac_restore(driver, cli, source, pin)
-                home = events[0][1]
-                self.assertEqual(events, [(key, home) for key in ("exercise", "absent", "exercise", "chat")])
+                desktop.restore(driver, cli, source, pin, windows=windows)
+                cwd = events[0][1]
+                self.assertEqual(events, [(key, cwd) for key in ("exercise", "absent", "exercise", "chat")])
                 terminal.expect.assert_called_once_with(desktop.PACKAGE_ERROR)
                 terminal.finish.assert_called_once_with(False)
                 terminal.close.assert_called_once_with()
                 terminal.confirm.assert_not_called()
-                self.assertFalse(home.exists())
+                self.assertFalse(cwd.exists())
+                self.assertEqual(profile.exists(), windows)
                 self.assertEqual(digest(source), pin)
+
+    def test_windows_restore_never_clears_an_existing_journal(self):
+        with TemporaryDirectory() as temp, patch.object(Path, "home", return_value=Path(temp)):
+            root = Path(temp) / ".talos/computer"
+            root.mkdir(parents=True)
+            journal = root / "pending"
+            journal.write_bytes(b"unresolved")
+            with self.assertRaisesRegex(ValueError, "journal"):
+                desktop.restore({}, None, Path("absent.tbnd"), "0" * 64, windows=True)
+            self.assertEqual(journal.read_bytes(), b"unresolved")
 
     def test_desktop_handoff_requires_fresh_identical_build_and_package(self):
         for platform, mismatch in product((WINDOWS, APPLE_SILICON, INTEL_MAC), ("helper", "archive", None)):

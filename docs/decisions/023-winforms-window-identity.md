@@ -1,6 +1,6 @@
 # 023 WinForms providers with a missing UIA process identifier
 
-Status: Proposed under [#10](../tasks/computer-extraction.md#additional-native-targets) and [claim #157](https://github.com/wjhuang88/talos-plugins/pull/157). Extends [decision 021](021-computer-desktop-sessions.md).
+Status: Accepted on reviewed merge of [#177](https://github.com/wjhuang88/talos-plugins/pull/177) under [#10](../tasks/computer-extraction.md#additional-native-targets) and [claim #157](https://github.com/wjhuang88/talos-plugins/pull/157). Extends [decision 021](021-computer-desktop-sessions.md).
 
 ## Evidence and scope
 

@@ -2,7 +2,9 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
+import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -28,6 +30,31 @@ def runner_info(target):
     return dict(os=system, arch=arch, image_version=os.environ.get("ImageVersion"))
 
 
+def windows_inputs(helper):
+    """Bind the selected linker and representative import libraries to the run."""
+    tools = Path(os.environ["VCToolsInstallDir"])
+    version = os.environ["WindowsSDKVersion"].rstrip("\\")
+    require(re.fullmatch(r"14\.\d+\.\d+", tools.name)
+            and re.fullmatch(r"10\.0\.\d+\.\d+", version), "unexpected Windows tools")
+    sdk = Path(os.environ["WindowsSdkDir"]) / "Lib" / version
+    linker = tools / "bin/Hostx64/x64/link.exe"
+    libs = [tools / "lib/x64", sdk / "um/x64", sdk / "ucrt/x64"]
+    require(Path(os.environ["CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"]) == linker
+            and list(map(Path, os.environ["LIB"].split(";"))) == libs,
+            "different Windows link inputs")
+    data = helper.read_bytes()
+    require(data.startswith(b"MZ") and len(data) >= 64, "expected a Windows executable")
+    offset, = struct.unpack_from("<I", data, 60)
+    require(64 <= offset <= len(data) - 28 and data[offset:offset + 6] == b"PE\0\0\x64\x86",
+            "expected an x64 PE header")
+    major, minor = data[offset + 26:offset + 28]
+    require(tools.name.startswith(f"{major}.{minor}."), "unexpected PE linker version")
+    return dict(msvc=tools.name, sdk=version, linker_sha256=digest(linker),
+                msvcrt_sha256=digest(libs[0] / "msvcrt.lib"),
+                kernel32_sha256=digest(libs[1] / "kernel32.lib"),
+                ucrt_sha256=digest(libs[2] / "ucrt.lib"))
+
+
 def host_checks(log, build, cli_sha):
     expected = [f"Local producer {build['source']} {build['target']} {build['sha256']}",
                 f"Installed Talos {cli_sha}", *CHECKS]
@@ -45,15 +72,26 @@ def inspect(cli, kit, target, archive, report):
                 "unexpected installed Computer inspection")
 
 
-def mac_restore(driver, cli, archive, pin):
-    """Exercise the local file path in a single disposable Mac profile."""
+def require_idle(home):
+    root = home / ".talos/computer"
+    require((root / "pending").read_bytes() == b"" and not list(root.glob("run-*")),
+            "unexpected journal or live staging directory during package restoration")
+
+
+def restore(driver, cli, archive, pin, *, windows):
+    """Withdraw and restore a private copy without touching the build export."""
     with TemporaryDirectory() as temp:
-        home = Path(temp).resolve()
-        local = home / archive.name
-        args = (cli, home, home, local, pin)
+        cwd = Path(temp).resolve()
+        # The Windows driver requires a fresh runner account and uses its real
+        # FOLDERID_Profile. Check the same journal, never replace or delete it.
+        home = Path.home() if windows else cwd
+        if windows:
+            require_idle(home)
+        local = cwd / archive.name
+        args = (cli, home, cwd, local, pin)
         with local.open("xb") as out:
             out.write(archive.read_bytes())
-        require(digest(local) == pin, "wrong initial Mac package")
+        require(digest(local) == pin, "wrong initial package")
         driver["exercise"](*args, lose_target=False)
 
         # Select this non-graphical parent, just as the pinned TUI test does.
@@ -61,24 +99,23 @@ def mac_restore(driver, cli, archive, pin):
         local.unlink()
         command = [str(cli), "computer", "session", "--bundle", str(local),
                    "--sha256", pin, "--pid", str(os.getpid())]
-        console = driver["Console"](command, home, home)
+        console = driver["Console"](command, home, cwd)
         try:
             console.expect(PACKAGE_ERROR)
             console.finish(False)
         finally:
             console.close()
-        print("PASS installed CLI rejected the withdrawn Mac package", flush=True)
+        require_idle(home)
+        print("PASS installed CLI rejected the withdrawn package", flush=True)
 
         with local.open("xb") as out:
             out.write(archive.read_bytes())
-        require(digest(local) == pin, "wrong restored Mac package")
+        require(digest(local) == pin, "wrong restored package")
         driver["exercise"](*args, lose_target=False)
         driver["chat"](*args)
-        root = home / ".talos/computer"
-        require((root / "pending").read_bytes() == b"" and not list(root.glob("run-*")),
-                "unexpected state after restoring the Mac package")
-        require(digest(local) == digest(archive) == pin, "Mac package changed during restoration")
-        print(f"PASS installed CLI and TUI restored Mac package {pin}", flush=True)
+        require_idle(home)
+        require(digest(local) == digest(archive) == pin, "package changed during restoration")
+        print(f"PASS installed CLI and TUI restored package {pin}", flush=True)
 
 
 def main():
@@ -111,12 +148,13 @@ def main():
                    kit_sha256=digest(kit), asset=archive.name, sha256=build["sha256"],
                    inspection=report.splitlines(), checks=checks, installed_host=True, device=False)
     if runner["os"] == "macOS":
-        # Use the same pinned host driver and local build as the first run.
         receipt["macos_sdk"] = os.environ["COMPUTER_MACOS_SDK"]
-        driver = runpy.run_path("scripts/accept_computer_host.py")
-        mac_restore(driver, cli, archive, build["sha256"])
-        receipt["local_file"] = dict(withdrawn="CLI rejected missing package",
-                                     restored_sha256=build["sha256"], cli=True, tui=True)
+    else:
+        receipt["windows_inputs"] = windows_inputs(helper)
+    driver = runpy.run_path("scripts/accept_computer_host.py")
+    restore(driver, cli, archive, build["sha256"], windows=runner["os"] == "Windows")
+    receipt["local_file"] = dict(withdrawn="CLI rejected missing package",
+                                 restored_sha256=build["sha256"], cli=True, tui=True)
     encoded = json.dumps(receipt, indent=2) + "\n"
     with (root / "installed-host.json").open("x", encoding="utf-8", newline="\n") as out:
         out.write(encoded)
