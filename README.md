@@ -20,13 +20,13 @@ Original project work is licensed under [Apache-2.0](LICENSE). Imported componen
 
 ## Build the Computer helper
 
-Computer packages follow the [five Talos release targets](computer/README.md#package-the-fixture). For Linux x86_64 and ARM64 musl, use a Talos source build containing [#1498](https://github.com/wjhuang88/talos/pull/1498). The published Talos v0.12.0-preview.4 predates Computer sessions.
+Computer packages follow the [five Talos release targets](computer/README.md#package-the-fixture). Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) for [Linux musl downloads](https://github.com/wjhuang88/talos/pull/1498) and [local Mac packages](https://github.com/wjhuang88/talos/pull/1507). Talos v0.12.0-preview.4 predates Computer sessions.
 
 Run `talos diagnostics computer` to check the CLI target. In `talos --tui`, enter [`/computer enable`](computer/README.md#request-the-linux-preview-in-chat) to request the matching [Linux 0.1.0 developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-linux-musl). Review the URL, size and [SHA-256](docs/releases/computer-0.1.0-linux-musl.md#qualified-packages) before approving the download. Talos can reuse the verified file offline. Selecting an application and approving each operation are separate steps. The [earlier GNU preview](docs/releases/computer-0.1.0.md) remains available for compatible source builds.
 
 For the standalone CLI, [verify a downloaded file](docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) or [build a local AT-SPI TBND](computer/README.md#use-a-local-linux-session). Supply its digest and the application PID. The host retains uncertain writes for manual recovery. Developers can [embed the Rust backend](computer/README.md#embed-the-backend-in-rust) or [qualify a disposable desktop](computer/README.md#qualify-a-disposable-desktop).
 
-The two Mac packages will ship together after Apple Silicon qualifies. [Intel Mac has secondary support](computer/README.md#intel-mac-secondary-support). Its interactive Accessibility behavior remains unverified. Both Macs and Windows currently use explicit local packages. [#10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks qualification and release.
+The [macOS 0.1.0 developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-macos) includes Apple Silicon and Intel Mac. [Verify the matching file](docs/releases/computer-0.1.0-macos.md#download-and-verify), then use [`/computer enable SHA256 /absolute/path/to/file.tbnd`](computer/README.md#use-the-macos-preview-in-chat). Apple Silicon has [device observations across several development builds](docs/releases/computer-0.1.0-macos.md#scope-of-approval). [Intel Mac has secondary support](computer/README.md#intel-mac-secondary-support). Interactive Accessibility behavior on Intel remains unverified.
 
 From a fresh checkout, run the fixture in its own Rust workspace. It uses a simulated desktop and needs no Talos checkout or desktop permission.
 
@@ -38,7 +38,7 @@ cargo run --locked --quiet < v1/request.json
 
 Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native checks and the separate host SDK test. The [receiving task](docs/tasks/computer-extraction.md) tracks platform qualification and the remaining steps before users can install a signed helper.
 
-[Build Windows UIA and macOS AX candidates](computer/README.md#windows-and-macos-candidates) for no-device checks and local host integration under [Talos #1492](https://github.com/wjhuang88/talos/issues/1492). Interactive qualification and public releases remain pending.
+[Build Windows UIA and macOS AX candidates](computer/README.md#windows-and-macos-candidates) for no-device checks and local host integration under [Talos #1492](https://github.com/wjhuang88/talos/issues/1492). [#10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks. Windows x64 still needs interactive UIA acceptance before publication.
 
 ### Package the simulated Computer helper
 

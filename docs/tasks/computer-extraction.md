@@ -4,7 +4,7 @@ Status: In Progress
 
 [Receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) covers the existing Computer helper. The [standalone workspace and CI](#standalone-workspace-and-ci) assignment under [claim #72](https://github.com/wjhuang88/talos-plugins/pull/72) is released. [#78](https://github.com/wjhuang88/talos-plugins/pull/78) delivered the [unsigned test packages](#fixture-receipts-on-2026-12-17) under [#77](https://github.com/wjhuang88/talos-plugins/pull/77). That assignment is released. The [host team](https://github.com/wjhuang88/talos/issues/1192) owns the public contract, grants, supervision and integrated host behavior. The [migration](https://github.com/wjhuang88/talos/issues/1189) transferred the producer. Talos #1192 accepts the isolated Linux path. This repository owns the remaining release and device checks.
 
-For current delivery, use the [two published musl packages](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) and the [three Windows and Mac candidates](#current-desktop-candidates-on-2026-12-24). [Talos #1496](https://github.com/wjhuang88/talos/issues/1496) owns [on-demand Linux downloads](#linux-musl-downloads-on-2026-12-24). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks interactive desktop acceptance and publication. The historical six-target fixture records predate the [five-target alignment](#match-the-talos-release-targets).
+For current delivery, use the [two published musl packages](../releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24) and the [two published macOS packages](../releases/computer-0.1.0-macos.md#public-verification-on-2026-12-25). [Talos #1496](https://github.com/wjhuang88/talos/issues/1496) owns [on-demand Linux downloads](#linux-musl-downloads-on-2026-12-24). Both Macs require [explicit local selection](../../computer/README.md#use-the-macos-preview-in-chat). [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks and [Windows x64 candidate](#current-desktop-candidates-on-2026-12-24). The historical six-target fixture records predate the [five-target alignment](#match-the-talos-release-targets).
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
@@ -33,6 +33,48 @@ native rebuild, installed-host, withdrawal and restoration checks. For this
 0.1.0 preview the maintainer accepted the documented limits of the historical
 device results. The approval excludes stable distribution and Windows.
 Keep the remaining device work under #10.
+
+### Public Mac packages on 2026-12-25
+
+The [restricted publisher from #175](https://github.com/wjhuang88/talos-plugins/pull/175)
+passed independent technical, security, API and release review. All nine
+checks passed on the [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/51726244436)
+and [protected main](https://github.com/wjhuang88/talos-plugins/actions/runs/51727673605).
+The [single dispatch](https://github.com/wjhuang88/talos-plugins/actions/runs/51728612658)
+from `ef5b3f055c2508cc10d67dfab6809d55491283f2` published both
+[qualified packages](#joint-mac-candidates-on-2026-12-25) under one
+[immutable tag](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-macos).
+The tag points to the producer at `f41ec29d6de7c9bb6f7158a3c78d83034403bf5f`.
+The [public receipt](../releases/computer-0.1.0-macos.md#public-verification-on-2026-12-25)
+records the four anonymous downloads, GitHub attestations and offline
+inspection results. Keep the [withdrawal instructions](../releases/computer-0.1.0-macos.md#publication-and-withdrawal)
+available after retiring the workflow.
+
+### Talos v0.12.0-preview.5 on 2026-12-25
+
+[Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5)
+at `bcc02b95948378e70d42a3c512ff9da275591ad7` includes the [local session path](https://github.com/wjhuang88/talos/pull/1494),
+[Linux downloads](https://github.com/wjhuang88/talos/pull/1498) and [macOS lifetime fix](https://github.com/wjhuang88/talos/pull/1507).
+All 12 [host release jobs](https://github.com/wjhuang88/talos/actions/runs/51722005310)
+passed. We checked the 16 public files against the GitHub asset digests and
+verified all 15 entries in [checksum.sha256](https://github.com/wjhuang88/talos/releases/download/v0.12.0-preview.5/checksum.sha256)
+(SHA-256 `ae58342f41804d3d586e364de45720b3137066704af11d3d75985389972b8771`).
+The five CLI and Kit pairs matched the [target matrix](#match-the-talos-release-targets)
+by archive name, executable header and Kit record. Both Linux pairs were static.
+
+The published Linux x86_64 musl CLI
+(`00eb36ed94246d891846fdc9078b4674bc9e5814bc8681d2afac823ea6364a94`)
+and Kit (`9c04a347b934d34d632e78bbd0ddd0d2811846774d8d1176feec071d116a14d4`)
+inspected the four published TBNDs and the [Windows candidate](#joint-mac-candidates-on-2026-12-25)
+with networking disabled. The 20 original and restored inspections matched
+their build records. Both tools rejected each of the four other targets,
+a missing file, truncation, an appended byte and an altered payload for
+each package, for 80 rejections. The CLI reported the Linux download option
+and the local package arguments. Both tools accepted the complete [simulator
+recording](../../computer/README.md#record-computer-replies) from `f41ec29d`
+and reported `helper reply indeterminate` for each missing or late reply.
+These were offline checks. No downloaded helper ran. The native session and
+device evidence retains its original host revisions.
 
 ### Joint Mac candidates on 2026-12-25
 
@@ -215,6 +257,9 @@ All [17 host checks](https://github.com/wjhuang88/talos/actions/runs/51525260339
 The locked graphs now contain 45 normal dependencies on Linux musl, 20 on Windows and 16 on each Mac, excluding procedural macros. The 59 distinct records include Windows bindings already in the lockfile. Replacing the macOS wrappers removes the two unresolved sources from production builds. The [Mac](../../package/COMPUTER-MACOS-NOTICES.txt) and [Windows](../../package/COMPUTER-WINDOWS-NOTICES.txt) assets use the reviewed MIT or Apache-2.0 license text. The earlier [review](#native-notice-source-review) records the historical dependency graph. Preserve denial, withdrawal, logout, loss of acknowledgement and no-replay gates.
 
 #### Current desktop candidates on 2026-12-24
+
+For current Mac downloads and digests use the [published Mac pair](#public-mac-packages-on-2026-12-25).
+The earlier Apple Silicon package below uses a different SDK and digest.
 
 [PR #166](https://github.com/wjhuang88/talos-plugins/pull/166) at `4bed2c3acbc378366dce71da31ba0e19891f269a` merged at [`c7aa8e6b5cf288c6205e527b017ac567037db739`](https://github.com/wjhuang88/talos-plugins/commit/c7aa8e6b5cf288c6205e527b017ac567037db739). The [Windows adapter](../../computer/src/windows/platform.rs) now also requires an active, explicitly unlocked, matching nonzero session before UIA operations. The [PR job](https://github.com/wjhuang88/talos-plugins/actions/runs/51494298068/job/159137388319) and [main job](https://github.com/wjhuang88/talos-plugins/actions/runs/51495411544/job/159141037304) exercised synthetic WTS records, including locked, disconnected, unknown and mismatched states. Each reproduced both the helper and TBND from an empty target directory. A real session transition still requires a disposable Windows desktop.
 

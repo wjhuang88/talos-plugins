@@ -24,7 +24,7 @@ The [Computer workflow](../.github/workflows/computer.yml) repeats this check on
 
 ## Request the Linux preview in chat
 
-Use a Talos source build containing [e3a2384b](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). The published v0.12.0-preview.4 predates this feature. Start with a disposable, same-user AT-SPI application. The helper can replace the entire value of an editable control.
+Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5) or a source build containing [e3a2384b](https://github.com/wjhuang88/talos/commit/e3a2384b7cf68796823d6f4ef83690efbea39b3d). The earlier v0.12.0-preview.4 predates this feature. Start with a disposable, same-user AT-SPI application. The helper can replace the entire value of an editable control.
 
 1. Run `talos diagnostics computer` with the CLI you intend to use. For the [musl preview](../docs/releases/computer-0.1.0-linux-musl.md#qualified-packages), check for `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` and the AT-SPI download option. A local GNU build on the same CPU selects a different ABI.
 2. Run `talos --tui` and enter `/computer enable` without arguments. Before approving the first download, compare the URL, size and whole-file SHA-256 with the [release record](../docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). Talos fetches one matching file. It rechecks the private copy in `~/.talos/computer/` on each use and can reuse it offline. A failed check stops setup.
@@ -88,6 +88,33 @@ The [manual workflow](../.github/workflows/qualify-computer-musl.yml) runs only 
 
 To reproduce from a clean checkout with Python 3.14, follow the workflow's platform pins and build steps. Use the system Python with PyYAML to run `python3 -B scripts/check_computer_targets.py /path/to/talos/.github/workflows` from the plugin root. The same check in Computer CI compares CLI archive names and Test Kit targets on Talos main with both Computer matrices and the native notice inventory. Select the matching container image digest in `BASE` and the host revision in `TALOS_SOURCE`. Use `--runtime podman` for a locally built Podman image. Use only trusted locally built files.
 
+## Use the macOS preview in chat
+
+Choose the [macOS 0.1.0 developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-macos)
+for the exact target in `talos diagnostics computer`. Under emulation, the CLI
+can use a different architecture from the physical Mac. Use
+[Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5)
+or a source build with the
+[host lifetime fix](https://github.com/wjhuang88/talos/pull/1507).
+
+1. Follow the [download and verification steps](../docs/releases/computer-0.1.0-macos.md#download-and-verify)
+   in a fresh private directory. Keep the verified TBND at a stable local path.
+2. Run `talos --tui` on the unlocked local console. Enter
+   `/computer enable SHA256 /absolute/path/to/file.tbnd`. Replace `SHA256` with the
+   full digest of the TBND and give the absolute path literally, without quotes.
+   The short download command applies to Linux only.
+3. Start with an isolated application. Confirm its executable and PID and
+   review Accessibility access for the responsible process. Screen Recording
+   is unnecessary. Approve each operation separately. A replacement overwrites
+   the whole value of the selected text control.
+4. Use `/computer disable` to stop. If a write has no receipt, never repeat it.
+   Check the actual application and helper exit before following the
+   [recovery procedure](https://github.com/wjhuang88/talos/blob/e72782b262e76fd45e823abd6fe7a50a035d50dc/docs/reference/COMPUTER.md#recover-after-interruption).
+
+The [Apple Silicon evidence](../docs/releases/computer-0.1.0-macos.md#scope-of-approval)
+spans several development builds. [Intel Mac has secondary support](#intel-mac-secondary-support).
+No operator has verified interactive AX behavior on Intel.
+
 ## Windows and macOS candidates
 
 Use a clean checkout and a matching native runner with Rust 1.99.0 and Python 3.14. Run one command from the repository root with a new output directory. The runner selects the indicated feature automatically. The script builds with locked dependencies, checks the notice inventory, exercises a live non-graphical parent PID and packages the exact tested bytes.
@@ -110,7 +137,8 @@ Use [the Rust session API](#embed-the-backend-in-rust) with the matching feature
 
 ### Intel Mac secondary support
 
-The macOS developer preview will include Apple Silicon and Intel Mac together.
+The [macOS developer preview](../docs/releases/computer-0.1.0-macos.md#public-verification-on-2026-12-25)
+includes Apple Silicon and Intel Mac together.
 Intel Mac retains a native binary with **secondary support**. The hosted checks
 exercise the installed CLI and TUI without accessing the desktop. Interactive
 AX behavior on Intel is unverified. See [decision 022](../docs/decisions/022-computer-intel-mac.md).
@@ -169,7 +197,9 @@ new build receipt separate from the device record.
 
 ### Interactive acceptance still required
 
-Windows and Apple Silicon require the following checks for preview publication.
+Windows needs these checks before publication. For the macOS 0.1.0 preview the
+maintainer accepted the [recorded Apple Silicon observations and limitations](../docs/releases/computer-0.1.0-macos.md#scope-of-approval).
+Full AX coverage on one unmodified installed host remains outstanding.
 An Intel Mac operator can contribute results when a device becomes available.
 
 Build the [disposable WinForms or AppKit target](qualification/semantic/session.md) and use the matching installed host. The application verifies the effect separately. The hosted self-test runs only the in-memory readback rules.
@@ -230,7 +260,7 @@ From the root of a trusted, clean checkout, choose a [matching target](#package-
 python3 -B scripts/test_computer_fixture.py x86_64-unknown-linux-musl --recordings examples-local
 ```
 
-Check the files with a separately [verified candidate Kit](../docs/language-ci.md#check-a-protocol-candidate-offline) that supports [recorded messages](https://github.com/wjhuang88/talos/blob/4b02f1c30ac539d966f4655cb0101b28300cb747/docs/reference/HELPER-PROTOCOL.md). The published v0.12.0-preview.2 predates this command. With the candidate on your path, run each command separately.
+Check the files with the [verified v0.12.0-preview.5 Kit](../docs/tasks/computer-extraction.md#talos-v0120-preview5-on-2026-12-25) or a separately [verified candidate Kit](../docs/language-ci.md#check-a-protocol-candidate-offline) that supports [recorded messages](https://github.com/wjhuang88/talos/blob/4b02f1c30ac539d966f4655cb0101b28300cb747/docs/reference/HELPER-PROTOCOL.md). The pinned v0.12.0-preview.2 predates this command. With the chosen Kit on your path, run each command separately.
 
 ```sh
 talos-plugin-testkit check-protocol --capability test.computer examples-local/complete.bin
