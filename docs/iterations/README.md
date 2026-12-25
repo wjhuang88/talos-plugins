@@ -2,6 +2,24 @@
 
 Owner: wjhuang88
 
+## Plugin development on 2026-12-26
+
+At [f41a3c1](https://github.com/wjhuang88/talos-plugins/commit/f41a3c1f49cf73ccba526e78dd1140ade3663321)
+there were no numbered plugin iterations active, in review, planned or blocked.
+The previous assignments below describe their original scope.
+
+- **Planned** · [I001, one local browser action](I001-browser-local.md) selects B1–B3 under
+  [#9](../tasks/browser-extraction.md). The Browser claim is still open for assignment.
+  The installed Bundle will need separate work with Talos.
+- **Continuing** · [#10 under #157](../tasks/computer-extraction.md#additional-native-targets)
+  delivered the [two Linux](../releases/computer-0.1.0-linux-musl.md),
+  [two macOS](../releases/computer-0.1.0-macos.md) and
+  [Windows](../releases/computer-0.1.0-windows.md) previews.
+  Keep the [remaining checks](../backlog/active/computer.md) separate from I001.
+- **Outside I001** · [L1](../backlog/active/language.md) is a proposal.
+  Keep #4, #26, #31 and #50 closed, #80 deferred with its assignment released,
+  and #81 deferred and unclaimed. See the [backlog](../backlog/PRODUCT-BACKLOG.md).
+
 ## Additional Computer targets
 
 [Claim #157](../tasks/computer-extraction.md#additional-native-targets) selects Linux musl qualification and plugin-side Windows UIA and macOS AX sessions for #10. The [GNU release](../releases/computer-0.1.0.md) stays available. Keep installed-host checks on all five targets. [Intel Mac has secondary support](../tasks/computer-extraction.md#macos-preview-support) and ships with the qualified Apple Silicon preview.

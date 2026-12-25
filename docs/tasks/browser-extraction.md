@@ -2,6 +2,23 @@
 
 [Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. [WEB-007](https://github.com/wjhuang88/talos/issues/452) owns the host contract and installed integration. This repository owns selection and implementation of the official backend.
 
+## Development plan on 2026-12-26
+
+The [migration](https://github.com/wjhuang88/talos/issues/1189) closed with the
+interface handoff. [I001](../iterations/I001-browser-local.md) proposes a
+local demonstration. [B1–B6](../backlog/active/browser.md) separate backend
+development, packaging and installed acceptance. Keep #9 unclaimed until a
+bounded assignment reaches main. Record backend selection and results here.
+
+The [preview.5 executor](https://github.com/wjhuang88/talos/tree/bcc02b95948378e70d42a3c512ff9da275591ad7/crates/talos-tools/src/browser_executor)
+and [Talos main at ac854a60](https://github.com/wjhuang88/talos/tree/ac854a60dfc9387f3123c3750b95e6f2b116d343/crates/talos-tools/src/browser_executor)
+share tree `7160e825e8e32713f750946d3d7309a116ebc294`.
+Use the [v2 operation set](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/crates/talos-tools/src/browser_executor.rs#L133-L160)
+and [host example](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/docs/reference/I295-BROWSER-HOST-MIGRATION.md#runnable-local-example)
+as references. The example uses a deterministic executor.
+[Talos #452](https://github.com/wjhuang88/talos/issues/452) remains the route
+for the Browser process boundary and installed acceptance.
+
 ## Handoff on 2026-12-16
 
 At [Talos 41755820](https://github.com/wjhuang88/talos/tree/4175582024f80c38d0de94694a6c115e71fcaf8b/plugins) there is still no interactive backend to copy. Hand off the requirements and links now. Keep #9 at intake for a separate plugin iteration. The [read-only HTTP reader](https://github.com/wjhuang88/talos/blob/4175582024f80c38d0de94694a6c115e71fcaf8b/crates/talos-tools/src/browser_page.rs) and the external BrowserHost example stay with Talos. Neither demonstrates an action in a real browser.

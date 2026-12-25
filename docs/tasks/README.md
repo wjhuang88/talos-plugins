@@ -18,7 +18,7 @@ The [publisher task](signed-candidates.md#cross-repository-qualification) record
 
 ## Native components
 
-Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Talos owns host composition. [Computer #10](computer-extraction.md#remaining-release-and-device-work) owns release, rollback and further device qualification.
+Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Talos owns host composition. [Computer #10](computer-extraction.md#remaining-release-and-device-work) retains the [preview and device checks](../backlog/active/computer.md). [Browser #9](browser-extraction.md#development-plan-on-2026-12-26) has a [planned local demonstration](../iterations/I001-browser-local.md) awaiting a claim.
 
 ## Historical language baseline
 
@@ -26,7 +26,7 @@ At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo 
 
 ## Next language delivery
 
-[TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. Continue with [per-language packages](language-extraction.md#per-language-packages) under #4. Decision 004 took effect in #36. Check each downloaded CI artifact and run the README checks from a clean checkout. The host owns user-facing on-demand retrieval.
+[TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. [Per-language packages](language-extraction.md#per-language-packages) shipped under #4. Decision 004 took effect in #36. The proposed [packaged guest regression tests](../backlog/active/language.md) need a new receiving task. Check each downloaded CI artifact and run the README checks from a clean checkout. The host owns user-facing on-demand retrieval.
 
 ## Independent authors
 
