@@ -247,7 +247,9 @@ Independent technical, security and public API review found no new blocker in
 lockfile and v1 contract are unchanged. All 20 checks passed on each revision.
 The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/51731967640/job/159922871779)
 and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/51733729031/job/159928453246)
-downloads matched their own Actions digests and each other after unpacking.
+downloads matched their own Actions digests. The unpacked TBND and helper
+were byte-identical across both runs. The build records identify the distinct
+commits and runs.
 
 | Windows x64 MSVC candidate | Bytes | SHA-256 |
 |---|---:|---|
