@@ -529,6 +529,10 @@ Five private decisions covered opening, listing, observing, replacing and closin
 
 ### Remaining release and device work
 
+The [development backlog](../backlog/active/computer.md) separates the offline
+package check from operator and session tests. Keep results here under #10.
+The plan preserves the existing scope of #157 and all preview receipts.
+
 The [Mac preview decision](../releases/computer-0.1.0-macos.md#scope-of-approval) accepts the recorded Apple Silicon evidence for this preview only. Retain full single-host Apple Silicon AX qualification for future work. The [Windows preview](../releases/computer-0.1.0-windows.md#scope-of-approval) uses the WinForms source results and separate native package verification. Retain manual Windows approvals and recovery as independent work. Apply the [secondary support policy](#macos-preview-support) to Intel Mac. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Talos [closed #1267](https://github.com/wjhuang88/talos/issues/1267#issuecomment-8069909652) after the [standalone logoff test](#standalone-windows-logoff-on-2026-12-25). Keep #10 open for integrated checks, including managed logoff and session changes.
 
 ### Linux preview assignment
