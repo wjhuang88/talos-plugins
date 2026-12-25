@@ -30,7 +30,7 @@ Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0
 2. Run `talos --tui` and enter `/computer enable` without arguments. Before approving the first download, compare the URL, size and whole-file SHA-256 with the [release record](../docs/releases/computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). Talos fetches one matching file. It rechecks the private copy in `~/.talos/computer/` on each use and can reuse it offline. A failed check stops setup.
 3. Verify the application path and PID in the picker. Confirm the selection, then review each operation separately. Downloading the file does not start the helper. Use `/computer disable` to stop. If a write loses its receipt, follow the [recovery steps](https://github.com/wjhuang88/talos/blob/e3a2384b7cf68796823d6f4ef83690efbea39b3d/docs/reference/COMPUTER.md#recover-after-interruption) before taking further action.
 
-For a trusted local build, enter `/computer enable SHA256 /absolute/file.tbnd` with the digest of that file. This [local selection](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/docs/reference/COMPUTER.md#use-computer-in-chat) bypasses the download cache. Use a [matching Windows candidate](#windows-and-macos-candidates) or the [macOS developer preview](#use-the-macos-preview-in-chat).
+For a trusted local build, enter `/computer enable SHA256 /absolute/file.tbnd` with the digest of that file. This [local selection](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/docs/reference/COMPUTER.md#use-computer-in-chat) bypasses the download cache. Use a [Windows x64 developer preview](#use-the-windows-preview-in-chat) or the [macOS developer preview](#use-the-macos-preview-in-chat).
 
 ## Use a local Linux session
 
@@ -114,6 +114,32 @@ or a source build with the
 The [Apple Silicon evidence](../docs/releases/computer-0.1.0-macos.md#scope-of-approval)
 spans several development builds. [Intel Mac has secondary support](#intel-mac-secondary-support).
 No operator has verified interactive AX behavior on Intel.
+
+## Use the Windows preview in chat
+
+Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5)
+and the [Windows x64 developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-windows).
+Start with a disposable application in the same unlocked local session.
+Use an ordinary account and the same integrity level for Talos and the
+application. Do not elevate either process.
+
+1. Check for `x86_64-pc-windows-msvc` in `talos diagnostics computer`.
+   Follow the [PowerShell download and verification steps](../docs/releases/computer-0.1.0-windows.md#download-and-verify).
+   Keep the TBND on a fixed local drive. Use a private profile without junctions
+   or reparse points.
+2. In that PowerShell session, print `"/computer enable $sha $bundle"`.
+   Start `talos --tui` and enter the printed command. Use the full TBND digest
+   and the literal absolute path, without quotes even if it contains spaces.
+3. Confirm the selected executable and PID. Review each request separately.
+   Replacing text overwrites the entire field. Stop with `/computer disable`.
+   If a write has no receipt, inspect the application and confirm helper exit
+   before [manual recovery](https://github.com/wjhuang88/talos/blob/bcc02b95948378e70d42a3c512ff9da275591ad7/docs/reference/COMPUTER.md#recover-after-interruption).
+   Never repeat an uncertain write.
+
+The [Windows Sandbox tests](../docs/releases/computer-0.1.0-windows.md#windows-source-acceptance)
+cover the WinForms source fix. The published package passed installed-host
+checks without desktop operations. Manual authorization and recovery remain
+unverified.
 
 ## Windows and macOS candidates
 
@@ -222,7 +248,7 @@ Some modern WinForms providers return zero for the UIA process ID. The helper ca
 
 Use a disposable unlocked desktop, one controlled application with independently observed text fields, a trusted local package and a compatible installed [Talos host](https://github.com/wjhuang88/talos/issues/1492). Verify exact package and application identity before granting each operation. Keep keyboard injection and capture disabled. Check the selected control independently before each literal replacement. Record the package, helper and host digests, OS, CPU, session and DPI or scale. Preserve the application counter and an unrelated sentinel. Require exactly one observed change, refusal on stale references, control movement, replacement or process exit, and zero changes on denial and cancellation. Drop a write reply, verify blocked restart, inspect the independent value and reconcile without replay. Verify process cleanup and host recovery separately.
 
-- Windows requires the same active nonzero session, user, default input desktop and integrity level with UIAccess disabled. For each desktop operation, `ComputerSession` and `--session` require an explicit [unlocked session flag](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfoex_level1_w). A locked or unknown state stops access. Check refusal across integrity levels and during lock separately on a disposable desktop. Preserve the [UIA fixture controls](qualification/windows/uia/README.md) and [logoff follow-up](https://github.com/wjhuang88/talos/issues/1267).
+- Windows requires the same active nonzero session, user, default input desktop and integrity level with UIAccess disabled. For each desktop operation, `ComputerSession` and `--session` require an explicit [unlocked session flag](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfoex_level1_w). A locked or unknown state stops access. Check refusal across integrity levels and during lock separately on a disposable desktop. Preserve the [UIA fixture controls](qualification/windows/uia/README.md) and [standalone logoff result](../docs/tasks/computer-extraction.md#standalone-windows-logoff-on-2026-12-25). Managed logoff and session changes remain unverified.
 - macOS requires the same non-root console user and passive Accessibility authorization for the responsible process. Keep Screen Recording denied. Record the launcher, denial before approval, withdrawal after observation and [logout with a blocked pipe](qualification/macos/README.md#logout-with-the-driver-pipe-open). The helper checks the CoreGraphics session for login and console ownership and rejects a reported screen lock. The extra lock key can be absent. Confirm host supervision.
 
 These checks require separate operator and installed-host receipts. The older line-based qualification driver only exercises a private fixture. Never supply fixture titles or window handles to the framed helper.
