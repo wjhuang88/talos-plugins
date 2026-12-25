@@ -17,13 +17,15 @@ COMPUTER = REPO / "computer"
 NOTICES = REPO / "package/COMPUTER-FIXTURE-NOTICES.txt"
 PLUGIN = "talos-computer-fixture"
 WINDOWS = "x86_64-pc-windows-msvc"
+APPLE_SILICON = "aarch64-apple-darwin"
+INTEL_MAC = "x86_64-apple-darwin"
 # Build records follow the signed fixture order in package/src/archive.rs.
 TARGETS = {
     "x86_64-unknown-linux-musl": "linux_musl_record",
     "aarch64-unknown-linux-musl": "linux_arm_musl_record",
     WINDOWS: "windows_record",
-    "aarch64-apple-darwin": "macos_arm_record",
-    "x86_64-apple-darwin": "macos_intel_record",
+    APPLE_SILICON: "macos_arm_record",
+    INTEL_MAC: "macos_intel_record",
 }
 
 
@@ -33,6 +35,10 @@ def build(target, *, session=False, target_dir=COMPUTER / "target"):
     expected_host = target.removesuffix("-musl") + "-gnu" if target.endswith("-musl") else target
     if target not in TARGETS or f"host: {expected_host}" not in host.splitlines():
         raise ValueError("expected a supported native runner")
+    return compile_helper(target, session, target_dir)
+
+
+def compile_helper(target, session, target_dir):
     # Keep the compiler's local Cargo cache and checkout out of the uploaded fixture.
     cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
     # Rust uses the last match. A cache inside the checkout must map to cargo.
@@ -229,6 +235,18 @@ def package_session(target, helper, archive):
     return check(archive, target, helper, session=True)
 
 
+def check_intel_build(target):
+    """Build and inspect Intel bytes on Apple Silicon without running or exporting them."""
+    host = subprocess.check_output(["rustc", "-vV"], cwd=COMPUTER, text=True)
+    if target != INTEL_MAC or f"host: {APPLE_SILICON}" not in host.splitlines():
+        raise ValueError("build-only check requires Apple Silicon targeting Intel Mac")
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        helper, checksum = compile_helper(target, True, root / "build")
+        digest = package_session(target, helper, root / f"talos-computer-0.1.0-{target}.tbnd")
+        print(f"Build only {APPLE_SILICON} -> {target} helper {checksum} archive {digest}")
+
+
 def check_session(target, output=None):
     from check_computer_session import handshake, record
     helper, tested = build(target, session=True)
@@ -268,12 +286,15 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--recordings", type=Path, help="save examples to a new private directory")
     mode.add_argument("--session", action="store_true", help="check a local no-device candidate")
+    mode.add_argument("--build-only", action="store_true", help="cross-build Intel Mac on Apple Silicon")
     parser.add_argument("--output", type=Path, help="new candidate directory for --session")
     args = parser.parse_args()
     if args.session:
         check_session(args.target, args.output)
     elif args.output is not None:
         parser.error("--output requires --session")
+    elif args.build_only:
+        check_intel_build(args.target)
     elif args.recordings is None:
         qualify(args.target)
     else:

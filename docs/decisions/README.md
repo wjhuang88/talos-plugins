@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 022](022-computer-intel-mac.md) defines secondary Intel Mac support and joint macOS preview delivery for Computer.
+
 [Decision 021](021-computer-desktop-sessions.md) extends Computer sessions to Windows UIA and macOS AX candidates.
 
 [Decision 020](020-computer-session.md) covers embedding and supervised Computer sessions under #10.

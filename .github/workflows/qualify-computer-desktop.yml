@@ -26,7 +26,7 @@ jobs:
       run:
         shell: bash
     env:
-      TALOS_SOURCE: 83d4262f34b5f5420d242d95e79df95a6f90d1c6
+      TALOS_SOURCE: e72782b262e76fd45e823abd6fe7a50a035d50dc
       SOURCE: ${{ github.sha }}
       COMPUTER_TARGET: ${{ matrix.target }}
       CARGO_TERM_COLOR: never

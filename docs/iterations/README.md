@@ -4,7 +4,7 @@ Owner: wjhuang88
 
 ## Additional Computer targets
 
-[Claim #157](../tasks/computer-extraction.md#additional-native-targets) selects Linux musl qualification and plugin-side Windows UIA and macOS AX sessions for #10. The [GNU release](../releases/computer-0.1.0.md) stays available. Keep the installed-host and device gates per target.
+[Claim #157](../tasks/computer-extraction.md#additional-native-targets) selects Linux musl qualification and plugin-side Windows UIA and macOS AX sessions for #10. The [GNU release](../releases/computer-0.1.0.md) stays available. Keep installed-host checks on all five targets. [Intel Mac has secondary support](../tasks/computer-extraction.md#macos-preview-support) and ships with the qualified Apple Silicon preview.
 
 ## Linux Computer developer preview
 

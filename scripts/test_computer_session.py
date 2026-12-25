@@ -8,12 +8,71 @@ import unittest
 from unittest.mock import patch
 
 from check_computer_notices import TARGETS, WORKSPACE, notice_path
+from check_computer_macos import check_pair
 from check_computer_session import EXCHANGE, RUST, digest, exchange, inspect_candidate, inspect_candidates
 import qualify_computer_desktop as desktop
-from test_computer_fixture import WINDOWS, check_session
+from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, check_intel_build, check_session
 
 
 class SessionTests(unittest.TestCase):
+    def test_intel_cross_build_is_static_only(self):
+        with (patch("test_computer_fixture.subprocess.check_output") as rustc,
+              patch("test_computer_fixture.compile_helper", return_value=("helper", "sha")) as compile_,
+              patch("test_computer_fixture.package_session", return_value="digest") as pack,
+              patch("check_computer_session.handshake") as handshake,
+              patch("check_computer_session.record") as record, patch("sys.stdout")):
+            rustc.return_value = f"host: {APPLE_SILICON}\n"
+            with self.assertRaisesRegex(ValueError, "native runner"):
+                build(INTEL_MAC, session=True)
+            for target in TARGETS:
+                if target != INTEL_MAC:
+                    with self.assertRaises(ValueError):
+                        check_intel_build(target)
+            check_intel_build(INTEL_MAC)
+            rustc.return_value = f"host: {INTEL_MAC}\n"
+            with self.assertRaises(ValueError):
+                check_intel_build(INTEL_MAC)
+            compile_.assert_called_once()
+            self.assertEqual(compile_.call_args.args[:2], (INTEL_MAC, True))
+            pack.assert_called_once()
+            self.assertEqual(pack.call_args.args[:2], (INTEL_MAC, "helper"))
+            self.assertFalse(pack.call_args.args[2].exists())
+            handshake.assert_not_called()
+            record.assert_not_called()
+
+    def test_mac_pair_checks_each_original_export_without_device_claims(self):
+        with TemporaryDirectory() as temp, patch("check_computer_macos.inspect") as inspect:
+            pair = {}
+            for target, source, run in [(APPLE_SILICON, "a" * 40, None), (INTEL_MAC, "b" * 40, "42")]:
+                folder = Path(temp) / target
+                folder.mkdir()
+                asset = folder / f"talos-computer-0.1.0-{target}.tbnd"
+                asset.write_bytes(target.encode())
+                pair[target] = folder, source, digest(asset)
+                data = dict(source=source, target=target, feature="macos-ax", run=run,
+                            attempt="1" if run else None, rust=RUST, asset=asset.name,
+                            bytes=asset.stat().st_size, sha256=digest(asset), helper_bytes=8,
+                            helper_sha256="c" * 64, lock_sha256=digest(WORKSPACE / "Cargo.lock"),
+                            notices_sha256=digest(notice_path(target)), exchange=EXCHANGE,
+                            device=False, installed_host=False)
+                (folder / f"{target}.json").write_text(json.dumps(data))
+            result = check_pair(pair, "cli", "kit")
+            self.assertTrue(result["static_only"])
+            self.assertEqual(result["packages"][INTEL_MAC]["support"], "secondary")
+            self.assertEqual(result["packages"][APPLE_SILICON]["support"], "primary")
+            self.assertEqual([call.args[2] for call in inspect.call_args_list], [APPLE_SILICON, INTEL_MAC])
+            for target, (folder, source, pin) in pair.items():
+                for wrong in [{target: pair[target]}, pair | {WINDOWS: pair[target]},
+                              pair | {target: (folder, "d" * 40, pin)},
+                              pair | {target: (folder, source, "0" * 64)}]:
+                    with self.assertRaises(ValueError):
+                        check_pair(wrong, "cli", "kit")
+            receipt = pair[INTEL_MAC][0] / f"{INTEL_MAC}.json"
+            for change in [dict(device=True), dict(installed_host=True), dict(attempt=None)]:
+                receipt.write_text(json.dumps(data | change))
+                with self.assertRaises(ValueError):
+                    check_pair(pair, "cli", "kit")
+
     def test_installed_runner_matches_os_and_cpu(self):
         for target, system, arch in [(WINDOWS, "Windows", "X64"),
                                      ("aarch64-apple-darwin", "macOS", "ARM64"),

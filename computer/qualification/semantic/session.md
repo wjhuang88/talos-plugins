@@ -2,6 +2,8 @@
 
 [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) owns the target application and the device evidence. [Talos #1492](https://github.com/wjhuang88/talos/issues/1492) owns installation, process identity and lifetime, approvals and recovery. These applications are separate from the helper and absent from the TBND. They never launch a helper, enumerate other applications or request accessibility grants.
 
+Windows and Apple Silicon require interactive acceptance for a preview. Intel Mac has [secondary support](../../../docs/decisions/022-computer-intel-mac.md). Apply these steps to Intel only when an isolated device is available.
+
 ## Prepare the controlled device
 
 Use a disposable unlocked graphical account with no unrelated data or open sessions. Use a fresh fixture process for each case. Do not run interactive cases on shared or hosted build nodes. Build a [matching local package](../../README.md#windows-and-macos-candidates) and a compatible Talos host from reviewed sources. Record their exact revisions and executable digests, the full TBND digest, the static Kit and CLI inspection reports and the app build command and hash. Use the same reviewed bytes throughout one receipt. Verify the OS and CPU, terminal and launcher identity and scaling. Keep Screen Recording off. Keep other accessibility clients disconnected. Obtain operator agreement before each action.
