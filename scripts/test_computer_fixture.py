@@ -255,15 +255,16 @@ def check_session(target, output=None):
     with TemporaryDirectory() as temp:
         archive = Path(temp) / f"talos-computer-0.1.0-{target}.tbnd"
         digest = package_session(target, helper, archive)
-        if target == WINDOWS and output is not None:
+        if target in (WINDOWS, APPLE_SILICON, INTEL_MAC) and output is not None:
             # Recompile into an empty directory before emitting a handoff record.
+            platform = "Windows" if target == WINDOWS else target
             rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build")
             if second != tested or rebuilt.read_bytes() != helper.read_bytes():
-                raise ValueError(f"Windows helper rebuild differs: {tested} vs {second}")
+                raise ValueError(f"{platform} helper rebuild differs: {tested} vs {second}")
             copy = Path(temp) / "rebuilt.tbnd"
             if package_session(target, rebuilt, copy) != digest or copy.read_bytes() != archive.read_bytes():
-                raise ValueError("Windows session archive rebuild differs")
-            print(f"Reproduced Windows session helper {tested} and archive {digest}")
+                raise ValueError(f"{platform} session archive rebuild differs")
+            print(f"Reproduced {platform} session helper {tested} and archive {digest}")
         if sha256(helper.read_bytes()).hexdigest() != tested:
             raise ValueError("session helper changed")
         print(f"Checked local Computer {target} helper {tested} archive {digest}")

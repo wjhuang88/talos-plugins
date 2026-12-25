@@ -16,7 +16,7 @@ jobs:
         include:
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
-          - runner: macos-15
+          - runner: macos-26
             target: aarch64-apple-darwin
           - runner: macos-15-intel
             target: x86_64-apple-darwin
@@ -55,6 +55,20 @@ jobs:
           test "$(git -C target/computer-producer rev-parse HEAD)" = "$SOURCE"
           test "$(git rev-parse HEAD:crates/talos-core/tests/fixtures/computer/v1)" = "$(git -C target/computer-producer rev-parse HEAD:computer/v1)"
           rustc -vV | tr -d '\r' | grep -Fx "host: $COMPUTER_TARGET"
+      - name: Record the native Mac SDK and use the Apple Silicon device build environment
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          if [[ "$COMPUTER_TARGET" == aarch64-apple-darwin ]]; then
+            export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          sw_vers
+          xcrun clang --version
+          sdk="$(xcrun --sdk macosx --show-sdk-version)"
+          [[ "$sdk" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          echo "macOS SDK $sdk"
+          echo "COMPUTER_MACOS_SDK=$sdk" >> "$GITHUB_ENV"
       - name: Install the locked CLI and Kit from the same Talos revision
         run: |
           set -euo pipefail

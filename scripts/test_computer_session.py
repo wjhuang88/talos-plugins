@@ -1,11 +1,12 @@
 """No-device controls for the hosted candidate handoff."""
 from io import BytesIO
+from itertools import product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from check_computer_notices import TARGETS, WORKSPACE, notice_path
 from check_computer_macos import check_pair
@@ -123,9 +124,70 @@ class SessionTests(unittest.TestCase):
         with patch.dict("os.environ", clear=True), self.assertRaisesRegex(ValueError, "hosted"):
             desktop.main()
 
-    def test_windows_handoff_requires_fresh_identical_build_and_package(self):
-        for mismatch in ("helper", "archive", None):
-            with (self.subTest(mismatch=mismatch), TemporaryDirectory() as temp,
+    def test_mac_withdrawal_requires_rejection_and_identical_restoration(self):
+        for fault in (None, "wrong pin", "missing rejection", "changed source", "pending", "staging"):
+            with self.subTest(fault=fault), TemporaryDirectory() as temp, patch("sys.stdout"):
+                source = Path(temp) / "fresh.tbnd"
+                source.write_bytes(b"reviewed")
+                pin = digest(source)
+                cli = Path("/local/talos")
+                events = []
+
+                def exercise(binary, home, cwd, path, checksum, *, lose_target):
+                    self.assertFalse(lose_target)
+                    self.assertEqual((binary, cwd, path, checksum), (cli, home, home / source.name, pin))
+                    self.assertEqual(path.read_bytes(), b"reviewed")
+                    root = home / ".talos/computer"
+                    root.mkdir(parents=True, exist_ok=True)
+                    (root / "pending").write_bytes(b"")
+                    events.append(("exercise", home))
+
+                terminal = Mock()
+
+                def missing(command, home, cwd):
+                    self.assertEqual(home, cwd)
+                    path = home / source.name
+                    self.assertFalse(path.exists())
+                    self.assertEqual(command[:-1], [str(cli), "computer", "session", "--bundle",
+                                                    str(path), "--sha256", pin, "--pid"])
+                    events.append(("absent", home))
+                    if fault == "missing rejection":
+                        terminal.expect.side_effect = ValueError("no rejection")
+                    if fault == "changed source":
+                        source.write_bytes(b"changed")
+                    return terminal
+
+                def chat(binary, home, cwd, path, checksum):
+                    self.assertEqual(digest(path), checksum)
+                    events.append(("chat", home))
+                    if fault == "pending":
+                        (home / ".talos/computer/pending").write_bytes(b"unresolved")
+                    if fault == "staging":
+                        (home / ".talos/computer/run-stale").mkdir()
+
+                driver = dict(exercise=exercise, Console=missing, chat=chat)
+                if fault:
+                    with self.assertRaises(ValueError):
+                        desktop.mac_restore(driver, cli, source, "0" * 64 if fault == "wrong pin" else pin)
+                    if fault == "wrong pin":
+                        self.assertEqual(events, [])
+                    if fault in ("missing rejection", "changed source"):
+                        self.assertEqual(len(events), 2)
+                        terminal.close.assert_called_once_with()
+                    continue
+                desktop.mac_restore(driver, cli, source, pin)
+                home = events[0][1]
+                self.assertEqual(events, [(key, home) for key in ("exercise", "absent", "exercise", "chat")])
+                terminal.expect.assert_called_once_with(desktop.PACKAGE_ERROR)
+                terminal.finish.assert_called_once_with(False)
+                terminal.close.assert_called_once_with()
+                terminal.confirm.assert_not_called()
+                self.assertFalse(home.exists())
+                self.assertEqual(digest(source), pin)
+
+    def test_desktop_handoff_requires_fresh_identical_build_and_package(self):
+        for platform, mismatch in product((WINDOWS, APPLE_SILICON, INTEL_MAC), ("helper", "archive", None)):
+            with (self.subTest(platform=platform, mismatch=mismatch), TemporaryDirectory() as temp,
                   patch("test_computer_fixture.build") as build,
                   patch("test_computer_fixture.package_session") as package,
                   patch("check_computer_session.handshake") as handshake,
@@ -135,7 +197,7 @@ class SessionTests(unittest.TestCase):
                 output = root / "output"
 
                 def compile_helper(target, *, session, target_dir=None):
-                    self.assertEqual(target, WINDOWS)
+                    self.assertEqual(target, platform)
                     self.assertTrue(session)
                     if target_dir is not None:
                         self.assertFalse(target_dir.exists())
@@ -152,17 +214,17 @@ class SessionTests(unittest.TestCase):
 
                 build.side_effect = compile_helper
                 package.side_effect = pack
-                receipt = output / f"{WINDOWS}.json"
+                receipt = output / f"{platform}.json"
                 if mismatch:
                     with self.assertRaisesRegex(ValueError, "rebuild differs"):
-                        check_session(WINDOWS, output)
+                        check_session(platform, output)
                     record.assert_not_called()
                     self.assertFalse(output.exists())
                 else:
-                    check_session(WINDOWS, output)
+                    check_session(platform, output)
                     record.assert_called_once()
                     self.assertTrue(receipt.is_file())
-                    self.assertEqual((output / f"talos-computer-0.1.0-{WINDOWS}.tbnd").read_bytes(), b"package")
+                    self.assertEqual((output / f"talos-computer-0.1.0-{platform}.tbnd").read_bytes(), b"package")
                 handshake.assert_called_once_with(root / "helper.exe")
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)
