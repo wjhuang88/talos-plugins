@@ -200,13 +200,16 @@ python3 -B scripts/check_computer_macos.py \
 The comparison is static. Verify the original build logs and the corresponding
 host and device records separately. A hosted ARM64 build can differ from the
 one used on the operator's Mac. Keep the original file and its own digest.
-If only the original digests survive, require a clean rebuild matching the
-recorded helper and full TBND before associating the observations. Keep the
-new build receipt separate from the device record.
+Only claim that an observation covers a particular artifact if the helper and
+full TBND digests match. For functional coverage, compare the relevant source
+and configuration under [decision 024](../docs/decisions/024-computer-source-acceptance.md).
+Keep the new build receipt separate from the device record.
 
-### Interactive acceptance still required
+### Interactive acceptance
 
-Windows needs these checks before publication. For the macOS 0.1.0 preview the
+The [Windows source record](../docs/releases/computer-0.1.0-windows.md#windows-source-acceptance)
+covers the WinForms repair. Manual approvals and recovery in an installed
+CLI and TUI remain open. For the macOS 0.1.0 preview the
 maintainer accepted the [recorded Apple Silicon observations and limitations](../docs/releases/computer-0.1.0-macos.md#scope-of-approval).
 Full AX coverage on one unmodified installed host remains outstanding.
 An Intel Mac operator can contribute results when a device becomes available.

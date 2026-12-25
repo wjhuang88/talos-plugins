@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 024](024-computer-source-acceptance.md) distinguishes Computer source acceptance from verification of release files.
+
 [Decision 023](023-winforms-window-identity.md) covers HWND ownership checks for WinForms providers that report a zero UIA process identifier.
 
 [Decision 022](022-computer-intel-mac.md) defines secondary Intel Mac support and joint macOS preview delivery for Computer.

@@ -38,7 +38,7 @@ cargo run --locked --quiet < v1/request.json
 
 Expect `{"completed":{}}`. The [helper guide](computer/README.md) covers native checks and the separate host SDK test. The [receiving task](docs/tasks/computer-extraction.md) tracks platform qualification and the remaining steps before users can install a signed helper.
 
-[Build Windows UIA and macOS AX candidates](computer/README.md#windows-and-macos-candidates) for no-device checks and local host integration under [Talos #1492](https://github.com/wjhuang88/talos/issues/1492). [#10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks. Windows x64 still needs interactive UIA acceptance before publication.
+[Build Windows UIA and macOS AX candidates](computer/README.md#windows-and-macos-candidates) for no-device checks and local host integration under [Talos #1492](https://github.com/wjhuang88/talos/issues/1492). [#10](https://github.com/wjhuang88/talos-plugins/issues/10) tracks the remaining device checks. The [Windows x64 preview record](docs/releases/computer-0.1.0-windows.md) distinguishes UIA source acceptance from checks on the package.
 
 ### Package the simulated Computer helper
 
