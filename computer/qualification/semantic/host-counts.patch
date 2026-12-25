@@ -1,0 +1,97 @@
+diff --git a/crates/talos-cli/src/computer/session.rs b/crates/talos-cli/src/computer/session.rs
+index 11c0d721e..efbfebac4 100644
+--- a/crates/talos-cli/src/computer/session.rs
++++ b/crates/talos-cli/src/computer/session.rs
+@@ -374,5 +374,16 @@ async fn manual(
+                 eprintln!("Operation declined or unsupported.")
+             }
+-            Err(error) => return Err(error.into()),
++            Err(error) => {
++                let reason = match &error {
++                    ComputerHostError::Execution(failure) => format!("execution {failure:?}"),
++                    ComputerHostError::Expired => "expired".into(),
++                    ComputerHostError::Revoked => "revoked".into(),
++                    ComputerHostError::Denied => "denied".into(),
++                    ComputerHostError::InvalidRequest(_) => "invalid request".into(),
++                    ComputerHostError::Projection(_) => "projection".into(),
++                };
++                eprintln!("QUALIFICATION failure={reason}");
++                return Err(error.into());
++            }
+         }
+     }
+diff --git a/crates/talos-tools/src/computer_host/local/peer.rs b/crates/talos-tools/src/computer_host/local/peer.rs
+index a0b9b8fa1..2a8e4ff6a 100644
+--- a/crates/talos-tools/src/computer_host/local/peer.rs
++++ b/crates/talos-tools/src/computer_host/local/peer.rs
+@@ -229,10 +229,39 @@ impl Peer {
+     }
+
++    fn qualification_write(frame: &[u8]) -> Result<bool> {
++        // Qualification build only. Never print the frame, payload, IDs or values.
++        let envelope: serde_json::Value =
++            serde_json::from_slice(frame.get(4..).ok_or(())?).map_err(|_| ())?;
++        let write = match envelope["type"].as_str() {
++            Some("hello" | "stop") => false,
++            Some("request") => {
++                let payload = envelope["payload"].as_str().ok_or(())?;
++                let request = super::ComputerRequest::parse(payload.as_bytes()).map_err(|_| ())?;
++                matches!(request.into_operation(), super::Op::SetValue { .. })
++            }
++            _ => return Err(()),
++        };
++        Ok(write)
++    }
++
+     async fn exchange(&mut self, frame: &[u8]) -> Result<Vec<u8>> {
+         let child = self.child.as_mut().ok_or(())?;
+         let output = child.stdout.as_mut().ok_or(())?;
+         let input = child.stdin.as_mut().ok_or(())?;
++        let write = Self::qualification_write(frame)?;
++        if write {
++            use std::sync::atomic::{AtomicUsize, Ordering};
++            static ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
++            let count = ATTEMPTS.fetch_add(1, Ordering::Relaxed) + 1;
++            eprintln!("QUALIFICATION set_value attempt={count}");
++        }
+         input.write_all(frame).await.map_err(|_| ())?;
+         input.flush().await.map_err(|_| ())?;
++        if write {
++            use std::sync::atomic::{AtomicUsize, Ordering};
++            static SENT: AtomicUsize = AtomicUsize::new(0);
++            let count = SENT.fetch_add(1, Ordering::Relaxed) + 1;
++            eprintln!("QUALIFICATION set_value sent={count}");
++        }
+         let size = output.read_u32().await.map_err(|_| ())? as usize;
+         if !(1..=self.wire.limit()).contains(&size) {
+@@ -361,4 +390,30 @@ mod tests {
+     use tokio_util::sync::CancellationToken;
+
++    #[test]
++    fn qualification_write_frames() {
++        let id = uuid::Uuid::new_v4();
++        let mut wire = ComputerProtocol::new(id.simple().to_string()).expect("wire");
++        let hello = wire.hello().expect("hello");
++        assert_eq!(Peer::qualification_write(&hello), Ok(false));
++        let ready = String::from_utf8(hello[4..].to_vec())
++            .expect("json")
++            .replace("hello", "ready");
++        let mut bytes = (ready.len() as u32).to_be_bytes().to_vec();
++        bytes.extend(ready.into_bytes());
++        wire.ready(&bytes).expect("ready");
++
++        let target = serde_json::json!({
++            "observation": {"window": {"session": id, "window": id}, "observation": id},
++            "element": id
++        });
++        let payload = serde_json::json!({
++            "version": "talos.computer.executor/v1",
++            "operation": {"set_value": {"target": target, "value": "目标✓"}}
++        });
++        let request = wire.request(&payload.to_string(), 1000).expect("request");
++        assert_eq!(Peer::qualification_write(&request), Ok(true));
++        assert!(Peer::qualification_write(&request[..8]).is_err());
++    }
++
+     // Child isolated by the same setsid boundary. The test harness deliberately
+     // does not speak ADR-146. Suppress its banner for silent-peer tests.
