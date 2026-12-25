@@ -26,7 +26,7 @@ jobs:
       run:
         shell: bash
     env:
-      TALOS_SOURCE: e72782b262e76fd45e823abd6fe7a50a035d50dc
+      TALOS_SOURCE: bcc02b95948378e70d42a3c512ff9da275591ad7
       SOURCE: ${{ github.sha }}
       COMPUTER_TARGET: ${{ matrix.target }}
       CARGO_TERM_COLOR: never
@@ -84,6 +84,32 @@ jobs:
           set -euo pipefail
           echo 'pywinpty==3.1.2 --hash=sha256:980af688956fe78c87882682732e6eea45aa0b8d10a9628812e95878264d5204' > "$RUNNER_TEMP/terminal.txt"
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/terminal.txt"
+      - name: Select native Windows link inputs for the producer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $where -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs -or $LASTEXITCODE) { throw 'missing Visual Studio' }
+          $vc = Join-Path $vs 'VC'
+          $version = (Get-Content "$vc/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt" -Raw).Trim()
+          if ($version -notmatch '^14\.\d+\.\d+$') { throw 'unexpected toolset' }
+          $tools = Join-Path $vc "Tools/MSVC/$version"
+          $bin = Join-Path $tools 'bin/Hostx64/x64'
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10'
+          $sdk = '10.0.26100.0'
+          $libs = Join-Path $kits "Lib/$sdk"
+          "VCINSTALLDIR=$vc\" >> $env:GITHUB_ENV
+          "VCToolsInstallDir=$tools\" >> $env:GITHUB_ENV
+          "VSCMD_ARG_HOST_ARCH=x64" >> $env:GITHUB_ENV
+          "VSCMD_ARG_TGT_ARCH=x64" >> $env:GITHUB_ENV
+          "WindowsSdkDir=$kits\" >> $env:GITHUB_ENV
+          "WindowsSDKVersion=$sdk\" >> $env:GITHUB_ENV
+          "LIB=$tools\lib\x64;$libs\um\x64;$libs\ucrt\x64" >> $env:GITHUB_ENV
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$bin\link.exe" >> $env:GITHUB_ENV
+          (Join-Path $kits "bin/$sdk/x64") >> $env:GITHUB_PATH
+          $bin >> $env:GITHUB_PATH
+          (Get-Item "$bin/link.exe").VersionInfo.FileVersion
       - name: Run the installed Talos driver on a fresh local build without desktop operations
         run: |
           set -euo pipefail
