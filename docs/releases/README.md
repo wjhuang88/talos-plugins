@@ -2,9 +2,9 @@
 
 Owner: wjhuang88
 
-The [joint macOS Computer preview](computer-0.1.0-macos.md) records [both packages](../tasks/computer-extraction.md#joint-mac-candidates-on-2026-12-25), the primary Apple Silicon device observations and the limits of Intel Mac secondary support.
+The [macOS Computer 0.1.0 developer preview](computer-0.1.0-macos.md#public-verification-on-2026-12-25) includes both [verified downloads](computer-0.1.0-macos.md#download-and-verify). Review the [Apple Silicon observations and limits of Intel Mac secondary support](computer-0.1.0-macos.md#scope-of-approval) before use.
 
-[Computer 0.1.0 Linux developer preview](computer-0.1.0.md) records the qualified bytes and withdrawal procedure.
+For the two Linux release targets use the [Computer 0.1.0 musl developer preview](computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). The [earlier GNU release](computer-0.1.0.md) remains available for compatible source builds.
 
 For this migration use [one existing GitHub Release TBND](../tasks/language-extraction.md#current-language-handoff). No new release, trust setup or key operation is needed. [Signed publishing](../tasks/github-releases.md) and [other platforms](../tasks/distribution-followup.md) are deferred. The procedures below describe earlier signed clients and separately authorized releases.
 
