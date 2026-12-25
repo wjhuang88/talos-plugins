@@ -6,7 +6,7 @@ use std::{collections::HashSet, time::Instant};
 use uiautomation::types::{ControlType, TreeScope, UIProperty};
 
 mod platform;
-pub(crate) use platform::Apartment;
+pub(crate) use platform::{Apartment, Process};
 
 struct Client {
     api: UIAutomation,
@@ -19,12 +19,24 @@ pub(crate) struct Application {
     client: Option<Client>,
 }
 
-fn top_level(api: &UIAutomation, pid: u32, window: &UIElement) -> uiautomation::Result<bool> {
-    if window.get_process_id()? != pid || window.get_control_type()? != ControlType::Window {
+// An omitted PID is inconclusive. Only independent native checks can resolve it.
+fn pid_conflicts(pid: u32, reported: u32) -> bool {
+    pid == 0 || (reported != 0 && reported != pid)
+}
+
+pub(crate) fn top_level(
+    api: &UIAutomation,
+    pid: u32,
+    window: &UIElement,
+) -> uiautomation::Result<bool> {
+    let reported = window.get_process_id()?;
+    if pid_conflicts(pid, reported) || window.get_control_type()? != ControlType::Window {
         return Ok(false);
     }
     let hwnd: isize = window.get_native_window_handle()?.into();
     Ok(platform::owned_window(hwnd, pid)
+        && (reported != 0
+            || (platform::form_class(hwnd) && window.get_framework_id()? == "WinForm"))
         && api.compare_elements(&api.element_from_handle(hwnd.into())?, window)?
         && api.compare_elements(
             &api.get_raw_view_walker()?.get_parent(window)?,
@@ -38,8 +50,25 @@ fn editable(
     window: &UIElement,
     child: &UIElement,
 ) -> uiautomation::Result<bool> {
-    Ok(child.get_process_id()? == pid
-        && child.get_control_type()? == ControlType::Edit
+    let parent_pid = window.get_process_id()?;
+    let child_pid = child.get_process_id()?;
+    if pid_conflicts(pid, parent_pid) || pid_conflicts(pid, child_pid) {
+        return Ok(false);
+    }
+    // A missing UIA PID is never evidence of ownership. Bind both HWNDs to
+    // the same native thread and verify the retained Edit against its HWND.
+    if parent_pid == 0 || child_pid == 0 {
+        let parent = window.get_native_window_handle()?;
+        let handle: isize = child.get_native_window_handle()?.into();
+        if !platform::owned_form_child(parent.into(), handle, pid)
+            || window.get_framework_id()? != "WinForm"
+            || child.get_framework_id()? != "WinForm"
+            || !api.compare_elements(&api.element_from_handle(handle.into())?, child)?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(child.get_control_type()? == ControlType::Edit
         && child.is_enabled()?
         && !child.is_password()?
         && api.compare_elements(&api.get_raw_view_walker()?.get_parent(child)?, window)?
@@ -70,9 +99,24 @@ impl Desktop for Application {
             });
         }
         let api = &self.client.as_ref()?.api;
-        let condition = api
+        let mut condition = api
             .create_property_condition(UIProperty::ProcessId, (self.pid as i32).into(), None)
             .ok()?;
+        // Some WinForms providers return the default UIA ProcessId. Never query
+        // every zero-PID provider. Limit the extra predicates to verified HWNDs.
+        for hwnd in platform::form_handles(self.pid)? {
+            if !live() || !platform::owned_window(hwnd, self.pid) {
+                return None;
+            }
+            let native = api
+                .create_property_condition(
+                    UIProperty::NativeWindowHandle,
+                    i32::try_from(hwnd).ok()?.into(),
+                    None,
+                )
+                .ok()?;
+            condition = api.create_or_condition(condition, native).ok()?;
+        }
         if !live() {
             return None;
         }
@@ -81,7 +125,7 @@ impl Desktop for Application {
             .ok()?
             .find_all(TreeScope::Children, &condition)
             .ok()?;
-        if windows.len() > 165 {
+        if windows.len() > platform::WINDOW_LIMIT {
             return None;
         }
         let mut result = Vec::new();
@@ -229,4 +273,19 @@ pub fn observe(
     }))
     .ok()
     .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn conflicting_process_identity_is_never_eligible_for_native_resolution() {
+        assert!(!pid_conflicts(41, 41));
+        assert!(!pid_conflicts(41, 0));
+        assert!(pid_conflicts(41, 42));
+        assert!(pid_conflicts(41, u32::MAX));
+        assert!(pid_conflicts(0, 0));
+        assert!(pid_conflicts(0, 41));
+    }
 }

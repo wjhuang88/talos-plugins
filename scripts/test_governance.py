@@ -1,9 +1,10 @@
 """Regression fixtures for the migration register. Run from a full checkout."""
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from governance import validate
 
@@ -42,6 +43,13 @@ claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/6"
         text = path.read_text()
         self.assertIn(before, text)
         path.write_text(text.replace(before, after, 1))
+
+    def test_markdown_links_use_forward_slashes_on_windows(self):
+        with patch("governance.Path", PureWindowsPath):
+            validate(self.root, False)
+            self.change(self.root / "docs/README.md", "(tasks/README.md)", r"(tasks\README.md)")
+            with self.assertRaisesRegex(ValueError, "tasks: missing documentation index link"):
+                validate(self.root, False)
 
     def test_inconsistent_register(self):
         self.change(self.root / "docs/migration.md", "talos/issues/616", "talos/issues/452")

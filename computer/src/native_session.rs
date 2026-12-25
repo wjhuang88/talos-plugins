@@ -17,6 +17,8 @@ pub(super) struct NativeSession {
     pub(super) api: uiautomation::UIAutomation,
     #[cfg(target_os = "windows")]
     pub(super) pid: u32,
+    #[cfg(target_os = "windows")]
+    process: crate::windows::Process,
     pub(super) snapshot: Option<SemanticBinding<(Handle, Handle)>>,
     #[cfg(target_os = "windows")]
     _apartment: crate::windows::Apartment,
@@ -42,6 +44,10 @@ impl Backend for NativeSession {
         if !session_live(control) || session != self.window.session {
             return Err(Failure::StaleTarget);
         }
+        #[cfg(target_os = "windows")]
+        if !self.process.authorized() || !session_live(control) {
+            return Err(Failure::StaleTarget);
+        }
         Ok(vec![self.window])
     }
 
@@ -54,6 +60,9 @@ impl Backend for NativeSession {
         if window != self.window || !session_live(control) {
             return Err(Failure::StaleTarget);
         }
+        #[cfg(target_os = "windows")]
+        let live = || session_live(control) && self.process.authorized() && session_live(control);
+        #[cfg(target_os = "macos")]
         let live = || session_live(control);
         #[cfg(target_os = "macos")]
         let snapshot = crate::macos::observe(
@@ -85,6 +94,9 @@ impl Backend for NativeSession {
         control: &ExecutionControl<'_>,
     ) -> Result<(), Failure> {
         let snapshot = self.snapshot.as_mut().ok_or(Failure::StaleTarget)?;
+        #[cfg(target_os = "windows")]
+        let live = || session_live(control) && self.process.authorized() && session_live(control);
+        #[cfg(target_os = "macos")]
         let live = || session_live(control);
         #[cfg(target_os = "macos")]
         let outcome = crate::macos::replace_value(&self.application, snapshot, target, text, live);
@@ -158,13 +170,18 @@ pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'sta
             return Err("expected fixture HWND");
         };
         let hwnd: isize = hwnd.parse().map_err(|_| "invalid HWND")?;
+        let process = crate::windows::Process::bind(pid)
+            .filter(crate::windows::Process::authorized)
+            .ok_or("fixture application unavailable")?;
         let apartment = crate::windows::Apartment::enter().ok_or("COM unavailable")?;
         let api = uiautomation::UIAutomation::new_direct().map_err(|_| "UIA unavailable")?;
         let handle = api
             .element_from_handle(hwnd.into())
             .map_err(|_| "fixture window missing")?;
-        if handle.get_process_id().ok() != Some(pid)
+        if handle.get_native_window_handle().map(isize::from).ok() != Some(hwnd)
+            || !crate::windows::top_level(&api, pid, &handle).unwrap_or(false)
             || handle.get_name().ok().as_ref() != Some(&title)
+            || !process.authorized()
         {
             return Err("wrong fixture window");
         }
@@ -173,6 +190,7 @@ pub(super) fn replay(args: &[String], _on_logout: fn() -> !) -> Result<(), &'sta
             handle,
             api,
             pid,
+            process,
             _apartment: apartment,
             snapshot: None,
         }
