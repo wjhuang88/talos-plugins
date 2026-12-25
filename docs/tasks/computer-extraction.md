@@ -12,8 +12,8 @@ The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec
 
 On 2026-12-25 the maintainer selected [secondary support for Intel Mac](../decisions/022-computer-intel-mac.md)
 under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [#157](https://github.com/wjhuang88/talos-plugins/pull/157).
-Keep both Mac targets in one future prerelease. Wait for the Apple Silicon
-candidate and retain the [existing local observations](#apple-silicon-interactive-evidence-on-2026-12-25).
+Keep both Mac targets in one prerelease. Retain the
+[existing local observations](#apple-silicon-interactive-evidence-on-2026-12-25).
 For Intel, require the [build and installed-host checks](../../computer/README.md#intel-mac-secondary-support)
 and disclose the lack of interactive AX verification. No Intel desktop is available
 for operator testing. This replaces the earlier Intel device prerequisite for this preview only.
@@ -25,11 +25,62 @@ accepted the two [#171 main exports](https://github.com/wjhuang88/talos-plugins/
 at `60f8830cb16576e40acde550e4c50acb3ca84bc3` with the [candidate digests](#current-desktop-candidates-on-2026-12-24)
 and the Linux musl x86_64 CLI and Kit from Talos `e3a2384b`. Swapping the pins
 failed. This static comparison leaves Apple Silicon device evidence attached to
-the original `0aa620a3…` package. Neither Mac package has been published.
+the original `0aa620a3…` package. Neither Mac package was public at that point.
+
+The maintainer approved the [two-file macOS developer preview](../releases/computer-0.1.0-macos.md)
+together after matching both recorded Apple Silicon digests and passing
+native rebuild, installed-host, withdrawal and restoration checks. For this
+0.1.0 preview the maintainer accepted the documented limits of the historical
+device results. The approval excludes stable distribution and Windows.
+Keep the remaining device work under #10.
+
+### Joint Mac candidates on 2026-12-25
+
+[PR #174](https://github.com/wjhuang88/talos-plugins/pull/174) passed 20 checks
+on [44828995](https://github.com/wjhuang88/talos-plugins/commit/44828995d121dc9b13ee0beeff9721e69b89c72d).
+Its [main merge](https://github.com/wjhuang88/talos-plugins/commit/f41ec29d6de7c9bb6f7158a3c78d83034403bf5f) has the same file tree. All 20 checks
+passed again in [Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51721506289) and [language](https://github.com/wjhuang88/talos-plugins/actions/runs/51721506244) CI.
+The [protected manual run](https://github.com/wjhuang88/talos-plugins/actions/runs/51723045372) on
+`f41ec29d6de7c9bb6f7158a3c78d83034403bf5f` built each package twice on its native
+CPU. Both the release helpers and TBND files matched byte for byte within
+each job. The [installed CLI and Kit](https://github.com/wjhuang88/talos/commit/e72782b262e76fd45e823abd6fe7a50a035d50dc) agreed with each build
+record. All three hosts passed refusal, capabilities, open, close, stop,
+target loss, teardown, TUI selection and disable. The [Windows build](https://github.com/wjhuang88/talos-plugins/actions/runs/51723045372/job/159894046987)
+retained the [existing Windows digest](#current-desktop-candidates-on-2026-12-24).
+No job requested window inventory, AX or UIA operations.
+
+The earlier [Windows job](https://github.com/wjhuang88/talos-plugins/actions/runs/51721546337/job/159889175719)
+passed the CLI checks but the host driver stopped at `wrong Computer setup review`
+before confirming TUI setup. Its log does not identify which prompt field failed.
+The complete second dispatch used the same two source revisions and the same
+Windows TBND digest. Keep the original failure separate. All three installed
+receipts here come from the second dispatch.
+
+| Mac job | SDK | TBND bytes | TBND SHA-256 | Helper SHA-256 |
+|---|---|---:|---|---|
+| [aarch64-apple-darwin](https://github.com/wjhuang88/talos-plugins/actions/runs/51723045372/job/159894046627) | 26.5 | 351,900 | `0aa620a30384568128dc30fb3907cf0dd4087f6d5fd973e232da85ee8323cc99` | `11e157d414ef92eafe7147e645d3b4ccbdf2cd1d3e14f67894bd691d8197c798` |
+| [x86_64-apple-darwin](https://github.com/wjhuang88/talos-plugins/actions/runs/51723045372/job/159894047013) | 15.5 | 362,128 | `148c7e7c8751b1d45eb8a58476c3bb98844e070bad9c168ae230914dd26dcb52` | `93fe4335d62cfc03d20c6379563e586b7b3f259ca57c2d22efdc92f81f415eb0` |
+
+Each Mac started with a fresh private copy. After confirmed shutdown,
+removing the copy caused the installed CLI to reject that path. Restoring
+the same bytes at the same path enabled another CLI session and TUI
+selection. Both jobs ended with an empty pending record and no live staging
+directory. In an offline Linux check, the [pinned CLI](../../.github/computer-hosts.json)
+and [Kit](../../.github/testkit-release.json) and both inspectors from Talos
+`e72782b2` agreed on all 16 original and restored inspections. All 64 missing,
+modified, truncated, appended and incorrect target cases were rejected.
+
+Both Apple Silicon digests match [the local AX evidence](#apple-silicon-interactive-evidence-on-2026-12-25).
+Those observations retain their original limits. The compatibility job using
+SDK 15.5 produced different Apple Silicon bytes. Only the SDK 26.5 build
+matches the device record. Intel Mac has [secondary support](../decisions/022-computer-intel-mac.md)
+with interactive AX behavior unverified. Continue to use explicit local paths
+and separate device authorization. Keep [#10](https://github.com/wjhuang88/talos-plugins/issues/10)
+open under [#157](https://github.com/wjhuang88/talos-plugins/pull/157).
 
 ### Apple Silicon package reproduction
 
-The original files from [#171](https://github.com/wjhuang88/talos-plugins/pull/171)
+The local Apple Silicon package and helper documented in [#171](https://github.com/wjhuang88/talos-plugins/pull/171)
 are unavailable. On 2026-12-25 the [read-only reproduction job](https://github.com/wjhuang88/talos-plugins/actions/runs/51716339904/job/159872202021)
 from [draft #173](https://github.com/wjhuang88/talos-plugins/pull/173) checked out
 the original producer `99e648a37b7b83495009c655fddfba6791390994` on a fresh
@@ -243,7 +294,7 @@ Five private decisions covered opening, listing, observing, replacing and closin
 
 ### Remaining release and device work
 
-Before preview release, verify integrated checks on disposable Windows UIA and Apple Silicon AX desktops with candidate bytes and the installed host. Apply the [secondary support policy](#macos-preview-support) to Intel Mac. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
+The [Mac preview decision](../releases/computer-0.1.0-macos.md#scope-of-approval) accepts the recorded Apple Silicon evidence for this preview only. Retain full single-host Apple Silicon AX qualification for future work. Before a Windows preview, verify integrated checks on a disposable Windows UIA desktop with candidate bytes and the installed host. Apply the [secondary support policy](#macos-preview-support) to Intel Mac. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
 ### Linux preview assignment
 
