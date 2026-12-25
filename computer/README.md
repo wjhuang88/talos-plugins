@@ -98,7 +98,11 @@ Use a clean checkout and a matching native runner with Rust 1.99.0 and Python 3.
 | Apple Silicon | `macos-ax` | `python3 -B scripts/test_computer_fixture.py aarch64-apple-darwin --session --output target/computer-session` |
 | Intel Mac | `macos-ax` | `python3 -B scripts/test_computer_fixture.py x86_64-apple-darwin --session --output target/computer-session` |
 
-On Windows the session build uses the MSVC linker option `/Brepro`. With `--output` it compiles again in an empty Cargo target directory and repackages the second executable. Both the executables and the complete TBND files must match byte for byte before export. This compares two builds on the same toolchain. A different toolchain or SDK may change the result.
+On Windows the session build uses the MSVC linker option `/Brepro`. On Windows
+and both Mac targets, `--output` compiles again in an empty Cargo target
+directory and repackages the second executable. The executables and complete
+TBND files must match byte for byte before export. A different toolchain or
+SDK can change the result.
 
 The directory contains `talos-computer-0.1.0-TARGET.tbnd` and `TARGET.json`. Compare the SHA-256 of the full TBND and the helper with the separate build log. Use only the digest of the actual reviewed file. Run `talos-plugin-testkit inspect-native --target TARGET PATH.tbnd` and `talos bundle inspect-native --target TARGET PATH.tbnd`. Expect schema 4, plugin and component `talos-computer` 0.1.0, capability `computer` 1.0.0, ABI 1 and entry `plugins/talos-computer/helper` with `.exe` on Windows. The temporary Actions artifacts are untrusted data for static checks. Do not launch a downloaded artifact or confuse it with a public release.
 
@@ -127,6 +131,20 @@ The maintainer can dispatch [the Windows and macOS qualification](../.github/wor
 
 Compare the run log with the three files in each temporary artifact. The original JSON describes the local build before host acceptance. The separate `installed-host.json` binds the passed checks to both commits, the CLI, Kit and exact TBND. It records the native OS, CPU, runner image version when supplied, debug host build and release helper build. Both records must have `device: false`. The driver has no window, control or write step. Keep the files for static inspection only. No workflow here can authorize a release.
 
+The manual job uses `macos-26` on Apple Silicon and `macos-15-intel` on Intel.
+To match the [Apple Silicon device package](../docs/tasks/computer-extraction.md#apple-silicon-package-reproduction),
+set `DEVELOPER_DIR=/Library/Developer/CommandLineTools` in the build environment
+and check `xcrun --sdk macosx --show-sdk-version` for 26.5. Verify both digests
+even on a matching SDK. Routine CI still uses macOS 15 for compatibility.
+
+On both Macs the job also copies the local build into a fresh temporary
+profile and runs the installed CLI. After shutdown it removes the copy and
+requires the specific package rejection from a new session. It restores the
+same bytes to the same path, opens and closes another CLI session, then
+enables and disables the TUI selection. Check `macos_sdk` and `local_file` in
+the installed-host record. This tests local package withdrawal. Accessibility
+revocation requires a separate operator session.
+
 ### Compare both Mac packages before release
 
 Use the two original producer export directories. Each holds one TBND and its
@@ -145,6 +163,9 @@ python3 -B scripts/check_computer_macos.py \
 The comparison is static. Verify the original build logs and the corresponding
 host and device records separately. A hosted ARM64 build can differ from the
 one used on the operator's Mac. Keep the original file and its own digest.
+If only the original digests survive, require a clean rebuild matching the
+recorded helper and full TBND before associating the observations. Keep the
+new build receipt separate from the device record.
 
 ### Interactive acceptance still required
 

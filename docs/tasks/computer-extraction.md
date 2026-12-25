@@ -27,6 +27,35 @@ and the Linux musl x86_64 CLI and Kit from Talos `e3a2384b`. Swapping the pins
 failed. This static comparison leaves Apple Silicon device evidence attached to
 the original `0aa620a3…` package. Neither Mac package has been published.
 
+### Apple Silicon package reproduction
+
+The original files from [#171](https://github.com/wjhuang88/talos-plugins/pull/171)
+are unavailable. On 2026-12-25 the [read-only reproduction job](https://github.com/wjhuang88/talos-plugins/actions/runs/51716339904/job/159872202021)
+from [draft #173](https://github.com/wjhuang88/talos-plugins/pull/173) checked out
+the original producer `99e648a37b7b83495009c655fddfba6791390994` on a fresh
+macOS 26 ARM64 runner. Rust 1.99.0, Command Line Tools, Apple clang
+`2100.1.1.101` and SDK 26.5 produced the exact [two recorded digests](#apple-silicon-interactive-evidence-on-2026-12-25).
+The TBND is 351,900 bytes and the helper is 945,648 bytes. The SDK 15.5
+[compatibility build](#current-desktop-candidates-on-2026-12-24) differs.
+Use the [native build instructions](../../computer/README.md#check-a-current-build-with-the-installed-host)
+to reproduce the device package.
+
+The same job installed the debug CLI and Kit from Talos `e72782b2`. The
+driver built the same TBND again, passed refusal, capabilities, open, close,
+stop, target loss, cleanup and TUI selection and disable. Both inspections
+agreed. CLI SHA-256 was `6bfb1123cb6727214b01f890f57b861e0ca78703bec02538a4eeac107ac5c778`
+and Kit SHA-256 was `0ab42b6f4f802bb5e212a0e28e602c87a232489ed8dce38ba635cb18c0444339`.
+The archived export preceded these checks. Use the completed job log for the
+installed-host result.
+
+On Linux the [pinned published Kit](../../.github/testkit-release.json) and
+[CLI](../../.github/computer-hosts.json) and a second pair installed from
+Talos `e72782b2` inspected the reproduction and [native Intel build](https://github.com/wjhuang88/talos-plugins/actions/runs/51714960875/job/159867681011)
+offline. Each accepted both original and restored files and rejected missing,
+truncated, appended, altered or wrong-target inputs. This preserves the
+association with the historical AX observations. No hosted run exercised AX
+or repeated the device cases with a single installed host.
+
 ## Apple Silicon interactive evidence on 2026-12-25
 
 Under [#157](https://github.com/wjhuang88/talos-plugins/pull/157), a standard
