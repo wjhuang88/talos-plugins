@@ -1,0 +1,137 @@
+name: Reproduce the recorded Apple Silicon Computer package
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/reproduce-computer-mac.yml']
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    if: >-
+      github.repository_id == '1492908369' &&
+      github.event.pull_request.head.repo.id == 1492908369 &&
+      github.actor_id == '6157210' && github.triggering_actor == 'wjhuang88'
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      SOURCE: 99e648a37b7b83495009c655fddfba6791390994
+      TALOS_SOURCE: e72782b262e76fd45e823abd6fe7a50a035d50dc
+      COMPUTER_TARGET: aarch64-apple-darwin
+      ORIGINAL_HELPER: 11e157d414ef92eafe7147e645d3b4ccbdf2cd1d3e14f67894bd691d8197c798
+      ORIGINAL_TBND: 0aa620a30384568128dc30fb3907cf0dd4087f6d5fd973e232da85ee8323cc99
+      CARGO_TERM_COLOR: never
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: wjhuang88/talos
+          ref: ${{ env.TALOS_SOURCE }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE }}
+          path: target/computer-producer
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Check the original sources and native platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD)" = "$TALOS_SOURCE"
+          test "$(git -C target/computer-producer rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD:crates/talos-core/tests/fixtures/computer/v1)" = "$(git -C target/computer-producer rev-parse HEAD:computer/v1)"
+          rustc -vV
+          sw_vers
+          test -z "$(git -C target/computer-producer status --porcelain)"
+      - name: Compare clean builds with the two independent device digests
+        working-directory: target/computer-producer
+        shell: python -B {0}
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          from tempfile import TemporaryDirectory
+
+          sys.path.insert(0, str(Path("scripts").resolve()))
+          from check_computer_session import RUST, candidate_report, require
+          from test_computer_fixture import build, check_session
+          env = os.environ
+          target = env["COMPUTER_TARGET"]
+          require(subprocess.check_output(["rustc", "--version"], text=True).strip() == RUST, "wrong compiler")
+          versions = ("26.5", "26.6", "26.4.1", "26.3", "26.2", "26.1.1", "26.0.1")
+          tools = [Path("/Library/Developer/CommandLineTools")]
+          tools += [Path(f"/Applications/Xcode_{v}.app/Contents/Developer") for v in versions]
+          for developer in tools:
+              if not developer.is_dir():
+                  continue
+              env["DEVELOPER_DIR"] = str(developer)
+              sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-version"], text=True).strip()
+              subprocess.run(["xcrun", "clang", "--version"], check=True)
+              with TemporaryDirectory() as temp:
+                  _, digest = build(target, session=True, target_dir=Path(temp) / "build")
+              print(f"Compiler {developer} SDK {sdk} helper {digest}", flush=True)
+              if digest != env["ORIGINAL_HELPER"]:
+                  continue
+              # Rebuild at the original path and check the no-device exchange.
+              output = Path(env["RUNNER_TEMP"]) / "reproduced"
+              check_session(target, output)
+              _, record, _ = candidate_report(output, target, env["SOURCE"], env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"])
+              require(record["helper_sha256"] == digest and record["sha256"] == env["ORIGINAL_TBND"],
+                      "whole package not reproduced")
+              with open(env["GITHUB_ENV"], "a", encoding="utf-8") as out:
+                  print(f"DEVELOPER_DIR={developer}", file=out)
+              print("PASS both original digests, no device access", flush=True)
+              break
+          else:
+              raise SystemExit("No installed toolchain reproduced the original helper")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: computer-reproduced-arm64-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reproduced
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Install the locked host and exercise only its no-device driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          for crate in talos-cli talos-plugin-testkit; do
+            bin="$crate"
+            if [[ "$crate" == talos-cli ]]; then bin=talos; fi
+            cargo install --debug --locked --path "crates/$crate" --target-dir target --root target/installed --bin "$bin"
+          done
+          python -B scripts/accept_computer_host.py | tee "$RUNNER_TEMP/computer-host.log"
+          git diff --exit-code HEAD --
+          git -C target/computer-producer diff --exit-code HEAD --
+      - name: Match the exact package, installed driver log and both inspections
+        shell: python -B {0}
+        run: |
+          import os
+          from pathlib import Path
+          import sys
+
+          producer = Path("target/computer-producer").resolve()
+          sys.path.insert(0, str(producer / "scripts"))
+          from check_computer_session import candidate_report, digest, require
+          from qualify_computer_desktop import host_checks, inspect, runner_info
+          env = os.environ
+          target = env["COMPUTER_TARGET"]
+          root = Path(env["RUNNER_TEMP"])
+          package, record, report = candidate_report(producer / "target/computer-session", target,
+              env["SOURCE"], env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"])
+          require(record["helper_sha256"] == env["ORIGINAL_HELPER"] and record["sha256"] == env["ORIGINAL_TBND"]
+                  and package.read_bytes() == (root / "reproduced" / package.name).read_bytes(), "package changed")
+          cli, kit = [Path("target/installed/bin") / name for name in ("talos", "talos-plugin-testkit")]
+          host_checks((root / "computer-host.log").read_text(), record, digest(cli))
+          inspect(cli, kit, target, package, report)
+          print(report, end="")
+          print("Installed Kit", digest(kit))
+          print("PASS installed host without device access", runner_info(target))
