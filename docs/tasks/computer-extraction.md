@@ -8,6 +8,25 @@ For current delivery, use the [two published musl packages](../releases/computer
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
+## macOS preview support
+
+On 2026-12-25 the maintainer selected [secondary support for Intel Mac](../decisions/022-computer-intel-mac.md)
+under [#10](https://github.com/wjhuang88/talos-plugins/issues/10) and [#157](https://github.com/wjhuang88/talos-plugins/pull/157).
+Keep both Mac targets in one future prerelease. Wait for the Apple Silicon
+candidate and retain the [existing local observations](#apple-silicon-interactive-evidence-on-2026-12-25).
+For Intel, require the [build and installed-host checks](../../computer/README.md#intel-mac-secondary-support)
+and disclose the lack of interactive AX verification. No Intel desktop is available
+for operator testing. This replaces the earlier Intel device prerequisite for this preview only.
+
+The installed-host workflow pins [Talos #1507](https://github.com/wjhuang88/talos/pull/1507)
+at `e72782b262e76fd45e823abd6fe7a50a035d50dc`. [Talos #1492](https://github.com/wjhuang88/talos/issues/1492)
+retains the explicit local package path and host permissions. The [two-package check](../../computer/README.md#compare-both-mac-packages-before-release)
+accepted the two [#171 main exports](https://github.com/wjhuang88/talos-plugins/actions/runs/51710555312)
+at `60f8830cb16576e40acde550e4c50acb3ca84bc3` with the [candidate digests](#current-desktop-candidates-on-2026-12-24)
+and the Linux musl x86_64 CLI and Kit from Talos `e3a2384b`. Swapping the pins
+failed. This static comparison leaves Apple Silicon device evidence attached to
+the original `0aa620a3…` package. Neither Mac package has been published.
+
 ## Apple Silicon interactive evidence on 2026-12-25
 
 Under [#157](https://github.com/wjhuang88/talos-plugins/pull/157), a standard
@@ -93,7 +112,7 @@ For each run we checked six simulator downloads, 18 protocol recording digests, 
 
 1. Qualify real 0.1.0 AT-SPI packages for x86_64 and aarch64 Linux musl on matching CPUs. Rebuild from a clean locked checkout, compare notice inventories and Test Kit inspection, install the matching Talos consumer and run all seven private GTK groups. Record build, receipt, cleanup and restoration per target. Keep desktop access out of ordinary CI. Require separate maintainer approval, restricted publication and public download checks for additional previews.
 2. Connect the Windows UIA and macOS AX adapters to the Rust session and framed entry point under [decision 020](../decisions/020-computer-session.md). Preserve original-byte checks, opaque references, terminal uncertainty, privacy, the existing simulator and Linux path. Review dependency changes and applicable notices. Test the no-device path and candidate packaging on matching runners. Record limitations and isolated operator instructions.
-3. Keep interactive Windows and macOS acceptance separate. The [original CLI](https://github.com/wjhuang88/talos/blob/0d67b7ae99e1594670087718ac096201abc9e12f/crates/talos-cli/src/computer.rs) selected Linux only. The [new source build](https://github.com/wjhuang88/talos/blob/83d4262f34b5f5420d242d95e79df95a6f90d1c6/docs/reference/COMPUTER.md) also accepts matching local Windows and Mac packages. Require operator grants and device receipts before claiming desktop support or publishing these packages. [Talos #1267](https://github.com/wjhuang88/talos/issues/1267) keeps Windows logoff ownership. Require review and applicable CI before merging each implementation.
+3. Keep interactive Windows and macOS acceptance separate. The [original CLI](https://github.com/wjhuang88/talos/blob/0d67b7ae99e1594670087718ac096201abc9e12f/crates/talos-cli/src/computer.rs) selected Linux only. The [new source build](https://github.com/wjhuang88/talos/blob/83d4262f34b5f5420d242d95e79df95a6f90d1c6/docs/reference/COMPUTER.md) also accepts matching local Windows and Mac packages. Require operator grants and device receipts before claiming desktop verification. The [Intel Mac preview](#macos-preview-support) has a separate publication rule. [Talos #1267](https://github.com/wjhuang88/talos/issues/1267) keeps Windows logoff ownership. Require review and applicable CI before merging each implementation.
 
 #### Match the Talos release targets
 
@@ -195,7 +214,7 @@ Five private decisions covered opening, listing, observing, replacing and closin
 
 ### Remaining release and device work
 
-Before release, repeat the integrated checks on disposable Windows UIA and macOS AX desktops with candidate bytes and the installed host. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
+Before preview release, verify integrated checks on disposable Windows UIA and Apple Silicon AX desktops with candidate bytes and the installed host. Apply the [secondary support policy](#macos-preview-support) to Intel Mac. Record OS, session, build, process integrity or grant identity, DPI, denial, withdrawal, target destruction and cleanup. Keep the earlier standalone receipts distinct. The Linux interaction records cover GTK on Xvfb for the historical GNU x86_64 build and both musl CPUs. Require separate measurements for full GNOME, KDE or COSMIC sessions. Verify dependencies and notices, exact release bytes, supported target matrix, fresh installation, rollback, distribution approval and GitHub Release provenance. Use [#1267](https://github.com/wjhuang88/talos/issues/1267) for Windows logoff. #10 stays open through these gates.
 
 ### Linux preview assignment
 

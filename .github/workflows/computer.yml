@@ -17,6 +17,7 @@ on:
       - '.github/workflows/qualify-computer-musl.yml'
       - '.github/workflows/qualify-computer-desktop.yml'
       - 'scripts/qualify_computer_desktop.py'
+      - 'scripts/check_computer_macos.py'
       - 'scripts/check_computer_notices.py'
       - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
@@ -46,6 +47,7 @@ on:
       - '.github/workflows/qualify-computer-musl.yml'
       - '.github/workflows/qualify-computer-desktop.yml'
       - 'scripts/qualify_computer_desktop.py'
+      - 'scripts/check_computer_macos.py'
       - 'scripts/check_computer_notices.py'
       - 'scripts/test_computer_notices.py'
       - 'scripts/test_computer_fixture.py'
@@ -176,6 +178,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      - name: Cross-build the Intel Mac helper and verify its package without execution
+        if: matrix.target == 'aarch64-apple-darwin'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          rustup target add x86_64-apple-darwin
+          python -B scripts/test_computer_fixture.py x86_64-apple-darwin --build-only
       - name: Exercise the local framed helper without desktop access
         working-directory: .
         env:
