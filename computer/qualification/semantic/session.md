@@ -2,7 +2,7 @@
 
 [Plugin #10](https://github.com/wjhuang88/talos-plugins/issues/10) owns the target application and the device evidence. [Talos #1492](https://github.com/wjhuang88/talos/issues/1492) owns installation, process identity and lifetime, approvals and recovery. These applications are separate from the helper and absent from the TBND. They never launch a helper, enumerate other applications or request accessibility grants.
 
-Windows requires interactive acceptance before publication. Keep this procedure for full Apple Silicon verification on one unmodified installed host. The [macOS 0.1.0 preview](../../../docs/releases/computer-0.1.0-macos.md#scope-of-approval) uses the existing Apple Silicon observations with documented limits. Intel Mac has [secondary support](../../../docs/decisions/022-computer-intel-mac.md). Apply these steps to Intel only when an isolated device is available.
+The [Windows preview](../../../docs/releases/computer-0.1.0-windows.md#windows-source-acceptance) uses the recorded WinForms tests for source acceptance. Use this procedure for manual approval and recovery checks or to assess affected behavior after a change. Keep this procedure for full Apple Silicon verification on one unmodified installed host. The [macOS 0.1.0 preview](../../../docs/releases/computer-0.1.0-macos.md#scope-of-approval) uses the existing Apple Silicon observations with documented limits. Intel Mac has [secondary support](../../../docs/decisions/022-computer-intel-mac.md). Apply these steps to Intel only when an isolated device is available.
 
 ## Prepare the controlled device
 

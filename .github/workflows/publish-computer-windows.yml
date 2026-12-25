@@ -1,0 +1,145 @@
+name: Publish qualified Computer 0.1.0 Windows x64 preview
+on: workflow_dispatch
+permissions: {}
+concurrency: computer-preview-0-1-0-windows
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor_id == '6157210' && github.triggering_actor == 'wjhuang88' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check native receipts and publish only the reviewed three-file draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 -B {0}
+        run: |
+          import hashlib
+          import io
+          import json
+          import os
+          import subprocess
+          import zipfile
+
+          source = "ae5be74df4b84cfc3378b3f5f37ece67aa3cfe82"
+          tag = "bundle-talos-computer-v0.1.0-windows"
+          release = "releases/497410444"
+          assets = {
+              "talos-computer-0.1.0-x86_64-pc-windows-msvc.tbnd": (
+                  941082686, 260331, "8e4e70a3cbd279be2ebe33dd53963efa774252eb28024703b976b382cf0de85d"),
+              "SHA256SUMS": (
+                  941082706, 115, "0f8d7aad1c26efeb1706f140d965750e612ecdbcb25554a23ea1accb44c1b873"),
+              "provenance.json": (
+                  941082687, 9687, "bb41f503bbd6a767782237d13dfd0b8d0a3659a98f252d7ef52dc4e79a75e961"),
+          }
+          native = {
+              160014931405: "qualify (macos-26, aarch64-apple-darwin)",
+              160014930957: "qualify (macos-15-intel, x86_64-apple-darwin)",
+              160014931369: "qualify (windows-latest, x86_64-pc-windows-msvc)",
+          }
+
+          def api(path, *args):
+              return subprocess.check_output(["gh", "api", "repos/wjhuang88/talos-plugins/" + path, *args],
+                                             timeout=60)
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+
+          def validate(data, draft):
+              require(data["id"] == 497410444 and data["draft"] is draft and data["prerelease"] is True
+                      and data["tag_name"] == tag and data["target_commitish"] == source
+                      and data["author"]["id"] == 6157210
+                      and data["name"] == "Talos Computer 0.1.0 (Windows x64 developer preview)"
+                      and digest(data["body"].encode()) ==
+                      "b415324280fa4fc56e2277e776b608c2466583c60424881663fe99737af02efa",
+                      "Unexpected release metadata")
+              files = data["assets"]
+              require(len(files) == len(assets) and {a["name"] for a in files} == set(assets),
+                      "Unexpected release files")
+              for asset in files:
+                  identifier, size, sha = assets[asset["name"]]
+                  require(asset["id"] == identifier and asset["size"] == size
+                          and asset["uploader"]["id"] == 6157210 and asset["state"] == "uploaded"
+                          and asset["digest"] == "sha256:" + sha, "Unexpected asset identity")
+
+          for run_id, workflow, event, count in (
+              (51760365211, "computer", "push", 11),
+              (51760365293, "language", "push", 9),
+              (51760679736, "qualify-computer-desktop", "workflow_dispatch", 3),
+          ):
+              path = "actions/runs/" + str(run_id)
+              run = json.loads(api(path))
+              require(run["id"] == run_id and run["head_sha"] == source and run["event"] == event
+                      and run["run_attempt"] == 1 and run["head_branch"] == "main"
+                      and run["path"] == ".github/workflows/" + workflow + ".yml"
+                      and run["repository"]["id"] == run["head_repository"]["id"] == 1492908369
+                      and run["actor"]["id"] == run["triggering_actor"]["id"] == 6157210
+                      and run["status"] == "completed" and run["conclusion"] == "success", "Unexpected source or qualification run")
+              jobs = json.loads(api(path + "/jobs?per_page=100"))
+              require(jobs["total_count"] == len(jobs["jobs"]) == count and all(
+                  j["head_sha"] == source and j["run_id"] == run_id and j["run_attempt"] == 1
+                  and j["status"] == "completed" and j["conclusion"] == "success" for j in jobs["jobs"]), "Missing successful job")
+              if event == "workflow_dispatch":
+                  require({j["id"]: j["name"] for j in jobs["jobs"]} == native, "Wrong native jobs")
+
+          validate(json.loads(api(release)), True)
+          files = {}
+          for name, (identifier, size, sha) in assets.items():
+              raw = api("releases/assets/" + str(identifier), "-H", "Accept: application/octet-stream")
+              require(len(raw) == size and digest(raw) == sha, "Draft download mismatch")
+              files[name] = raw
+
+          # Compare the pinned native ZIP with the draft without running or extracting it.
+          proof = json.loads(files["provenance.json"])
+          item, = proof["evidence"]
+          name = item["producer"]["asset"]
+          artifact = "actions/artifacts/17839159105"
+          info = json.loads(api(artifact))
+          origin = info["workflow_run"]
+          require(info["id"] == item["artifact_id"] == 17839159105 and info["expired"] is False
+                  and info["name"] == "computer-host-x86_64-pc-windows-msvc-1"
+                  and info["digest"] == "sha256:" + item["artifact_sha256"]
+                  and info["size_in_bytes"] == item["artifact_bytes"] == 263813
+                  and origin["repository_id"] == origin["head_repository_id"] == 1492908369
+                  and origin["head_sha"] == source and origin["head_branch"] == "main"
+                  and origin["id"] == 51760679736, "Unexpected qualification artifact")
+          raw = api(artifact + "/zip")
+          require(len(raw) == item["artifact_bytes"] and digest(raw) == item["artifact_sha256"],
+                  "Native ZIP mismatch")
+          require(item["target"] == "x86_64-pc-windows-msvc" and item["producer"]["source"] == source
+                  and item["producer"]["sha256"] == proof["source_acceptance"]["tbnd_sha256"] == digest(files[name])
+                  and item["producer"]["helper_sha256"] == proof["source_acceptance"]["helper_sha256"]
+                  and item["installed_host"]["local_file"]["restored_sha256"] == digest(files[name])
+                  and item["installed_host"]["host"] == "bcc02b95948378e70d42a3c512ff9da275591ad7"
+                  and proof["source_acceptance"]["accepted_source"] == "b3135fc572b1d80cf3cbc256f1f5911003a8fc4d"
+                  and proof["source_acceptance"]["producer"] == source
+                  and proof["source_acceptance"]["release_bytes_exercised_on_desktop"] is False
+                  and item["installed_host"]["device"] is False and item["installed_host"]["installed_host"] is True,
+                  "Unexpected host or source evidence")
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              require(len(archive.namelist()) == 3 and archive.read("computer-session/" + name) == files[name]
+                      and json.loads(archive.read("computer-session/" + item["target"] + ".json")) == item["producer"]
+                      and json.loads(archive.read("installed-host.json")) == item["installed_host"],
+                      "Native bytes or receipts differ")
+
+          require(json.loads(api("git/ref/heads/main"))["object"]["sha"] == os.environ["GITHUB_SHA"],
+                  "Main changed")
+          require(json.loads(api("git/matching-refs/tags/" + tag)) == [], "Tag already exists")
+          validate(json.loads(api(release)), True)
+          result = json.loads(api(release, "-X", "PATCH", "-F", "draft=false",
+                                  "-F", "prerelease=true", "-f", "make_latest=false"))
+          validate(result, False)
+          require(result["immutable"] is True, "Inspect the release before taking any further action")
+          print(result["html_url"])

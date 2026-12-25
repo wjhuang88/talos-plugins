@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+The [Windows x64 preview record](computer-0.1.0-windows.md) covers [source acceptance](computer-0.1.0-windows.md#windows-source-acceptance) and [package verification](computer-0.1.0-windows.md#qualified-package).
+
 The [macOS Computer 0.1.0 developer preview](computer-0.1.0-macos.md#public-verification-on-2026-12-25) includes both [verified downloads](computer-0.1.0-macos.md#download-and-verify). Review the [Apple Silicon observations and limits of Intel Mac secondary support](computer-0.1.0-macos.md#scope-of-approval) before use.
 
 For the two Linux release targets use the [Computer 0.1.0 musl developer preview](computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). The [earlier GNU release](computer-0.1.0.md) remains available for compatible source builds.
