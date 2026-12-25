@@ -63,7 +63,7 @@ jobs:
                       and data["author"]["id"] == 6157210
                       and data["name"] == "Talos Computer 0.1.0 (Windows x64 developer preview)"
                       and digest(data["body"].encode()) ==
-                      "b415324280fa4fc56e2277e776b608c2466583c60424881663fe99737af02efa",
+                      "ec160841e5795783a5582bf060b3de5aabe93fcc517a03fb50f0bdf89e03e0db",
                       "Unexpected release metadata")
               files = data["assets"]
               require(len(files) == len(assets) and {a["name"] for a in files} == set(assets),
@@ -139,6 +139,7 @@ jobs:
           require(json.loads(api("git/matching-refs/tags/" + tag)) == [], "Tag already exists")
           validate(json.loads(api(release)), True)
           result = json.loads(api(release, "-X", "PATCH", "-F", "draft=false",
+                                  "-f", "tag_name=" + tag, "-f", "target_commitish=" + source,
                                   "-F", "prerelease=true", "-f", "make_latest=false"))
           validate(result, False)
           require(result["immutable"] is True, "Inspect the release before taking any further action")
