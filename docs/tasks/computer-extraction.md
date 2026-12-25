@@ -8,6 +8,45 @@ For current delivery, use the [two published musl packages](../releases/computer
 
 The [source tree](https://github.com/wjhuang88/talos/tree/006684546dcaa94bdb82ec92811c3a6df20177b4/plugins/computer) has Git tree ID `afffbd83b52cabfaf64ed99e0485876c1947545f`. The [received workspace](../../computer/) preserves the relative paths under `computer/`. The existing source, build jobs and probes now live here.
 
+## Apple Silicon interactive evidence on 2026-12-25
+
+Under [#157](https://github.com/wjhuang88/talos-plugins/pull/157), a standard
+local console account on macOS 26.5.2 arm64 at 2× used a local package from
+`99e648a37b7b83495009c655fddfba6791390994`. CLI and Kit inspection agreed.
+The TBND SHA-256 was `0aa620a30384568128dc30fb3907cf0dd4087f6d5fd973e232da85ee8323cc99`
+and the helper SHA-256 was `11e157d414ef92eafe7147e645d3b4ccbdf2cd1d3e14f67894bd691d8197c798`.
+The original Talos base was `e3a2384b7cf68796823d6f4ef83690efbea39b3d`.
+Failures led to [host lifetime](https://github.com/wjhuang88/talos/pull/1507)
+and [test field](https://github.com/wjhuang88/talos-plugins/pull/170) fixes.
+The following observations span several local builds.
+
+- With Terminal Accessibility enabled, two windows exposed zero and one eligible
+  control. A delivered replacement matched the Unicode value with one setter.
+  Refusal and interruption left the fields intact. The refusal message also
+  covers unsupported operations. Move, replace and destroy rejected old
+  references with zero writes.
+- With Accessibility off, initial inventory returned `StaleTarget`. Withdrawal
+  during approval also gave `StaleTarget`. Neither result alone identifies
+  the cause. Restoring access allowed enumeration. Process exit, lock and
+  user switching left the fixture unchanged. A separate system event
+  corroborated the switch. During logout a standalone driver retained the
+  input pipe across the console owner change and helper exit with status 1.
+- Delayed writes had no success receipt. The exact host error was unclassified.
+  Restart stayed blocked after declined reconciliation. One recovery prompt
+  came after fixture exit, so that run lacks visual confirmation.
+- A fresh delay run used local instrumented CLI SHA-256
+  `ec51bed975290908b67157da5e1441a0f3d9ab8a62668f4b8e7bf7afeecd63d8`
+  and fixture SHA-256 `b8077ebb28bdbc088342d30e86e7a9e5582e61ca60aaa421f422d75b919b6e4e`.
+  One write attempt and one flushed frame matched one setter and intact
+  protected fields. The fixture recorded a separate button confirmation at
+  02:19:22 UTC. Recovery cleared the marker at 02:19:34 UTC before final
+  readback and fixture exit zero.
+
+These are development receipts. The [reusable checks](../../computer/qualification/semantic/session.md)
+differ from those temporary builds. Keep #10 open for fresh matching
+installed-host and device evidence, including other platforms, and release
+verification. No publication follows from this run.
+
 ## Native Computer session
 
 [Host #1192](https://github.com/wjhuang88/talos/issues/1192) and [receiving #10](https://github.com/wjhuang88/talos-plugins/issues/10) need one real backend usable as a Rust library and from an on-demand helper. Keep permissions, process supervision and application acceptance with Talos. Preserve the no-device simulator and give real packages a distinct identity.

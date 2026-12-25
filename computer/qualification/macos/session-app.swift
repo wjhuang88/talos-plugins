@@ -15,6 +15,20 @@ func matches(_ mode: String, _ value: String, _ count: Int, _ intact: Bool, _ mu
     return (mode == "deliver" || mode == "delay") && count == 1 && value == expectedValue
 }
 
+struct DelayReview {
+    private(set) var confirmed = false
+
+    mutating func confirm(visible: Bool, valid: Bool) -> Bool {
+        guard !confirmed, visible, valid else { return false }
+        confirmed = true
+        return true
+    }
+
+    func canFinish(visible: Bool, valid: Bool) -> Bool {
+        confirmed && visible && valid
+    }
+}
+
 final class ObservedField: NSTextField {
     var writes = 0
     var delay = false
@@ -37,6 +51,9 @@ final class ObservedField: NSTextField {
     let disabled = NSTextField(frame: NSRect(x: 20, y: 80, width: 350, height: 24))
     let secure = NSSecureTextField(frame: NSRect(x: 20, y: 120, width: 350, height: 24))
     let readOnly = NSTextField(frame: NSRect(x: 20, y: 85, width: 350, height: 24))
+    var review = DelayReview()
+    var reviewButton: NSButton?
+    var finishButton: NSButton?
     var mutated = false
     var replacement: ObservedField?
 
@@ -61,10 +78,22 @@ final class ObservedField: NSTextField {
         guardWindow.contentView?.addSubview(secure)
         guardWindow.contentView?.addSubview(readOnly)
         var actions: [(String, Selector)] = [("Finish", #selector(finish))]
+        if mode == "delay" {
+            actions.append(("I checked both", #selector(confirmReview)))
+            actions.append(("Cannot verify", #selector(cancelReview)))
+            let hint = NSTextField(labelWithString: "Check 目标✓, both unchanged fields and the mask.")
+            hint.frame = NSRect(x: 10, y: 48, width: 400, height: 22)
+            guardWindow.contentView?.addSubview(hint)
+        }
         if mutations.contains(mode) { actions.append((mode.uppercased(), #selector(mutate))) }
         for (index, action) in actions.enumerated() {
             let button = NSButton(title: action.0, target: self, action: action.1)
             button.frame = NSRect(x: CGFloat(5 + index * 138), y: 8, width: 135, height: 32)
+            if mode == "delay" {
+                if action.1 == #selector(finish) { finishButton = button }
+                if action.1 == #selector(confirmReview) { reviewButton = button }
+                button.isEnabled = action.1 == #selector(cancelReview)
+            }
             guardWindow.contentView?.addSubview(button)
         }
     }
@@ -92,12 +121,46 @@ final class ObservedField: NSTextField {
         fflush(stdout)
     }
 
-    @objc func finish() {
+    // AppKit visibility cannot establish what the operator actually saw.
+    var bothVisible: Bool {
+        NSApp.isActive && !target.frame.intersects(guardWindow.frame)
+            && [target, guardWindow].allSatisfy {
+                $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible)
+                    && $0.screen?.visibleFrame.contains($0.frame) == true
+            }
+    }
+
+    @objc func cancelReview() {
+        print("REVIEW_CANCELLED")
+        exit(1)
+    }
+
+    @objc func confirmReview() {
+        let result = readback()
+        guard review.confirm(visible: bothVisible, valid: result.ok) else { cancelReview(); return }
+        field.isEditable = false
+        reviewButton?.isEnabled = false
+        reviewButton?.title = "Checked"
+        print("VISUAL_CONFIRMED")
+        print("BEFORE_RECOVERY " + result.line)
+        fflush(stdout)
+    }
+
+    func readback() -> (ok: Bool, line: String) {
         let intact = [disabled, secure, readOnly].allSatisfy { $0.stringValue == sentinel }
             && (replacement == nil || (replacement?.stringValue == initialValue && replacement?.writes == 0))
         let ok = matches(mode, field.stringValue, field.writes, intact, mutated)
-        print("READBACK mode=\(mode) AX setters=\(field.writes) protected=\(intact) mutated=\(mutated) pass=\(ok)")
-        exit(ok ? 0 : 1)
+        return (ok, "READBACK mode=\(mode) AX setters=\(field.writes) protected=\(intact) mutated=\(mutated) pass=\(ok)")
+    }
+
+    @objc func finish() {
+        let result = readback()
+        if mode == "delay" && !review.canFinish(visible: bothVisible, valid: result.ok) {
+            cancelReview()
+            return
+        }
+        print(result.line)
+        exit(result.ok ? 0 : 1)
     }
 
     func show() {
@@ -106,6 +169,15 @@ final class ObservedField: NSTextField {
         guardWindow.orderFrontRegardless()
         print("READY pid=\(getpid()) scale=\(target.backingScaleFactor) mode=\(mode)")
         fflush(stdout)
+        if mode == "delay" {
+            Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    let ready = self.bothVisible && self.readback().ok
+                    self.reviewButton?.isEnabled = ready && !self.review.confirmed
+                    self.finishButton?.isEnabled = ready && self.review.confirmed
+                }
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 300) { exit(1) }
     }
 }
@@ -127,6 +199,15 @@ if args.count == 2 && args[1] == "--check" {
         field.setAccessibilityValue("read-only")
         return field.stringValue == expectedValue && field.writes == 5
     }
+    var review = DelayReview()
+    guard !review.canFinish(visible: true, valid: true),
+          !review.confirm(visible: false, valid: true),
+          !review.confirm(visible: true, valid: false),
+          review.confirm(visible: true, valid: true),
+          !review.confirm(visible: true, valid: true),
+          !review.canFinish(visible: false, valid: true),
+          !review.canFinish(visible: true, valid: false),
+          review.canFinish(visible: true, valid: true) else { exit(1) }
     let ok = fieldOK && matches("refuse", initialValue, 0, true) && matches("deliver", expectedValue, 1, true)
         && matches("delay", expectedValue, 1, true) && !matches("refuse", expectedValue, 1, true)
         && !matches("deliver", expectedValue, 2, true) && !matches("deliver", expectedValue, 1, false)
