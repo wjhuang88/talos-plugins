@@ -40,8 +40,12 @@ git diff --exit-code "$tested" "$source" -- computer/src computer/v1 \
 The [local and hosted builds differ](../tasks/computer-extraction.md#windows-build-comparison-on-2026-12-25).
 The cause is unresolved. The release file received no separate interactive
 UIA run. Manual CLI and TUI authorization and recovery remain unverified.
-[Real Windows logoff and cross-session cleanup](https://github.com/wjhuang88/talos/issues/1267)
-remain open.
+
+[Talos #1518](https://github.com/wjhuang88/talos/pull/1518) records a separate
+[real logoff test](../tasks/computer-extraction.md#standalone-windows-logoff-on-2026-12-25)
+with the local standalone helper. The helper, driver and test application
+had all exited at the five-second check. Logoff during a managed Talos
+session, user switching, unlock and reconnection remain unverified.
 
 ## Qualified package
 

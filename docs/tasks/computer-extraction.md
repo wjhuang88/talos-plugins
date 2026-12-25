@@ -300,6 +300,23 @@ The acceptance follows [decision 024](../decisions/024-computer-source-acceptanc
 Keep the Sandbox data attached to its original package and the new build
 and host checks attached to theirs.
 
+#### Standalone Windows logoff on 2026-12-25
+
+[Talos #1267](https://github.com/wjhuang88/talos/issues/1267#issuecomment-8060208367)
+and [the merged host record](https://github.com/wjhuang88/talos/blob/3b3e88e60640ece93ba3e12b971307471db6f75f/docs/backlog/active/COMPUTER-001-E-cua-backend.md#windows-logoff-on-2026-12-25)
+report two local rebuilds of [the #177 merge](https://github.com/wjhuang88/talos-plugins/commit/c39b34874ba5b23177eb6d1bcc79da910a843bd3).
+Both matched the standalone helper from the [WinForms tests](#windows-winforms-qualification-on-2026-12-25),
+SHA-256 `4942cfcecf6be59f141c5f57a77417e8156e0e513095272dcbe7de83276d940e`.
+The test used `--qualification-session` and read-only operations.
+
+In an offline Windows Sandbox, a session 0 observer confirmed logoff of
+session 1. At 5.003112 seconds after the notification the helper, driver
+and fixture had all exited. Their exit times precede the notification.
+The cause of exit is unknown. The [release package](../releases/computer-0.1.0-windows.md#qualified-package)
+has a different helper digest. Managed logoff, user switching, unlock and
+reconnection remain unverified. [Talos #1518](https://github.com/wjhuang88/talos/pull/1518)
+changed documentation only.
+
 #### Windows build comparison on 2026-12-25
 
 [PR #177](https://github.com/wjhuang88/talos-plugins/pull/177) merged
