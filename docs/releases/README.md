@@ -2,7 +2,7 @@
 
 Owner: wjhuang88
 
-For the [joint macOS Computer preview](../tasks/computer-extraction.md#macos-preview-support), verify [both packages](../../computer/README.md#compare-both-mac-packages-before-release) and record primary Apple Silicon device results and secondary Intel Mac limitations separately.
+The [joint macOS Computer preview](computer-0.1.0-macos.md) records [both packages](../tasks/computer-extraction.md#joint-mac-candidates-on-2026-12-25), the primary Apple Silicon device observations and the limits of Intel Mac secondary support.
 
 [Computer 0.1.0 Linux developer preview](computer-0.1.0.md) records the qualified bytes and withdrawal procedure.
 
