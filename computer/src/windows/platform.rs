@@ -25,7 +25,10 @@ use windows_sys::Win32::{
             PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, WaitForSingleObject,
         },
     },
-    UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetWindowThreadProcessId, IsWindowVisible},
+    UI::WindowsAndMessaging::{
+        EnumWindows, GA_PARENT, GA_ROOT, GetAncestor, GetClassNameW, GetWindowThreadProcessId,
+        IsWindowVisible,
+    },
 };
 
 pub(crate) struct Apartment(std::marker::PhantomData<std::rc::Rc<()>>);
@@ -202,13 +205,13 @@ fn interactive() -> bool {
     }
 }
 
-pub(super) struct Process {
+pub(crate) struct Process {
     pid: u32,
     handle: OwnedHandle,
 }
 
 impl Process {
-    pub(super) fn bind(pid: u32) -> Option<Self> {
+    pub(crate) fn bind(pid: u32) -> Option<Self> {
         // SAFETY: OpenProcess returns null or a fresh, non-inheritable handle.
         let handle = unsafe {
             let raw = OpenProcess(
@@ -230,12 +233,91 @@ impl Process {
         unsafe { WaitForSingleObject(self.handle.as_raw_handle(), 0) == WAIT_TIMEOUT }
     }
 
-    pub(super) fn authorized(&self) -> bool {
+    pub(crate) fn authorized(&self) -> bool {
         self.live()
             && unlocked_session(self.pid)
             && same_identity(self.handle.as_raw_handle())
             && interactive()
             && self.live()
+    }
+}
+
+pub(super) const WINDOW_LIMIT: usize = 165;
+
+pub(super) fn form_class(hwnd: isize) -> bool {
+    let mut name = [0u16; 256];
+    // SAFETY: USER32 validates the HWND and writes at most name.len() UTF-16 units.
+    let len = unsafe { GetClassNameW(hwnd as HWND, name.as_mut_ptr(), name.len() as i32) };
+    const PREFIX: &str = "WindowsForms";
+    len > PREFIX.len() as i32
+        && name
+            .iter()
+            .copied()
+            .take(PREFIX.len())
+            .eq(PREFIX.encode_utf16())
+}
+
+struct Forms {
+    pid: u32,
+    handles: [isize; WINDOW_LIMIT],
+    count: usize,
+}
+
+impl Forms {
+    fn push(&mut self, hwnd: isize) -> bool {
+        let Some(slot) = self.handles.get_mut(self.count) else {
+            return false;
+        };
+        *slot = hwnd;
+        self.count += 1;
+        true
+    }
+}
+
+/// Restrict supplemental UIA predicates to WinForms HWNDs of the selected PID.
+pub(super) fn form_handles(pid: u32) -> Option<Vec<isize>> {
+    unsafe extern "system" fn collect(hwnd: HWND, data: isize) -> i32 {
+        // SAFETY: EnumWindows calls synchronously with the unique pointer below.
+        // No allocation, provider calls or unchecked indexing inside the callback.
+        let forms = unsafe { &mut *(data as *mut Forms) };
+        let mut owner = 0;
+        // SAFETY: USER32 checks the borrowed HWND. The PID output is one DWORD.
+        let selected = unsafe {
+            GetWindowThreadProcessId(hwnd, &mut owner) != 0
+                && owner == forms.pid
+                && IsWindowVisible(hwnd) != 0
+        };
+        i32::from(!selected || !form_class(hwnd as isize) || forms.push(hwnd as isize))
+    }
+    let mut forms = Forms {
+        pid,
+        handles: [0; WINDOW_LIMIT],
+        count: 0,
+    };
+    // SAFETY: the callback receives a private stack buffer for this call only.
+    // Both enumeration failure and callback overflow invalidate the full inventory.
+    if pid == 0 || unsafe { EnumWindows(Some(collect), (&raw mut forms) as isize) } == 0 {
+        return None;
+    }
+    Some(forms.handles.get(..forms.count)?.to_vec())
+}
+
+pub(super) fn owned_form_child(parent: isize, child: isize, pid: u32) -> bool {
+    let (parent, child) = (parent as HWND, child as HWND);
+    let (mut a, mut b) = (0, 0);
+    // SAFETY: no HWND is dereferenced. Both PID outputs are local DWORDs.
+    unsafe {
+        let thread = GetWindowThreadProcessId(parent, &mut a);
+        thread != 0
+            && pid != 0
+            && a == pid
+            && GetWindowThreadProcessId(child, &mut b) == thread
+            && b == pid
+            && GetAncestor(child, GA_PARENT) == parent
+            && GetAncestor(child, GA_ROOT) == parent
+            && IsWindowVisible(child) != 0
+            && form_class(parent as isize)
+            && form_class(child as isize)
     }
 }
 
@@ -257,6 +339,23 @@ pub(super) fn owned_window(hwnd: isize, pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn supplemental_handles_reject_overflow_and_invalid_owners() {
+        let mut forms = Forms {
+            pid: 10,
+            handles: [0; WINDOW_LIMIT],
+            count: 0,
+        };
+        for handle in 1..=WINDOW_LIMIT {
+            assert!(forms.push(handle as isize));
+        }
+        assert!(!forms.push(1));
+        assert_eq!(forms.count, WINDOW_LIMIT);
+        assert_eq!(forms.handles.last(), Some(&(WINDOW_LIMIT as isize)));
+        assert!(form_handles(0).is_none());
+        assert!(!owned_form_child(0, 0, 0));
+    }
 
     #[test]
     fn only_the_selected_active_and_explicitly_unlocked_session_is_eligible() {

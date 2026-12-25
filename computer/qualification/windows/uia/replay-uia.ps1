@@ -27,8 +27,17 @@ try {
         $box = New-Object Windows.Forms.TextBox
         $boxes += $box
         $box.Text = if ($role -eq 'target') { 'initial' } else { 'cover-sentinel' }
-        $box.Tag = 0
-        $box.add_TextChanged({ param($sender, $eventArgs) $sender.Tag = 1 + [int]$sender.Tag })
+        # Modern WinForms can notify twice for a single value change.
+        $box.Tag = @{ Events = 0; Changes = 0; Previous = $box.Text }
+        $box.add_TextChanged({
+            param($sender, $eventArgs)
+            $state = $sender.Tag
+            $state.Events++
+            if (!$sender.Text.Equals($state.Previous, [StringComparison]::Ordinal)) {
+                $state.Changes++
+                $state.Previous = $sender.Text
+            }
+        })
         $form.Controls.Add($box)
         $form.Show()
     }
@@ -43,6 +52,9 @@ try {
             $child = Start-Process -FilePath $probePath -ArgumentList @("$PID", $nonce,
             $forms[0].Handle.ToInt64(), $boxes[$index].Handle.ToInt64()) -NoNewWindow -PassThru
         }
+        # Windows PowerShell 5.1 can lose ExitCode if HasExited first opens a
+        # temporary handle. Keep the process handle until Dispose below.
+        $null = $child.Handle
         $timer = [Diagnostics.Stopwatch]::StartNew()
         while (!$child.HasExited) {
             [Windows.Forms.Application]::DoEvents()
@@ -55,12 +67,15 @@ try {
         $child = $null
         if ($index -eq 1) {
             if ($exitCode -ne 77 -or $boxes[0].Text -cne 'initial' -or $boxes[1].Text -cne 'cover-sentinel' -or
-                $boxes[0].Tag -ne 0 -or $boxes[1].Tag -ne 0) { throw 'Wrong-parent refusal failed' }
+                $boxes[0].Tag.Events -ne 0 -or $boxes[1].Tag.Events -ne 0) { throw 'Wrong-parent refusal failed' }
         }
     }
     $expected = -join ([char[]]@(0x76EE, 0x6807, 0x2713))
-    if ($exitCode -ne 0 -or $boxes[0].Text -cne $expected -or $boxes[0].Tag -lt 1 -or
-        $boxes[1].Text -cne 'cover-sentinel' -or $boxes[1].Tag -ne 0) { throw 'UIA readback failed' }
+    $state = $boxes[0].Tag
+    if ($exitCode -ne 0 -or $state.Changes -ne 1 -or !$state.Previous.Equals($expected, [StringComparison]::Ordinal) -or
+        !$boxes[0].Text.Equals($expected, [StringComparison]::Ordinal) -or
+        $boxes[1].Text -cne 'cover-sentinel' -or $boxes[1].Tag.Events -ne 0) { throw 'UIA readback failed' }
+    Write-Output "READBACK changes=$($state.Changes) notifications=$($state.Events) cover=0"
     Write-Output 'Target received Unicode via UIA; cover reported zero text changes.'
 } finally {
     if ($null -ne $child) {
