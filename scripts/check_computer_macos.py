@@ -17,6 +17,9 @@ SUPPORT = {APPLE_SILICON: "primary", INTEL_MAC: "secondary"}
 
 def check_pair(inputs, cli, kit):
     require(inputs.keys() == SUPPORT.keys(), "expected both Mac targets together")
+    # Resolve bare filenames against the working directory. Never search PATH.
+    cli, kit = Path(cli).absolute(), Path(kit).absolute()
+    require(cli != kit, "expected separate CLI and Test Kit paths")
     results = {}
     for target, support in SUPPORT.items():
         directory, source, pin = inputs[target]

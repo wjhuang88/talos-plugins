@@ -131,8 +131,9 @@ Compare the run log with the three files in each temporary artifact. The origina
 
 Use the two original producer export directories. Each holds one TBND and its
 target JSON. Supply the full reviewed source commit and independent whole-file
-SHA-256 for each. Use locally installed inspectors from the same trusted Talos
-revision. Run from the repository root with Python 3.14.
+SHA-256 for each. Set `TALOS` and `KIT` to the executable paths of locally
+installed inspectors from the same trusted Talos revision. Relative paths
+resolve from the working directory. Run from the repository root with Python 3.14.
 
 ```sh
 python3 -B scripts/check_computer_macos.py \

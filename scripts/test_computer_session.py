@@ -61,6 +61,10 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(result["packages"][INTEL_MAC]["support"], "secondary")
             self.assertEqual(result["packages"][APPLE_SILICON]["support"], "primary")
             self.assertEqual([call.args[2] for call in inspect.call_args_list], [APPLE_SILICON, INTEL_MAC])
+            for call in inspect.call_args_list:
+                self.assertEqual(call.args[:2], (Path.cwd() / "cli", Path.cwd() / "kit"))
+            with self.assertRaisesRegex(ValueError, "separate"):
+                check_pair(pair, "./cli", Path.cwd() / "cli")
             for target, (folder, source, pin) in pair.items():
                 for wrong in [{target: pair[target]}, pair | {WINDOWS: pair[target]},
                               pair | {target: (folder, "d" * 40, pin)},
