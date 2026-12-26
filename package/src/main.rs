@@ -1,4 +1,4 @@
-//! Offline packaging of language guests and the simulated Computer helper.
+//! Offline packaging of language guests and native helpers.
 
 use sha2::{Digest, Sha256};
 use std::{error::Error, fs, io::Read, path::Path};
@@ -203,6 +203,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         .map_err(|_| "Computer fixture signing failed")?;
     }
     if let [command, target, helper, output] = args.as_slice()
+        && (command == "browser" || command == "browser-qualification")
+    {
+        return archive::browser(
+            target.to_str().ok_or("invalid Browser target")?,
+            Path::new(helper),
+            Path::new(output),
+            command == "browser-qualification",
+        );
+    }
+    if let [command, target, helper, output] = args.as_slice()
         && (command == "computer-fixture" || command == "computer")
     {
         let package = if command == "computer" {
@@ -280,7 +290,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package computer LINUX_TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer-fixture TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package sign-computer-fixtures SOURCE RUN ATTEMPT RECORD INPUTS NEW_REPOSITORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-plans RUST_PLAN RUST_UTC PYTHON_PLAN PYTHON_UTC\n       talos-plugin-package release-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-stage PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-download rust|python SNAPSHOT RELEASE_ID draft|public COMMIT ROOT_SHA256 ASSETS_SHA256 EVIDENCE ASSETS\n       talos-plugin-package release-restore rust|python ASSETS_SHA256 ASSETS NEW_REPOSITORY\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package browser|browser-qualification LINUX_TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer-fixture TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package sign-computer-fixtures SOURCE RUN ATTEMPT RECORD INPUTS NEW_REPOSITORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-plans RUST_PLAN RUST_UTC PYTHON_PLAN PYTHON_UTC\n       talos-plugin-package release-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-stage PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-download rust|python SNAPSHOT RELEASE_ID draft|public COMMIT ROOT_SHA256 ASSETS_SHA256 EVIDENCE ASSETS\n       talos-plugin-package release-restore rust|python ASSETS_SHA256 ASSETS NEW_REPOSITORY\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
     };
     let Some(language @ ("rust" | "python")) = language.to_str() else {
         return Err("expected rust or python for a directory package".into());

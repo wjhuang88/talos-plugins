@@ -1,4 +1,4 @@
-//! Check the static ELF64 build profile of the two Computer Linux packages.
+//! Check the static ELF64 build profile of Linux native helpers.
 //! Only the reviewed build record can identify the source, features and libc.
 
 const ET_EXEC: u16 = 2;
