@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 025](025-browser-pipe.md) selects private Chromium pipes for the local Browser fixture.
+
 [Decision 024](024-computer-source-acceptance.md) distinguishes Computer source acceptance from verification of release files.
 
 [Decision 023](023-winforms-window-identity.md) covers HWND ownership checks for WinForms providers that report a zero UIA process identifier.
