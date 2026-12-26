@@ -4,6 +4,62 @@ Status: In Progress
 
 [Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. [WEB-007](https://github.com/wjhuang88/talos/issues/452) owns the host contract and installed integration. This repository owns selection and implementation of the official backend.
 
+## I001 local acceptance on 2026-12-26
+
+The [claim](#local-browser-assignment) reached main at
+`28dd973b32b965fa3e15c9c3b8abd99fc5e0a7d7`.
+[Decision 025](../decisions/025-browser-pipe.md) selects a private CDP pipe
+for a standalone Rust workspace. Two clean local clones tested B1 at
+`b9c9389e733472864601dc7ad60a44d1e2327b86` and B2–B3 at
+`ed9dd3a1be4c0ee0b36b3c5194287a157e7a4595`. Both used lockfile SHA-256
+`2a9dddbefa19a1696d8d59797f040e200295db8ece29c78031a870638545db67`.
+The [13 dependency notices](../../browser/THIRD-PARTY-NOTICES.txt) matched
+the offline cache. No Talos source or browser binary was imported.
+
+The operator selected a disposable local fixture on unprivileged Arch Linux
+x86_64, kernel 7.3.10-arch1-1, bubblewrap 0.13.1, Rust 1.99.0 and
+Chrome 159.0.8154.112. The browser executable SHA-256 was
+`7df67a50442c15712d49a3d39bb9425d9c634cd1cb3f507546de3177807e85c7`.
+The Chromium sandbox stayed enabled. No user profile, existing session or
+external page was selected. From [browser/](../../browser/README.md) with
+a fresh target directory and a populated locked cache, run the following commands.
+
+```sh
+export TALOS_TEST_CHROMIUM=/opt/google/chrome/chrome
+target=x86_64-unknown-linux-musl
+python3 -B notices.py
+cargo fmt --all -- --check
+cargo test --locked --offline
+cargo test --locked --offline --target "$target"
+cargo clippy --locked --offline --target "$target" --all-targets -- -D warnings
+cargo test --locked --offline --target "$target" --lib -- --ignored --nocapture
+cargo test --locked --offline --target "$target" --test local_browser -- --ignored
+```
+
+At B1 the musl library passed seven offline and two live tests. At B3
+the GNU and musl builds each passed 11 offline tests. The musl library
+and integration targets passed eight and two live tests respectively.
+Two additional runs of the ten live tests passed with three test threads.
+The clean checkout stayed unchanged. Repository governance and all ten
+governance fixtures passed.
+
+| Check | Observed outcome |
+|---|---|
+| Launch and cleanup | Two normal exits, forced disposal and parent termination. Each observed private PID, network and mount namespaces, a separate profile filesystem, no TCP listener and no remaining observed descendants or profile mount. |
+| Inventory and snapshot | A new tab and explicit frame tree. Only the selected top button's role, safe name and opaque references were projected. No credentials, guard, child content or CDP identifiers. |
+| Action and refusal | One DOM click incremented the page once. Guard and child remained at zero. Replays, replaced snapshots, foreign references, document replacement, removal, clone replacement, disablement and accessible label changes gave zero additional effects. |
+| Ambiguous effect | A discarded CDP reply after dispatch left exactly one effect. Both that case and navigation during a click returned indeterminate execution, ended the session and prevented reuse. |
+| Unsupported operations | All 17 remaining v2 operations were refused before issuing a CDP command. No v1 fallback. |
+
+Independent technical, safety and API review led to exact loader checks,
+response/session pairing, a shutdown-event regression test, stronger cleanup
+witnesses, rejection of positional JSON arrays and revalidation of external
+button labels. Regression tests cover each correction.
+
+This is the local four-operation assignment. Keep #9 open for two-origin
+qualification, packaging and [installed-host acceptance](https://github.com/wjhuang88/talos/issues/452).
+The untested Chromium path and other machines have no device receipt here.
+
 ## Local browser assignment
 
 [Claim #184](https://github.com/wjhuang88/talos-plugins/pull/184) assigns
