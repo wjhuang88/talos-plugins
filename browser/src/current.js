@@ -36,18 +36,21 @@
             if (change.type === 'childList' && (change.target === counter || change.target === guard)
                 && [...change.addedNodes, ...change.removedNodes].every(n => n.nodeType === Node.TEXT_NODE)) continue;
             const nodes = [...change.addedNodes, ...change.removedNodes];
-            if ((change.target === button && change.attributeName === 'disabled') ||
+            if ((change.type === 'characterData' && change.target.parentNode === button) ||
+                (change.target === button && change.attributeName === 'disabled') ||
                 (nodes.length && nodes.every(n =>
-                n === button || (n instanceof HTMLButtonElement && n.isEqualNode(button)) ||
-                (n instanceof HTMLLabelElement && n.htmlFor === 'increment' &&
-                 n.attributes.length === 1 && !n.childElementCount)))) {
+                    n === button || (n instanceof HTMLButtonElement && n.isEqualNode(button)) ||
+                    (n instanceof HTMLLabelElement && n.htmlFor === 'increment' &&
+                     n.attributes.length === 1 && !n.childElementCount)))) {
                 stale = true;
             } else {
                 revoke();
             }
         }
     });
-    observer.observe(original, { childList: true, subtree: true, attributes: true });
+    observer.observe(original, {
+        childList: true, subtree: true, attributes: true, characterData: true
+    });
     Object.defineProperty(globalThis, 'currentButton', { value: node => !stale && node === button });
     const current = () => active && document === original && owners.every(visible) &&
         original.visibilityState === 'visible' && original.readyState === 'complete';

@@ -72,6 +72,7 @@ fn detached_or_replaced_object_gets_no_effect() {
         "const old=document.getElementById('increment');old.remove();document.body.prepend(old)",
         "const old=document.getElementById('increment');old.replaceWith(old.cloneNode(true))",
         "document.getElementById('increment').disabled=true",
+        "const t=document.getElementById('increment').firstChild;t.data='Other';t.data='Increment'",
         "document.body.insertAdjacentHTML('afterbegin', '<label for=increment>Other</label>')",
     ] {
         let mut d = driver();
