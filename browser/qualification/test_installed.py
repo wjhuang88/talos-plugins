@@ -109,6 +109,11 @@ test "$response" = 0a1b2c3d && printf 'accepted\n'
             installed.verify_terminal(case, line + reason, lambda: events)
             with self.assertRaises(ValueError):
                 installed.verify_terminal(case, line + wrong, lambda: events)
+            for change in (dict(kind="Ack"), dict(operation="read"), dict(code="InvalidRequest"),
+                           dict(outcome="notExecuted" if unknown else "unknown")):
+                other = json.dumps(output | change).encode() + b"\n"
+                with self.assertRaisesRegex(ValueError, "unexpected terminal result"):
+                    installed.verify_terminal(case, other + reason, lambda: events)
 
     def test_lost_requires_response_and_cancel_forbids_one(self):
         def once(ready):
@@ -135,11 +140,17 @@ test "$response" = 0a1b2c3d && printf 'accepted\n'
         for command in cases:
             host = object.__new__(installed.Installed)
             host.tty, host.pid, host.events = Mock(), 1, lambda: []
-            host.tty.expect.return_value = b"unexpected approval"
-            with patch("installed.io_totals", return_value=(0, 0)), self.assertRaises(ValueError):
-                host.begin(command, rejection="UnsupportedOperation")
-            self.assertEqual(host.tty.line.call_count, 1)
-            host.tty.expect.assert_called_once_with(installed.PROMPT)
+            receipt = dict(kind="Failure", outcome="notExecuted", code="UnsupportedOperation",
+                           operation=command["operation"])
+            wrong = [dict(code="PermissionDenied"), dict(operation="read"), dict(outcome="unknown")]
+            for response in [b"unexpected approval",
+                             *(json.dumps(receipt | change).encode() + b"\n" for change in wrong)]:
+                host.tty.reset_mock()
+                host.tty.expect.return_value = response
+                with patch("installed.io_totals", return_value=(0, 0)), self.assertRaises(ValueError):
+                    host.begin(command, rejection="UnsupportedOperation")
+                self.assertEqual(host.tty.line.call_count, 1)
+                host.tty.expect.assert_called_once_with(installed.PROMPT)
 
     def test_observer_setup_failure_leaves_shutdown_to_owner(self):
         with (
@@ -148,11 +159,13 @@ test "$response" = 0a1b2c3d && printf 'accepted\n'
             patch("lifecycle.pidfd", return_value=nullcontext(8)),
             patch("lifecycle.isolation", return_value="mount"),
             patch("lifecycle.watch_unmount", side_effect=OSError("no watch")),
+            patch("lifecycle.select.select", return_value=([], [], [])) as poll,
             patch("lifecycle.disconnect") as disconnect,
             self.assertRaisesRegex(OSError, "no watch"),
             lifecycle.observe(7, "browser"),
         ):
             self.fail("ran a test before monitoring was active")
+        poll.assert_not_called()
         disconnect.assert_not_called()
 
     def test_package_substitution(self):
