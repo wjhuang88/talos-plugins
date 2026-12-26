@@ -1,6 +1,6 @@
 """One disposable Linux controlling terminal for a locally installed Talos test."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import errno
 import os
 from pathlib import Path
@@ -11,24 +11,27 @@ import tempfile
 import termios
 import time
 
-from lifecycle import until
+from lifecycle import process, until
 from session import require
 
 
 class Console:
-    def __init__(self, command, home):
+    def __init__(self, command, home, image):
         self.buffer = b""
         self.code = None
         self.pid, self.fd = pty.fork()
         if not self.pid:
             try:
-                os.closerange(3, os.sysconf("SC_OPEN_MAX"))
+                # Keep the pinned ELF open until fexecve. CLOEXEC closes it at exec.
+                os.closerange(3, image)
+                os.closerange(image + 1, os.sysconf("SC_OPEN_MAX"))
                 attributes = termios.tcgetattr(0)
+                attributes[1] &= ~termios.ONLCR
                 attributes[3] &= ~(termios.ECHO | termios.ECHONL)
                 termios.tcsetattr(0, termios.TCSANOW, attributes)
                 os.chdir(home)
-                os.execve(command[0], command, dict(HOME=home, TMPDIR=home, LANG="C.UTF-8",
-                                                   TERM="dumb", PATH="/absent", NO_COLOR="1"))
+                os.execve(image, command, dict(HOME=home, TMPDIR=home, LANG="C.UTF-8",
+                                               TERM="dumb", PATH="/absent", NO_COLOR="1"))
             finally:
                 os._exit(125)
 
@@ -45,7 +48,8 @@ class Console:
             if error.errno != errno.EIO:
                 raise
             return False
-        self.buffer += data.replace(b"\r", b"")
+        require(all(c == 10 or 32 <= c < 127 for c in data), "terminal control or non-ASCII byte")
+        self.buffer += data
         require(len(self.buffer) <= 65536, "excess terminal output")
         return bool(data)
 
@@ -54,21 +58,29 @@ class Console:
         while marker not in self.buffer:
             require(self.read(deadline), "premature terminal exit")
         prefix, self.buffer = self.buffer.split(marker, 1)
+        require(not self.buffer, "unexpected data after prompt")
         return prefix
 
     def exited(self):
-        if self.code is None:
-            pid, status = os.waitpid(self.pid, os.WNOHANG)
-            if pid:
-                self.code = os.waitstatus_to_exitcode(status)
+        flags = os.WNOHANG | os.WNOWAIT | os.WEXITED
+        if self.code is None and os.waitid(os.P_PID, self.pid, flags):
+            # /proc/PID/stat fields 11 and 13 account for page faults in
+            # waited-for children, including a short-lived launched image.
+            try:
+                fields = (process(self.pid) / "stat").read_bytes().rsplit(b")", 1)[1].split()
+                self.child_faults = int(fields[8]) + int(fields[10])
+            finally:
+                self.code = os.waitstatus_to_exitcode(os.waitpid(self.pid, 0)[1])
         return self.code is not None
 
-    def finish(self, code):
+    def finish(self, code, *, launched=None):
         deadline = time.monotonic() + 8
         while self.read(deadline):
             pass
         until(self.exited)
         require(self.code == code, "unexpected CLI exit")
+        if launched is not None:
+            require(bool(self.child_faults) == launched, "unexpected reaped child activity")
         return self.buffer
 
     def close(self):
@@ -86,9 +98,10 @@ class Console:
 
 
 @contextmanager
-def terminal(command):
-    with tempfile.TemporaryDirectory() as home:
-        console = Console(command, home)
+def terminal(command, image, home=None):
+    with (tempfile.TemporaryDirectory() if home is None else nullcontext(home)) as home:
+        require(image >= 3 and not os.get_inheritable(image), "expected private executable")
+        console = Console(command, home, image)
         try:
             yield console
             require(console.code is not None, "missing CLI exit observation")

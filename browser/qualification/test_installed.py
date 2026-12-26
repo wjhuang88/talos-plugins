@@ -2,32 +2,80 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from console import terminal
+from console import Console, terminal
 import installed
-from session import ORIGINS
+from lifecycle import notifications, process
+from session import ORIGINS, select_frame
 
 
 class InstalledTests(unittest.TestCase):
     def test_private_terminal(self):
-        program = """
-import os, termios
-assert os.isatty(0) and os.isatty(1) and os.isatty(2)
-assert not termios.tcgetattr(0)[3] & termios.ECHO
-assert os.getcwd() == os.environ['HOME'] == os.environ['TMPDIR']
-code = input('Test scope\\nType 0a1b2c3d to approve once, or press Enter to decline > ')
-print('accepted' if code == '0a1b2c3d' else 'invalid')
+        program = r"""
+test -t 0 && test -t 1 && test -t 2 && test "$PWD" = "$HOME" && test "$PWD" = "$TMPDIR" || exit 2
+printf 'Test scope\nType 0a1b2c3d to approve once, or press Enter to decline > '
+read -r response
+test "$response" = 0a1b2c3d && printf 'accepted\n'
 """
-        with terminal([sys.executable, "-I", "-B", "-c", program]) as tty:
+        with open("/bin/sh", "rb") as image, terminal(["sh", "-c", program], image.fileno()) as tty:
             scope, answer = installed.challenge(tty)
             self.assertEqual(scope, b"Test scope")
             tty.line(answer)
-            self.assertEqual(tty.finish(0), b"accepted\n")
+            self.assertEqual(tty.finish(0, launched=False), b"accepted\n")
+
+    def test_short_lived_child(self):
+        with open("/bin/sh", "rb") as image:
+            with terminal(["sh", "-c", "/bin/true && exit 0"], image.fileno()) as tty:
+                with self.assertRaisesRegex(ValueError, "child activity"):
+                    tty.finish(0, launched=False)
+
+    def test_unexpected_prompt_bytes(self):
+        for extra in [b"bad\rprompt", b"\x1b[31mprompt", b"promptprompt", b"promptmore"]:
+            tty = object.__new__(Console)
+            tty.fd, tty.buffer = 1, b""
+            with patch("console.select.select", return_value=([1], [], [])), \
+                    patch("console.os.read", return_value=extra), self.assertRaises(ValueError):
+                tty.expect(b"prompt")
+
+    def test_private_pipe_activity(self):
+        read, write = os.pipe()
+        try:
+            paths = {0: process(os.getpid()) / "fd" / str(read)}
+            with notifications(paths, installed.ACCESS | installed.MODIFY) as events:
+                installed.pipe_activity(events, set())
+                os.write(write, b"queued")
+                with self.assertRaisesRegex(ValueError, "pipe activity"):
+                    installed.pipe_activity(events, set())
+                self.assertEqual(os.read(read, 6), b"queued")
+                installed.pipe_activity(events, {(0, installed.ACCESS)})
+                os.write(write, b"request")
+                os.read(read, 7)
+                # No reply after an early exit must never qualify as a lost effect.
+                with patch("installed.until", lambda ready: self.assertFalse(ready())):
+                    installed.pipe_activity(events, installed.EXCHANGE)
+        finally:
+            os.close(read)
+            os.close(write)
+
+    def test_refuse_before_next_grant(self):
+        ref = "a" * 32
+        for tab, ids in [("other", []), (ref + "_1", ["_2", "_2", "_3"]),
+                         (ref + "_1", ["_1", "_2", "_3"])]:
+            client = Mock()
+            frames = [dict(frameRef=ref + suffix, parentFrameRef=ref + ids[0] if i else None,
+                           origin=ORIGINS[i], readiness="Ready") for i, suffix in enumerate(ids)]
+            client.call.side_effect = [
+                dict(kind="Tabs", entries=[dict(tabRef=tab, origin=ORIGINS[0])], truncated=False),
+                dict(kind="Frames", entries=frames, truncated=False),
+            ]
+            with self.assertRaisesRegex(ValueError, "reference format"):
+                select_frame(client, public=True)
+            self.assertEqual(client.call.call_count, 2 if ids else 1)
 
     def test_package_substitution(self):
         with TemporaryDirectory() as home:
@@ -49,8 +97,21 @@ print('accepted' if code == '0a1b2c3d' else 'invalid')
             tty = Mock()
             tty.expect.return_value = prompt + b" to approve once, or press Enter to "
             with self.assertRaises(ValueError):
-                installed.setup(tty, installed.PINS["normal"], True)
+                installed.setup(tty, 3, installed.PINS["normal"], True)
             tty.line.assert_not_called()
+
+    def test_no_setup_on_different_image(self):
+        digest = installed.PINS["normal"]
+        tty = Mock()
+        tty.pid = os.getpid()
+        tty.expect.return_value = (
+            b"Run the selected native Browser helper with your account privileges for this session?\n"
+            b"SHA-256 " + digest.encode() + b"\nVerify the build independently. Setup grants no "
+            b"browser operation.\nType 00000000 to approve once, or press Enter to "
+        )
+        with open("/bin/sh", "rb") as image, self.assertRaisesRegex(ValueError, "running CLI"):
+            installed.setup(tty, image.fileno(), digest, True)
+        tty.line.assert_not_called()
 
     def test_grant_requires_exact_scope_and_idle_helper(self):
         target = dict(tabRef="t", frameRef="f", snapshotRef="s", elementRef="e", operation="click")
@@ -62,7 +123,8 @@ print('accepted' if code == '0a1b2c3d' else 'invalid')
             tty.expect.return_value = (b"Browser approval\n" + details
                                        + b"\nType 01234567 to approve once, or press Enter to ")
             host = object.__new__(installed.Installed)
-            host.tty, host.pid, host.origins = tty, 1, {"f": ORIGINS[2]}
+            host.tty, host.pid, host.ids = tty, 1, ["r", "s", "f"]
+            host.events = lambda: []
             with patch.object(installed, "io_totals", side_effect=[(1, 2), (2, 2)]):
                 with self.assertRaisesRegex(ValueError, "incorrect permission scope" if change
                                             else "premature dispatch"):
@@ -72,6 +134,11 @@ print('accepted' if code == '0a1b2c3d' else 'invalid')
     def test_one_receipt(self):
         receipt = b'{"kind":"Ack"}\n'
         self.assertEqual(installed.result(receipt), dict(kind="Ack"))
+        self.assertEqual(installed.result(receipt + installed.REFUSED, installed.REFUSED),
+                         dict(kind="Ack"))
+        for extra in [b"", installed.INTERRUPTED, installed.REFUSED * 2, b"Error: Cleanup\n"]:
+            with self.assertRaises(ValueError):
+                installed.result(receipt + extra, installed.REFUSED)
         for value in [b"", receipt * 2, b'{"kind":"Ack","ki\\u006ed":"Read"}\n',
                       b'{"kind":"Read","truncated":0}\n',
                       receipt + b"other\n", b"Type x to approve once\n" + receipt]:

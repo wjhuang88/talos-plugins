@@ -222,30 +222,43 @@ def offline(path):
     print("PASS offline invocation, framing, bounds, ordering, cancellation, EOF and idle shutdown")
 
 
+def validate_refs(refs, public):
+    # The public shape is a check on the particular I420 consumer under test.
+    # Internal calls carry only the separate 32-hex helper identifiers.
+    pattern = r"[a-f0-9]{32}_[1-9][0-9]*" if public else r"[a-f0-9]{32}"
+    require(all(isinstance(r, str) and re.fullmatch(pattern, r) and int(r[:32], 16)
+                for r in refs) and len(set(refs)) == len(refs), "reference format")
+
+
 def select_frame(h, *, public=False):
     tabs = h.call(dict(operation="tab-list"), "Tabs")
     tab = tabs["entries"][0]["tabRef"]
     require(tabs == dict(kind="Tabs", entries=[dict(tabRef=tab, origin=ORIGINS[0])],
                          truncated=False), "unexpected tab inventory")
+    validate_refs([tab], public)
     frames = h.call(dict(operation="frame-tree", tabRef=tab), "Frames")
     ids = [e["frameRef"] for e in frames["entries"]]
     require(len(ids) == 3, "frame set")
     expected = [dict(frameRef=f, parentFrameRef=ids[0] if i else None, origin=ORIGINS[i],
                      readiness="Ready") for i, f in enumerate(ids)]
     require(frames == dict(kind="Frames", entries=expected, truncated=False), "frame inventory")
+    validate_refs([tab, *ids], public)
     targets = [dict(tabRef=tab, frameRef=f) for f in ids]
-    snap = h.call(dict(operation="snapshot", **targets[2]), "Snapshot")
+    return targets, snapshot(h, targets, 2, public=public)
+
+
+def snapshot(h, targets, index, *, public):
+    target = targets[index]
+    snap = h.call(dict(operation="snapshot", **target), "Snapshot")
     node = snap["nodes"][0]
     button = dict(role="button", name="Increment", states=[], parentElementRef=None,
                   elementRef=node["elementRef"])
     require(snap == dict(kind="Snapshot", snapshotRef=snap["snapshotRef"], nodes=[button],
                          truncated=False), "unexpected projection")
-    refs = [tab, *ids, snap["snapshotRef"], node["elementRef"]]
-    pattern = r"[a-f0-9]{32}_[1-9][0-9]*" if public else r"[a-f0-9]{32}"
-    require(len(set(refs)) == 6 and all(re.fullmatch(pattern, r) and int(r[:32], 16)
-                                      for r in refs), "reference format")
-    return targets, dict(operation="click", snapshotRef=snap["snapshotRef"],
-                         elementRef=node["elementRef"], **targets[2])
+    validate_refs([target["tabRef"], *(t["frameRef"] for t in targets),
+                   snap["snapshotRef"], node["elementRef"]], public)
+    return dict(operation="click", snapshotRef=snap["snapshotRef"],
+                elementRef=node["elementRef"], **target)
 
 
 def counters(h, targets, expected):

@@ -1,6 +1,7 @@
 """Verify only the four locally built I002 fixtures in a disposable Linux PTY."""
 
 import argparse
+from contextlib import ExitStack, closing
 from hashlib import file_digest, sha256
 import json
 import os
@@ -10,8 +11,9 @@ import tempfile
 import tomllib
 
 from console import terminal
-from lifecycle import children, disconnect, io_totals, observe, pause_browser, process, until
-from session import ORIGINS, compact, counters, require, select_frame, unique
+from lifecycle import (children, disconnect, io_totals, notifications, observe,
+                       pause_browser, process, until)
+from session import ORIGINS, compact, counters, require, select_frame, snapshot, unique
 
 ARCHIVE = "talos-browser-0.1.0-x86_64-unknown-linux-musl.tbnd"
 # Whole-file pins from the B5 receiving record. Never authorize a new
@@ -24,6 +26,14 @@ PINS = {
 }
 PROMPT = b"browser > "
 LIST = dict(operation="tab-list")
+READY = (b"Browser ready. Enter one v2 JSON request or quit. Each operation needs a new approval.\n"
+         b'Start with {"protocolVersion":2,"operation":"tab-list"}\n')
+REFUSED = b"Error: Browser helper refused the operation. Session ended\n"
+INTERRUPTED = b"Error: Browser outcome unknown. Do not retry\n"
+WITHDRAWN = b"Error: Browser requires a verified local talos-browser 0.1.0 static musl package\n"
+ACCESS, MODIFY = 1, 2  # inotify IN_ACCESS, IN_MODIFY
+DISPATCH = {(0, MODIFY), (0, ACCESS)}
+EXCHANGE = DISPATCH | {(1, MODIFY), (1, ACCESS)}
 
 
 def packages(directory):
@@ -47,11 +57,12 @@ def challenge(tty):
     return match.groups()
 
 
-def setup(tty, digest, allow):
+def setup(tty, image, digest, allow):
     details, answer = challenge(tty)
     expected = ("Run the selected native Browser helper with your account privileges for this session?\n"
                 f"SHA-256 {digest}\nVerify the build independently. Setup grants no browser operation.")
     require(details == expected.encode() and not children(tty.pid), "incorrect setup or early launch")
+    require(os.path.samefile(process(tty.pid) / "exe", image), "incorrect running CLI")
     tty.line(answer if allow else b"")
 
 
@@ -82,29 +93,52 @@ def inspect(tty, data, binary):
     return pid, stage
 
 
-def result(data, *, terminal_failure=False):
+def pipe_activity(events, expected):
+    # Record directions, never bytes. A queued request still generates MODIFY,
+    # even if the helper has not consumed it. A crash before the qualification
+    # assertions finish cannot produce a reply write followed by a host read.
+    observed = set()
+
+    def complete():
+        for channel, mask in events():
+            observed.update((channel, flag) for flag in (MODIFY, ACCESS) if mask & flag)
+        require(observed <= expected, "unexpected private pipe activity")
+        return observed == expected
+
+    until(complete)
+
+
+def result(data, diagnostic=b""):
     # Never log prompt text, grants, references or unexpected bytes.
-    require(b"to approve once" not in data, "unexpected extra grant")
-    lines = data.splitlines()
-    require(lines and lines[0].startswith(b"{") and (len(lines) == 1 or terminal_failure)
-            and not any(row.strip().startswith(b"{") for row in lines[1:]), "expected one receipt")
+    line, newline, tail = data.partition(b"\n")
+    require(newline and line.startswith(b"{") and line.endswith(b"}") and tail == diagnostic,
+            "expected one receipt and matching diagnostic")
+
     def reject_number(_):
         raise ValueError("numeric field outside fixture output")
 
-    return json.loads(lines[0], object_pairs_hook=unique, parse_int=reject_number,
+    return json.loads(line, object_pairs_hook=unique, parse_int=reject_number,
                       parse_float=reject_number, parse_constant=reject_number)
 
 
 class Installed:
-    def __init__(self, tty, data, binary):
+    def __init__(self, tty, data, binary, observations):
         self.tty = tty
-        require(b"Browser ready." in tty.expect(PROMPT), "session did not start")
+        self.binary = binary
+        self.observations = observations
+        self.browser = None
+        require(tty.expect(PROMPT) == READY, "session did not start")
         self.pid, self.stage = inspect(tty, data, binary)
-        self.origins = {}
+        observations.callback(self.cleaned)
+        pipes = {fd: process(self.pid) / "fd" / str(fd) for fd in (0, 1)}
+        require(all(str(p.readlink()).startswith("pipe:[") for p in pipes.values()), "pipes")
+        self.events = observations.enter_context(notifications(pipes, ACCESS | MODIFY))
+
+    def cleaned(self):
+        until(lambda: not process(self.pid).exists() and not self.stage.exists())
 
     def begin(self, command, *, refused=False, decline=False):
-        # An idle helper has no other input. Require unchanged I/O counters
-        # while awaiting a grant and after every host-side refusal.
+        pipe_activity(self.events, set())
         before = io_totals(self.pid)
         self.tty.line(compact(dict(protocolVersion=2, **command)).encode())
         if not refused:
@@ -116,59 +150,67 @@ class Installed:
             else:
                 expected = command | dict(topOrigin=ORIGINS[0])
                 if "frameRef" in command:
-                    expected["frameOrigin"] = self.origins[command["frameRef"]]
+                    expected["frameOrigin"] = ORIGINS[self.ids.index(command["frameRef"])]
                 if command["operation"] == "click":
                     expected["button"] = "Increment"
                 require(details.startswith(b"Browser approval\n")
                         and json.loads(details.split(b"\n", 1)[1], object_pairs_hook=unique)
                         == expected, "incorrect permission scope")
+            pipe_activity(self.events, set())
             require(io_totals(self.pid) == before, "premature dispatch")
             self.tty.line(b"" if decline else code)
         if refused or decline:
             failure = result(self.tty.expect(PROMPT))
-            allowed = {"PermissionDenied"} if decline else {
-                "InvalidReference", "StaleElementReference", "UnsupportedOperation",
-            }
-            require(failure["code"] in allowed and failure == dict(
+            require(failure == dict(
                 kind="Failure", outcome="notExecuted", operation=command["operation"],
-                code=failure["code"]), "unexpected host refusal")
+                code="PermissionDenied" if decline else "InvalidReference"), "unexpected host refusal")
+            pipe_activity(self.events, set())
             require(io_totals(self.pid) == before, "host refusal reached the helper")
         return before
 
     def call(self, command, kind):
         received, written = self.begin(command)
-        output = result(self.tty.expect(PROMPT, seconds=33))
+        packet = self.tty.expect(PROMPT, seconds=33)
+        if kind == "Tabs" and self.browser is None:
+            self.browser, self.handle = self.observations.enter_context(observe(self.pid, self.binary))
+        pipe_activity(self.events, EXCHANGE)
+        output = result(packet)
         now = io_totals(self.pid)
         require(now[0] > received and now[1] > written and output["kind"] == kind,
                 "missing approved exchange")
         if kind == "Frames":
-            self.origins = {entry["frameRef"]: entry["origin"] for entry in output["entries"]}
+            self.ids = [entry["frameRef"] for entry in output["entries"]]
         return output
 
     def stop(self):
+        pipe_activity(self.events, set())
         self.tty.line(b"quit")
-        require(b"Browser session stopped." in self.tty.finish(0), "incomplete shutdown")
+        require(self.tty.finish(0, launched=True) == b"Browser session stopped.\n",
+                "incomplete shutdown")
+        pipe_activity(self.events, EXCHANGE)
 
-    def terminal_click(self, click, case, browser, handle):
+    def terminal_click(self, click, case):
         if case == "disconnect":
-            disconnect(handle)
+            disconnect(self.handle)
         if case == "cancel":
-            pause_browser(browser, handle)
+            pause_browser(self.browser, self.handle)
         received, written = self.begin(click)
         if case == "cancel":
             # Interrupt after the helper has consumed click payload bytes.
             until(lambda: io_totals(self.pid)[0] > received + 4)
             require(io_totals(self.pid)[1] == written, "unexpected early reply")
             require(os.write(self.tty.fd, b"\x03") == 1, "terminal interruption")
-        end = self.tty.finish(1)
+        end = self.tty.finish(1, launched=True)
+        pipe_activity(self.events, DISPATCH if case == "cancel" else EXCHANGE)
         unknown = case in ("cancel", "lost")
-        require(PROMPT not in end and result(end, terminal_failure=True) == dict(
+        require(result(end, INTERRUPTED if case == "cancel" else REFUSED) == dict(
             kind="Failure", operation="click",
             code="IndeterminateExecution" if unknown else "ContextUnavailable",
             outcome="unknown" if unknown else "notExecuted"), "unexpected terminal result")
 
 
 def normal(host, targets, old):
+    sibling = snapshot(host, targets, 1, public=True)
     renewed, click = select_frame(host, public=True)
     require(targets == renewed and old["snapshotRef"] != click["snapshotRef"]
             and old["elementRef"] != click["elementRef"], "unstable inventory or reused snapshot")
@@ -176,15 +218,19 @@ def normal(host, targets, old):
     host.begin(click | targets[1], refused=True)
     host.begin(click, decline=True)
     counters(host, targets, [0, 0, 0])
-    require(host.call(click, "Ack") == dict(kind="Ack", operation="click", status="ok"), "ack")
-    host.begin(click, refused=True)
-    counters(host, targets, [0, 0, 1])
+    root = snapshot(host, targets, 0, public=True)
+    for action, counts in [(click, [0, 0, 1]), (sibling, [0, 1, 1]), (root, [1, 1, 1])]:
+        require(host.call(action, "Ack") == dict(kind="Ack", operation="click", status="ok"), "ack")
+        host.begin(action, refused=True)
+        counters(host, targets, counts)
     host.stop()
 
 
-def exercise(cli, binary, checked):
+def exercise(cli, image, binary, checked):
     with tempfile.TemporaryDirectory() as directory:
         package = Path(directory) / ARCHIVE
+        home = Path(directory) / "home"
+        home.mkdir(mode=0o700)
         for case in ("decline", "normal", "withdraw", "restore", "replace", "origin", "lost",
                      "disconnect", "cancel"):
             name = case if case in PINS else "normal"
@@ -196,26 +242,25 @@ def exercise(cli, binary, checked):
                 package.write_bytes(data)
             command = [cli, "browser", "session", "--bundle", package, "--sha256", digest,
                        "--chromium", binary]
-            with terminal(command) as tty:
-                setup(tty, digest, case != "decline")
+            # On assertion failure hang up the CLI first, then inspect the
+            # helper, browser and private directory even if discovery failed.
+            with closing(ExitStack()) as observations, terminal(command, image, home) as tty:
+                setup(tty, image, digest, case != "decline")
                 if case == "decline":
-                    require(b"setup declined" in tty.finish(0), "unexpected setup acceptance")
+                    require(tty.finish(0, launched=False) == b"Browser setup declined.\n",
+                            "unexpected setup acceptance")
                 elif case == "withdraw":
-                    end = tty.finish(1)
-                    require(PROMPT not in end and b"verified local talos-browser" in end,
-                            "withdrawn package selectable")
+                    require(tty.finish(1, launched=False) == WITHDRAWN, "withdrawn package selectable")
                 else:
-                    host = Installed(tty, data, binary)
+                    host = Installed(tty, data, binary, observations)
                     if name == "normal":
                         host.begin(LIST, decline=True)
                         require(not children(host.pid), "browser on denied tab-list")
                     targets, click = select_frame(host, public=True)
-                    with observe(host.pid, binary) as (browser, handle):
-                        if case in ("normal", "restore"):
-                            normal(host, targets, click)
-                        else:
-                            host.terminal_click(click, case, browser, handle)
-                    require(not host.stage.exists(), "staging directory remained")
+                    if case in ("normal", "restore"):
+                        normal(host, targets, click)
+                    else:
+                        host.terminal_click(click, case)
             print("PASS installed Browser", case, digest, flush=True)
 
 
@@ -233,7 +278,7 @@ def main():
     with args.talos.open("rb") as executable:
         require(file_digest(executable, "sha256").hexdigest() == args.talos_sha256,
                 "unexpected CLI digest")
-    exercise(args.talos, args.chromium, packages(args.packages))
+        exercise(args.talos, executable.fileno(), args.chromium, packages(args.packages))
 
 
 if __name__ == "__main__":
