@@ -77,17 +77,20 @@ disconnection, suppressed late results and rejection of references from prior se
 
 Chrome reserves a large virtual address space. Under `RLIMIT_AS` of 2 GiB
 and 64 GiB the local launch check failed on Chrome 159. The same check
-passed at 128 GiB on this machine. This is a build-specific observation,
-not a resident-memory requirement. The helper inherits the operator's
-resource limits unchanged.
+passed at 128 GiB on this machine. These observations concern virtual
+address space for this specific build. Installed Talos sessions inherit
+the address-space limits and set the helper's `RLIMIT_CORE` to zero
+and `RLIMIT_CPU` to 300 seconds. The host needs permission to execute a temporary
+helper under `/tmp`.
 
 Run these tests only on a test machine. No installed-host result, operator
 approval, live browsing, or release is implied by the local exercise.
 
 ## Build a local native package
 
-Use Python 3.14 for its Zstandard decoder and start from a clean checkout
-of the repository root. The [B5 record](../docs/tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26)
+Build on Linux x86_64 with the GNU host toolchain for Rust 1.99.0.
+Use Python 3.14 for its Zstandard decoder. Start at the repository root
+of a clean checkout. The [B5 record](../docs/tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26)
 pins the source and digests. The following commands populate both Cargo
 caches, then build and check the normal helper without a browser.
 
@@ -158,6 +161,86 @@ directory. A normal stop returns stopped and exits successfully. A
 terminal failure ends the process after an error frame when feasible.
 Do not wait for a second acknowledgement or replay the request.
 
+## Try the isolated Browser session
+
+Use the [disposable Linux x86_64 environment](#disposable-browser-checks),
+the [tested Talos source](../docs/tasks/browser-extraction.md#b6-installed-acceptance)
+and the [local package build](#build-a-local-native-package). This runs a
+native executable with your account privileges. Review the build and
+keep its files private. The host stages the selected helper only for
+this session. Use the normal package at the top of your build directory.
+The three fault packages are for [automated testing](#verify-an-installed-host).
+
+From the plugin repository root in a real terminal, point `CLI` at the
+installed Talos executable. Review the whole-file digest against the
+[normal package record](../docs/tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26).
+Use the actual trusted Chromium ELF path for your machine. Use a
+foreground terminal without pipes, redirection or automatic child reaping.
+
+```sh
+BUNDLE="$PWD/bundles/browser-local/talos-browser-0.1.0-x86_64-unknown-linux-musl.tbnd"
+SHA=3acdfc651254bed054868e5444893be3ca4b8c434533ccd2e1ea27d38dc637a7
+printf '%s  %s\n' "$SHA" "$BUNDLE" | sha256sum --check - &&
+  "$CLI" browser session --bundle "$BUNDLE" --sha256 "$SHA" \
+    --chromium /opt/google/chrome/chrome
+```
+
+Check the displayed package digest before accepting setup. For each
+request, verify the operation and any displayed target and origin. Type the
+displayed one-time code to approve or press Enter to decline. Enter one
+request per line and wait for the next `browser >` prompt. Both idle and
+approval prompts expire after 120 seconds. Replace `TAB`, `FRAME`,
+`SNAPSHOT` and `ELEMENT` with values from this session.
+
+1. List the one test tab. The first accepted list starts a sandboxed
+   browser. Keep the returned `tabRef`.
+
+   ```json
+   {"protocolVersion":2,"operation":"tab-list"}
+   ```
+
+2. List the frames. For this exercise take the third entry's `frameRef`.
+   Its origin is `http://127.0.0.1:18081`. The top origin and the other
+   child's origin are both `http://127.0.0.1:18080`.
+
+   ```json
+   {"protocolVersion":2,"operation":"frame-tree","tabRef":"TAB"}
+   ```
+
+3. Read that frame. Expect `Counter: 0`.
+
+   ```json
+   {"protocolVersion":2,"operation":"read","tabRef":"TAB","frameRef":"FRAME"}
+   ```
+
+4. Take a snapshot. Expect one button named `Increment`. Keep
+   `snapshotRef` and the node's `elementRef`.
+
+   ```json
+   {"protocolVersion":2,"operation":"snapshot","tabRef":"TAB","frameRef":"FRAME"}
+   ```
+
+5. Request the click once. A successful click consumes that snapshot.
+   Repeat the `read` from step 3 to check the result. Expect `Counter: 1`
+   after an acknowledgement or `Counter: 0` after an explicit decline.
+
+   ```json
+   {"protocolVersion":2,"operation":"click","tabRef":"TAB","frameRef":"FRAME","snapshotRef":"SNAPSHOT","elementRef":"ELEMENT"}
+   ```
+
+Enter `quit` to stop. The session admits at most 32 dispatched requests.
+An uncertain effect ends the session. Never replay that click. Check
+cleanup before starting again. If the CLI is killed, an empty private staging
+directory may remain. Remove it only after verifying that the processes
+exited and that the directory is empty and belongs to this run.
+Do not remove directories based on a name pattern.
+
+To withdraw the fixture, stop the session and move the package out of
+the selected path. To restore it, verify the original file and start
+a new session with fresh setup and operation confirmations. References
+expire with the session. This local path has no download registration
+or default model tool.
+
 ## Verify an installed host
 
 This developer check runs the real Linux x86_64 CLI and Chrome on the
@@ -165,23 +248,31 @@ This developer check runs the real Linux x86_64 CLI and Chrome on the
 PTY, procfs for child processes, pidfds and inotify on private pipes and the
 profile filesystem. Use a reviewed Talos build with the
 [I420 entry point](https://github.com/wjhuang88/talos/pull/1526).
-The [first run](../docs/tasks/browser-extraction.md#b6-first-installed-run-on-2026-12-26)
-records the candidate, build commands and limitations. A matching version
+The [installed acceptance record](../docs/tasks/browser-extraction.md#b6-installed-acceptance)
+identifies the source, build commands and limitations. A matching version
 string alone does not identify that code.
 
 Build the four packages with the [pinned and live checks](#repeat-the-pinned-and-live-checks).
-Keep the checkout and installed binaries in trusted private directories.
+Keep the checkouts, packages and installed binaries in trusted private
+directories with no concurrent writers throughout the run.
 Set `TALOS_SOURCE` to the matching Talos checkout, `CLI` to the absolute
 installed executable and `CLI_SHA256` to its independently verified
-whole-file digest. From this repository's root run the two drivers.
+whole-file digest. Run this block as a unit from the plugin repository
+root. The second driver requires a successful first run and a fresh
+digest check.
 
 ```sh
-PACKAGES="$PWD/bundles/browser-qualification"
-CHROME=/opt/google/chrome/chrome
-python3 -B browser/qualification/installed.py "$PACKAGES" \
-  --talos "$CLI" --talos-sha256 "$CLI_SHA256" --chromium "$CHROME"
-python3 -B "$TALOS_SOURCE/scripts/accept_browser_host.py" \
-  "$CLI" "$PACKAGES" "$CHROME" --check-timeouts
+(
+  set -eu
+  : "${TALOS_SOURCE:?set the trusted Talos checkout}"
+  PACKAGES="$PWD/bundles/browser-qualification"
+  CHROME=/opt/google/chrome/chrome
+  python3 -B browser/qualification/installed.py "$PACKAGES" \
+    --talos "$CLI" --talos-sha256 "$CLI_SHA256" --chromium "$CHROME" &&
+  printf '%s  %s\n' "$CLI_SHA256" "$CLI" | sha256sum --check --strict - &&
+  python3 -B "$TALOS_SOURCE/scripts/accept_browser_host.py" \
+    "$CLI" "$PACKAGES" "$CHROME" --check-timeouts
+)
 ```
 
 Both tests answer prompts automatically for the four fixed test packages.

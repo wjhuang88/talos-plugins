@@ -9,7 +9,7 @@ page. The eventual user selects an installed Bundle and authorizes a specific
 action in Talos. Only B6 demonstrates that second path. See the
 [backlog](../PRODUCT-BACKLOG.md) for dependencies and [I001](../../iterations/I001-browser-local.md)
 for the first run. [Claim #184](../../tasks/browser-extraction.md#local-browser-assignment) delivered B1–B3.
-[Claim #186](../../tasks/browser-extraction.md#installed-fixture-assignment) covers B4–B6 in order on merge.
+[Claim #186](../../tasks/browser-extraction.md#installed-fixture-assignment) delivered B4–B6 in [I002](../../iterations/I002-browser-session.md).
 
 ## Required reads
 
@@ -102,12 +102,12 @@ before naming any supported platform.
 
 ## B6 Verify an installed operation
 
-**P2 · Depends on B5 and an installed Talos Browser consumer.** Given a clean
+**P2 · [Verified in I002](../../tasks/browser-extraction.md#b6-installed-acceptance).** Given a clean
 profile and the exact checked package, when the operator declines, then the
 fixture sees zero dispatches. With explicit authorization it sees a single
 click. Recheck frame replacement, wrong origin, disconnect, cancellation
 and cleanup through the installed path. Withdrawal must prevent launch.
 Restoring the same verified candidate must require fresh authorization.
 Link both revisions, installation and recovery instructions, target, digests,
-browser build and independent results in #9 and #452. Keep #9 open while
-installed evidence is missing. Publication requires a separate decision.
+browser build and independent results in #9 and #452. Publication requires
+a separate decision.

@@ -63,6 +63,18 @@ installed session and the other three only for the named failure cases.
 The [B6 record](../tasks/browser-extraction.md#b6-first-installed-run-on-2026-12-26)
 covers the first three CLI installations and the two independent
 [drivers](../../browser/README.md#verify-an-installed-host).
-[Talos #1526](https://github.com/wjhuang88/talos/pull/1526) is under
-review. Repeat the installed check with the revised host before
-closing the receiving task.
+The [host review](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8093001859)
+required revisions to numeric admission, CLI compatibility, cancellation
+and process ownership.
+
+## Installed result
+
+The [B6 acceptance](../tasks/browser-extraction.md#b6-installed-acceptance)
+pairs the four B5 files from [#191](https://github.com/wjhuang88/talos-plugins/pull/191)
+with the revised host in [Talos #1526](https://github.com/wjhuang88/talos/pull/1526).
+Both repositories checked selection, one-shot approvals, three independent
+counters, failure handling, cleanup and restoration. Follow the
+[operator guide](../../browser/README.md#try-the-isolated-browser-session)
+to repeat one action. A killed CLI can leave an empty private directory.
+Keep broader [WEB-007](https://github.com/wjhuang88/talos/issues/452)
+work and release decisions separate.
