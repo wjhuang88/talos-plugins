@@ -66,13 +66,14 @@ def setup(tty, image, digest, allow):
     tty.line(answer if allow else b"")
 
 
-def inspect(tty, data, binary):
+def inspect(tty, data, binary, observations):
     # The CLI unlinks its staged image immediately. Compare the live
     # executable to the entry inside the already pinned archive.
     owned = children(tty.pid)
     require(len(owned) == 1, "expected one helper and no browser")
     pid, = owned
     root = process(pid)
+    observations.callback(until, lambda: not root.exists())
     length = int.from_bytes(data[8:12], "little")
     manifest = tomllib.loads(data[16:16 + length].decode())
     component, = manifest["components"]
@@ -83,6 +84,7 @@ def inspect(tty, data, binary):
     require(stage.parent == Path("/tmp") and stage.name.startswith("talos-browser-")
             and stage.stat().st_uid == os.getuid() and stage.stat().st_mode & 0o777 == 0o700
             and not list(stage.iterdir()), "unexpected private staging")
+    observations.callback(until, lambda: not stage.exists())
     args = (root / "cmdline").read_bytes().split(b"\0")
     require(args == [os.fsencode(stage / "helper"), b"--fixture", b"--chromium",
                      os.fsencode(binary), b""], "incorrect helper arguments")
@@ -90,7 +92,7 @@ def inspect(tty, data, binary):
     require(sorted(env) == [b"", b"HOME=" + os.fsencode(stage), b"TMPDIR=" + os.fsencode(stage)],
             "unexpected helper environment")
     require((root / "fd/2").readlink() == Path("/dev/null"), "helper stderr")
-    return pid, stage
+    return pid
 
 
 def pipe_activity(events, expected):
@@ -128,14 +130,10 @@ class Installed:
         self.observations = observations
         self.browser = None
         require(tty.expect(PROMPT) == READY, "session did not start")
-        self.pid, self.stage = inspect(tty, data, binary)
-        observations.callback(self.cleaned)
+        self.pid = inspect(tty, data, binary, observations)
         pipes = {fd: process(self.pid) / "fd" / str(fd) for fd in (0, 1)}
         require(all(str(p.readlink()).startswith("pipe:[") for p in pipes.values()), "pipes")
         self.events = observations.enter_context(notifications(pipes, ACCESS | MODIFY))
-
-    def cleaned(self):
-        until(lambda: not process(self.pid).exists() and not self.stage.exists())
 
     def begin(self, command, *, refused=False, decline=False):
         pipe_activity(self.events, set())
@@ -201,19 +199,26 @@ class Installed:
             require(io_totals(self.pid)[1] == written, "unexpected early reply")
             require(os.write(self.tty.fd, b"\x03") == 1, "terminal interruption")
         end = self.tty.finish(1, launched=True)
-        pipe_activity(self.events, DISPATCH if case == "cancel" else EXCHANGE)
-        unknown = case in ("cancel", "lost")
-        require(result(end, INTERRUPTED if case == "cancel" else REFUSED) == dict(
-            kind="Failure", operation="click",
-            code="IndeterminateExecution" if unknown else "ContextUnavailable",
-            outcome="unknown" if unknown else "notExecuted"), "unexpected terminal result")
+        verify_terminal(case, end, self.events)
+
+
+def verify_terminal(case, end, events):
+    # Both lost and interrupted have an unknown outcome. Only the former
+    # requires a helper response after its internal CDP assertions.
+    require(case in ("cancel", "lost", "replace", "origin", "disconnect"), "unknown test")
+    pipe_activity(events, DISPATCH if case == "cancel" else EXCHANGE)
+    unknown = case in ("cancel", "lost")
+    require(result(end, INTERRUPTED if unknown else REFUSED) == dict(
+        kind="Failure", operation="click",
+        code="IndeterminateExecution" if unknown else "ContextUnavailable",
+        outcome="unknown" if unknown else "notExecuted"), "unexpected terminal result")
 
 
 def normal(host, targets, old):
     sibling = snapshot(host, targets, 1, public=True)
-    renewed, click = select_frame(host, public=True)
-    require(targets == renewed and old["snapshotRef"] != click["snapshotRef"]
-            and old["elementRef"] != click["elementRef"], "unstable inventory or reused snapshot")
+    _, click = select_frame(host, public=True, previous=targets)
+    require(old["snapshotRef"] != click["snapshotRef"]
+            and old["elementRef"] != click["elementRef"], "reused snapshot")
     host.begin(old, refused=True)
     host.begin(click | targets[1], refused=True)
     host.begin(click, decline=True)
@@ -242,8 +247,8 @@ def exercise(cli, image, binary, checked):
                 package.write_bytes(data)
             command = [cli, "browser", "session", "--bundle", package, "--sha256", digest,
                        "--chromium", binary]
-            # On assertion failure hang up the CLI first, then inspect the
-            # helper, browser and private directory even if discovery failed.
+            # On assertion failure hang up the CLI first, then check resources
+            # already identified. Browser observation starts at the first Tabs prompt.
             with closing(ExitStack()) as observations, terminal(command, image, home) as tty:
                 setup(tty, image, digest, case != "decline")
                 if case == "decline":

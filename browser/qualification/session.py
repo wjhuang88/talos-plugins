@@ -230,12 +230,13 @@ def validate_refs(refs, public):
                 for r in refs) and len(set(refs)) == len(refs), "reference format")
 
 
-def select_frame(h, *, public=False):
+def select_frame(h, *, public=False, previous=None):
     tabs = h.call(dict(operation="tab-list"), "Tabs")
     tab = tabs["entries"][0]["tabRef"]
     require(tabs == dict(kind="Tabs", entries=[dict(tabRef=tab, origin=ORIGINS[0])],
                          truncated=False), "unexpected tab inventory")
     validate_refs([tab], public)
+    require(previous is None or previous[0]["tabRef"] == tab, "changed tab")
     frames = h.call(dict(operation="frame-tree", tabRef=tab), "Frames")
     ids = [e["frameRef"] for e in frames["entries"]]
     require(len(ids) == 3, "frame set")
@@ -244,6 +245,7 @@ def select_frame(h, *, public=False):
     require(frames == dict(kind="Frames", entries=expected, truncated=False), "frame inventory")
     validate_refs([tab, *ids], public)
     targets = [dict(tabRef=tab, frameRef=f) for f in ids]
+    require(previous is None or targets == previous, "changed frames")
     return targets, snapshot(h, targets, 2, public=public)
 
 

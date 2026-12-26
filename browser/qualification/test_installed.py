@@ -77,6 +77,37 @@ test "$response" = 0a1b2c3d && printf 'accepted\n'
                 select_frame(client, public=True)
             self.assertEqual(client.call.call_count, 2 if ids else 1)
 
+    def test_stable_refs_before_approval(self):
+        ref = "a" * 32 + "_"
+        entries = [dict(frameRef=ref + str(i + 2), parentFrameRef=ref + "2" if i else None,
+                        origin=origin, readiness="Ready") for i, origin in enumerate(ORIGINS)]
+        targets = [dict(tabRef=ref + "1", frameRef=e["frameRef"]) for e in entries]
+        for changed_tab in (True, False):
+            client = Mock()
+            tab = ref + ("7" if changed_tab else "1")
+            client.call.side_effect = [
+                dict(kind="Tabs", entries=[dict(tabRef=tab, origin=ORIGINS[0])], truncated=False),
+                dict(kind="Frames", entries=[*entries[:2], entries[2] | dict(frameRef=ref + "7")],
+                     truncated=False),
+            ]
+            with self.assertRaisesRegex(ValueError, "changed tab" if changed_tab else "changed frames"):
+                select_frame(client, public=True, previous=targets)
+            self.assertEqual(client.call.call_count, 1 if changed_tab else 2)
+
+    def test_terminal_receipts(self):
+        for case in ["lost", "cancel", "replace", "origin", "disconnect"]:
+            unknown = case in ["lost", "cancel"]
+            reason = installed.INTERRUPTED if unknown else installed.REFUSED
+            wrong = installed.REFUSED if unknown else installed.INTERRUPTED
+            output = dict(kind="Failure", operation="click",
+                          code="IndeterminateExecution" if unknown else "ContextUnavailable",
+                          outcome="unknown" if unknown else "notExecuted")
+            line = json.dumps(output).encode() + b"\n"
+            events = installed.DISPATCH if case == "cancel" else installed.EXCHANGE
+            installed.verify_terminal(case, line + reason, lambda: events)
+            with self.assertRaises(ValueError):
+                installed.verify_terminal(case, line + wrong, lambda: events)
+
     def test_package_substitution(self):
         with TemporaryDirectory() as home:
             base = Path(home)
