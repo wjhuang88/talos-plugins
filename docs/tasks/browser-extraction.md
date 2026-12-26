@@ -4,6 +4,26 @@ Status: In Progress
 
 [Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. [WEB-007](https://github.com/wjhuang88/talos/issues/452) owns the host contract and installed integration. This repository owns selection and implementation of the official backend.
 
+## Installed fixture assignment
+
+Under [#9](https://github.com/wjhuang88/talos-plugins/issues/9),
+[claim #186](https://github.com/wjhuang88/talos-plugins/pull/186) assigns wjhuang88 / Codex
+[I002](../iterations/I002-browser-session.md) on merge. It follows the
+[implementation in #185](https://github.com/wjhuang88/talos-plugins/pull/185)
+at `c656a9992b1a5d156dfc631e6476e76e82580fcb` and supersedes the completed local assignment #184.
+[Browser checks](https://github.com/wjhuang88/talos-plugins/actions/runs/51891991610)
+and [repository checks](https://github.com/wjhuang88/talos-plugins/actions/runs/51891991593)
+passed on the reviewed I001 tree.
+
+Verify B4 on both origins before B5. Use
+[decision 026](../decisions/026-browser-session.md) for the live agreement,
+an independent locked helper and the shared TBND encoder for the local
+candidate. Record measured bytes, provenance, notices, platform and
+test outcomes here. B6 additionally requires a working installed consumer
+from [Talos #452](https://github.com/wjhuang88/talos/issues/452).
+Talos owns admission, permissions and supervision. Keep the full migration
+open until an integrated receipt is on main. Publication is separate.
+
 ## I001 local acceptance on 2026-12-26
 
 The [claim](#local-browser-assignment) reached main at

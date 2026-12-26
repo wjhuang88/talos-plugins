@@ -49,7 +49,7 @@ source = "https://github.com/wjhuang88/talos/issues/452"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/9"
 state = "Claimed"
 actor = "wjhuang88 / Codex"
-claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/184"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/186"
 
 [[claims]]
 slice = "computer"

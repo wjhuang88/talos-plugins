@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 026](026-browser-session.md) covers one local Browser candidate, the live helper exchange and its withdrawal.
+
 [Decision 025](025-browser-pipe.md) selects private Chromium pipes for the local Browser fixture.
 
 [Decision 024](024-computer-source-acceptance.md) distinguishes Computer source acceptance from verification of release files.
