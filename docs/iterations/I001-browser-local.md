@@ -1,6 +1,6 @@
 # I001 · One real browser action from a clean checkout
 
-**Planned · 2026-12-26 · Owner wjhuang88 · [Browser #9](../tasks/browser-extraction.md)**
+**Active on merge of [#184](https://github.com/wjhuang88/talos-plugins/pull/184) · 2026-12-26 · Owner wjhuang88 · [Browser #9](../tasks/browser-extraction.md)**
 
 A contributor should be able to build this repository alone, find a button in
 an isolated Chromium page, click it once and see a stale click refused. This
@@ -73,5 +73,7 @@ and retain the redacted failure case. Leave dependent tasks blocked.
 
 ## Execution record
 
-No implementation or browser run at the planning baseline. Append actual
-results, changes in scope and the disposition of B1–B3 here when activated.
+The planning baseline above comes from [#183](https://github.com/wjhuang88/talos-plugins/pull/183).
+On 2026-12-26 [#184](https://github.com/wjhuang88/talos-plugins/pull/184)
+activates B1–B3 when merged. Keep Computer #157 unchanged. No other numbered
+iteration is active, planned, blocked or in review at selection.
