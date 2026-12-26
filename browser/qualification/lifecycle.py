@@ -193,14 +193,16 @@ def interrupt(h, click, browser, handle, case):
         require(h.p.wait(timeout=5) == 1, "unexpected reader loss")
         require_eof(h.p.stderr)
     elif case == "timeout":
-        # Popen.wait(timeout=...) can poll tens of milliseconds after exit.
-        # Require a quiet pidfd through the deadline, then a bounded exit.
+        # Wait directly for exit. Popen.wait(timeout=...) can poll tens of
+        # milliseconds later. A timed select may wake just past its deadline,
+        # so measure the notification rather than inferring its time from readiness.
         with pidfd(h.p.pid) as helper_exit:
-            now = time.monotonic()
-            require(now < started + 0.5 and not select.select(
-                [helper_exit], [], [], started + 0.5 - now)[0], "premature helper exit")
-            require(select.select([helper_exit], [], [], max(0, started + 1 - time.monotonic()))[0]
-                    and time.monotonic() <= started + 1, "late helper exit")
+            remaining = started + 1 - time.monotonic()
+            require(remaining > 0.5, "missed timeout observation window")
+            ready, _, _ = select.select([helper_exit], [], [], remaining)
+            elapsed = time.monotonic() - started
+            require(ready and elapsed <= 1, "late helper exit")
+            require(elapsed >= 0.5, "premature helper exit")
     else:
         raise ValueError("unexpected interruption")
     if case != "reader-closed":
