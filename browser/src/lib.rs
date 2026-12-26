@@ -8,7 +8,9 @@ mod document;
 mod domain;
 mod driver;
 mod fixture;
+pub use domain::DOMAIN;
 pub use driver::Driver;
+pub use launch::fixture_path;
 mod launch;
 mod pipe;
 

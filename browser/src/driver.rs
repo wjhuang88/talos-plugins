@@ -106,6 +106,11 @@ impl Driver {
         }
     }
 
+    /// A terminal reply must be the last application response on this pipe.
+    pub fn ended(&self) -> bool {
+        self.ended
+    }
+
     pub fn close(self) -> Result<()> {
         self.close_until(Instant::now() + Duration::from_secs(3))
     }
