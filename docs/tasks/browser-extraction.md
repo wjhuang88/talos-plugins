@@ -165,6 +165,16 @@ installation. A further 300 zero-operation checks and a run of the
 also passed. These checks used new sessions and never resumed the
 failed attempt.
 
+The [Talos I420 record](https://github.com/wjhuang88/talos/blob/3a48fe46f65515398981211675b2ed532cdc60d6/docs/iterations/I420-browser-session.md#deadline-and-cleanup-verification)
+and [WEB-007 report](https://github.com/wjhuang88/talos/issues/452#issuecomment-8098280994)
+cover the same CLI builds. The host team also reran its standard GNU
+installation with the [updated terminal driver](https://github.com/wjhuang88/talos/blob/1b597db2ae2a41f4e26ceab39b0cec22e93fe844/scripts/accept_browser_host.py)
+at SHA-256 `9cd0ffa3ff526c1c5d8218049a619c3f559637e9fbab2fc7239270c70609f76b`.
+The updated driver distinguishes the three failures and reports the
+CLI status when available. The host team confirmed another full pass.
+Only test diagnostics and documentation changed between `03766930e`
+and the host candidate `3a48fe46f65515398981211675b2ed532cdc60d6`.
+
 ### Revised host
 
 This section and the following results describe the earlier candidate.
