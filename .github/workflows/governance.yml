@@ -1,21 +1,50 @@
 name: Plugin governance
-on: workflow_call
+on:
+  workflow_call:
+    outputs:
+      language:
+        value: ${{ jobs.governance.outputs.language }}
+      computer:
+        value: ${{ jobs.governance.outputs.computer }}
+      browser:
+        value: ${{ jobs.governance.outputs.browser }}
 permissions:
   contents: read
 jobs:
   governance:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      language: ${{ steps.scope.outputs.language }}
+      computer: ${{ steps.scope.outputs.computer }}
+      browser: ${{ steps.scope.outputs.browser }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Select checks using the target branch policy
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/plugin_ci_scope.py"
+          if git show "$BASE:scripts/plugin_ci_scope.py" > "$policy" &&
+              python3 -I "$policy" "$BASE" > "$RUNNER_TEMP/scope"; then
+            tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/scope"
+          else
+            echo "Trusted policy unavailable. Selecting all components."
+            printf '%s\n' language=true computer=true browser=true >> "$GITHUB_OUTPUT"
+          fi
       - name: Validate the register and prior completion evidence
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
         run: python3 scripts/governance.py --base "$BASE"
       - run: python3 -B scripts/test_governance.py
+      - run: python3 -B scripts/test_plugin_ci.py
       - name: Reject an untraceable migration
         run: |
           sed -i 's@talos/issues/616@talos/issues/missing@' docs/migration.md

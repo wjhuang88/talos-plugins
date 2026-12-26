@@ -67,7 +67,7 @@ class TestKitRelease(unittest.TestCase):
                 archive.write_bytes(data)
                 if version == "0.1.0":
                     lines.append(f"{'a' * 40} 100 1 {target} {'b' * 64} 10 {digest} {len(data)}\n")
-        record.write_text("".join(lines), encoding="ascii")
+        record.write_bytes("".join(lines).encode("ascii"))
 
         with patch("verify_language_bundles.require_output") as report, patch("sys.stderr"):
             inspect_signed(self.binary, record, self.root)
@@ -85,14 +85,14 @@ class TestKitRelease(unittest.TestCase):
             report.side_effect = None
             for bad in [lines[:-1], lines[::-1], lines + lines[:1],
                         [lines[0].replace(lines[0].split()[6], "0" * 64), *lines[1:]]]:
-                record.write_text("".join(bad), encoding="ascii")
+                record.write_bytes("".join(bad).encode("ascii"))
                 with self.assertRaises(ValueError):
                     inspect_signed(self.binary, record, self.root)
             for invalid in (b"x" * 2049, b"".join(line.encode() for line in lines).rstrip()):
                 record.write_bytes(invalid)
                 with self.assertRaises(ValueError):
                     inspect_signed(self.binary, record, self.root)
-            record.write_text("".join(lines), encoding="ascii")
+            record.write_bytes("".join(lines).encode("ascii"))
             archive.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "differs"):
                 inspect_signed(self.binary, record, self.root)

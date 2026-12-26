@@ -31,36 +31,15 @@ on:
       - 'scripts/check_testkit_release.py'
       - '.github/testkit-release.json'
       - '.github/workflows/computer.yml'
-  pull_request:
-    paths:
-      - 'computer/**'
-      - 'package/**'
-      - 'Cargo.*'
-      - 'rust-toolchain.toml'
-      - 'LICENSE'
-      - '.gitattributes'
-      - 'scripts/check_language_set.py'
-      - 'scripts/check_computer_targets.py'
-      - 'scripts/test_computer_targets.py'
-      - 'scripts/qualify_computer_musl.py'
-      - 'scripts/test_computer_musl.py'
-      - '.github/workflows/qualify-computer-musl.yml'
-      - '.github/workflows/qualify-computer-desktop.yml'
-      - 'scripts/qualify_computer_desktop.py'
-      - 'scripts/check_computer_macos.py'
-      - 'scripts/check_computer_notices.py'
-      - 'scripts/test_computer_notices.py'
-      - 'scripts/test_computer_fixture.py'
-      - 'scripts/check_computer_session.py'
-      - 'scripts/test_computer_session.py'
-      - 'scripts/check_computer_host.py'
-      - 'scripts/test_computer_host.py'
-      - '.github/computer-hosts.json'
-      - 'scripts/verify_published_kit.py'
-      - 'scripts/verify_language_bundles.py'
-      - 'scripts/check_testkit_release.py'
-      - '.github/testkit-release.json'
-      - '.github/workflows/computer.yml'
+  workflow_call:
+    outputs:
+      verified:
+        value: >-
+          ${{ jobs.published.outputs.linux_musl_record == 'true' &&
+              jobs.published.outputs.linux_arm_musl_record == 'true' &&
+              jobs.published.outputs.windows_record == 'true' &&
+              jobs.published.outputs.macos_arm_record == 'true' &&
+              jobs.published.outputs.macos_intel_record == 'true' }}
 
 permissions:
   contents: read
@@ -293,6 +272,12 @@ jobs:
           retention-days: 7
 
   published:
+    outputs:
+      linux_musl_record: ${{ steps.verify.outputs.linux_musl_record }}
+      linux_arm_musl_record: ${{ steps.verify.outputs.linux_arm_musl_record }}
+      windows_record: ${{ steps.verify.outputs.windows_record }}
+      macos_arm_record: ${{ steps.verify.outputs.macos_arm_record }}
+      macos_intel_record: ${{ steps.verify.outputs.macos_intel_record }}
     name: inactive package (${{ matrix.target }})
     needs: [helper, sign]
     runs-on: ${{ matrix.runner }}
@@ -340,3 +325,9 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE"
           python -B scripts/check_computer_host.py "$TARGET" "$SIGNED" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Record this platform only after successful installation
+        id: verify
+        shell: bash
+        env:
+          RECORD: ${{ matrix.record }}
+        run: echo "$RECORD=true" >> "$GITHUB_OUTPUT"
