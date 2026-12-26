@@ -9,7 +9,6 @@ pub(crate) const DOMAIN: &str = "talos.browser.executor/v2";
 const MAX_PAYLOAD: usize = 16 * 1024;
 pub(crate) const DISABLED: &[&str] = &[
     "open",
-    "read",
     "current-url",
     "screenshot",
     "fill",
@@ -67,6 +66,10 @@ pub(crate) enum Command {
     Frames {
         tab: String,
     },
+    Read {
+        tab: String,
+        frame: String,
+    },
     Snapshot {
         tab: String,
         frame: String,
@@ -85,6 +88,7 @@ impl Command {
             Self::Tabs => "tab-list",
             Self::Frames { .. } => "frame-tree",
             Self::Snapshot { .. } => "snapshot",
+            Self::Read { .. } => "read",
             Self::Click { .. } => "click",
         }
     }
@@ -122,6 +126,10 @@ impl Command {
             "tab-list" => Self::Tabs,
             "frame-tree" => Self::Frames {
                 tab: reference("tabRef")?,
+            },
+            "read" => Self::Read {
+                tab: reference("tabRef")?,
+                frame: reference("frameRef")?,
             },
             "snapshot" => Self::Snapshot {
                 tab: reference("tabRef")?,
@@ -208,7 +216,6 @@ mod tests {
                 "open",
                 json!({"tabRef":"a","url":"https://example.invalid","visibility":"background"}),
             ),
-            ("read", frame.clone()),
             ("current-url", frame.clone()),
             ("screenshot", frame.clone()),
             ("fill", element.clone()),
@@ -225,7 +232,7 @@ mod tests {
             ("tab-switch", json!({"tabRef":"a"})),
             ("window-close", json!({})),
         ];
-        assert_eq!(cases.len(), 17);
+        assert_eq!(cases.len(), 16);
         for (name, cmd) in &mut cases {
             cmd["operation"] = json!(*name);
             match *name {

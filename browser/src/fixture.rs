@@ -4,14 +4,17 @@ use serde_json::{Value, json};
 pub(crate) const ORIGIN: &str = "http://127.0.0.1:18080";
 pub(crate) const ROOT: &str = "http://127.0.0.1:18080/";
 pub(crate) const SAME: &str = "http://127.0.0.1:18080/same";
+pub(crate) const CROSS_ORIGIN: &str = "http://127.0.0.1:18081";
+pub(crate) const CROSS: &str = "http://127.0.0.1:18081/child";
 const PAGE: &str = include_str!("counter.html");
-const FRAMES: &str = r#"<iframe name="panel" src="/same"></iframe>"#;
-const POLICY: &str = "default-src 'none'; script-src 'nonce-local-counter'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const FRAMES: &str = r#"<iframe name="panel" src="/same"></iframe><iframe name="panel" src="http://127.0.0.1:18081/child"></iframe>"#;
+const POLICY: &str = "default-src 'none'; script-src 'nonce-local-counter'; frame-src 'self' http://127.0.0.1:18081; base-uri 'none'; form-action 'none'; object-src 'none'";
 pub(crate) fn respond(p: &Value) -> Result<(&'static str, Value)> {
     let id = p["requestId"].as_str().ok_or(Error::Protocol)?;
     let req = &p["request"];
     let body = match req["url"].as_str() {
         Some(ROOT) => Some(format!("{PAGE}{FRAMES}")),
+        Some(CROSS) => Some(format!("{PAGE}<p>private-other-content</p>")),
         Some(SAME) => Some(format!("{PAGE}<p>private-child-content</p>")),
         _ => None,
     };

@@ -115,3 +115,88 @@ fn consume_fresh_snapshot_once() {
     assert_eq!(send(&mut d, fresh)["outcome"], "notExecuted");
     d.close().unwrap();
 }
+
+#[test]
+#[ignore = "requires an explicit system Chromium and sandbox"]
+fn frame_local_counter() {
+    let path = std::env::var_os("TALOS_TEST_CHROMIUM").unwrap();
+    let mut d = Driver::new(Path::new(&path));
+    let list = json!({"operation":"tab-list"});
+    let tabs = send(&mut d, list.clone());
+    assert_eq!(tabs["kind"], "Tabs", "{tabs}");
+    let tab = &tabs["entries"][0]["tabRef"];
+    let tree = json!({"operation":"frame-tree","tabRef":tab});
+    let frames = send(&mut d, tree.clone());
+    let entries = frames["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 3);
+    let root = &entries[0]["frameRef"];
+    let mut clicks = Vec::new();
+    let mut reads = Vec::new();
+    for (i, e) in entries.iter().enumerate() {
+        let frame = &e["frameRef"];
+        let origin = if i == 2 {
+            "http://127.0.0.1:18081"
+        } else {
+            "http://127.0.0.1:18080"
+        };
+        assert_eq!(
+            *e,
+            json!({"origin":origin,"readiness":"Ready","frameRef":frame,"parentFrameRef":(i>0).then_some(root)})
+        );
+        let read = json!({"operation":"read","tabRef":tab,"frameRef":frame});
+        assert_eq!(
+            send(&mut d, read.clone()),
+            json!({"kind":"Read","text":"Counter: 0","truncated":false})
+        );
+        reads.push(read);
+        let snap = send(
+            &mut d,
+            json!({"operation":"snapshot","tabRef":tab,"frameRef":frame}),
+        );
+        assert_eq!(snap["kind"], "Snapshot", "{snap}");
+        clicks.push(json!({"operation":"click","tabRef":tab,"frameRef":frame,"snapshotRef":snap["snapshotRef"],"elementRef":snap["nodes"][0]["elementRef"]}));
+    }
+    let mut counters = [0; 3];
+    for i in [2, 1, 0] {
+        let mut wrong = clicks[i].clone();
+        wrong["frameRef"] = entries[(i + 1) % 3]["frameRef"].clone();
+        assert_eq!(send(&mut d, wrong)["outcome"], "notExecuted");
+        assert_eq!(send(&mut d, clicks[i].clone())["kind"], "Ack");
+        counters[i] += 1;
+        for (j, read) in reads.iter().enumerate() {
+            assert_eq!(
+                send(&mut d, read.clone())["text"],
+                format!("Counter: {}", counters[j])
+            );
+        }
+    }
+    assert_eq!(tabs, send(&mut d, list));
+    assert_eq!(frames, send(&mut d, tree));
+    d.close().unwrap();
+}
+
+#[test]
+fn cancellation_and_expiry_also_retire_rejected_calls() {
+    use std::time::{Duration, Instant};
+    for cancelled in [false, true] {
+        for command in [
+            json!({"operation":"tab-close","tabRef":"t"}),
+            json!({"operation":"bogus"}),
+        ] {
+            let mut d = Driver::new(Path::new("/absent"));
+            let rejected = json!({"domain":"talos.browser.executor/v2","command":command});
+            let now = Instant::now();
+            let (deadline, check): (Instant, fn() -> bool) = if cancelled {
+                (now + Duration::from_secs(5), || true)
+            } else {
+                (now, || false)
+            };
+            let failure = d.request_until(rejected.to_string().as_bytes(), deadline, check);
+            assert_eq!(failure["outcome"], "notExecuted");
+            assert_eq!(
+                send(&mut d, json!({"operation":"frame-tree","tabRef":"t"}))["code"],
+                "ContextUnavailable"
+            );
+        }
+    }
+}

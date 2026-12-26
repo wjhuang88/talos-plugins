@@ -1,5 +1,5 @@
 use crate::{
-    Browser, Error, Result,
+    Browser, Control, Error, Result,
     domain::{Command, Failure},
     fixture,
 };
@@ -31,17 +31,35 @@ impl Driver {
 
     /// Returns a closed BrowserOutput. Never echoes the request or CDP errors.
     pub fn request(&mut self, raw: &[u8]) -> Value {
-        let command = match Command::parse(raw) {
+        self.request_until(raw, Instant::now() + Duration::from_secs(20), || false)
+    }
+
+    /// The same cutoff covers lazy launch and every CDP step. The callback
+    /// must be nonblocking. Cancellation irrevocably ends the session.
+    pub fn request_until(
+        &mut self,
+        raw: &[u8],
+        deadline: Instant,
+        cancelled: fn() -> bool,
+    ) -> Value {
+        let parsed = Command::parse(raw);
+        let control = Control {
+            deadline,
+            cancelled,
+        };
+        if self.ended || control.budget().is_err() {
+            let operation = parsed.as_ref().ok().map(Command::operation);
+            self.ended = true;
+            self.browser.take();
+            return Failure::new(operation, "ContextUnavailable").output();
+        }
+        let command = match parsed {
             Ok(cmd) => cmd,
             Err(f) => return f.output(),
         };
         let operation = Some(command.operation());
-        if self.ended {
-            return Failure::new(operation, "ContextUnavailable").output();
-        }
-        let deadline = Instant::now() + Duration::from_secs(20);
         if self.browser.is_none() && matches!(command, Command::Tabs) {
-            match Browser::launch(&self.path) {
+            match Browser::launch_with(&self.path, control) {
                 Ok(browser) => self.browser = Some(browser),
                 Err(_) => {
                     self.ended = true;
@@ -52,10 +70,23 @@ impl Driver {
         let Some(browser) = self.browser.as_mut() else {
             return Failure::new(operation, "InvalidReference").output();
         };
-        browser.pipe.deadline = deadline;
+        browser.pipe.control = control;
         let result = browser.execute(command);
+        // Recheck after building the projection, including early refusals.
+        // Never release a late success to the caller.
+        let result = match (result, control.budget()) {
+            (Ok(_), Err(_)) if operation == Some("click") => Err(Error::Indeterminate),
+            (Err(Error::Indeterminate), _) => Err(Error::Indeterminate),
+            (_, Err(error)) => Err(error),
+            (outcome, Ok(_)) => outcome,
+        };
         #[cfg(test)]
-        if browser.drop_mutation_reply && result == Err(Error::Indeterminate) {
+        if (browser.drop_mutation_reply || browser.cancel_after_effect)
+            && result == Err(Error::Indeterminate)
+        {
+            // The witness is confined to this test process. It cannot issue
+            // another application request or release the suppressed reply.
+            browser.pipe.control.cancelled = || false;
             self.witness = Some(tests::counts(browser, 0));
         }
         match result {
@@ -75,20 +106,38 @@ impl Driver {
         }
     }
 
-    pub fn close(mut self) -> Result<()> {
+    pub fn close(self) -> Result<()> {
+        self.close_until(Instant::now() + Duration::from_secs(3))
+    }
+
+    pub fn close_until(mut self, deadline: Instant) -> Result<()> {
         if let Some(browser) = self.browser.take() {
-            browser.close()?;
+            browser.close_with(Control {
+                deadline,
+                cancelled: || false,
+            })?;
         }
         Ok(())
     }
 }
 
 impl Browser {
+    fn resolve(&self, frame: &str) -> Result<usize> {
+        if !self.discovered {
+            return Err(Error::Refused);
+        }
+        self.documents
+            .iter()
+            .position(|d| d.token == frame)
+            .ok_or(Error::Refused)
+    }
+
     fn execute(&mut self, command: Command) -> Result<Value> {
         match &command {
             Command::Tabs => (),
             Command::Frames { tab }
             | Command::Snapshot { tab, .. }
+            | Command::Read { tab, .. }
             | Command::Click { tab, .. }
                 if self.tab == *tab && self.listed => {}
             _ => return Err(Error::Refused),
@@ -120,17 +169,10 @@ impl Browser {
                 element,
                 ..
             } => {
-                if !self.discovered || frame != self.documents[0].token {
-                    return Err(Error::Refused);
-                }
-                return self.click(0, &snapshot, &element);
+                return self.click(self.resolve(&frame)?, &snapshot, &element);
             }
-            Command::Snapshot { frame, .. } => {
-                if !self.discovered || frame != self.documents[0].token {
-                    return Err(Error::Refused);
-                }
-                self.snapshot(0)?
-            }
+            Command::Snapshot { frame, .. } => self.snapshot(self.resolve(&frame)?)?,
+            Command::Read { frame, .. } => self.read(self.resolve(&frame)?)?,
         };
         self.verify_documents()?;
         Ok(output)

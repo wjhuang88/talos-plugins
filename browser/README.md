@@ -54,16 +54,31 @@ Run the public Rust test target as a separate check in this checkout.
 cargo test --locked --offline --target x86_64-unknown-linux-musl --test local_browser -- --ignored
 ```
 
-The I001 driver accepts only the normalized v2 operations `tab-list`,
-`frame-tree`, `snapshot` and `click`. It creates its own top document and
-a child with Fetch interception. Only the top frame is actionable. The
-snapshot projects one visible accessibility button named `Increment`.
+The driver accepts only the normalized v2 operations `tab-list`,
+`frame-tree`, `snapshot`, `read` and `click`. The [session agreement](../docs/decisions/026-browser-session.md)
+specifies the two fixture origins. One top document contains two identically
+named frames. Each has its own counter and an independent snapshot. Read
+returns only the confirmed count of the selected frame. A snapshot
+projects one visible accessibility button named `Increment`.
 It excludes the password, guard and descendant content. The driver
 keeps the original Chromium object. Each click consumes its snapshot,
 checks the object in its document and runs one DOM click. No system input
 is sent. The tests read the page counters independently and inject
 replacement, detachment and a lost reply. Losing confirmation of an
 action ends the session with unknown execution and no retry.
+
+The redirection test starts a receiver at port 18082 only in the test
+binary's private network namespace. It verifies a control byte and checks
+that Chromium sends no HTTP bytes to the blocked destination. The ordinary
+executor never opens that listener. Other tests exercise frame
+replacement, origin changes, switching away and back, cancellation,
+disconnection, suppressed late results and rejection of references from prior sessions.
+
+Chrome reserves a large virtual address space. Under `RLIMIT_AS` of 2 GiB
+and 64 GiB the local launch check failed on Chrome 159. The same check
+passed at 128 GiB on this machine. This is a build-specific observation,
+not a resident-memory requirement. The helper inherits the operator's
+resource limits unchanged.
 
 Run these tests only on a test machine. No installed-host result, operator
 approval, live browsing, or release is implied by the local exercise.

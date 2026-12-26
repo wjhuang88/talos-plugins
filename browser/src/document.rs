@@ -20,6 +20,7 @@ pub(crate) struct Document {
     pub(crate) origin: &'static str,
     pub(crate) token: String,
     world: u64,
+    count: u8,
     pub(crate) snapshot: Option<Snapshot>,
 }
 
@@ -46,10 +47,24 @@ fn verify_frame(frame: &Value, url: &str, origin: &str, parent: Option<&str>) ->
 fn tree_nodes(tree: &Value) -> Result<Vec<&Value>> {
     let root = &tree["frameTree"];
     let children = root["childFrames"].as_array().ok_or(Error::Context)?;
-    if children.len() != 1 || children.iter().any(|c| c.get("childFrames").is_some()) {
+    if children.len() != 2 || children.iter().any(|c| c.get("childFrames").is_some()) {
         return Err(Error::Context);
     }
-    Ok(vec![&root["frame"], &children[0]["frame"]])
+    // A page can finish the two children in either order. Normalize the
+    // fixture layout for discovery only. Every subsequent check requires
+    // the original frame ID and loader as well as the expected origin.
+    let child = |url: &str| {
+        children
+            .iter()
+            .find(|c| c["frame"]["url"] == url)
+            .map(|c| &c["frame"])
+            .ok_or(Error::Context)
+    };
+    Ok(vec![
+        &root["frame"],
+        child(fixture::SAME)?,
+        child(fixture::CROSS)?,
+    ])
 }
 
 impl Browser {
@@ -60,6 +75,7 @@ impl Browser {
         for (i, (url, origin)) in [
             (fixture::ROOT, fixture::ORIGIN),
             (fixture::SAME, fixture::ORIGIN),
+            (fixture::CROSS, fixture::CROSS_ORIGIN),
         ]
         .into_iter()
         .enumerate()
@@ -87,16 +103,37 @@ impl Browser {
                 url,
                 origin,
                 world,
+                count: 0,
                 token,
                 snapshot: None,
             });
         }
         self.documents = docs;
+        for i in 0..self.documents.len() {
+            let installed = self.evaluate(i, include_str!("current.js"), true)?;
+            if installed["value"] != true {
+                return Err(Error::Context);
+            }
+        }
+        self.pipe.call(
+            None,
+            "Target.setDiscoverTargets",
+            json!({"discover":true,"filter":[{"type":"page"}]}),
+        )?;
         self.pipe.observe_changes();
         self.verify_documents()
     }
 
     pub(crate) fn verify_documents(&mut self) -> Result<()> {
+        // A navigation can destroy the old isolated world. Check pending
+        // lifecycle events before attempting to use that world.
+        if self.pipe.changed {
+            return Err(Error::Context);
+        }
+        // Detect a switch away and back as well as a currently hidden tab.
+        if self.evaluate(0, "globalThis.currentFixture()", true)?["value"] != true {
+            return Err(Error::Context);
+        }
         let tree = self.call("Page.getFrameTree", json!({}))?;
         let nodes = tree_nodes(&tree)?;
         if self.pipe.changed || nodes.len() != self.documents.len() {
@@ -138,6 +175,21 @@ impl Browser {
         Ok(reply["result"].take())
     }
 
+    pub(crate) fn read(&mut self, index: usize) -> Result<Value> {
+        // Never serialize page text. Only a bounded integer may cross from
+        // the selected isolated world, and it must match the confirmed count.
+        let reply = self.evaluate(index, "globalThis.fixtureCount()", true)?;
+        #[cfg(test)]
+        if self.expire_observation {
+            self.pipe.control.deadline = std::time::Instant::now();
+        }
+        let count = self.documents[index].count;
+        if count > 32 || reply["value"] != count {
+            return Err(Error::Context);
+        }
+        Ok(json!({"kind":"Read","text":format!("Counter: {count}"),"truncated":false}))
+    }
+
     pub(crate) fn snapshot(&mut self, index: usize) -> Result<Value> {
         if let Some(previous) = self.documents[index].snapshot.take() {
             self.call("Runtime.releaseObject", json!({"objectId":previous.object}))?;
@@ -177,6 +229,9 @@ impl Browser {
     }
 
     pub(crate) fn click(&mut self, index: usize, snapshot: &str, element: &str) -> Result<Value> {
+        if self.documents[index].count >= 32 {
+            return Err(Error::Limit);
+        }
         let selected = &mut self.documents[index].snapshot;
         let current = selected.as_ref().ok_or(Error::StaleElement)?;
         if current.token != snapshot || current.element != element {
@@ -185,15 +240,23 @@ impl Browser {
         // No caller can use this handle twice, even after a failed dispatch.
         let current = selected.take().ok_or(Error::StaleElement)?;
         self.verify_documents()?;
-        if !self
+        let prior = self.pipe.last_send();
+        let clicked = self
             .check_button(index, &current.object, true)
-            .map_err(|_| Error::Indeterminate)?
-        {
+            .map_err(|e| {
+                if self.pipe.last_send() == prior {
+                    e
+                } else {
+                    Error::Indeterminate
+                }
+            })?;
+        if !clicked {
             self.call("Runtime.releaseObject", json!({"objectId":current.object}))?;
             return Err(Error::StaleElement);
         }
         self.call("Runtime.releaseObject", json!({"objectId":current.object}))
             .map_err(|_| Error::Indeterminate)?;
+        self.documents[index].count += 1;
         self.verify_documents().map_err(|_| Error::Indeterminate)?;
         Ok(json!({"kind":"Ack","operation":"click","status":"ok"}))
     }
@@ -204,11 +267,16 @@ impl Browser {
             "Runtime.callFunctionOn",
             json!({
                 "objectId":object,"functionDeclaration":include_str!("button.js"),
-                "arguments":[{"value":doc.url},{"value":doc.origin},{"value":click}],
+                "arguments":[{"value":doc.url},{"value":doc.origin},{"value":click},{"value":doc.count}],
                 "returnByValue":true,"silent":true
             }),
         )?;
         // Fault injection drops the actual CDP result before interpreting it.
+        #[cfg(test)]
+        if click && self.cancel_after_effect {
+            self.pipe.control.cancelled = || true;
+            self.pipe.control.budget()?;
+        }
         #[cfg(test)]
         if click && self.drop_mutation_reply {
             return Err(Error::Transport);

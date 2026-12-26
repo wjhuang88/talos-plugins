@@ -7,10 +7,38 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[derive(Clone, Copy)]
+pub(crate) struct Control {
+    pub(crate) deadline: Instant,
+    pub(crate) cancelled: fn() -> bool,
+}
+impl Control {
+    pub(crate) fn local(duration: Duration) -> Self {
+        Self {
+            deadline: Instant::now() + duration,
+            cancelled: || false,
+        }
+    }
+    pub(crate) fn budget(self) -> Result<Duration> {
+        if (self.cancelled)() {
+            return Err(Error::Cancelled);
+        }
+        self.deadline
+            .checked_duration_since(Instant::now())
+            .filter(|d| !d.is_zero())
+            .ok_or(Error::Timeout)
+    }
+}
+
 const MAX: usize = 1024 * 1024;
 pub(crate) struct Pipe {
     socket: BufReader<UnixStream>,
-    pub(crate) deadline: Instant,
+    pub(crate) control: Control,
+    last_send: u64,
+    #[cfg(test)]
+    pub(crate) traffic: Vec<(&'static str, String)>,
+    #[cfg(test)]
+    pub(crate) redirect: bool,
     next: u64,
     page_session: Option<String>,
     pending: HashMap<u64, String>,
@@ -23,7 +51,12 @@ impl Pipe {
     pub(crate) fn new(socket: UnixStream) -> Self {
         Self {
             socket: BufReader::new(socket),
-            deadline: Instant::now() + Duration::from_secs(20),
+            control: Control::local(Duration::from_secs(20)),
+            last_send: 0,
+            #[cfg(test)]
+            traffic: Vec::new(),
+            #[cfg(test)]
+            redirect: false,
             next: 0,
             page_session: None,
             pending: HashMap::new(),
@@ -52,11 +85,11 @@ impl Pipe {
         self.next
     }
 
+    pub(crate) fn last_send(&self) -> u64 {
+        self.last_send
+    }
     fn budget(&self) -> Result<Duration> {
-        self.deadline
-            .checked_duration_since(Instant::now())
-            .filter(|d| !d.is_zero())
-            .ok_or(Error::Timeout)
+        self.control.budget()
     }
     fn send(&mut self, session: Option<&str>, method: &str, params: Value) -> Result<u64> {
         self.next = self.next.checked_add(1).ok_or(Error::Limit)?;
@@ -73,8 +106,22 @@ impl Pipe {
         while !rest.is_empty() {
             self.socket
                 .get_ref()
-                .set_write_timeout(Some(self.budget()?))?;
-            let n = self.socket.get_mut().write(rest)?;
+                .set_write_timeout(Some(self.budget()?.min(Duration::from_millis(50))))?;
+            // A write attempt may have reached Chromium. A prior cancellation
+            // without an attempted write has a known non-execution outcome.
+            self.budget()?;
+            self.last_send = self.next;
+            let n = match self.socket.get_mut().write(rest) {
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    continue;
+                }
+                result => result?,
+            };
             if n == 0 {
                 return Err(Error::Transport);
             }
@@ -87,8 +134,18 @@ impl Pipe {
         loop {
             self.socket
                 .get_ref()
-                .set_read_timeout(Some(self.budget()?))?;
-            let data = self.socket.fill_buf()?;
+                .set_read_timeout(Some(self.budget()?.min(Duration::from_millis(50))))?;
+            let data = match self.socket.fill_buf() {
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    continue;
+                }
+                result => result?,
+            };
             if data.is_empty() {
                 return Err(Error::Transport);
             }
@@ -145,7 +202,10 @@ impl Pipe {
                 "Target.detachedFromTarget" | "Inspector.detached" | "Inspector.targetCrashed" => {
                     return Err(Error::Context);
                 }
-                "Page.frameNavigated"
+                "Target.targetCreated"
+                | "Target.targetDestroyed"
+                | "Target.targetCrashed"
+                | "Page.frameNavigated"
                 | "Page.frameDetached"
                 | "Page.frameAttached"
                 | "Page.navigatedWithinDocument"
@@ -180,6 +240,22 @@ impl Pipe {
                         return Err(Error::Protocol);
                     }
                     let (method, args) = fixture::respond(&msg["params"])?;
+                    #[cfg(test)]
+                    let (method, args) = {
+                        let url = msg["params"]["request"]["url"].as_str().unwrap_or_default();
+                        self.traffic.push((method, url.to_string()));
+                        if self.redirect && url == fixture::ROOT {
+                            (
+                                "Fetch.fulfillRequest",
+                                json!({
+                                    "requestId":msg["params"]["requestId"],"responseCode":302,
+                                    "responseHeaders":[{"name":"Location","value":"http://127.0.0.1:18082/blocked"}]
+                                }),
+                            )
+                        } else {
+                            (method, args)
+                        }
+                    };
                     let id = self.send(source, method, args)?;
                     self.pending
                         .insert(id, source.ok_or(Error::Protocol)?.to_owned());
@@ -294,11 +370,41 @@ mod tests {
     }
 
     #[test]
+    fn cancel_during_a_blocked_read_or_write() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static CANCEL: AtomicBool = AtomicBool::new(false);
+        for block_write in [false, true] {
+            let (mut pipe, mut peer) = pair();
+            CANCEL.store(false, Ordering::SeqCst);
+            pipe.control.cancelled = || CANCEL.load(Ordering::SeqCst);
+            let deadline = Instant::now() + Duration::from_secs(3);
+            pipe.control.deadline = deadline;
+            let task = std::thread::spawn(move || {
+                let mut byte = [0u8; 1];
+                std::io::Read::read_exact(&mut peer, &mut byte).unwrap();
+                CANCEL.store(true, Ordering::SeqCst);
+                peer
+            });
+            let data = if block_write {
+                json!({"a":"x".repeat(900_000)})
+            } else {
+                json!({})
+            };
+            assert_eq!(pipe.call(None, "Test", data), Err(Error::Cancelled));
+            assert!(Instant::now() < deadline);
+            assert_eq!(pipe.call(None, "Test", json!({})), Err(Error::Context));
+            drop(task.join().unwrap());
+        }
+    }
+
+    #[test]
     fn timeout_eof_and_malformed_frames_end_the_session() {
         for err in [Error::Timeout, Error::Transport, Error::Protocol] {
             let (mut pipe, mut peer) = pair();
             match err {
-                Error::Timeout => pipe.deadline = Instant::now() + Duration::from_millis(10),
+                Error::Timeout => {
+                    pipe.control.deadline = Instant::now() + Duration::from_millis(10)
+                }
                 Error::Transport => peer.shutdown(std::net::Shutdown::Write).unwrap(),
                 _ => peer.write_all(b"{\0").unwrap(),
             }
