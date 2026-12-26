@@ -1,6 +1,6 @@
 # Plugin pull request checks
 
-Status: Proposed
+Status: In Progress
 
 Use the existing required `Language delivery` result to enforce the selected
 Language, Computer and Browser checks on pull requests. Keep the main
@@ -38,15 +38,17 @@ Record any blocked check and the next command here. Roll back by reviewed PR.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | Plugin PR routing, prerequisite handling and result aggregation |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-26 |
 | Source Issue | None |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
+| Governance Claim PR | #190 |
+| Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requires independent agent review and passing CI before merge. The shared account records the merge decision separately. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-26 |
 | Handoff / Release Condition | Record the merged checks and evidence here or hand off the remaining checks explicitly. |
+
+Assignment takes effect only when [#190](https://github.com/wjhuang88/talos-plugins/pull/190) reaches main.

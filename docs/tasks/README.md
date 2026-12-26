@@ -6,7 +6,7 @@ Owner: wjhuang88
 
 At each handoff record revisions in both repositories, completed validation, remaining dependencies, next command and accountable actor.
 
-[Pull request checks](2026-12-26-ci-workflow-gates.md) · Proposed. Workflow orchestration only. Migration assignments remain unchanged.
+[Pull request checks](2026-12-26-ci-workflow-gates.md) · In Progress on merge of #190. Workflow orchestration only. Migration assignments remain unchanged.
 
 ## Develop language packages
 
