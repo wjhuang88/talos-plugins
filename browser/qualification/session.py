@@ -21,6 +21,7 @@ HELLO = dict(type="hello", session=SESSION, major=1, minor=0, capability="browse
 STOP = dict(type="stop", session=SESSION)
 DISABLED = dict(operation="tab-new")
 VARIANTS = ("replace", "origin", "lost")
+ORIGINS = ("http://127.0.0.1:18080", "http://127.0.0.1:18080", "http://127.0.0.1:18081")
 
 
 def require(condition, what):
@@ -221,26 +222,36 @@ def offline(path):
     print("PASS offline invocation, framing, bounds, ordering, cancellation, EOF and idle shutdown")
 
 
-def select_frame(h):
+def select_frame(h, *, public=False):
     tabs = h.call(dict(operation="tab-list"), "Tabs")
     tab = tabs["entries"][0]["tabRef"]
+    require(tabs == dict(kind="Tabs", entries=[dict(tabRef=tab, origin=ORIGINS[0])],
+                         truncated=False), "unexpected tab inventory")
     frames = h.call(dict(operation="frame-tree", tabRef=tab), "Frames")
-    entries = frames["entries"]
-    require(len(entries) == 3 and all(e["readiness"] == "Ready" for e in entries), "frame set")
-    ids = [e["frameRef"] for e in entries]
-    require([e["parentFrameRef"] for e in entries] == [None, ids[0], ids[0]], "frame parents")
-    require([e["origin"] for e in entries] == ["http://127.0.0.1:18080"] * 2
-            + ["http://127.0.0.1:18081"], "frame origins")
+    ids = [e["frameRef"] for e in frames["entries"]]
+    require(len(ids) == 3, "frame set")
+    expected = [dict(frameRef=f, parentFrameRef=ids[0] if i else None, origin=ORIGINS[i],
+                     readiness="Ready") for i, f in enumerate(ids)]
+    require(frames == dict(kind="Frames", entries=expected, truncated=False), "frame inventory")
     targets = [dict(tabRef=tab, frameRef=f) for f in ids]
     snap = h.call(dict(operation="snapshot", **targets[2]), "Snapshot")
     node = snap["nodes"][0]
-    require(node["role"] == "button" and node["name"] == "Increment"
-            and not node["states"] and len(snap["nodes"]) == 1, "unexpected projection")
+    button = dict(role="button", name="Increment", states=[], parentElementRef=None,
+                  elementRef=node["elementRef"])
+    require(snap == dict(kind="Snapshot", snapshotRef=snap["snapshotRef"], nodes=[button],
+                         truncated=False), "unexpected projection")
     refs = [tab, *ids, snap["snapshotRef"], node["elementRef"]]
-    require(len(set(refs)) == 6 and all(re.fullmatch("[a-f0-9]{32}", r) and int(r, 16)
+    pattern = r"[a-f0-9]{32}_[1-9][0-9]*" if public else r"[a-f0-9]{32}"
+    require(len(set(refs)) == 6 and all(re.fullmatch(pattern, r) and int(r[:32], 16)
                                       for r in refs), "reference format")
     return targets, dict(operation="click", snapshotRef=snap["snapshotRef"],
                          elementRef=node["elementRef"], **targets[2])
+
+
+def counters(h, targets, expected):
+    for target, count in zip(targets, expected, strict=True):
+        require(h.call(dict(operation="read", **target), "Read") ==
+                dict(kind="Read", text=f"Counter: {count}", truncated=False), "counter mismatch")
 
 
 def live(path, binary, variant):
@@ -257,18 +268,12 @@ def live(path, binary, variant):
             print(f"PASS qualification-only {variant} after cross-origin snapshot")
             return
 
-        def counters(expected):
-            for index, target in enumerate(targets):
-                require(h.call(dict(operation="read", **target), "Read") ==
-                        dict(kind="Read", text=f"Counter: {expected[index]}", truncated=False),
-                        "counter mismatch")
-
-        counters([0, 0, 0])
+        counters(h, targets, [0, 0, 0])
         require(h.call(click | targets[1], "Failure")["outcome"] == "notExecuted", "wrong frame")
-        counters([0, 0, 0])
+        counters(h, targets, [0, 0, 0])
         require(h.call(click, "Ack") == dict(kind="Ack", operation="click", status="ok"), "click")
         require(h.call(click, "Failure")["outcome"] == "notExecuted", "replay")
-        counters([0, 0, 1])
+        counters(h, targets, [0, 0, 1])
         h.stop()
     print("PASS normal three-frame session, one increment, no replay and clean stop")
 
