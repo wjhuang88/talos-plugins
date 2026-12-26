@@ -152,7 +152,7 @@ one-use grants, revocation, cross-session refusal, the last available
 request and expiry. It also forced a Tokio yield before delegation
 using the real helper. Inotify observed a request write on resumption
 in the control case and none before shutdown after dropping the call,
-cancelling it or resuming it after the grant expired.
+cancelling it or resuming it after the invocation ticket expired.
 These were supplemental local checks. The two committed terminal drivers
 are the repeatable installed tests. To repeat the host regressions from
 the matching Talos checkout with the GNU build settings above, run

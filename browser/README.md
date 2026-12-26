@@ -79,8 +79,8 @@ Chrome reserves a large virtual address space. Under `RLIMIT_AS` of 2 GiB
 and 64 GiB the local launch check failed on Chrome 159. The same check
 passed at 128 GiB on this machine. These observations concern virtual
 address space for this specific build. Installed Talos sessions inherit
-the address-space limits, disable core dumps and set the helper's CPU
-limit to 300 seconds. The host needs permission to execute a temporary
+the address-space limits and set the helper's `RLIMIT_CORE` to zero
+and `RLIMIT_CPU` to 300 seconds. The host needs permission to execute a temporary
 helper under `/tmp`.
 
 Run these tests only on a test machine. No installed-host result, operator
