@@ -3,18 +3,29 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 pub(crate) const ORIGIN: &str = "http://127.0.0.1:18080";
 pub(crate) const ROOT: &str = "http://127.0.0.1:18080/";
-const PAGE: &str =
-    "<!doctype html><meta charset=utf-8><title>Local counter</title><button>Increment</button>";
+pub(crate) const SAME: &str = "http://127.0.0.1:18080/same";
+const PAGE: &str = include_str!("counter.html");
+const FRAMES: &str = r#"<iframe name="panel" src="/same"></iframe>"#;
+const POLICY: &str = "default-src 'none'; script-src 'nonce-local-counter'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
 pub(crate) fn respond(p: &Value) -> Result<(&'static str, Value)> {
     let id = p["requestId"].as_str().ok_or(Error::Protocol)?;
     let req = &p["request"];
-    if req["url"] == ROOT && req["method"] == "GET" && p["resourceType"] == "Document" {
+    let body = match req["url"].as_str() {
+        Some(ROOT) => Some(format!("{PAGE}{FRAMES}")),
+        Some(SAME) => Some(format!("{PAGE}<p>private-child-content</p>")),
+        _ => None,
+    };
+    if let Some(body) = body.filter(|_| {
+        req["method"] == "GET"
+            && p["resourceType"] == "Document"
+            && p.get("redirectedRequestId").is_none()
+    }) {
         Ok((
             "Fetch.fulfillRequest",
             json!({"requestId":id,"responseCode":200,
         "responseHeaders":[{"name":"Content-Type","value":"text/html; charset=utf-8"},
-        {"name":"Content-Security-Policy","value":"default-src 'none'; base-uri 'none'; form-action 'none'"}],
-        "body":STANDARD.encode(PAGE)}),
+        {"name":"Content-Security-Policy","value":POLICY}],
+        "body":STANDARD.encode(body)}),
         ))
     } else {
         Ok((

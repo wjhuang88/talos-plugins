@@ -4,7 +4,11 @@
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 compile_error!("The local Browser experiment requires Linux x86_64.");
 
+mod document;
+mod domain;
+mod driver;
 mod fixture;
+pub use driver::Driver;
 mod launch;
 mod pipe;
 
@@ -12,7 +16,8 @@ use launch::Process;
 use pipe::Pipe;
 use serde_json::{Value, json};
 use std::{
-    io,
+    collections::HashSet,
+    io::{self, Read},
     path::Path,
     time::{Duration, Instant},
 };
@@ -28,6 +33,8 @@ pub enum Error {
     Shutdown,
     Context,
     Refused,
+    StaleElement,
+    Indeterminate,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -47,6 +54,13 @@ pub struct Browser {
     version: String,
     page: String,
     document: String,
+    documents: Vec<document::Document>,
+    tab: String,
+    listed: bool,
+    discovered: bool,
+    issued: HashSet<String>,
+    #[cfg(test)]
+    drop_mutation_reply: bool,
 }
 
 impl Browser {
@@ -93,6 +107,13 @@ impl Browser {
             version,
             page: id.to_owned(),
             document: String::new(),
+            documents: Vec::new(),
+            tab: String::new(),
+            issued: HashSet::new(),
+            #[cfg(test)]
+            drop_mutation_reply: false,
+            listed: false,
+            discovered: false,
         };
         this.call("Page.enable", json!({}))?;
         this.call("Page.setLifecycleEventsEnabled", json!({"enabled":true}))?;
@@ -114,23 +135,22 @@ impl Browser {
             .to_owned();
         this.pipe
             .wait_for_load(&this.session, &this.page, &this.document)?;
-        this.verify_root()?;
+        this.tab = this.mint()?;
+        this.bind_documents()?;
         Ok(this)
     }
 
-    fn verify_root(&mut self) -> Result<()> {
-        let tree = self.call("Page.getFrameTree", json!({}))?;
-        let root = &tree["frameTree"]["frame"];
-        if root["id"] != self.page
-            || root["loaderId"] != self.document
-            || root["url"] != fixture::ROOT
-            || root.get("parentId").is_some()
-            || root.get("unreachableUrl").is_some()
-            || root["securityOrigin"] != fixture::ORIGIN
-        {
+    fn mint(&mut self) -> Result<String> {
+        if self.issued.len() >= 256 {
+            return Err(Error::Limit);
+        }
+        let mut bytes = [0u8; 16];
+        std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+        let token = format!("{:032x}", u128::from_le_bytes(bytes));
+        if bytes == [0; 16] || !self.issued.insert(token.clone()) {
             return Err(Error::Context);
         }
-        Ok(())
+        Ok(token)
     }
 
     fn call(&mut self, method: &str, params: Value) -> Result<Value> {

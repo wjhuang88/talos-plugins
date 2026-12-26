@@ -16,6 +16,8 @@ pub(crate) struct Pipe {
     pending: HashMap<u64, String>,
     loaded: Vec<(String, String)>,
     failed: bool,
+    watching: bool,
+    pub(crate) changed: bool,
 }
 impl Pipe {
     pub(crate) fn new(socket: UnixStream) -> Self {
@@ -27,6 +29,8 @@ impl Pipe {
             pending: HashMap::new(),
             loaded: Vec::new(),
             failed: false,
+            watching: false,
+            changed: false,
         }
     }
     // The page continues producing events during browser-level commands.
@@ -37,6 +41,15 @@ impl Pipe {
         }
         self.page_session = Some(session.to_owned());
         Ok(())
+    }
+
+    pub(crate) fn observe_changes(&mut self) {
+        self.watching = true;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn sent(&self) -> u64 {
+        self.next
     }
 
     fn budget(&self) -> Result<Duration> {
@@ -131,6 +144,17 @@ impl Pipe {
             match msg["method"].as_str().ok_or(Error::Protocol)? {
                 "Target.detachedFromTarget" | "Inspector.detached" | "Inspector.targetCrashed" => {
                     return Err(Error::Context);
+                }
+                "Page.frameNavigated"
+                | "Page.frameDetached"
+                | "Page.frameAttached"
+                | "Page.navigatedWithinDocument"
+                | "Page.frameStartedNavigating"
+                | "Page.frameRequestedNavigation"
+                | "Page.documentOpened"
+                    if self.watching =>
+                {
+                    self.changed = true
                 }
                 "Page.lifecycleEvent" if msg["params"]["name"] == "load" => {
                     if self.loaded.len() >= 16

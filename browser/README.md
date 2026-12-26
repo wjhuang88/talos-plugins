@@ -47,3 +47,23 @@ separate namespaces, a private profile on a separate filesystem, no listening
 TCP port in the browser namespace and disappearance of the observed process
 tree and its profile mount. A skipped or missing test gives no device evidence.
 Do not disable browser sandboxing to work around a launch failure.
+
+Run the public Rust test target as a separate check in this checkout.
+
+```sh
+cargo test --locked --offline --target x86_64-unknown-linux-musl --test local_browser -- --ignored
+```
+
+The I001 driver accepts only the normalized v2 operations `tab-list`,
+`frame-tree`, `snapshot` and `click`. It creates its own top document and
+a child with Fetch interception. Only the top frame is actionable. The
+snapshot projects one visible accessibility button named `Increment`.
+It excludes the password, guard and descendant content. The driver
+keeps the original Chromium object. Each click consumes its snapshot,
+checks the object in its document and runs one DOM click. No system input
+is sent. The tests read the page counters independently and inject
+replacement, detachment and a lost reply. Losing confirmation of an
+action ends the session with unknown execution and no retry.
+
+Run these tests only on a test machine. No installed-host result, operator
+approval, live browsing, or release is implied by the local exercise.

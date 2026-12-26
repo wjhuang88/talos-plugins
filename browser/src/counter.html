@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Local counter</title>
+<button id="increment" type="button">Increment</button>
+<output id="count">Counter: 0</output>
+<button id="guard" type="button" hidden>Guard</button>
+<output id="misses" hidden>0</output>
+<input type="password" autocomplete="off" value="fixture-password-cannot-leave">
+<script nonce="local-counter">
+'use strict';
+const count = document.getElementById('count');
+const misses = document.getElementById('misses');
+let clicks = 0;
+let guards = 0;
+document.getElementById('increment').addEventListener('click', () => {
+    count.textContent = 'Counter: ' + (++clicks);
+});
+document.getElementById('guard').addEventListener('click', () => {
+    misses.textContent = String(++guards);
+});
+</script>
