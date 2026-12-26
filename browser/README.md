@@ -82,3 +82,62 @@ resource limits unchanged.
 
 Run these tests only on a test machine. No installed-host result, operator
 approval, live browsing, or release is implied by the local exercise.
+
+## Build a local native package
+
+Use Python 3.14 for its Zstandard decoder and start from a clean checkout
+of the repository root. The [B5 record](../docs/tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26)
+pins the source and digests. The following commands populate both Cargo
+caches, then build and check the normal helper without a browser.
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+cargo fetch --locked
+cargo fetch --locked --manifest-path browser/Cargo.toml
+python3 -B scripts/build_browser.py bundles/browser-local
+```
+
+Use a new output directory on every run. The producer uses two empty Cargo
+target directories, the locked standalone helper and the shared packager.
+It tests the helper's private pipes, compares both builds byte for byte,
+then checks the manifest and every decompressed file. The resulting
+`talos-browser-0.1.0-x86_64-unknown-linux-musl.tbnd` contains only a static
+helper, the project license and the [dependency notices](THIRD-PARTY-NOTICES.txt).
+Read the SHA-256 of the entire TBND from `x86_64-unknown-linux-musl.json`.
+Provenance and operator approval remain separate from this checksum.
+
+### Repeat the pinned and live checks
+
+In a private directory specified by `INSPECTORS`, provide the Linux x86_64
+musl executables `talos` and `talos-plugin-testkit-x86_64-unknown-linux-musl`
+from [Talos v0.12.0-preview.2](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.2).
+Use the CLI binary inside `talos-x86_64-linux.tar.gz`. The producer verifies
+their lengths and SHA-256 against the [existing CLI pins](../.github/computer-hosts.json)
+and [Kit pin](../.github/testkit-release.json) before calling
+`inspect-native`. The pinned tools inspect local files only. Installed
+session tests need a [different host revision](../docs/tasks/browser-extraction.md).
+
+On the disposable machine described above, run the following from the
+repository root. The live path only executes helpers built in this checkout.
+
+```sh
+python3 -B scripts/build_browser.py bundles/browser-qualification \
+  --inspect "$INSPECTORS" --chromium /opt/google/chrome/chrome --with-qualification
+```
+
+The normal package stays at the top level. Three labelled test packages
+live under `qualification/replace`, `qualification/origin` and
+`qualification/lost`. Each has its own JSON record and digest. The first
+two replace the selected child or change its origin after the snapshot,
+and wait for its new loader before returning the test snapshot. The third
+suppresses the CDP click reply after a real effect. The test code checks
+guard and counter values independently. Never select these packages as
+normal candidates. They have separate build features and a separate
+packaging command. No invocation flag or environment setting enables a fault.
+
+The helper implements [decision 026](../docs/decisions/026-browser-session.md).
+Talos starts it as an unprivileged process group leader on private stdin
+and stdout pipes, with only HOME and TMPDIR set to the same owned 0700
+directory. A normal stop returns stopped and exits successfully. A
+terminal failure ends the process after an error frame when feasible.
+Do not wait for a second acknowledgement or replay the request.

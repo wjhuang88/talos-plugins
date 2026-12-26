@@ -82,7 +82,7 @@ the browser version and an outcome for each case under #9.
 
 ## B5 Package a native candidate
 
-**P2 · Depends on B4 and a reviewed host agreement.** Take the following
+**P2 · [Verified in I002](../../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26).** Take the following
 questions to #452 during B1. The local tests can run while they are open.
 
 | Agreement needed from Talos | What this repository can supply |
