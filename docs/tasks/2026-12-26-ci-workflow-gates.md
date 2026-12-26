@@ -1,6 +1,6 @@
 # Plugin pull request checks
 
-Status: In Progress
+Status: Review
 
 Use the existing required `Language delivery` result to enforce the selected
 Language, Computer and Browser checks on pull requests. Keep the main
@@ -33,6 +33,20 @@ product changes, device actions, branch rules, tags, signing or publication.
 
 On failure stop dependent work, preserve the example and retry after a fix.
 Record any blocked check and the next command here. Roll back by reviewed PR.
+
+## Candidate checks
+
+The PR workflow runs governance once, calls the selected workflows and checks
+each result. The main and manual Language jobs retain their release contract.
+The local routing test exercises all eight selections, unexpected skips,
+missing outputs, failures, cancellations, renames and deletions. The Windows
+fixture now writes the same LF build record as the Linux signing job.
+
+Run `python3 -B scripts/test_plugin_ci.py`, governance with the target base,
+its fixtures, the protection fixtures and the five-target comparison. Run
+the Kit tests on Linux with Python 3.14 and real symlink support. Before
+closure, check the candidate PR results and independent review, then record
+the merged revision and actual PR number. No device or publication evidence.
 
 ## Collaboration Claim
 

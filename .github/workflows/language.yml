@@ -17,39 +17,37 @@ on:
         type: boolean
   push:
     branches: [main]
-  pull_request:
+  workflow_call:
+    outputs:
+      verified:
+        value: ${{ jobs.gate.outputs.verified }}
 permissions:
   contents: read
 jobs:
   governance:
+    # PR callers already require the same governance workflow before dispatch.
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/governance.yml
   scope:
+    needs: governance
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'pull_request' && needs.governance.result == 'skipped') ||
+       (github.event_name != 'pull_request' && needs.governance.result == 'success'))
     runs-on: ubuntu-latest
-    outputs:
-      build: ${{ steps.scope.outputs.build }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - id: scope
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          build=true
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && -n "$BASE" ]]; then
-            if git diff --quiet --no-renames "$BASE...HEAD" -- . \
-                ':(exclude,top,glob)docs/**/*.md' ':(exclude,top)README.md' ':(exclude,top)AGENTS.md'; then
-              build=false
-            fi
-          fi
-          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - name: Check the release rules before building
+        run: python3 -B scripts/test_release_protection.py
   build:
-    needs: [governance, scope]
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
     outputs:
       receipt: ${{ steps.sessions.outputs.receipt }}
-    if: needs.scope.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -63,8 +61,8 @@ jobs:
       - name: Test the published Kit record check
         run: python3 -B scripts/test_testkit_release.py
       - name: Check example manifest against guest bytes
+        working-directory: examples/plain-text
         run: |
-          cd examples/plain-text
           digest=$(sha256sum provider.wat | cut -d ' ' -f 1)
           grep -Fx "digest = \"sha256:$digest\"" manifest.toml
       - run: rustup target add wasm32-unknown-unknown
@@ -173,7 +171,6 @@ jobs:
         run: |
           python3 -B scripts/test_github_release.py -v
           python3 -B scripts/test_language_transfer.py -v
-          python3 -B scripts/test_release_protection.py -v
           python3 -B scripts/test_language_draft.py -v
       - uses: actions/upload-artifact@v4
         with:
@@ -205,6 +202,7 @@ jobs:
   sessions:
     name: installed languages (${{ matrix.target }})
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     strategy:
@@ -266,8 +264,8 @@ jobs:
           python -B scripts/check_published_languages.py "$TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
   macos:
     name: macOS language producer
-    needs: [governance, scope]
-    if: needs.scope.outputs.build == 'true'
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
     runs-on: macos-15
     timeout-minutes: 35
     steps:
@@ -314,23 +312,24 @@ jobs:
           shasum -a 256 Cargo.lock target/bundles/*/provider.wasm target/bundles/*.tbnd
           git diff --quiet HEAD --
   gate:
-    name: Language delivery
+    outputs:
+      verified: ${{ steps.verify.outcome == 'success' }}
+    name: ${{ github.event_name == 'pull_request' && 'Language checks' || 'Language delivery' }}
     needs: [governance, scope, build, macos, sessions]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Require every selected check
+      - name: Require the producer and every consumer
+        id: verify
         env:
           GOVERNANCE: ${{ needs.governance.result }}
           SCOPE: ${{ needs.scope.result }}
-          REQUIRED: ${{ needs.scope.outputs.build }}
           BUILD: ${{ needs.build.result }}
           MACOS: ${{ needs.macos.result }}
           SESSIONS: ${{ needs.sessions.result }}
         run: |
-          echo "governance=$GOVERNANCE scope=$SCOPE required=$REQUIRED build=$BUILD macos=$MACOS sessions=$SESSIONS"
-          [[ "$GOVERNANCE" == success && "$SCOPE" == success ]] || exit 1
-          case "$GITHUB_EVENT_NAME:$REQUIRED:$BUILD:$MACOS:$SESSIONS" in
-            pull_request:false:skipped:skipped:skipped|*:true:success:success:success) exit 0 ;;
-            *) exit 1 ;;
-          esac
+          expected=success
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then expected=skipped; fi
+          test "$GOVERNANCE" = "$expected"
+          test "$SCOPE:$BUILD:$MACOS:$SESSIONS" = success:success:success:success

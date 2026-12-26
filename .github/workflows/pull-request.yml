@@ -1,0 +1,52 @@
+name: Plugin pull requests
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: plugin-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  governance:
+    uses: ./.github/workflows/governance.yml
+
+  language:
+    needs: governance
+    if: needs.governance.outputs.language == 'true'
+    uses: ./.github/workflows/language.yml
+
+  computer:
+    needs: governance
+    if: needs.governance.outputs.computer == 'true'
+    uses: ./.github/workflows/computer.yml
+
+  browser:
+    needs: governance
+    if: needs.governance.outputs.browser == 'true'
+    uses: ./.github/workflows/browser.yml
+
+  gate:
+    name: Language delivery
+    needs: [governance, language, computer, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require each selected workflow and its native checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python3 -B {0}
+        run: |
+          import json, os
+          jobs = json.loads(os.environ["RESULTS"])
+          if jobs["governance"]["result"] != "success":
+              raise SystemExit("Governance or routing failed")
+          for name in ("language", "computer", "browser"):
+              selected = jobs["governance"]["outputs"][name]
+              result = jobs[name]["result"]
+              verified = (jobs[name].get("outputs") or {}).get("verified", "")
+              print(f"{name}: selected={selected} result={result} verified={verified}")
+              if (selected, result, verified) not in {
+                  ("true", "success", "true"), ("false", "skipped", "")
+              }:
+                  raise SystemExit(f"Missing or unexpected result for {name}")

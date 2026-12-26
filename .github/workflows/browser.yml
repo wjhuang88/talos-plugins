@@ -14,23 +14,17 @@ on:
       - '.github/computer-hosts.json'
       - '.github/testkit-release.json'
       - '.github/workflows/browser.yml'
-  pull_request:
-    paths:
-      - 'browser/**'
-      - 'package/**'
-      - 'Cargo.*'
-      - 'rust-toolchain.toml'
-      - 'LICENSE'
-      - '.gitattributes'
-      - 'scripts/check_language_set.py'
-      - 'scripts/build_browser.py'
-      - '.github/computer-hosts.json'
-      - '.github/testkit-release.json'
-      - '.github/workflows/browser.yml'
+  workflow_call:
+    outputs:
+      verified:
+        value: ${{ jobs.backend.outputs.verified }}
+
 permissions:
   contents: read
 jobs:
   backend:
+    outputs:
+      verified: ${{ steps.verify.outcome == 'success' }}
     name: Browser offline checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -62,6 +56,7 @@ jobs:
               --features "qualification-$variant" -- -D warnings
           done
       - name: Rebuild the four packages and check their private pipes without a browser
+        id: verify
         working-directory: .
         run: |
           cargo test --locked --offline -p talos-plugin-package --test computer_fixture
