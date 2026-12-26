@@ -151,14 +151,19 @@ files agreed byte for byte.
   uses a test child and an advanced clock. It passed with the other
   Browser executor tests (95 total). All five CLI entry tests also passed.
 
-**One unexplained startup failure.** In our first run with the Talos GNU
-copy the host driver lost the terminal before the ready prompt in
-`interrupted`. That session had not submitted a browser command.
-The driver did not retain a cause. We checked the digests, ran 100
-zero-operation setup and shutdown checks and repeated the full test
-on the unchanged installation. It passed. A further 300 zero-operation
-checks and a full run of the [documented commands](../../browser/README.md#verify-an-installed-host)
-also passed. A missing ready prompt still fails acceptance for that run.
+**One failed setup check.** On our first run with the Talos GNU copy,
+the host driver's `interrupted` test sent the setup code but did not
+observe the first `browser >` prompt. The [read check](https://github.com/wjhuang88/talos/blob/03766930e50794390fd42015d494ce637a9952ac/scripts/accept_browser_host.py#L111-L125)
+reports the same error for end of input, a read error or a full buffer.
+That session had submitted no browser command. The cause, child exit
+status and cleanup for that attempt remain unconfirmed.
+
+We checked the digests and ran 100 fresh zero-operation setup and
+shutdown checks. All passed, as did a full rerun on the unchanged
+installation. A further 300 zero-operation checks and a run of the
+[documented commands](../../browser/README.md#verify-an-installed-host)
+also passed. These checks used new sessions and never resumed the
+failed attempt.
 
 ### Revised host
 

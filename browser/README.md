@@ -191,8 +191,10 @@ request, verify the operation and any displayed target and origin. Type the
 displayed one-time code to approve or press Enter to decline. Enter one
 request per line and wait for the next `browser >` prompt. Both idle and
 approval prompts expire after 120 seconds. Input queued while the CLI is
-paused can expire before it resumes. If setup ends before the ready prompt,
-stop and check the installation and cleanup. Replace `TAB`, `FRAME`,
+paused can expire before it resumes. If you approve setup in time and
+the first prompt never appears, stop and verify the installation and
+cleanup before trying again. Declining setup ends the session normally.
+Replace `TAB`, `FRAME`,
 `SNAPSHOT` and `ELEMENT` with values from this session.
 
 1. List the one test tab. The first accepted list starts a sandboxed

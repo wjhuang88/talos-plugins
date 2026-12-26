@@ -75,7 +75,8 @@ After the [second review](https://github.com/wjhuang88/talos/pull/1526#issuecomm
 the [deadline checks](../tasks/browser-extraction.md#deadline-and-cleanup-checks-on-2026-12-27)
 verified that late terminal input was rejected and that a timed-out
 call left no helper or staging directory before explicit shutdown.
-The record includes one early terminal exit during setup and the reruns.
+The record also covers one missing prompt after setup approval. Its
+cause and cleanup remain unconfirmed. Fresh sessions passed.
 Both repositories checked selection, one-shot approvals, three independent
 counters, failure handling, cleanup and restoration. Follow the
 [operator guide](../../browser/README.md#try-the-isolated-browser-session)
