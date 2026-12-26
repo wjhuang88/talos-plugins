@@ -2,13 +2,15 @@
 
 import argparse
 from contextlib import contextmanager
+import ctypes
 import os
 from pathlib import Path
 import select
 import signal
+import struct
 import time
 
-from session import SESSION, frame, helper, request, require, select_frame
+from session import SESSION, frame, helper, request, require, require_eof, select_frame
 
 
 def process(pid):
@@ -25,7 +27,7 @@ def children(pid):
         for file in (process(parent) / "task").glob("*/children"):
             try:
                 found = set(map(int, file.read_text().split()))
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):
                 continue
             pending.extend(found - seen)
             seen.update(found)
@@ -49,7 +51,7 @@ def fixture_browser(owned, binary):
     for child in owned:
         try:
             args = (process(child) / "cmdline").read_bytes().split(b"\0")
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
             continue
         if (args[0] == os.fsencode(binary) and b"--remote-debugging-pipe" in args
                 and not any(arg.startswith(b"--type=") for arg in args)):
@@ -63,14 +65,20 @@ def fixture_browser(owned, binary):
 def isolation(owner, browser):
     require(os.getpgid(owner) == owner and os.getsid(owner) == owner, "expected a private session")
     root = process(browser)
-    profile = root / "root/tmp/profile"
-    require(profile.is_dir() and profile.stat().st_dev != Path("/tmp").stat().st_dev,
+    mount = root / "root/tmp"
+    profile = mount / "profile"
+    require(profile.is_dir() and profile.stat().st_dev == mount.stat().st_dev
+            and mount.stat().st_dev != Path("/tmp").stat().st_dev,
             "expected an isolated profile")
     for name in ["net", "pid", "mnt"]:
         require(os.readlink(root / "ns" / name) != os.readlink(process(owner) / "ns" / name),
                 "unexpected shared namespace")
     pipes = {os.readlink(process(owner) / "fd" / fd) for fd in ("0", "1")}
     require(len(pipes) == 2 and all(p.startswith("pipe:[") for p in pipes), "expected private pipes")
+    stderr = os.readlink(process(owner) / "fd/2")
+    if stderr != "/dev/null":
+        require(stderr.startswith("pipe:[") and stderr not in pipes, "unexpected stderr")
+        pipes.add(stderr)
     for fd in (root / "fd").iterdir():
         try:
             require(os.readlink(fd) not in pipes, "browser inherited a host pipe")
@@ -82,7 +90,42 @@ def isolation(owner, browser):
             continue
         require(not any(row.split()[3] == "0A" for row in path.read_text().splitlines()[1:]),
                 "unexpected browser listener")
-    return profile
+    return mount
+
+
+@contextmanager
+def watch_unmount(mount):
+    # A vanished /proc/PID/root path proves only that PID exited. Watch
+    # the backing filesystem itself, without keeping the mount alive.
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.inotify_init1.argtypes = [ctypes.c_int]
+    libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    fd = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
+    if fd < 0:
+        raise OSError(ctypes.get_errno(), "inotify_init1")
+    try:
+        # IN_ONLYDIR | IN_ATTRIB. Linux also reports IN_UNMOUNT without
+        # an explicit subscription. Never log any event names.
+        watch = libc.inotify_add_watch(fd, os.fsencode(mount), 0x01000000 | 0x4)
+        if watch < 0:
+            raise OSError(ctypes.get_errno(), "inotify_add_watch")
+        yield
+
+        def unmounted():
+            try:
+                data = os.read(fd, 4096)
+            except BlockingIOError:
+                return False
+            while data:
+                descriptor, mask, _, length = struct.unpack_from("=iIII", data)
+                if descriptor == watch and mask & 0x2000:  # IN_UNMOUNT
+                    return True
+                data = data[16 + length:]
+            return False
+
+        until(unmounted)
+    finally:
+        os.close(fd)
 
 
 @contextmanager
@@ -94,10 +137,20 @@ def observe(owner, binary):
     handle = os.pidfd_open(browser)
     try:
         require(browser in children(owner), "browser outside owned subtree")
-        profile = isolation(owner, browser)
-        yield browser, handle
-        until(lambda: not any(process(pid).exists() for pid in owned | {owner}))
-        require(not profile.exists(), "private profile still visible")
+        mount = isolation(owner, browser)
+        try:
+            with watch_unmount(mount):
+                yield browser, handle
+                until(lambda: not any(process(pid).exists() for pid in owned | {owner}))
+        except BaseException as error:
+            # Never leave a stopped browser behind if an assertion fails.
+            # The original failure, including a missing unmount, still fails the test.
+            try:
+                if not select.select([handle], [], [], 0)[0]:
+                    disconnect(handle)
+            except (OSError, ValueError) as cleanup:
+                error.add_note(f"owned browser cleanup failed: {cleanup}")
+            raise
     finally:
         os.close(handle)
 
@@ -117,7 +170,9 @@ def interrupt(h, click, browser, handle, case):
     # of the entire input and absence of an answer before interrupting it.
     pause_browser(browser, handle)
     start, output = io_totals(h.p.pid)
-    message = frame(request(h.sequence + 1, click, 500 if case == "timeout" else 5000))
+    # An ignored interrupt must not pass just because the request expired.
+    message = frame(request(h.sequence + 1, click, 500 if case == "timeout" else 30000))
+    started = time.monotonic()
     h.send(message)
     until(lambda: io_totals(h.p.pid)[0] >= start + len(message))
     require(io_totals(h.p.pid)[1] == output, "unexpected early output")
@@ -129,11 +184,18 @@ def interrupt(h, click, browser, handle, case):
         h.p.stdin.close()
     elif case == "reader-closed":
         h.p.stdout.close()
-        require(h.p.wait(timeout=5) == 1 and not h.p.stderr.read(1), "unexpected reader loss")
-        return
+        require(h.p.wait(timeout=5) == 1, "unexpected reader loss")
+        require_eof(h.p.stderr)
     else:
         require(case == "timeout", "unexpected interruption")
-    h.finish()
+    if case != "reader-closed":
+        h.finish()
+    elapsed = time.monotonic() - started
+    if case == "timeout":
+        # Allow another 500 ms to terminate the sandbox and reap the helper.
+        require(0.5 <= elapsed <= 1.0, "unexpected timeout or teardown latency")
+    else:
+        require(elapsed < 5, "interruption did not end the request promptly")
 
 
 def exercise(path, binary):
