@@ -9,7 +9,7 @@ use std::{
     },
     path::Path,
     process::{Child, Command, Stdio},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const BWRAP: &str = "/usr/bin/bwrap";
@@ -103,29 +103,50 @@ fn command(binary: &Path) -> Result<Command> {
     if name == CHROME {
         cmd.args(["--ro-bind", "/opt/google/chrome", "/opt/google/chrome"]);
     }
-    cmd.args([
-        "--",
-        name,
-        "--headless",
-        "--remote-debugging-pipe",
-        "--user-data-dir=/tmp/profile",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-extensions",
-        "--disable-background-networking",
-        "--disable-component-update",
-        "--disable-default-apps",
-        "--disable-sync",
-        "--disable-breakpad",
-        "--disable-dev-shm-usage",
-        "--disable-gpu",
-        "--no-proxy-server",
-        "--password-store=basic",
-        "--disable-features=Translate,MediaRouter",
-        "about:blank",
-    ]);
+    #[cfg(test)]
+    if crate::probe::ENABLED.get() {
+        cmd.args(["--ro-bind"]).arg(std::env::current_exe()?).args([
+            "/witness",
+            "--setenv",
+            "TEST_BROWSER",
+            name,
+            "--setenv",
+            "TEST_PARENT_NET",
+            fs::read_link("/proc/self/ns/net")?
+                .to_str()
+                .ok_or(Error::Installation)?,
+            "--",
+            "/witness",
+            "--ignored",
+            "--exact",
+            "driver::tests::redirect_never_reaches_loopback",
+            "--nocapture",
+        ]);
+        return Ok(cmd);
+    }
+    cmd.args(["--", name]).args(FLAGS);
     Ok(cmd)
 }
+
+pub(crate) const FLAGS: &[&str] = &[
+    "--headless",
+    "--remote-debugging-pipe",
+    "--user-data-dir=/tmp/profile",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-default-apps",
+    "--disable-sync",
+    "--disable-breakpad",
+    "--disable-dev-shm-usage",
+    "--disable-gpu",
+    "--no-proxy-server",
+    "--password-store=basic",
+    "--disable-features=Translate,MediaRouter",
+    "about:blank",
+];
 
 pub(crate) struct Process(Child);
 
@@ -157,20 +178,17 @@ impl Process {
         Ok((Self(cmd.spawn().map_err(|_| Error::Installation)?), local))
     }
 
-    pub(crate) fn finish(&mut self) -> Result<()> {
-        let end = Instant::now() + Duration::from_secs(3);
+    pub(crate) fn finish(&mut self, control: crate::Control) -> Result<()> {
         loop {
             if let Some(status) = self.0.try_wait()? {
+                control.budget()?;
                 return if status.success() {
                     Ok(())
                 } else {
                     Err(Error::Shutdown)
                 };
             }
-            if Instant::now() >= end {
-                return Err(Error::Shutdown);
-            }
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::sleep(control.budget()?.min(Duration::from_millis(10)));
         }
     }
 

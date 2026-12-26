@@ -13,13 +13,14 @@ mod launch;
 mod pipe;
 
 use launch::Process;
-use pipe::Pipe;
+use pipe::{Control, Pipe};
 use serde_json::{Value, json};
+#[cfg(test)]
+use std::time::Duration;
 use std::{
     collections::HashSet,
     io::{self, Read},
     path::Path,
-    time::{Duration, Instant},
 };
 
 /// Failures omit peer messages, profile paths and page data.
@@ -35,6 +36,7 @@ pub enum Error {
     Refused,
     StaleElement,
     Indeterminate,
+    Cancelled,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -47,10 +49,11 @@ impl From<io::Error> for Error {
     }
 }
 
-pub struct Browser {
+struct Browser {
     process: Process,
     pipe: Pipe,
     session: String,
+    #[cfg(test)]
     version: String,
     page: String,
     document: String,
@@ -61,15 +64,26 @@ pub struct Browser {
     issued: HashSet<String>,
     #[cfg(test)]
     drop_mutation_reply: bool,
+    #[cfg(test)]
+    cancel_after_effect: bool,
+    #[cfg(test)]
+    expire_observation: bool,
 }
 
 impl Browser {
     /// Launch a new isolated browser. Never attaches to an existing session.
-    pub fn launch(path: &Path) -> Result<Self> {
+    #[cfg(test)]
+    fn launch(path: &Path) -> Result<Self> {
+        Self::launch_with(path, Control::local(Duration::from_secs(20)))
+    }
+
+    fn launch_with(path: &Path, control: Control) -> Result<Self> {
+        control.budget()?;
         let (process, socket) = Process::start(path)?;
         let mut pipe = Pipe::new(socket);
+        pipe.control = control;
         let version = pipe.call(None, "Browser.getVersion", json!({}))?;
-        let version = version["product"]
+        let _product = version["product"]
             .as_str()
             .filter(|p| {
                 p.len() <= 56
@@ -77,8 +91,7 @@ impl Browser {
                         !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
                     })
             })
-            .ok_or(Error::Protocol)?
-            .to_owned();
+            .ok_or(Error::Protocol)?;
         let targets = pipe.call(None, "Target.getTargets", json!({}))?;
         let mut pages = targets["targetInfos"]
             .as_array()
@@ -104,7 +117,8 @@ impl Browser {
             process,
             pipe,
             session,
-            version,
+            #[cfg(test)]
+            version: _product.to_owned(),
             page: id.to_owned(),
             document: String::new(),
             documents: Vec::new(),
@@ -112,6 +126,10 @@ impl Browser {
             issued: HashSet::new(),
             #[cfg(test)]
             drop_mutation_reply: false,
+            #[cfg(test)]
+            cancel_after_effect: false,
+            #[cfg(test)]
+            expire_observation: false,
             listed: false,
             discovered: false,
         };
@@ -157,17 +175,21 @@ impl Browser {
         self.pipe.call(Some(&self.session), method, params)
     }
 
-    pub fn version(&self) -> &str {
-        &self.version
+    /// Request a clean exit and wait for the namespace supervisor.
+    #[cfg(test)]
+    fn close(self) -> Result<()> {
+        self.close_with(Control::local(Duration::from_secs(3)))
     }
 
-    /// Request a clean exit and wait for the namespace supervisor.
-    pub fn close(mut self) -> Result<()> {
-        self.pipe.deadline = Instant::now() + Duration::from_secs(3);
+    fn close_with(mut self, control: Control) -> Result<()> {
+        self.pipe.control = control;
         self.pipe.call(None, "Browser.close", json!({}))?;
-        self.process.finish()
+        self.process.finish(control)
     }
 }
 
 #[cfg(test)]
 mod teardown;
+
+#[cfg(test)]
+mod probe;

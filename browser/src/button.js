@@ -1,6 +1,8 @@
-function (url, origin, click) {
+function (url, origin, click, count) {
     'use strict';
-    if (document.URL !== url || self.origin !== origin ||
+    if (!globalThis.currentFixture() || !globalThis.currentButton(this) ||
+        globalThis.fixtureCount() !== count ||
+        document.URL !== url || self.origin !== origin ||
         document.readyState !== 'complete' || document.visibilityState !== 'visible' ||
         this.ownerDocument !== document || !this.isConnected ||
         !(this instanceof HTMLButtonElement) || this.id !== 'increment' ||
@@ -15,6 +17,11 @@ function (url, origin, click) {
     if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== this) {
         return false;
     }
-    if (click) HTMLButtonElement.prototype.click.call(this);
+    if (click) {
+        HTMLButtonElement.prototype.click.call(this);
+        if (!globalThis.currentFixture() || globalThis.fixtureCount() !== count + 1) {
+            throw new Error();
+        }
+    }
     return true;
 }

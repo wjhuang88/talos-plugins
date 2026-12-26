@@ -1,5 +1,6 @@
 //! Observe only the descendants of this test's own bubblewrap process.
 use super::*;
+use std::time::Instant;
 use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
@@ -102,7 +103,7 @@ fn teardown() {
         let witness = Witness::observe(b.process.pid());
         eprintln!(
             "run {n} on {}, {} owned processes",
-            b.version(),
+            b.version,
             witness.pids.len()
         );
         if n == 2 {
