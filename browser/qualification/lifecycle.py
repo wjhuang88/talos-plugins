@@ -155,11 +155,17 @@ def observe(owner, binary):
     with pidfd(browser) as handle:
         require(browser in children(owner), "browser outside owned subtree")
         mount = isolation(owner, browser)
+        watching = False
         try:
             with watch_unmount(mount):
+                watching = True
                 yield browser, handle
                 until(lambda: not any(process(pid).exists() for pid in owned | {owner}))
         except BaseException as error:
+            # No interruption was injected before the observer entered.
+            # Let the caller close its host in that case.
+            if not watching:
+                raise
             # Never leave a stopped browser behind if an assertion fails.
             # The original failure, including a missing unmount, still fails the test.
             try:

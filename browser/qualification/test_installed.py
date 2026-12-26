@@ -108,6 +108,33 @@ test "$response" = 0a1b2c3d && printf 'accepted\n'
             with self.assertRaises(ValueError):
                 installed.verify_terminal(case, line + wrong, lambda: events)
 
+    def test_lost_requires_response_and_cancel_forbids_one(self):
+        def once(ready):
+            if not ready():
+                raise ValueError("missing response")
+
+        line = (b'{"kind":"Failure","code":"IndeterminateExecution","operation":"click",'
+                b'"outcome":"unknown"}\n' + installed.INTERRUPTED)
+        with patch("installed.until", once), self.assertRaisesRegex(ValueError, "missing response"):
+            installed.verify_terminal("lost", line, lambda: installed.DISPATCH)
+        with self.assertRaisesRegex(ValueError, "pipe activity"):
+            installed.verify_terminal("cancel", line, lambda: installed.EXCHANGE)
+
+    def test_unsupported_operations_never_receive_a_grant(self):
+        click = dict(tabRef="t", frameRef="f", snapshotRef="s", elementRef="e", operation="click")
+        cases = list(installed.unsupported(click))
+        self.assertEqual(len(cases), 16)
+        ops = {case["operation"] for case in cases}
+        self.assertEqual(len(ops), 16)
+        self.assertTrue(ops.isdisjoint({"tab-list", "frame-tree", "snapshot", "click", "read"}))
+        host = object.__new__(installed.Installed)
+        host.tty, host.pid, host.events = Mock(), 1, lambda: []
+        host.tty.expect.return_value = b"unexpected approval"
+        with patch("installed.io_totals", return_value=(0, 0)), self.assertRaises(ValueError):
+            host.begin(cases[0], rejection="UnsupportedOperation")
+        self.assertEqual(host.tty.line.call_count, 1)
+        host.tty.expect.assert_called_once_with(installed.PROMPT)
+
     def test_package_substitution(self):
         with TemporaryDirectory() as home:
             base = Path(home)

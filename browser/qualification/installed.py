@@ -82,9 +82,10 @@ def inspect(tty, data, binary, observations):
     require(component["digest"] == "sha256:" + digest, "unexpected running helper")
     stage = (root / "cwd").readlink()
     require(stage.parent == Path("/tmp") and stage.name.startswith("talos-browser-")
-            and stage.stat().st_uid == os.getuid() and stage.stat().st_mode & 0o777 == 0o700
-            and not list(stage.iterdir()), "unexpected private staging")
-    observations.callback(until, lambda: not stage.exists())
+            and not stage.is_symlink() and stage.stat().st_uid == os.getuid()
+            and stage.stat().st_mode & 0o777 == 0o700, "unexpected private staging")
+    observations.callback(until, lambda: not os.path.lexists(stage))
+    require(not list(stage.iterdir()), "unexpected staged file")
     args = (root / "cmdline").read_bytes().split(b"\0")
     require(args == [os.fsencode(stage / "helper"), b"--fixture", b"--chromium",
                      os.fsencode(binary), b""], "incorrect helper arguments")
@@ -135,11 +136,11 @@ class Installed:
         require(all(str(p.readlink()).startswith("pipe:[") for p in pipes.values()), "pipes")
         self.events = observations.enter_context(notifications(pipes, ACCESS | MODIFY))
 
-    def begin(self, command, *, refused=False, decline=False):
+    def begin(self, command, *, rejection=None, decline=False):
         pipe_activity(self.events, set())
         before = io_totals(self.pid)
         self.tty.line(compact(dict(protocolVersion=2, **command)).encode())
-        if not refused:
+        if rejection is None:
             details, code = challenge(self.tty)
             if command == LIST:
                 expected = ("List tabs (tab-list). The first approval starts one isolated test tab "
@@ -157,11 +158,11 @@ class Installed:
             pipe_activity(self.events, set())
             require(io_totals(self.pid) == before, "premature dispatch")
             self.tty.line(b"" if decline else code)
-        if refused or decline:
+        if rejection is not None or decline:
             failure = result(self.tty.expect(PROMPT))
             require(failure == dict(
                 kind="Failure", outcome="notExecuted", operation=command["operation"],
-                code="PermissionDenied" if decline else "InvalidReference"), "unexpected host refusal")
+                code="PermissionDenied" if decline else rejection), "unexpected host refusal")
             pipe_activity(self.events, set())
             require(io_totals(self.pid) == before, "host refusal reached the helper")
         return before
@@ -214,19 +215,41 @@ def verify_terminal(case, end, events):
         outcome="unknown" if unknown else "notExecuted"), "unexpected terminal result")
 
 
+def unsupported(click):
+    # Syntactically valid v2 operations outside the fixed five. Never
+    # answer an approval prompt for these, including one for the fixture URL.
+    tab = dict(tabRef=click["tabRef"])
+    frame = dict(frameRef=click["frameRef"], **tab)
+    for op in ("tab-new", "window-close"):
+        yield dict(operation=op)
+    yield dict(operation="wait-milliseconds", milliseconds=1)
+    for op in ("tab-close", "tab-switch"):
+        yield dict(operation=op, **tab)
+    yield dict(operation="open", url=ORIGINS[0] + "/", **tab)
+    yield dict(operation="press", key="Enter", **frame)
+    yield dict(operation="scroll", direction="down", **frame)
+    for op in ("current-url", "screenshot"):
+        yield dict(operation=op, **frame)
+    for op in ("hover", "check", "uncheck", "wait-for-element", "fill", "select"):
+        extra = {"fill": dict(text="test-only"), "select": dict(option="test-only")}.get(op, {})
+        yield click | dict(operation=op) | extra
+
+
 def normal(host, targets, old):
     sibling = snapshot(host, targets, 1, public=True)
     _, click = select_frame(host, public=True, previous=targets)
     require(old["snapshotRef"] != click["snapshotRef"]
             and old["elementRef"] != click["elementRef"], "reused snapshot")
-    host.begin(old, refused=True)
-    host.begin(click | targets[1], refused=True)
+    for command in unsupported(click):
+        host.begin(command, rejection="UnsupportedOperation")
+    host.begin(old, rejection="InvalidReference")
+    host.begin(click | targets[1], rejection="InvalidReference")
     host.begin(click, decline=True)
     counters(host, targets, [0, 0, 0])
     root = snapshot(host, targets, 0, public=True)
     for action, counts in [(click, [0, 0, 1]), (sibling, [0, 1, 1]), (root, [1, 1, 1])]:
         require(host.call(action, "Ack") == dict(kind="Ack", operation="click", status="ok"), "ack")
-        host.begin(action, refused=True)
+        host.begin(action, rejection="InvalidReference")
         counters(host, targets, counts)
     host.stop()
 
