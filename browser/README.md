@@ -175,7 +175,8 @@ From the plugin repository root in a real terminal, point `CLI` at the
 installed Talos executable. Review the whole-file digest against the
 [normal package record](../docs/tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26).
 Use the actual trusted Chromium ELF path for your machine. Use a
-foreground terminal without pipes, redirection or automatic child reaping.
+foreground terminal without pipes, redirection, extra inherited file
+descriptors or automatic child reaping.
 
 ```sh
 BUNDLE="$PWD/bundles/browser-local/talos-browser-0.1.0-x86_64-unknown-linux-musl.tbnd"
@@ -189,7 +190,9 @@ Check the displayed package digest before accepting setup. For each
 request, verify the operation and any displayed target and origin. Type the
 displayed one-time code to approve or press Enter to decline. Enter one
 request per line and wait for the next `browser >` prompt. Both idle and
-approval prompts expire after 120 seconds. Replace `TAB`, `FRAME`,
+approval prompts expire after 120 seconds. Input queued while the CLI is
+paused can expire before it resumes. If setup ends before the ready prompt,
+stop and check the installation and cleanup. Replace `TAB`, `FRAME`,
 `SNAPSHOT` and `ELEMENT` with values from this session.
 
 1. List the one test tab. The first accepted list starts a sandboxed
@@ -281,6 +284,8 @@ Never use them for an arbitrary helper or a real account. The plugin
 launches the opened CLI image and checks the helper, approval prompts,
 results, pipe activity, counters and cleanup. It temporarily removes
 and restores its own copy of the normal file. The host driver also
-checks the 32-call limit and waits for the 120-second limits. Stop on
-any unconfirmed cleanup. Check only this run's private resources before
+checks the 32-call limit, refusal of an extra inherited descriptor and
+expiry after 120 seconds with unanswered prompts and with input queued
+on suspended test CLIs. See the [deadline checks](../docs/tasks/browser-extraction.md#deadline-and-cleanup-checks-on-2026-12-27).
+Stop on any unconfirmed cleanup. Check only this run's private resources before
 repeating the test. Never repeat a click whose result is unknown.

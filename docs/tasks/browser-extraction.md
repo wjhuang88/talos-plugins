@@ -37,16 +37,16 @@ and public distribution remain outside this assignment.
 
 ### Reproduce the installed run
 
-1. Check out [plugin #191](https://github.com/wjhuang88/talos-plugins/pull/191)
-   at `422e3e48d95651f0abab91f56bbb434b309bad69`. Follow the
+1. Check out [plugin #192](https://github.com/wjhuang88/talos-plugins/pull/192)
+   at `8918df43e484b3a1f9187bd2421e4f68e19ea300`. Follow the
    [four-package build](../../browser/README.md#repeat-the-pinned-and-live-checks).
    Both clean builds matched every [B5 package and helper](#b5-package-acceptance-on-2026-12-26).
-   [Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51949641846)
+   [Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51969773769)
    reproduced the same eight digests offline. The producer's
    `installed_host: false` describes that build step. The sessions below
    supply the separate installed evidence.
 2. Use a clean checkout of [Talos #1526](https://github.com/wjhuang88/talos/pull/1526)
-   at `0ec1b09d7822952020fe3f46109e904df66c7959`. Repeat the
+   at `03766930e50794390fd42015d494ce637a9952ac`. Repeat the
    [CLI installation commands](#independent-cli-installation) with this
    checkout for each target. Use the resulting CLI digest, the four
    verified files and that checkout's `scripts/accept_browser_host.py`.
@@ -91,7 +91,83 @@ warned that the existing Talos lockfile includes the yanked
 `async-executor` 1.14.0. The pinned host built offline. The standalone
 Browser lockfile does not include that dependency.
 
+### Deadline and cleanup checks on 2026-12-27
+
+The [second host review](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8097360045)
+found two gaps in the [earlier installation](#revised-host). The
+terminal timeout tests left prompts unanswered. A paused CLI could
+still accept queued input after the deadline. The earlier Rust check
+observed the request pipe and then shut down the host. When
+we checked cleanup **before** shutdown on `0ec1b09d7`, a call delayed
+for 121 seconds returned `AdmissionExpired` without a write, but automatic
+cleanup was still incomplete five seconds later. Explicit shutdown
+completed it.
+
+We repeated the [installed scenarios](#results-on-the-revised-host)
+on three CLIs at [Talos `03766930e`](https://github.com/wjhuang88/talos/commit/03766930e50794390fd42015d494ce637a9952ac).
+The [#191 driver](https://github.com/wjhuang88/talos-plugins/blob/422e3e48d95651f0abab91f56bbb434b309bad69/browser/qualification/installed.py)
+and all four B5 packages were unchanged. The first three rows below
+identify the plugin team's clean installations. We also verified private
+copies of the Talos team's standard build against its reported digests.
+
+| Tested file | SHA-256 |
+|---|---|
+| Independent GNU CLI | `58f535af8bd7a0af13264f6978089b0b0e08bbc8cd2908fbf2bc5f0904d82cc6` |
+| Independent musl CLI | `1cbf905af6b25bc082acb27d011b181b90ebc88431e0ba2c13bd10d1e471ab8d` |
+| Independent GNU Test Kit | `57974b49d77b1f1493134c6543ea25e98c5f8aee7781b8b71e70742b60a0b0f6` |
+| Talos GNU CLI | `03c9ac730d9a0967e62a5c050f9db911adbcdb7033484b53de51c44f9ae5373b` |
+| Talos Test Kit | `c778c3f45da378bc5138ef22392942a8fe2e58e095f9ba6c91af4d133d37bd59` |
+| [Talos terminal driver](https://github.com/wjhuang88/talos/blob/03766930e50794390fd42015d494ce637a9952ac/scripts/accept_browser_host.py) | `054bf96b2d0c8fcd2dc8450c856f269f2f0084c010a270aff31d9dd093a0811c` |
+
+All three completed the nine plugin scenarios and the host driver with
+`--check-timeouts`. The counters moved from `0/0/0` to `0/0/1`, `0/1/1`
+and `1/1/1`. Refused clicks left the counters unchanged. Replacement,
+changed origin and replay produced no new effects. Response loss and
+interruption after possible dispatch ended the session with an unknown
+outcome. The host never retried an uncertain click. The ten additional cases,
+19 numeric inputs and two forced exits per installation reproduced the
+[earlier outcomes and cleanup limits](#results-on-the-revised-host).
+The five executables above and both B5 inspectors passed 56 positive
+and 168 negative checks on the four packages. Reports on the original
+files agreed byte for byte.
+
+- **Terminal deadlines.** The [CLI](https://github.com/wjhuang88/talos/blob/03766930e50794390fd42015d494ce637a9952ac/crates/talos-cli/src/browser/session.rs)
+  now checks elapsed time after reading. The Talos driver queued input
+  during suspension and resumed after the 120-second limit. In a separate
+  run we waited 121 seconds before queuing the valid setup code, `quit`
+  at the idle prompt and the operation code in three suspended terminals.
+  Each CLI rejected all three inputs. Inotify saw an open and a read in
+  the timely setup control and neither in the expired case. The expired
+  tab list returned `AdmissionExpired` with `notExecuted`. Inheriting an
+  extra descriptor for `/dev/null` prevented startup. With clean descriptors
+  a zero-operation session stopped normally.
+- **Operation timeout.** The [local session](https://github.com/wjhuang88/talos/blob/03766930e50794390fd42015d494ce637a9952ac/crates/talos-tools/src/browser_executor/local.rs)
+  now ends even when the operation deadline and the invocation ticket
+  both expire before dispatch. The GNU Rust caller used the same real
+  helper and forced a yield before delegation. Resuming immediately
+  produced a request write. Dropping, cancelling or waiting 121 seconds
+  produced none. After expiry, the helper and staging directory were gone
+  before explicit shutdown and a new call was refused. The [host regression](https://github.com/wjhuang88/talos/blob/03766930e50794390fd42015d494ce637a9952ac/crates/talos-tools/src/browser_executor/local/peer/tests.rs)
+  uses a test child and an advanced clock. It passed with the other
+  Browser executor tests (95 total). All five CLI entry tests also passed.
+
+**One unexplained startup failure.** In our first run with the Talos GNU
+copy the host driver lost the terminal before the ready prompt in
+`interrupted`. That session had not submitted a browser command.
+The driver did not retain a cause. We checked the digests, ran 100
+zero-operation setup and shutdown checks and repeated the full test
+on the unchanged installation. It passed. A further 300 zero-operation
+checks and a full run of the [documented commands](../../browser/README.md#verify-an-installed-host)
+also passed. A missing ready prompt still fails acceptance for that run.
+
 ### Revised host
+
+This section and the following results describe the earlier candidate.
+[Plugin #192](https://github.com/wjhuang88/talos-plugins/pull/192) tested
+`422e3e48d95651f0abab91f56bbb434b309bad69` from [#191](https://github.com/wjhuang88/talos-plugins/pull/191).
+Its [Browser job](https://github.com/wjhuang88/talos-plugins/actions/runs/51949641846)
+reproduced all eight digests. Use the [current instructions](#reproduce-the-installed-run)
+for a new session.
 
 [Talos I420](https://github.com/wjhuang88/talos/blob/0b4dbfff00b33e3cfd99f257a040c284bb51f519/docs/iterations/I420-browser-session.md#revised-installed-candidate)
 records the host team's independent build and checks. The [WEB-007 handoff](https://github.com/wjhuang88/talos/issues/452#issuecomment-8096533176)

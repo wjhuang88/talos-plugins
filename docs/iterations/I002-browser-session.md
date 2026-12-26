@@ -70,8 +70,12 @@ and process ownership.
 ## Installed result
 
 The [B6 acceptance](../tasks/browser-extraction.md#b6-installed-acceptance)
-pairs the four B5 files from [#191](https://github.com/wjhuang88/talos-plugins/pull/191)
-with the revised host in [Talos #1526](https://github.com/wjhuang88/talos/pull/1526).
+uses the same four B5 files through [#192](https://github.com/wjhuang88/talos-plugins/pull/192).
+After the [second review](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8097360045)
+the [deadline checks](../tasks/browser-extraction.md#deadline-and-cleanup-checks-on-2026-12-27)
+verified that late terminal input was rejected and that a timed-out
+call left no helper or staging directory before explicit shutdown.
+The record includes one early terminal exit during setup and the reruns.
 Both repositories checked selection, one-shot approvals, three independent
 counters, failure handling, cleanup and restoration. Follow the
 [operator guide](../../browser/README.md#try-the-isolated-browser-session)
