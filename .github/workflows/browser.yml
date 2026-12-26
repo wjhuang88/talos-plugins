@@ -1,0 +1,29 @@
+name: Browser
+on:
+  push:
+    branches: [main]
+    paths: ['browser/**', '.github/workflows/browser.yml']
+  pull_request:
+    paths: ['browser/**', '.github/workflows/browser.yml']
+permissions:
+  contents: read
+jobs:
+  backend:
+    name: Browser offline checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: browser
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo fetch --locked
+      - run: cargo fmt --all -- --check
+      - run: python3 -B notices.py
+      - run: cargo test --locked --offline
+      - run: cargo clippy --locked --offline --all-targets --target x86_64-unknown-linux-musl -- -D warnings
+      - run: cargo test --locked --offline --target x86_64-unknown-linux-musl
