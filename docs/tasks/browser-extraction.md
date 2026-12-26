@@ -93,10 +93,12 @@ Browser lockfile does not include that dependency.
 
 ### Revised host
 
-[Talos I420](https://github.com/wjhuang88/talos/blob/bcb2bd10571f91fc545adb0a91c251c617e5932c/docs/iterations/I420-browser-session.md#revised-installed-candidate)
-records the host team's independent build and checks. The plugin team
-verified their GNU build and installed two more CLIs from the same
-source. Both targets used the one static musl helper on this machine.
+[Talos I420](https://github.com/wjhuang88/talos/blob/0b4dbfff00b33e3cfd99f257a040c284bb51f519/docs/iterations/I420-browser-session.md#revised-installed-candidate)
+records the host team's independent build and checks. The [WEB-007 handoff](https://github.com/wjhuang88/talos/issues/452#issuecomment-8096533176)
+links the same four packages and the extended plugin driver. From
+`0ec1b09d7` to `0b4dbfff0` only documentation changed. The plugin team
+verified the host team's GNU build and installed two more CLIs from
+the same source. Both targets used one static musl helper on this machine.
 
 | Local executable or script | SHA-256 |
 |---|---|
@@ -107,11 +109,13 @@ source. Both targets used the one static musl helper on this machine.
 | Host team's Test Kit | `c778c3f45da378bc5138ef22392942a8fe2e58e095f9ba6c91af4d133d37bd59` |
 | Host terminal driver | `8f44cbc34ed324fccd00e0ade2606a83985e0ab370154e5ec248f6381fb08834` |
 
-The five executables above and the two pinned B5 inspectors passed 56
-positive and 168 negative [static checks](#b5-package-acceptance-on-2026-12-26)
-across the four packages. Their reports for each original matched byte
-for byte, including the license and notices. These local packages are
-unsigned. Publisher identity remains unverified.
+The build with `--inspect` uses the two pinned B5 inspectors. In an additional
+local comparison we supplied the five executables above alongside those
+two to [the same inspection routine](../../scripts/build_browser.py).
+Each tool ran the [two positive and six negative checks](#b5-package-acceptance-on-2026-12-26)
+on each package. All 56 positive and 168 negative cases passed. The reports
+for each original matched byte for byte, including the license and notices.
+These local packages are unsigned. Publisher identity remains unverified.
 
 ### Results on the revised host
 
@@ -128,14 +132,18 @@ running images and approval targets in addition to terminal responses.
 | Uncertain outcome | The lost-reply helper verified exactly one third-frame increment and zero guard hits. Interrupting the CLI after request consumption with Chrome paused produced no helper reply. Both sessions ended with `IndeterminateExecution` and `unknown` without retry. |
 | Limits and shutdown | Talos refused to start the helper when it inherited an ignored `SIGCHLD`. Both the idle and approval limits expired after 120 seconds without dispatch. Controlled termination removed the staging directory. The sampled processes exited and the private profile filesystem unmounted. |
 
-Separate local probes covered ten additional terminal cases per CLI,
-including a real 30-second request timeout. Each CLI also received 19
+A separate ten-case terminal run per CLI repeated some of those checks
+and added a real 30-second request timeout. Each CLI also received 19
 raw numeric examples. Five exact representations of 2 reached approval
 and were declined. Ten invalid versions and four fractional delays
 failed before approval. None of these inputs reached the helper.
 The [operator examples](../../browser/README.md#try-the-isolated-browser-session)
 returned `Counter: 0` on decline and `Counter: 1` after approval in a
-fresh session. The shell digest check rejected a truncated copy.
+fresh session. The shell digest check rejected a modified copy. After
+independent review, the automated instructions require a successful
+first driver and another CLI digest check before starting the second.
+Shell controls with sh, Bash and Zsh confirmed that either a failed
+first driver or changed CLI prevented the second driver from running.
 
 The GNU checkout passed 94 Browser executor tests with `browser-helper`
 enabled and five Browser and Computer CLI entry tests, including the
@@ -144,7 +152,7 @@ one-use grants, revocation, cross-session refusal, the last available
 request and expiry. It also forced a Tokio yield before delegation
 using the real helper. Inotify observed a request write on resumption
 in the control case and none before shutdown after dropping the call,
-cancelling it or resuming it after 121 seconds. All four cleaned up.
+cancelling it or resuming it after the grant expired.
 These were supplemental local checks. The two committed terminal drivers
 are the repeatable installed tests. To repeat the host regressions from
 the matching Talos checkout with the GNU build settings above, run

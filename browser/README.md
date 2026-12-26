@@ -77,9 +77,11 @@ disconnection, suppressed late results and rejection of references from prior se
 
 Chrome reserves a large virtual address space. Under `RLIMIT_AS` of 2 GiB
 and 64 GiB the local launch check failed on Chrome 159. The same check
-passed at 128 GiB on this machine. This is a build-specific observation,
-not a resident-memory requirement. The helper inherits the operator's
-resource limits unchanged.
+passed at 128 GiB on this machine. These observations concern virtual
+address space for this specific build. Installed Talos sessions inherit
+the address-space limits, disable core dumps and set the helper's CPU
+limit to 300 seconds. The host needs permission to execute a temporary
+helper under `/tmp`.
 
 Run these tests only on a test machine. No installed-host result, operator
 approval, live browsing, or release is implied by the local exercise.
@@ -251,18 +253,26 @@ identifies the source, build commands and limitations. A matching version
 string alone does not identify that code.
 
 Build the four packages with the [pinned and live checks](#repeat-the-pinned-and-live-checks).
-Keep the checkout and installed binaries in trusted private directories.
+Keep the checkouts, packages and installed binaries in trusted private
+directories with no concurrent writers throughout the run.
 Set `TALOS_SOURCE` to the matching Talos checkout, `CLI` to the absolute
 installed executable and `CLI_SHA256` to its independently verified
-whole-file digest. From this repository's root run the two drivers.
+whole-file digest. Run this block as a unit from the plugin repository
+root. The second driver requires a successful first run and a fresh
+digest check.
 
 ```sh
-PACKAGES="$PWD/bundles/browser-qualification"
-CHROME=/opt/google/chrome/chrome
-python3 -B browser/qualification/installed.py "$PACKAGES" \
-  --talos "$CLI" --talos-sha256 "$CLI_SHA256" --chromium "$CHROME"
-python3 -B "$TALOS_SOURCE/scripts/accept_browser_host.py" \
-  "$CLI" "$PACKAGES" "$CHROME" --check-timeouts
+(
+  set -eu
+  : "${TALOS_SOURCE:?set the trusted Talos checkout}"
+  PACKAGES="$PWD/bundles/browser-qualification"
+  CHROME=/opt/google/chrome/chrome
+  python3 -B browser/qualification/installed.py "$PACKAGES" \
+    --talos "$CLI" --talos-sha256 "$CLI_SHA256" --chromium "$CHROME" &&
+  printf '%s  %s\n' "$CLI_SHA256" "$CLI" | sha256sum --check --strict - &&
+  python3 -B "$TALOS_SOURCE/scripts/accept_browser_host.py" \
+    "$CLI" "$PACKAGES" "$CHROME" --check-timeouts
+)
 ```
 
 Both tests answer prompts automatically for the four fixed test packages.
