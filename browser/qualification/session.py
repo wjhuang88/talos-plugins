@@ -1,7 +1,9 @@
 """Exercise a locally built helper on private pipes. Browser use requires --chromium."""
 
 import argparse
+from array import array
 from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,7 @@ import re
 import select
 import subprocess
 import tempfile
+import termios
 import time
 
 DOMAIN = "talos.browser.executor/v2"
@@ -193,6 +196,20 @@ def offline(path):
         h.ready()
         h.call(DISABLED, "Failure")
         h.send(frame(first))
+        h.finish()
+    with helper(path) as h:
+        h.ready()
+        slow = frame(request(1, DISABLED, timeout=1))
+        h.send(slow[:-1])
+        # Establish that the peer has consumed the prefix. Withhold the
+        # last byte until the request's 1 ms deadline has definitely passed.
+        queued = array("i", [1])
+        end = time.monotonic() + 2
+        while queued[0]:
+            require(time.monotonic() < end, "helper did not read the prefix")
+            fcntl.ioctl(h.p.stdin, termios.FIONREAD, queued, True)
+        time.sleep(0.01)
+        h.send(slow[-1:])
         h.finish()
     print("PASS offline invocation, framing, bounds, ordering, cancellation, EOF and idle shutdown")
 

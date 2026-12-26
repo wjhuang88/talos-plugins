@@ -8,6 +8,13 @@ edition = "2024"
 license = "Apache-2.0"
 publish = false
 
+# Build one deliberate fault per qualification helper. Never enabled by default.
+[features]
+qualification = []
+qualification-replace = ["qualification"]
+qualification-origin = ["qualification"]
+qualification-lost = ["qualification"]
+
 [dependencies]
 base64 = "=0.22.1"
 libc = "=0.2.192"

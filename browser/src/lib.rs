@@ -13,6 +13,8 @@ pub use driver::Driver;
 pub use launch::fixture_path;
 mod launch;
 mod pipe;
+#[cfg(feature = "qualification")]
+mod qualification;
 
 use launch::Process;
 use pipe::{Control, Pipe};
@@ -52,6 +54,8 @@ impl From<io::Error> for Error {
 }
 
 struct Browser {
+    #[cfg(feature = "qualification")]
+    evidence: qualification::Evidence,
     process: Process,
     pipe: Pipe,
     session: String,
@@ -116,6 +120,8 @@ impl Browser {
             .to_owned();
         pipe.bind(&session)?;
         let mut this = Self {
+            #[cfg(feature = "qualification")]
+            evidence: qualification::Evidence::default(),
             process,
             pipe,
             session,

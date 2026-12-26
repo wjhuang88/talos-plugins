@@ -13,7 +13,13 @@ pub(crate) fn respond(p: &Value) -> Result<(&'static str, Value)> {
     let id = p["requestId"].as_str().ok_or(Error::Protocol)?;
     let req = &p["request"];
     let body = match req["url"].as_str() {
-        Some(ROOT) => Some(format!("{PAGE}{FRAMES}")),
+        Some(ROOT) => {
+            #[cfg(feature = "qualification")]
+            let extra = crate::qualification::page_script();
+            #[cfg(not(feature = "qualification"))]
+            let extra = "";
+            Some(format!("{PAGE}{FRAMES}{extra}"))
+        }
         Some(CROSS) => Some(format!("{PAGE}<p>private-other-content</p>")),
         Some(SAME) => Some(format!("{PAGE}<p>private-child-content</p>")),
         _ => None,

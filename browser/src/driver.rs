@@ -72,6 +72,8 @@ impl Driver {
         };
         browser.pipe.control = control;
         let result = browser.execute(command);
+        #[cfg(feature = "qualification")]
+        browser.observe_qualification(operation, &result);
         // Recheck after building the projection, including early refusals.
         // Never release a late success to the caller.
         let result = match (result, control.budget()) {
