@@ -135,7 +135,8 @@ The driver checks normal stop, browser disconnect and helper death.
 It then pauses its own browser and waits for the helper to read a click.
 Cancellation, a second outstanding request and loss of either pipe must
 end a 30-second request in under five seconds. A separate 500 ms request
-must expire with no reply. The test allows another 500 ms for teardown.
+must expire with no reply. Its helper must stay alive through the deadline
+and exit within another 500 ms. Process and mount checks run separately.
 These checks run independently of the installed Talos CLI.
 
 The normal package stays at the top level. Three labelled test packages

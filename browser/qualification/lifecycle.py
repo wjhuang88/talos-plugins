@@ -129,13 +129,21 @@ def watch_unmount(mount):
 
 
 @contextmanager
+def pidfd(pid):
+    fd = os.pidfd_open(pid)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+@contextmanager
 def observe(owner, binary):
     owned = children(owner)
     browser = fixture_browser(owned, binary)
     # Address only this owned browser. A PID reused after termination cannot
     # receive a signal via the original pidfd.
-    handle = os.pidfd_open(browser)
-    try:
+    with pidfd(browser) as handle:
         require(browser in children(owner), "browser outside owned subtree")
         mount = isolation(owner, browser)
         try:
@@ -151,8 +159,6 @@ def observe(owner, binary):
             except (OSError, ValueError) as cleanup:
                 error.add_note(f"owned browser cleanup failed: {cleanup}")
             raise
-    finally:
-        os.close(handle)
 
 
 def pause_browser(browser, handle):
@@ -186,16 +192,21 @@ def interrupt(h, click, browser, handle, case):
         h.p.stdout.close()
         require(h.p.wait(timeout=5) == 1, "unexpected reader loss")
         require_eof(h.p.stderr)
+    elif case == "timeout":
+        # Popen.wait(timeout=...) can poll tens of milliseconds after exit.
+        # Require a quiet pidfd through the deadline, then a bounded exit.
+        with pidfd(h.p.pid) as helper_exit:
+            now = time.monotonic()
+            require(now < started + 0.5 and not select.select(
+                [helper_exit], [], [], started + 0.5 - now)[0], "premature helper exit")
+            require(select.select([helper_exit], [], [], max(0, started + 1 - time.monotonic()))[0]
+                    and time.monotonic() <= started + 1, "late helper exit")
     else:
-        require(case == "timeout", "unexpected interruption")
+        raise ValueError("unexpected interruption")
     if case != "reader-closed":
         h.finish()
-    elapsed = time.monotonic() - started
-    if case == "timeout":
-        # Allow another 500 ms to terminate the sandbox and reap the helper.
-        require(0.5 <= elapsed <= 1.0, "unexpected timeout or teardown latency")
-    else:
-        require(elapsed < 5, "interruption did not end the request promptly")
+    if case != "timeout":
+        require(time.monotonic() - started < 5, "interruption did not end the request promptly")
 
 
 def exercise(path, binary):
