@@ -1,28 +1,89 @@
 # Browser receiving inventory
 
-Status: In Progress
+Status: Complete
+
+Completion Commit: 5be6af5e235949418ea185c3d0fba86751eaca17
 
 [Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. [WEB-007](https://github.com/wjhuang88/talos/issues/452) owns the host contract and installed integration. This repository owns selection and implementation of the official backend.
+
+## Mainline handoff
+
+Use the [local walkthrough](../../browser/README.md#try-the-isolated-browser-session)
+to approve one click on the third frame. This delivery covers the five
+[fixture operations](../decisions/026-browser-session.md) on Linux x86_64.
+It has no general browsing, account access, default model tool or
+public download. The broader [WEB-007 work](https://github.com/wjhuang88/talos/issues/452)
+stays with Talos.
+
+| Source | Installed result |
+|---|---|
+| [Plugin #195](https://github.com/wjhuang88/talos-plugins/pull/195) at `5be6af5e235949418ea185c3d0fba86751eaca17` | A clean build and [mainline CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51979185602) matched the four [B5 packages and helpers](#b5-package-acceptance-on-2026-12-26). Use only the normal package for the walkthrough. |
+| [Talos #1526](https://github.com/wjhuang88/talos/pull/1526) at `51195ea103af256e6b84666fc7c092d7ce2449b5` | The [I420 record](https://github.com/wjhuang88/talos/blob/51195ea103af256e6b84666fc7c092d7ce2449b5/docs/iterations/I420-browser-session.md#deadline-and-cleanup-verification), [independent reviews](https://github.com/wjhuang88/talos/pull/1526#issuecomment-8099711456) and [host report](https://github.com/wjhuang88/talos/issues/452#issuecomment-8101295580) document the Browser changes. We tested the merged tree, including [Talos #1473](https://github.com/wjhuang88/talos/pull/1473). |
+
+**Plugin verification.** The plugin team runs
+[`scripts/build_browser.py --inspect`](../../browser/README.md#repeat-the-pinned-and-live-checks)
+locally with the pinned CLI and Test Kit. We check valid and invalid
+packages and use `--chromium` to exercise the backend in real Chrome.
+[Browser CI](../../.github/workflows/browser.yml) rebuilds the packages
+and checks the pipes offline.
+
+**Talos verification.** Talos maintains and releases the Test Kit and
+verifies host integration. Its [five-target checks](https://github.com/wjhuang88/talos/actions/runs/51986512116)
+test the standalone Kit. The [host report](https://github.com/wjhuang88/talos/issues/452#issuecomment-8101295580)
+cites the [plugin evidence](#deadline-and-cleanup-checks-on-2026-12-27)
+for the same Browser packages.
+
+On 2026-12-27 we ran the [B6 procedure](#reproduce-the-installed-run) with
+the two merged revisions above and the [updated terminal driver](https://github.com/wjhuang88/talos/blob/51195ea103af256e6b84666fc7c092d7ce2449b5/scripts/accept_browser_host.py).
+The normal bundle SHA-256 was
+`3acdfc651254bed054868e5444893be3ca4b8c434533ccd2e1ea27d38dc637a7`.
+These digests identify the local installations built from the Talos merge.
+
+| File | SHA-256 |
+|---|---|
+| GNU CLI | `8f6d9cabbd2ceaf08b7d526d02efba32db616f6ec3125fde5881ca638a624807` |
+| musl CLI | `d1714a266bc3797a2289c30fdd48a9904ae9cf7f380b5223742b891b41210f0a` |
+| GNU Test Kit | `dde98360fbde765602ca6e911bbbdaedde22704b790e19faa9f6cd441acfb1c3` |
+| musl Test Kit | `777a92c856be58b42519b503275c9214921b8c8a0681f02397b2e71168fecb40` |
+| Talos terminal driver | `9cd0ffa3ff526c1c5d8218049a619c3f559637e9fbab2fc7239270c70609f76b` |
+
+Both CLIs passed the nine plugin scenarios and the Talos terminal
+checks with real 120-second waits. A decline left all counters at zero.
+Approving one click per frame in reverse order produced `0/0/1`,
+`0/1/1` and `1/1/1`. Frame replacement, changed origin, disconnection,
+an uncertain response, withdrawal and restoration matched the
+[recorded outcomes](#results-on-the-revised-host). Both CLIs refused late
+input. After a 121-second delay the GNU caller observed no request
+write and confirmed cleanup before explicit shutdown. All 95 Browser
+executor tests and five CLI entry tests passed.
+
+The four installed tools and the two pinned B5 inspectors passed
+48 positive and 144 negative checks. For each of the four packages,
+each tool accepted the original and recompressed files. It rejected
+the wrong target, changes to the license, notices or helper, trailing
+data and truncation. All six tools returned identical reports for each
+original package. Static inspection leaves publisher identity unverified.
+
+The terminal drivers answered the test challenges automatically.
+Keep the [missing prompt observation](#deadline-and-cleanup-checks-on-2026-12-27)
+and [forced-exit cleanup instructions](../../browser/README.md#try-the-isolated-browser-session)
+with these results. Repeat the checks after a host, helper or browser change.
 
 ## Installed fixture assignment
 
 Under [#9](https://github.com/wjhuang88/talos-plugins/issues/9),
-[claim #186](https://github.com/wjhuang88/talos-plugins/pull/186) assigns wjhuang88 / Codex
-[I002](../iterations/I002-browser-session.md) on merge. It follows the
+[claim #186](https://github.com/wjhuang88/talos-plugins/pull/186) assigned wjhuang88 / Codex
+[I002](../iterations/I002-browser-session.md). It followed the
 [implementation in #185](https://github.com/wjhuang88/talos-plugins/pull/185)
-at `c656a9992b1a5d156dfc631e6476e76e82580fcb` and supersedes the completed local assignment #184.
+at `c656a9992b1a5d156dfc631e6476e76e82580fcb` and superseded the completed local assignment #184.
 [Browser checks](https://github.com/wjhuang88/talos-plugins/actions/runs/51891991610)
 and [repository checks](https://github.com/wjhuang88/talos-plugins/actions/runs/51891991593)
 passed on the reviewed I001 tree.
 
-Verify B4 on both origins before B5. Use
-[decision 026](../decisions/026-browser-session.md) for the live agreement,
-an independent locked helper and the shared TBND encoder for the local
-candidate. Record measured bytes, provenance, notices, platform and
-test outcomes here. B6 additionally requires a working installed consumer
-from [Talos #452](https://github.com/wjhuang88/talos/issues/452).
-Talos owns admission, permissions and supervision. Keep the full migration
-open until an integrated receipt is on main. Publication is separate.
+B4 verified two origins. B5 used [decision 026](../decisions/026-browser-session.md),
+an independent locked helper and the shared TBND encoder. B6 verified
+the installed consumer under [Talos #452](https://github.com/wjhuang88/talos/issues/452).
+Talos owns admission, permissions and supervision.
 
 ## B6 installed acceptance
 
@@ -37,16 +98,16 @@ and public distribution remain outside this assignment.
 
 ### Reproduce the installed run
 
-1. Check out [plugin #192](https://github.com/wjhuang88/talos-plugins/pull/192)
-   at `8918df43e484b3a1f9187bd2421e4f68e19ea300`. Follow the
+1. Check out [plugin #195](https://github.com/wjhuang88/talos-plugins/pull/195)
+   at `5be6af5e235949418ea185c3d0fba86751eaca17`. Follow the
    [four-package build](../../browser/README.md#repeat-the-pinned-and-live-checks).
    Both clean builds matched every [B5 package and helper](#b5-package-acceptance-on-2026-12-26).
-   [Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51969773769)
+   [Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51979185602)
    reproduced the same eight digests offline. The producer's
    `installed_host: false` describes that build step. The sessions below
    supply the separate installed evidence.
 2. Use a clean checkout of [Talos #1526](https://github.com/wjhuang88/talos/pull/1526)
-   at `03766930e50794390fd42015d494ce637a9952ac`. Repeat the
+   at `51195ea103af256e6b84666fc7c092d7ce2449b5`. Repeat the
    [CLI installation commands](#independent-cli-installation) with this
    checkout for each target. Use the resulting CLI digest, the four
    verified files and that checkout's `scripts/accept_browser_host.py`.
@@ -57,6 +118,12 @@ and public distribution remain outside this assignment.
    one-time challenges automatically for the test cases. These tests
    used no personal accounts or external websites. Talos staged each
    helper for one session.
+
+To reproduce the earlier [deadline checks](#deadline-and-cleanup-checks-on-2026-12-27),
+use [plugin #192](https://github.com/wjhuang88/talos-plugins/pull/192)
+at `8918df43e484b3a1f9187bd2421e4f68e19ea300` and Talos at
+`03766930e50794390fd42015d494ce637a9952ac`. That [Browser CI run](https://github.com/wjhuang88/talos-plugins/actions/runs/51969773769)
+matched the same eight digests.
 
 ### Independent CLI installation
 
@@ -76,10 +143,11 @@ CLI_SHA256=$(sha256sum "$CLI" | cut -d' ' -f1)
 printf '%s  %s\n' "$CLI_SHA256" "$CLI"
 ```
 
-For a matching GNU Kit, use the GNU checkout, `TARGET` and `OUT` above.
+For each matching Test Kit, use the same checkout, `TARGET` and `OUT` as
+its CLI. The [mainline run](#mainline-handoff) used both targets.
 
 ```sh
-cargo install --offline --debug --locked --path crates/talos-plugin-testkit \
+CARGO_BUILD_JOBS=3 cargo install --offline --debug --locked --path crates/talos-plugin-testkit \
   --target "$TARGET" --target-dir "$OUT/objects" --root "$OUT/installed" \
   --bin talos-plugin-testkit
 sha256sum "$OUT/installed/bin/talos-plugin-testkit"
@@ -90,6 +158,24 @@ Build paths and profiles can affect these CLI and Kit bytes. Cargo
 warned that the existing Talos lockfile includes the yanked
 `async-executor` 1.14.0. The pinned host built offline. The standalone
 Browser lockfile does not include that dependency.
+
+To compare the two installed inspectors, set `BUNDLE` to the absolute
+path of a freshly built package. Repeat for all four files. The
+package target stays the same on both hosts. Check that the reports
+match each other and the [B5 digests](#b5-package-acceptance-on-2026-12-26).
+
+```sh
+(
+  set -eu
+  target=x86_64-unknown-linux-musl
+  "$OUT/installed/bin/talos-plugin-testkit" inspect-native --target "$target" "$BUNDLE"
+  "$CLI" bundle inspect-native --target "$target" "$BUNDLE"
+)
+```
+
+The [producer checks](../../scripts/build_browser.py) also run the
+recompression and rejection cases with the pinned tools. We repeated
+those cases locally with the additional installed tools.
 
 ### Deadline and cleanup checks on 2026-12-27
 

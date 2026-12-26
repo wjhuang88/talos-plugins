@@ -10,7 +10,7 @@ Developers can [build a single guest](#build-and-check-one-language) or [test th
 
 On Linux x86_64, [build a local Browser bundle](browser/README.md#build-a-local-native-package)
 and [try an isolated session](browser/README.md#try-the-isolated-browser-session)
-with the [tested Talos CLI](docs/tasks/browser-extraction.md#b6-installed-acceptance).
+with the [tested Talos CLI](docs/tasks/browser-extraction.md#mainline-handoff).
 You can inspect three frames, approve one click and read back its effect
 in a disposable Chromium instance. The helper serves only fixed local
 pages. Chromium uses a fresh profile. There is no public Browser download.

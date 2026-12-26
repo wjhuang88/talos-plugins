@@ -4,18 +4,15 @@
 
 A contributor should be able to build this repository alone, find a button in
 an isolated Chromium page, click it once and see a stale click refused. This
-tests the private backend. Talos installation and authorization remain in
+tests the private backend. Talos installation and authorization followed in
 [B6](../backlog/active/browser.md#b6-verify-an-installed-operation).
 
 ## Entry and order
 
-The [prior inventory](README.md#plugin-development-on-2026-12-26) leaves
-Computer #157 in place. The next action is a **claim PR for B1–B3 under #9**.
-Record its scope, actor and PR in the [Browser task](../tasks/browser-extraction.md)
-and [manifest](../../.agent-governance/manifest.toml), update the
-[register](../migration.md) and render the [Board](../BOARD.md).
-Verify the claim on main before writing backend code. This plan leaves
-Browser unclaimed.
+The [prior inventory](README.md#plugin-development-on-2026-12-26) left
+Computer #157 in place. [Claim #184](../tasks/browser-extraction.md#local-browser-assignment)
+covered B1–B3 under #9. [Claim #186](../tasks/browser-extraction.md#installed-fixture-assignment)
+then covered B4–B6. The [Board](../BOARD.md) shows the current status.
 
 | Step | Deliverable | Stop condition |
 |---|---|---|
@@ -81,4 +78,5 @@ iteration is active, planned, blocked or in review at selection.
 The [implementation in #185](https://github.com/wjhuang88/talos-plugins/pull/185) merged at
 `c656a9992b1a5d156dfc631e6476e76e82580fcb`. The [clean source run](../tasks/browser-extraction.md#i001-local-acceptance-on-2026-12-26)
 covers B1–B3. The [backend guide](../../browser/README.md) gives the tested
-commands. Keep #9 open for frame changes and installed acceptance.
+commands. [I002](I002-browser-session.md#installed-result) subsequently
+verified frame changes and installed acceptance.

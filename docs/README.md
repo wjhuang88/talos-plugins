@@ -3,7 +3,7 @@
 Receiving maintainer: wjhuang88. Start with the applicable record below. The [Board](BOARD.md) derives from the migration claims. The [procedure map](procedures.md) pins shared host procedures.
 
 For plugin development, start with the [prioritized tasks](backlog/PRODUCT-BACKLOG.md)
-and the [next planned iteration](iterations/README.md#plugin-development-on-2026-12-26).
+and the [iteration index](iterations/README.md). See the [Browser handoff](tasks/browser-extraction.md#mainline-handoff) for the installed fixture.
 
 | Record | Accountable maintainer |
 |---|---|

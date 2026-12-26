@@ -1,11 +1,10 @@
 # I002 · One installed Browser fixture across two origins
 
-**Activated on merge of [#186](https://github.com/wjhuang88/talos-plugins/pull/186) · 2026-12-26 · wjhuang88 / Codex · [Browser #9](../tasks/browser-extraction.md)**
+**Complete under [#186](https://github.com/wjhuang88/talos-plugins/pull/186) · 2026-12-26 to 2026-12-27 · wjhuang88 / Codex · [Browser #9](../tasks/browser-extraction.md)**
 
 [The first local click](I001-browser-local.md#execution-record) passed on
 the source in [#185](https://github.com/wjhuang88/talos-plugins/pull/185).
-Use the same Linux x86_64 musl target. Verify the effective assignment on
-main before implementing this iteration. Keep Talos host changes with
+I002 used the same Linux x86_64 musl target. Talos owns host changes under
 [WEB-007](https://github.com/wjhuang88/talos/issues/452).
 
 ## Delivery order
@@ -40,9 +39,8 @@ Record the exact packaging and installed commands, source and tool digests,
 platform, reviewers, device and recovery outcomes in
 [the receiving task](../tasks/browser-extraction.md). Check the
 [governance fixtures](../../AGENTS.md) before submission. Disable a failing
-path and retain the bounded failure case. Keep #9 open until the installed
-evidence lands. Exclude general-site browsing, credentials, screenshots,
-other targets and publication from I002.
+path and retain the bounded failure case. I002 excludes general-site
+browsing, credentials, screenshots, other targets and publication.
 
 ## Producer results on 2026-12-26
 
@@ -68,6 +66,10 @@ required revisions to numeric admission, CLI compatibility, cancellation
 and process ownership.
 
 ## Installed result
+
+The [mainline handoff](../tasks/browser-extraction.md#mainline-handoff)
+links plugin #195 and Talos #1526, the CLI and Test Kit digests and the
+final GNU and musl results. The earlier runs below document the fixes.
 
 The [B6 acceptance](../tasks/browser-extraction.md#b6-installed-acceptance)
 uses the same four B5 files through [#192](https://github.com/wjhuang88/talos-plugins/pull/192).
