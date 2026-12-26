@@ -259,3 +259,54 @@ fn real_candidate_binds_identity_cpu_entry_and_platform_notices() {
         assert!(manifest.contains(&format!("sha256:{}", hex::encode(Sha256::digest(notices)))));
     }
 }
+
+#[test]
+fn browser_package_is_a_separate_static_linux_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let encode = |cmd: &str, target: &str, input: &[u8], name: &str| {
+        fs::write(root.join("helper"), input).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_talos-plugin-package"))
+            .current_dir(root)
+            .args([cmd, target, "helper", name])
+            .output()
+            .unwrap()
+    };
+    let data = linux_header(62, true);
+    let mut labelled = data.to_vec();
+    labelled.extend_from_slice(b"talos-browser/qualification/replace");
+    for (cmd, target, input) in [
+        ("browser", "x86_64-unknown-linux-gnu", data.as_slice()),
+        ("browser", "aarch64-unknown-linux-musl", data.as_slice()),
+        ("browser", LINUX, &linux_header(183, false)),
+        ("browser", LINUX, b"invalid"),
+        ("browser", LINUX, &labelled),
+        ("browser-qualification", LINUX, &data),
+    ] {
+        assert_eq!(
+            encode(cmd, target, input, "bad.tbnd").status.code(),
+            Some(1)
+        );
+        assert!(!root.join("bad.tbnd").exists());
+    }
+
+    let notices = include_bytes!("../../browser/THIRD-PARTY-NOTICES.txt");
+    for (command, bytes) in [
+        ("browser", data.as_slice()),
+        ("browser-qualification", &labelled),
+    ] {
+        let name = format!("{command}.tbnd");
+        assert!(encode(command, LINUX, bytes, &name).status.success());
+        let raw = fs::read(root.join(&name)).unwrap();
+        assert!(!encode(command, LINUX, bytes, &name).status.success());
+        assert_eq!(fs::read(root.join(&name)).unwrap(), raw);
+        let len = u32::from_le_bytes(raw[8..12].try_into().unwrap()) as usize;
+        let manifest = std::str::from_utf8(&raw[16..16 + len]).unwrap();
+        assert_eq!(manifest.matches("id = \"talos-browser\"").count(), 2);
+        assert!(manifest.contains("capability = \"browser\"\ncapability_version = \"2.0.0\""));
+        assert!(manifest.contains("entry = \"plugins/talos-browser/helper\""));
+        for input in [bytes, notices.as_slice()] {
+            assert!(manifest.contains(&format!("sha256:{}", hex::encode(Sha256::digest(input)))));
+        }
+    }
+}

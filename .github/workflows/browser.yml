@@ -2,16 +2,38 @@ name: Browser
 on:
   push:
     branches: [main]
-    paths: ['browser/**', '.github/workflows/browser.yml']
+    paths:
+      - 'browser/**'
+      - 'package/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'LICENSE'
+      - '.gitattributes'
+      - 'scripts/check_language_set.py'
+      - 'scripts/build_browser.py'
+      - '.github/computer-hosts.json'
+      - '.github/testkit-release.json'
+      - '.github/workflows/browser.yml'
   pull_request:
-    paths: ['browser/**', '.github/workflows/browser.yml']
+    paths:
+      - 'browser/**'
+      - 'package/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'LICENSE'
+      - '.gitattributes'
+      - 'scripts/check_language_set.py'
+      - 'scripts/build_browser.py'
+      - '.github/computer-hosts.json'
+      - '.github/testkit-release.json'
+      - '.github/workflows/browser.yml'
 permissions:
   contents: read
 jobs:
   backend:
     name: Browser offline checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: browser
@@ -20,10 +42,25 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
       - run: rustup target add x86_64-unknown-linux-musl
       - run: cargo fetch --locked
+      - run: cargo fetch --locked --manifest-path ../Cargo.toml
       - run: cargo fmt --all -- --check
       - run: python3 -B notices.py
       - run: cargo test --locked --offline
       - run: cargo clippy --locked --offline --all-targets --target x86_64-unknown-linux-musl -- -D warnings
       - run: cargo test --locked --offline --target x86_64-unknown-linux-musl
+      - name: Check each separate fault build
+        run: |
+          for variant in replace origin lost; do
+            cargo clippy --locked --offline --target x86_64-unknown-linux-musl \
+              --features "qualification-$variant" -- -D warnings
+          done
+      - name: Rebuild the four packages and check their private pipes without a browser
+        working-directory: .
+        run: |
+          cargo test --locked --offline -p talos-plugin-package --test computer_fixture
+          python3 -B scripts/build_browser.py "$RUNNER_TEMP/browser-packages" --with-qualification

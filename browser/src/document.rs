@@ -15,7 +15,7 @@ pub(crate) struct Snapshot {
 
 pub(crate) struct Document {
     pub(crate) id: String,
-    loader: String,
+    pub(crate) loader: String,
     pub(crate) url: &'static str,
     pub(crate) origin: &'static str,
     pub(crate) token: String,
@@ -272,6 +272,11 @@ impl Browser {
             }),
         )?;
         // Fault injection drops the actual CDP result before interpreting it.
+        #[cfg(feature = "qualification-lost")]
+        if click && index == 2 {
+            self.evidence.lost = true;
+            return Err(Error::Transport);
+        }
         #[cfg(test)]
         if click && self.cancel_after_effect {
             self.pipe.control.cancelled = || true;

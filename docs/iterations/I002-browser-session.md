@@ -43,3 +43,12 @@ platform, reviewers, device and recovery outcomes in
 path and retain the bounded failure case. Keep #9 open until the installed
 evidence lands. Exclude general-site browsing, credentials, screenshots,
 other targets and publication from I002.
+
+## Producer results on 2026-12-26
+
+The [B4 exercise](../tasks/browser-extraction.md#b4-two-origin-acceptance-on-2026-12-26)
+verified both loopback origins. The [B5 build](../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26)
+supplies the normal candidate and three test variants. Use the commands
+and per-file digests in that record. [Talos I420](https://github.com/wjhuang88/talos/blob/6e26c9214370f602351a81ccf82480dbf876e22e/docs/iterations/I420-browser-session.md)
+owns the CLI and admission path for B6. Its claim was accepted in
+[Talos #1523](https://github.com/wjhuang88/talos/pull/1523).

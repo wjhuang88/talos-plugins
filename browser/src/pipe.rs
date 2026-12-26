@@ -35,7 +35,7 @@ pub(crate) struct Pipe {
     socket: BufReader<UnixStream>,
     pub(crate) control: Control,
     last_send: u64,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "qualification"))]
     pub(crate) traffic: Vec<(&'static str, String)>,
     #[cfg(test)]
     pub(crate) redirect: bool,
@@ -53,7 +53,7 @@ impl Pipe {
             socket: BufReader::new(socket),
             control: Control::local(Duration::from_secs(20)),
             last_send: 0,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "qualification"))]
             traffic: Vec::new(),
             #[cfg(test)]
             redirect: false,
@@ -240,10 +240,12 @@ impl Pipe {
                         return Err(Error::Protocol);
                     }
                     let (method, args) = fixture::respond(&msg["params"])?;
+                    #[cfg(any(test, feature = "qualification"))]
+                    let url = msg["params"]["request"]["url"].as_str().unwrap_or_default();
+                    #[cfg(any(test, feature = "qualification"))]
+                    self.traffic.push((method, url.to_string()));
                     #[cfg(test)]
                     let (method, args) = {
-                        let url = msg["params"]["request"]["url"].as_str().unwrap_or_default();
-                        self.traffic.push((method, url.to_string()));
                         if self.redirect && url == fixture::ROOT {
                             (
                                 "Fetch.fulfillRequest",

@@ -38,9 +38,15 @@ fn trusted(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Only the two pinned system binary names can reach the fixture launcher.
+/// Ownership, executable type and all ancestors are checked at startup.
+pub fn fixture_path(path: &std::ffi::OsStr) -> bool {
+    matches!(path.to_str(), Some(CHROME | CHROMIUM))
+}
+
 fn command(binary: &Path) -> Result<Command> {
     let name = binary.to_str().ok_or(Error::Installation)?;
-    if !matches!(name, CHROME | CHROMIUM) {
+    if !fixture_path(binary.as_os_str()) {
         return Err(Error::Installation);
     }
     trusted(binary)?;

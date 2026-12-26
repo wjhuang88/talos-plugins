@@ -8,3 +8,4 @@
 /package/computer-notices/*.txt text eol=lf
 # Preserve the final empty line of the upstream MIT license blob.
 /package/computer-notices/accessibility-MIT.txt whitespace=-blank-at-eof
+/browser/THIRD-PARTY-NOTICES.txt text eol=lf

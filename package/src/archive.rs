@@ -1,4 +1,4 @@
-//! One independently built guest or Computer helper per TBND.
+//! One independently built guest or native helper per TBND.
 
 use super::digest;
 use std::error::Error;
@@ -120,12 +120,13 @@ pub(super) fn encode_fixture(
     if !COMPUTER_TARGETS.contains(&target) {
         return Err("unsupported Computer fixture target".into());
     }
-    encode_computer(
+    encode_native(
         target,
         bytes,
         version,
         "talos-computer-fixture",
         "test.computer",
+        "1.0.0",
         FIXTURE_NOTICES,
     )
 }
@@ -170,23 +171,55 @@ pub(super) fn computer(target: &str, input: &Path, output: &Path) -> Result<(), 
         let bytes = super::read_input(input, 64)?;
         let notices = native_notices(target, &bytes)
             .ok_or("unsupported or mismatched native Computer target")?;
-        encode_computer(
+        encode_native(
             target,
             &bytes,
             "0.1.0",
             "talos-computer",
             "computer",
+            "1.0.0",
             notices,
         )
     })
 }
 
-fn encode_computer(
+/// A separate command prevents accidentally using the labelled fault builds
+/// as candidates. Only the build record can establish source and provenance.
+pub(super) fn browser(
+    target: &str,
+    input: &Path,
+    output: &Path,
+    qualification: bool,
+) -> Result<(), Box<dyn Error>> {
+    write_archive(output, || {
+        if target != "x86_64-unknown-linux-musl" {
+            return Err("unsupported native Browser target".into());
+        }
+        let bytes = super::read_input(input, 64)?;
+        linux::static_executable(&bytes, 62).ok_or("invalid Browser executable")?;
+        let label = b"talos-browser/qualification/";
+        if bytes.windows(label.len()).any(|item| item == label) != qualification {
+            return Err("Browser qualification marker mismatch".into());
+        }
+        encode_native(
+            target,
+            &bytes,
+            "0.1.0",
+            "talos-browser",
+            "browser",
+            "2.0.0",
+            include_bytes!("../../browser/THIRD-PARTY-NOTICES.txt"),
+        )
+    })
+}
+
+fn encode_native(
     target: &str,
     bytes: &[u8],
     version: &str,
     id: &str,
     capability: &str,
+    capability_version: &str,
     notices: &[u8],
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let suffix = if target.ends_with("-msvc") {
@@ -208,7 +241,7 @@ target = "{target}"
 [[components]]
 id = "{id}"
 capability = "{capability}"
-capability_version = "1.0.0"
+capability_version = "{capability_version}"
 carrier = "helper"
 abi = 1
 target = "{target}"

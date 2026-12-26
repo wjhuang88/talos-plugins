@@ -6,7 +6,7 @@ This repository maintains the official language guests, Computer helper, backend
 
 On a [Talos build containing 56b45f39](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/docs/reference/LANGUAGE-DOWNLOAD.md#add-a-github-release), use `talos bundle add rust` or `talos bundle add python`. Each command fetches only the selected 0.3.0 file. Start a new CLI or TUI session to use the language offline. The isolated guest receives matching source on first use. Run `talos bundle list` to inspect local packages or `talos bundle remove rust` to remove just the Rust download for future sessions. The current CLI path needs no external interpreter, signing setup or plugin checkout.
 
-Developers can [build a single guest](#build-and-check-one-language) or [test the Computer simulator](#build-the-computer-helper) in this checkout alone. For Browser, [build the standalone executor and run its disposable tests](browser/README.md). [Browser #9](docs/tasks/browser-extraction.md) tracks the installed path.
+Developers can [build a single guest](#build-and-check-one-language) or [test the Computer simulator](#build-the-computer-helper) in this checkout alone. For Browser, [build a local Linux bundle](browser/README.md#build-a-local-native-package) or [run disposable Chromium tests](browser/README.md#disposable-browser-checks). [Browser #9](docs/tasks/browser-extraction.md) tracks the installed path.
 
 ### Earlier signed CLI
 

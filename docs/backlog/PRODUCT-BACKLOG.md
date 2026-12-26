@@ -2,9 +2,9 @@
 
 ## Current priorities
 
-Continue with **B5** in [I002](../iterations/I002-browser-session.md) under
+Continue with **B6** in [I002](../iterations/I002-browser-session.md) under
 [Browser #9](../tasks/browser-extraction.md). The
-[two-origin check](../tasks/browser-extraction.md#b4-two-origin-acceptance-on-2026-12-26)
+[package check](../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26)
 passed on a fresh checkout. **C1** can proceed independently
 under [Computer #10](../tasks/computer-extraction.md). Schedule **C2** or
 **C3** when the corresponding operator and desktop are available.
@@ -17,7 +17,6 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
-| B5 | Build a native Browser TBND | Active | P2 | Follow [the live agreement](../decisions/026-browser-session.md). | [B5](active/browser.md#b5-package-a-native-candidate), [Talos #452](https://github.com/wjhuang88/talos/issues/452) |
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 
@@ -34,6 +33,7 @@ does not change the [effective claims](../BOARD.md).
 
 | Disposition | Record | When to revisit |
 |---|---|---|
+| Complete | [B5](../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26) | Verify package identity whenever the helper or packager changes. |
 | Complete | [B4](../tasks/browser-extraction.md#b4-two-origin-acceptance-on-2026-12-26) | Recheck both origins and cancellation on backend changes. |
 | Complete | [B1–B3](../tasks/browser-extraction.md#i001-local-acceptance-on-2026-12-26) | Recheck the local click and cleanup on browser or dependency changes. |
 | Transferred | [Rust and Python #4](../tasks/language-extraction.md#current-language-handoff) | New guest work gets its own receiving task. |

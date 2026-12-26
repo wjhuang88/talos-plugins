@@ -72,6 +72,8 @@ impl Driver {
         };
         browser.pipe.control = control;
         let result = browser.execute(command);
+        #[cfg(feature = "qualification")]
+        browser.observe_qualification(operation, &result);
         // Recheck after building the projection, including early refusals.
         // Never release a late success to the caller.
         let result = match (result, control.budget()) {
@@ -104,6 +106,11 @@ impl Driver {
                 Failure::new(operation, code).output()
             }
         }
+    }
+
+    /// A terminal reply must be the last application response on this pipe.
+    pub fn ended(&self) -> bool {
+        self.ended
     }
 
     pub fn close(self) -> Result<()> {

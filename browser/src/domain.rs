@@ -5,7 +5,7 @@ use serde::de::{self, MapAccess, Visitor};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fmt};
 
-pub(crate) const DOMAIN: &str = "talos.browser.executor/v2";
+pub const DOMAIN: &str = "talos.browser.executor/v2";
 const MAX_PAYLOAD: usize = 16 * 1024;
 pub(crate) const DISABLED: &[&str] = &[
     "open",

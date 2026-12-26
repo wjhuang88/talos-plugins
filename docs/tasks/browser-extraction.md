@@ -24,6 +24,87 @@ from [Talos #452](https://github.com/wjhuang88/talos/issues/452).
 Talos owns admission, permissions and supervision. Keep the full migration
 open until an integrated receipt is on main. Publication is separate.
 
+## B5 package acceptance on 2026-12-26
+
+[B4 in #187](https://github.com/wjhuang88/talos-plugins/pull/187) reached
+main at `40fc0d83f960f4aec722470ac01e12767263361a`.
+[Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51900227008)
+and the [workspace checks](https://github.com/wjhuang88/talos-plugins/actions/runs/51900226993)
+passed there. The B5 producer is
+`9017f940722e9fc42850afd9257c2321b26b4210`. Use the
+[build instructions](../../browser/README.md#build-a-local-native-package)
+with Rust 1.99.0, Python 3.14 and the
+[same system and browser](#i001-local-acceptance-on-2026-12-26).
+The standalone lockfile is unchanged. This native candidate covers only
+`x86_64-unknown-linux-musl`, one of the five
+[Talos targets](../../.github/computer-hosts.json). The reviewed
+[agreement](../decisions/026-browser-session.md) and
+[Talos host work](https://github.com/wjhuang88/talos/pull/1523)
+use that static helper on both GNU and musl x86_64 Linux.
+
+From a clean clone with the locked caches, the producer ran the following command.
+
+```sh
+python3 -B scripts/build_browser.py "$OUTPUT" --inspect "$INSPECTORS" \
+  --with-qualification --chromium /opt/google/chrome/chrome
+```
+
+Each helper and schema 4 archive matched a second build in an empty
+directory. The independent decoder checked all three files against the
+inputs. All archives have the same name in different directories. Only
+the first row is the normal candidate.
+
+| Build | TBND bytes | TBND SHA-256 | Helper bytes | Helper SHA-256 |
+|---|---:|---|---:|---|
+| normal | 317781 | `3acdfc651254bed054868e5444893be3ca4b8c434533ccd2e1ea27d38dc637a7` | 627472 | `85014aa7bf5c7eae84216b988db9db9c46d1f7a631b86dd7ee7fa263e5d07a23` |
+| replace | 326306 | `1134d3722cb051a222eea987f418d253aefb1e610c0f6e81a2bfea3e3334ef45` | 643856 | `0ca765daa6f7045c6ca1aeb5aad8e1615de4b4c3587ae5c998533dfd67ccf5f6` |
+| origin | 326279 | `a2e9316f97806619d70453d43574fd9924cc02793f4a8be58f93f7af9dac8937` | 643856 | `784e05286e8cbc86ff3cdf5589213834e9dffcc36e1432bf4091e9f5852abb18` |
+| lost | 324379 | `e8bbf003fe0a5efab7a77c3121cd8013bfb1584a4c1ba993977907ef14d189d8` | 639760 | `57a33aff6dee15a00655f3e5bf62e34e368726a5cb0e21431c0203f6b9eeb3eb` |
+
+Both static inspectors were pinned to Talos `0.12.0-preview.2` at
+`bd9248f79a5dab4fd004543553781aefd23b33de`.
+
+| File | SHA-256 |
+|---|---|
+| Linux musl CLI | `cf3f43247927003433ae56a7e833f5a215ca8c90757b13b73321c360759a5a5c` |
+| Linux musl Test Kit | `005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f` |
+| assets/license | `359d63d6c0de19a6fdf7e989ad83078bffd1a04eb69b1e71379a6c526f4ce45a` |
+| assets/third-party-notices.txt | `00f285d5f39d0ca88495264c00ab56a8ff8c1830fe24242786a8cd1760d9f4b5` |
+
+The CLI used `talos bundle inspect-native --target TARGET ARCHIVE`.
+The Kit used `talos-plugin-testkit-x86_64-unknown-linux-musl inspect-native --target TARGET ARCHIVE`.
+Each accepted the original and a recompressed control and rejected the wrong
+CPU, a changed byte in each of the three payload files, truncation and a
+trailing byte. All 16 positive and 48 negative checks passed. Both tools
+reported an unverified publisher. There is no publication or signing decision.
+
+The clean source ran 16 offline tests on each of GNU and musl and 21
+live musl tests in three passes. The shared packager passed 39 tests.
+The [process tests](../../browser/qualification/session.py) verified no
+child on handshake, zero-call shutdown, closed fields, escaped duplicates,
+the exact frame and request limits, cancellation, refused commands, loss
+of either pipe, expired fragmented requests and no trailing output.
+The normal live session kept all counters at zero after a wrong-frame
+request. A valid cross-origin click advanced only the third counter to
+one. Replaying the same tuple had no additional effect.
+
+The [qualification builds](../../browser/src/qualification.rs) have
+compile-time labels. Each sent the same five-operation protocol. The
+replacement and changed-origin builds waited for the matching new loader
+and measured zero effects on the replacement, other frames and guards
+after refusal. The lost-reply build measured one third-frame click and
+zero elsewhere. It returned unknown execution and ended the session.
+Each checked the expected set of fulfilled local documents. The B4
+redirect test separately measured zero HTTP bytes at the blocked destination.
+
+The independent API review checked the pipe against ADR 026 and ADR 146.
+It prompted the regression for a request expiring during frame assembly.
+Safety review reproduced the ordinary package. Technical review reproduced
+all four pairs, inspected them and ran the extracted helpers against Chrome.
+B6 still requires the installed Talos consumer, a fresh grant per operation,
+revocation, withdrawal and restoration under
+[WEB-007](https://github.com/wjhuang88/talos/issues/452).
+
 ## B4 two-origin acceptance on 2026-12-26
 
 [Claim #186](#installed-fixture-assignment) reached main at
