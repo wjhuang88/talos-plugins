@@ -125,6 +125,21 @@ python3 -B scripts/build_browser.py bundles/browser-qualification \
   --inspect "$INSPECTORS" --chromium /opt/google/chrome/chrome --with-qualification
 ```
 
+With `--chromium`, the [lifecycle check](qualification/lifecycle.py)
+also exercises the normal helper on private pipes. It needs Linux pidfds,
+inotify and access to procfs for its own children. It checks namespace
+isolation, the exit of the observed processes and the unmount event for
+the private profile filesystem. Run it only on a disposable machine.
+
+The driver checks normal stop, browser disconnect and helper death.
+It then pauses its own browser and waits for the helper to read a click.
+Cancellation, a second outstanding request and loss of either pipe must
+end a 30-second request in under five seconds. A separate 500 ms request
+must expire with no reply. The driver checks for the helper's exit
+notification between 500 and 1,000 ms after sending the request. Process
+and mount checks run separately.
+These checks run independently of the installed Talos CLI.
+
 The normal package stays at the top level. Three labelled test packages
 live under `qualification/replace`, `qualification/origin` and
 `qualification/lost`. Each has its own JSON record and digest. The first

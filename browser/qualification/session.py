@@ -50,6 +50,11 @@ def unique(pairs):
     return dict(pairs)
 
 
+def require_eof(stream):
+    require(select.select([stream], [], [], 1)[0], "helper pipe still open")
+    require(not os.read(stream.fileno(), 1), "trailing output")
+
+
 class Session:
     def __init__(self, process):
         self.p = process
@@ -88,7 +93,8 @@ class Session:
     def finish(self, success=False):
         code = self.p.wait(timeout=5)
         require(code == (0 if success else 1), "unexpected process outcome")
-        require(not self.p.stderr.read(1) and not self.p.stdout.read(1), "trailing output")
+        require_eof(self.p.stderr)
+        require_eof(self.p.stdout)
 
     def stop(self, eof=False):
         self.send(frame(STOP))
@@ -180,7 +186,8 @@ def offline(path):
     with helper(path) as h:
         h.ready()
         h.p.stdout.close()
-        require(h.p.wait(timeout=5) == 1 and not h.p.stderr.read(), "ignored output loss")
+        require(h.p.wait(timeout=5) == 1, "ignored output loss")
+        require_eof(h.p.stderr)
     with helper(path) as h:
         h.ready()
         raw = first["payload"].replace('"operation":', '"oper\\u0061tion":"tab-new","operation":')

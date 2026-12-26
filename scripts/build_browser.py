@@ -176,6 +176,9 @@ def produce(scratch, packager, revision, version, variant, commands, binary):
     if binary:
         extra = ["--variant", variant] if variant else []
         subprocess.run([*test, "--chromium", binary, *extra], check=True)
+        if not variant:
+            subprocess.run([sys.executable, "-B", BROWSER / "qualification/lifecycle.py",
+                            helper, "--chromium", binary], check=True)
     require(digest(archive) == check(archive, helper) == checksum, "changed build input")
     record = dict(source_commit=revision, rustc=version, target=TARGET, id=PLUGIN, version=VERSION,
                   file=ARCHIVE, sha256=checksum, bytes=archive.stat().st_size,
