@@ -2,12 +2,10 @@
 
 ## Current priorities
 
-Continue with **B6** in [I002](../iterations/I002-browser-session.md) under
-[Browser #9](../tasks/browser-extraction.md). The
-[package check](../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26)
-passed on a fresh checkout. **C1** can proceed independently
-under [Computer #10](../tasks/computer-extraction.md). Schedule **C2** or
-**C3** when the corresponding operator and desktop are available.
+[Browser B1–B6](../tasks/browser-extraction.md#b6-installed-acceptance)
+passed for the isolated local fixture in [I002](../iterations/I002-browser-session.md).
+**C1** can proceed under [Computer #10](../tasks/computer-extraction.md).
+Schedule **C2** or **C3** when the corresponding operator and desktop are available.
 
 P1 denotes the next feature and current preview maintenance. P2 denotes
 follow-up work. Order follows dependencies within each series. Planning
@@ -27,12 +25,12 @@ does not change the [effective claims](../BOARD.md).
 | C2 | Windows approval and recovery | Needs operator | P1 | Isolated x64 desktop, installed CLI and TUI. Retain #177. | [C2](active/computer.md#c2-windows-approval-and-recovery), [session checks](../../computer/qualification/semantic/session.md), [024](../decisions/024-computer-source-acceptance.md) |
 | C3 | Apple Silicon on one installed host | Needs operator | P1 | Isolated arm64 Mac. Retain #171 and Intel secondary support. | [C3](active/computer.md#c3-apple-silicon-on-one-installed-host), [022](../decisions/022-computer-intel-mac.md), [024](../decisions/024-computer-source-acceptance.md) |
 | C4 | Managed lifecycle checks | Needs device and host | P2 | Each platform can proceed separately. The standalone Windows result is narrower. | [C4](active/computer.md#c4-managed-lifecycle-checks), [021](../decisions/021-computer-desktop-sessions.md), [logoff evidence](../tasks/computer-extraction.md#standalone-windows-logoff-on-2026-12-25) |
-| B6 | Run the installed Browser Bundle | Needs consumer | P2 | After B5 and the Talos opt-in path. Require real denial, approval and recovery. | [B6](active/browser.md#b6-verify-an-installed-operation), [host v2](active/browser.md#required-reads) |
 
 ## Archived index
 
 | Disposition | Record | When to revisit |
 |---|---|---|
+| Complete | [B6](../tasks/browser-extraction.md#b6-installed-acceptance) | Repeat [both terminal drivers](../../browser/README.md#verify-an-installed-host) when the helper, host, contract or browser changes. |
 | Complete | [B5](../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26) | Verify package identity whenever the helper or packager changes. |
 | Complete | [B4](../tasks/browser-extraction.md#b4-two-origin-acceptance-on-2026-12-26) | Recheck both origins and cancellation on backend changes. |
 | Complete | [B1–B3](../tasks/browser-extraction.md#i001-local-acceptance-on-2026-12-26) | Recheck the local click and cleanup on browser or dependency changes. |

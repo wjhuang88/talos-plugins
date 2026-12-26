@@ -2,11 +2,18 @@
 
 The [current migration](https://github.com/wjhuang88/talos/issues/1189) uses a single portable `.tbnd` on demand from GitHub Releases. Direct 0.3.0 files are available for [Rust](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.0/c1c3d33fd89709ded2a67e18caf2bff66b175f92565afb18e58c6dac91e28210.talos-language-rust-0.3.0-portable.tbnd) and [Python](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.0/fb58f4a4f41b1cdb7b45379abe00cfcd1ad79979577e21f7a0a074a67d9ef645.talos-language-python-0.3.0-portable.tbnd). A direct file download does not verify publisher identity. Follow the [handoff record](docs/tasks/language-extraction.md#current-language-handoff) for host support. [Trust and keys](https://github.com/wjhuang88/talos/issues/1447) and [platform selection](docs/tasks/distribution-followup.md) are deferred.
 
-This repository maintains the official language guests, Computer helper, backend tests, packaging and GitHub Release assets. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
+This repository maintains the official language guests, Computer helper, Browser executor, backend tests, packaging and GitHub Release assets. Talos owns the permission boundary, installer, discovery, public contracts and independently released Bundle Test Kit.
 
 On a [Talos build containing 56b45f39](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/docs/reference/LANGUAGE-DOWNLOAD.md#add-a-github-release), use `talos bundle add rust` or `talos bundle add python`. Each command fetches only the selected 0.3.0 file. Start a new CLI or TUI session to use the language offline. The isolated guest receives matching source on first use. Run `talos bundle list` to inspect local packages or `talos bundle remove rust` to remove just the Rust download for future sessions. The current CLI path needs no external interpreter, signing setup or plugin checkout.
 
-Developers can [build a single guest](#build-and-check-one-language) or [test the Computer simulator](#build-the-computer-helper) in this checkout alone. For Browser, [build a local Linux bundle](browser/README.md#build-a-local-native-package) or [run disposable Chromium tests](browser/README.md#disposable-browser-checks). [Browser #9](docs/tasks/browser-extraction.md) tracks the installed path.
+Developers can [build a single guest](#build-and-check-one-language) or [test the Computer simulator](#build-the-computer-helper) in this checkout alone.
+
+On Linux x86_64, [build a local Browser bundle](browser/README.md#build-a-local-native-package)
+and [try an isolated session](browser/README.md#try-the-isolated-browser-session)
+with the [tested Talos CLI](docs/tasks/browser-extraction.md#b6-installed-acceptance).
+You can inspect three frames, approve one click and read back its effect
+in a disposable Chromium instance. The helper serves only fixed local
+pages. Chromium uses a fresh profile. There is no public Browser download.
 
 ### Earlier signed CLI
 
