@@ -46,7 +46,7 @@ B2 and B3 blocked.
 
 ## B2 Identify one actionable control
 
-**P1 · Depends on B1.** Given a test-owned tab with a button, a password field
+**P1 · Complete in I001.** Given a test-owned tab with a button, a password field
 and a child document, when a local driver requests `tab-list`, `frame-tree`
 and a top-frame `snapshot`, then it receives bounded, opaque references and
 the button's role and safe name. No password value, child content, raw DOM,
@@ -56,7 +56,7 @@ Unsupported requests must produce zero browser actions.
 
 ## B3 Click once or refuse
 
-**P1 · Depends on B2.** Given the selected document and fresh references,
+**P1 · Complete in I001.** Given the selected document and fresh references,
 when the test driver requests one `click`, then the fixture independently
 counts one effect on the selected button and zero on the guard. Replace the
 document with an identical-looking one before dispatch. The old request must
@@ -69,7 +69,7 @@ the operation disabled and record the gap.
 
 ## B4 Frame and session changes
 
-**P1 · Depends on B3.** Use two loopback origins and same-named frames.
+**P1 · [Verified in I002](../../tasks/browser-extraction.md#b4-two-origin-acceptance-on-2026-12-26).** Use two loopback origins and same-named frames.
 Exercise frame-local `read` and the B3 click in a selected child. Rebuild the
 frame, change its origin, switch away and back, and disconnect the browser
 in separate cases. Expect zero actions against a replacement, no sibling

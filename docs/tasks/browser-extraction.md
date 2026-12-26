@@ -24,6 +24,36 @@ from [Talos #452](https://github.com/wjhuang88/talos/issues/452).
 Talos owns admission, permissions and supervision. Keep the full migration
 open until an integrated receipt is on main. Publication is separate.
 
+## B4 two-origin acceptance on 2026-12-26
+
+[Claim #186](#installed-fixture-assignment) reached main at
+`fbb777652e4e2018686322bfa3e014b7fead5b03`. The two-origin implementation
+at `bac8b9522153637f16375b6281b1726950ecf987` and the additional text
+mutation regression at `0f7b3e5e143f2645100419f641e8b7623b6417e0` each
+ran in a clean clone with a new target directory. The platform, selected
+executable, dependency notices, lockfile and
+[offline and device commands](#i001-local-acceptance-on-2026-12-26)
+were unchanged. Each run passed 14 GNU and 14 musl offline checks, Clippy
+and 21 live musl tests with Chrome 159.0.8154.112. Each clone repeated the
+live suite with three and five threads using
+`cargo test --locked --offline --target "$target" -- --ignored --test-threads=N`
+from the Browser directory. Both working trees stayed clean.
+
+| Independent observation | Result |
+|---|---|
+| Two origins | One top page and two frames named panel. The only three fulfilled documents were the fixed pages. Lists and frame references stayed stable. Only the selected counter advanced. All guard counts remained zero. |
+| Replacement and changes | The tests waited for the specific replacement load before sending the stale click. A new frame, new origin, reload, tab switch and return, and browser disconnect all invalidated the session. The replacement and sibling counters stayed at zero where observable. |
+| Redirect | The test binary proved the destination was listening in a separate network namespace. Chromium reported a blocked redirect and the receiver saw no HTTP bytes. The ordinary executor has no listener. |
+| Revocation | Detached or restored buttons, changed labels, hidden or covered frames, and crossed or prior references produced no effect. Reads revealed no substituted text. The other 16 operations produced no browser command. |
+| Time and cancellation | A cancelled call before dispatch yielded known non-execution. A cancelled or lost response after the click left one increment and returned an unknown outcome. No retry or late read was accepted. |
+
+Independent technical, safety and API reviewers checked the implementation
+and [session agreement](../decisions/026-browser-session.md). The reviews
+led to checking the embedding frame's visibility, revoking even a rejected
+request on cancellation and tracking temporary button text changes. These
+are local backend receipts. The native package and installed consumer
+have separate checks under [I002](../iterations/I002-browser-session.md).
+
 ## I001 local acceptance on 2026-12-26
 
 The [claim](#local-browser-assignment) reached main at
