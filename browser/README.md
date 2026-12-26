@@ -16,6 +16,7 @@ rustup target add x86_64-unknown-linux-musl
 cargo fetch --locked
 cargo fmt --all -- --check
 python3 -B notices.py
+python3 -B qualification/test_installed.py
 cargo test --locked --offline
 cargo clippy --locked --offline --all-targets --target x86_64-unknown-linux-musl -- -D warnings
 cargo test --locked --offline --target x86_64-unknown-linux-musl
@@ -156,3 +157,39 @@ and stdout pipes, with only HOME and TMPDIR set to the same owned 0700
 directory. A normal stop returns stopped and exits successfully. A
 terminal failure ends the process after an error frame when feasible.
 Do not wait for a second acknowledgement or replay the request.
+
+## Verify an installed host
+
+This developer check runs the real Linux x86_64 CLI and Chrome on the
+[disposable machine](#disposable-browser-checks). It requires a controlling
+PTY, procfs for child processes, pidfds and inotify on private pipes and the
+profile filesystem. Use a reviewed Talos build with the
+[I420 entry point](https://github.com/wjhuang88/talos/pull/1526).
+The [first run](../docs/tasks/browser-extraction.md#b6-first-installed-run-on-2026-12-26)
+records the candidate, build commands and limitations. A matching version
+string alone does not identify that code.
+
+Build the four packages with the [pinned and live checks](#repeat-the-pinned-and-live-checks).
+Keep the checkout and installed binaries in trusted private directories.
+Set `TALOS_SOURCE` to the matching Talos checkout, `CLI` to the absolute
+installed executable and `CLI_SHA256` to its independently verified
+whole-file digest. From this repository's root run the two drivers.
+
+```sh
+PACKAGES="$PWD/bundles/browser-qualification"
+CHROME=/opt/google/chrome/chrome
+python3 -B browser/qualification/installed.py "$PACKAGES" \
+  --talos "$CLI" --talos-sha256 "$CLI_SHA256" --chromium "$CHROME"
+python3 -B "$TALOS_SOURCE/scripts/accept_browser_host.py" \
+  "$CLI" "$PACKAGES" "$CHROME" --check-timeouts
+```
+
+Both tests answer prompts automatically for the four fixed test packages.
+Never use them for an arbitrary helper or a real account. The plugin
+[driver](qualification/installed.py) verifies the four package digests,
+launches the opened CLI image and checks the helper, approval prompts,
+results, pipe activity, counters and cleanup. It temporarily removes
+and restores its own copy of the normal file. The host driver also
+checks the 32-call limit and waits for the 120-second limits. Stop on
+any unconfirmed cleanup. Check only this run's private resources before
+repeating the test. Never repeat a click whose result is unknown.
