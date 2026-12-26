@@ -2,6 +2,12 @@
 
 Owner: wjhuang88
 
+## I001 activation
+
+[Claim #184](https://github.com/wjhuang88/talos-plugins/pull/184) activates
+[I001](I001-browser-local.md) on merge for B1–B3 only. The inventory below
+records the original selection in #183.
+
 ## Plugin development on 2026-12-26
 
 At [f41a3c1](https://github.com/wjhuang88/talos-plugins/commit/f41a3c1f49cf73ccba526e78dd1140ade3663321)

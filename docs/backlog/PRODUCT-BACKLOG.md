@@ -3,7 +3,7 @@
 ## Current priorities
 
 Start with **B1** under [Browser #9](../tasks/browser-extraction.md).
-The first [planned iteration](../iterations/I001-browser-local.md) ends
+The first [iteration](../iterations/I001-browser-local.md) ends
 at one verifiable action in a local browser. **C1** can proceed independently
 under [Computer #10](../tasks/computer-extraction.md). Schedule **C2** or
 **C3** when the corresponding operator and desktop are available.
@@ -16,7 +16,7 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
-| B1 | Select and isolate Chromium | Planned | P1 | First claim under #9. Prove safe launch and cleanup before committing to a client. | [B1](active/browser.md#b1-prove-isolated-launch-and-shutdown), [host v2](active/browser.md#required-reads), [I001](../iterations/I001-browser-local.md) |
+| B1 | Select and isolate Chromium | Active on merge | P1 | [Claim #184](../tasks/browser-extraction.md#local-browser-assignment). Prove safe launch and cleanup before committing to a client. | [B1](active/browser.md#b1-prove-isolated-launch-and-shutdown), [host v2](active/browser.md#required-reads), [I001](../iterations/I001-browser-local.md) |
 | B2 | Return a frame-local snapshot | Planned | P1 | After B1. Exclude protected fields and child content. | [B2](active/browser.md#b2-identify-one-actionable-control), [host v2](active/browser.md#required-reads) |
 | B3 | Click once and refuse stale targets | Planned | P1 | After B2. Count effects independently, including a lost reply. | [B3](active/browser.md#b3-click-once-or-refuse), [host v2](active/browser.md#required-reads) |
 | B4 | Preserve frame and session boundaries | Next | P1 | After B3. Exercise two origins, replacement and disconnect. | [B4](active/browser.md#b4-frame-and-session-changes), [host v2](active/browser.md#required-reads) |

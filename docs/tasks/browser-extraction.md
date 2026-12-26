@@ -1,14 +1,29 @@
 # Browser receiving inventory
 
+Status: In Progress
+
 [Receiving #9](https://github.com/wjhuang88/talos-plugins/issues/9) tracks the official interactive executor. At [Talos 68438323](https://github.com/wjhuang88/talos/tree/684383238176d6879dea38f87c019bf8aba11663/plugins), the plugin tree contains the language guests, package tool and Computer workspace. No incubated Browser workspace was present. The BrowserExecutor implementations found under crates were examples and tests. [WEB-007](https://github.com/wjhuang88/talos/issues/452) owns the host contract and installed integration. This repository owns selection and implementation of the official backend.
+
+## Local browser assignment
+
+[Claim #184](https://github.com/wjhuang88/talos-plugins/pull/184) assigns
+wjhuang88 / Codex [I001](../iterations/I001-browser-local.md) under #9 on
+merge. Start with B1 and review the backend decision before B2 and B3.
+Use a standalone locked workspace, ordinary browser-free CI and a separate
+Linux x86_64 musl run with a real sandboxed Chromium and disposable local
+pages. Check target binding, no replay, denial of the other 17 operations,
+cleanup and applicable licenses. Preserve [Talos v2](#development-plan-on-2026-12-26)
+and the existing [published Kit pin](../../.github/testkit-release.json).
+Record the clean source revision, commands, browser, platform, results and
+limitations here. B4 needs its own activation after I001. Keep process
+integration, installed acceptance and release outside this assignment.
 
 ## Development plan on 2026-12-26
 
 The [migration](https://github.com/wjhuang88/talos/issues/1189) closed with the
 interface handoff. [I001](../iterations/I001-browser-local.md) proposes a
 local demonstration. [B1–B6](../backlog/active/browser.md) separate backend
-development, packaging and installed acceptance. Keep #9 unclaimed until a
-bounded assignment reaches main. Record backend selection and results here.
+development, packaging and installed acceptance. The [local assignment](#local-browser-assignment) covers the first three steps.
 
 The [preview.5 executor](https://github.com/wjhuang88/talos/tree/bcc02b95948378e70d42a3c512ff9da275591ad7/crates/talos-tools/src/browser_executor)
 and [Talos main at ac854a60](https://github.com/wjhuang88/talos/tree/ac854a60dfc9387f3123c3750b95e6f2b116d343/crates/talos-tools/src/browser_executor)
