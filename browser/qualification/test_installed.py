@@ -1,5 +1,6 @@
 """Offline checks for the terminal driver. No Talos binary, helper or browser."""
 
+from contextlib import nullcontext
 from hashlib import sha256
 import json
 import os
@@ -10,6 +11,7 @@ from unittest.mock import Mock, patch
 
 from console import Console, terminal
 import installed
+import lifecycle
 from lifecycle import notifications, process
 from session import ORIGINS, select_frame
 
@@ -125,15 +127,33 @@ test "$response" = 0a1b2c3d && printf 'accepted\n'
         cases = list(installed.unsupported(click))
         self.assertEqual(len(cases), 16)
         ops = {case["operation"] for case in cases}
-        self.assertEqual(len(ops), 16)
-        self.assertTrue(ops.isdisjoint({"tab-list", "frame-tree", "snapshot", "click", "read"}))
-        host = object.__new__(installed.Installed)
-        host.tty, host.pid, host.events = Mock(), 1, lambda: []
-        host.tty.expect.return_value = b"unexpected approval"
-        with patch("installed.io_totals", return_value=(0, 0)), self.assertRaises(ValueError):
-            host.begin(cases[0], rejection="UnsupportedOperation")
-        self.assertEqual(host.tty.line.call_count, 1)
-        host.tty.expect.assert_called_once_with(installed.PROMPT)
+        self.assertEqual(ops, {
+            "tab-new", "window-close", "wait-milliseconds", "tab-close", "tab-switch", "open",
+            "press", "scroll", "current-url", "screenshot", "hover", "check", "uncheck",
+            "wait-for-element", "fill", "select",
+        })
+        for command in cases:
+            host = object.__new__(installed.Installed)
+            host.tty, host.pid, host.events = Mock(), 1, lambda: []
+            host.tty.expect.return_value = b"unexpected approval"
+            with patch("installed.io_totals", return_value=(0, 0)), self.assertRaises(ValueError):
+                host.begin(command, rejection="UnsupportedOperation")
+            self.assertEqual(host.tty.line.call_count, 1)
+            host.tty.expect.assert_called_once_with(installed.PROMPT)
+
+    def test_observer_setup_failure_leaves_shutdown_to_owner(self):
+        with (
+            patch("lifecycle.children", return_value={9}),
+            patch("lifecycle.fixture_browser", return_value=9),
+            patch("lifecycle.pidfd", return_value=nullcontext(8)),
+            patch("lifecycle.isolation", return_value="mount"),
+            patch("lifecycle.watch_unmount", side_effect=OSError("no watch")),
+            patch("lifecycle.disconnect") as disconnect,
+            self.assertRaisesRegex(OSError, "no watch"),
+            lifecycle.observe(7, "browser"),
+        ):
+            self.fail("ran a test before monitoring was active")
+        disconnect.assert_not_called()
 
     def test_package_substitution(self):
         with TemporaryDirectory() as home:

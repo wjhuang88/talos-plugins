@@ -338,8 +338,11 @@ fn switch_away_and_back() {
 fn disconnect_ends_all_references() {
     let mut d = driver();
     let click = select(&mut d, 2);
-    d.browser.as_mut().unwrap().process.abort();
-    assert_eq!(send(&mut d, &click)["outcome"], "notExecuted");
+    crate::teardown::disconnect(&mut d.browser.as_mut().unwrap().process);
+    assert_eq!(
+        send(&mut d, &click),
+        json!({"kind":"Failure","operation":"click","code":"ContextUnavailable","outcome":"notExecuted"})
+    );
     assert!(d.ended && d.browser.is_none());
     assert_eq!(
         send(&mut d, &json!({"operation":"tab-list"}))["code"],
