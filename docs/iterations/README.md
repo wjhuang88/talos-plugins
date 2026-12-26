@@ -2,6 +2,15 @@
 
 Owner: wjhuang88
 
+## I002 selection on 2026-12-26
+
+At `c656a999`, [I001](I001-browser-local.md) has delivered
+the [local click and rejection evidence](../tasks/browser-extraction.md#i001-local-acceptance-on-2026-12-26).
+No other numbered iteration is active, planned, blocked or in review.
+[Claim #186](https://github.com/wjhuang88/talos-plugins/pull/186) selects [I002](I002-browser-session.md)
+under Browser #9 on merge. Keep Computer #157 in place and #80 and #81
+deferred. The Talos host owner handles the installed consumer.
+
 ## I001 activation
 
 [Claim #184](https://github.com/wjhuang88/talos-plugins/pull/184) activates

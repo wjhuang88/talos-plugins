@@ -1,6 +1,6 @@
 # I001 · One real browser action from a clean checkout
 
-**In review under [#184](https://github.com/wjhuang88/talos-plugins/pull/184) · 2026-12-26 · Owner wjhuang88 · [Browser #9](../tasks/browser-extraction.md)**
+**Complete under [#184](https://github.com/wjhuang88/talos-plugins/pull/184) · 2026-12-26 · Owner wjhuang88 · [Browser #9](../tasks/browser-extraction.md)**
 
 A contributor should be able to build this repository alone, find a button in
 an isolated Chromium page, click it once and see a stale click refused. This
@@ -78,6 +78,7 @@ On 2026-12-26 [#184](https://github.com/wjhuang88/talos-plugins/pull/184)
 activates B1–B3 when merged. Keep Computer #157 unchanged. No other numbered
 iteration is active, planned, blocked or in review at selection.
 
-The [clean source run](../tasks/browser-extraction.md#i001-local-acceptance-on-2026-12-26)
+The [implementation in #185](https://github.com/wjhuang88/talos-plugins/pull/185) merged at
+`c656a9992b1a5d156dfc631e6476e76e82580fcb`. The [clean source run](../tasks/browser-extraction.md#i001-local-acceptance-on-2026-12-26)
 covers B1–B3. The [backend guide](../../browser/README.md) gives the tested
 commands. Keep #9 open for frame changes and installed acceptance.

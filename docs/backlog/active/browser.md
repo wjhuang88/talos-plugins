@@ -8,7 +8,8 @@ The first user of the backend is a plugin developer testing a disposable
 page. The eventual user selects an installed Bundle and authorizes a specific
 action in Talos. Only B6 demonstrates that second path. See the
 [backlog](../PRODUCT-BACKLOG.md) for dependencies and [I001](../../iterations/I001-browser-local.md)
-for the first run. [Claim #184](../../tasks/browser-extraction.md#local-browser-assignment) covers B1–B3 on merge.
+for the first run. [Claim #184](../../tasks/browser-extraction.md#local-browser-assignment) delivered B1–B3.
+[Claim #186](../../tasks/browser-extraction.md#installed-fixture-assignment) covers B4–B6 in order on merge.
 
 ## Required reads
 
@@ -28,7 +29,7 @@ the host revision proposed for integration.
 
 ## B1 Prove isolated launch and shutdown
 
-**P1 · Selected for I001.** Compare a maintained Rust Chromium
+**P1 · Complete in I001.** Compare a maintained Rust Chromium
 DevTools Protocol (CDP) client with a small Rust adapter over an existing
 transport. Timebox the comparison to one engineering day. Check private
 transport, target events, redirect control, cancellation, licenses, notices,
