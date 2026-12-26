@@ -57,3 +57,12 @@ The [helper lifecycle check](../tasks/browser-extraction.md#helper-lifecycle-che
 adds eight live teardown cases and an independent unmount check. It
 reproduced the same four B5 packages. Use the normal package for an
 installed session and the other three only for the named failure cases.
+
+## First installed check
+
+The [B6 record](../tasks/browser-extraction.md#b6-first-installed-run-on-2026-12-26)
+covers the first three CLI installations and the two independent
+[drivers](../../browser/README.md#verify-an-installed-host).
+[Talos #1526](https://github.com/wjhuang88/talos/pull/1526) is under
+review. Repeat the installed check with the revised host before
+closing the receiving task.

@@ -94,9 +94,8 @@ def isolation(owner, browser):
 
 
 @contextmanager
-def watch_unmount(mount):
-    # A vanished /proc/PID/root path proves only that PID exited. Watch
-    # the backing filesystem itself, without keeping the mount alive.
+def notifications(paths, mask):
+    """Observe only the named test-owned inodes. Do not retain any open pipe ends."""
     libc = ctypes.CDLL(None, use_errno=True)
     libc.inotify_init1.argtypes = [ctypes.c_int]
     libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
@@ -104,28 +103,38 @@ def watch_unmount(mount):
     if fd < 0:
         raise OSError(ctypes.get_errno(), "inotify_init1")
     try:
-        # IN_ONLYDIR | IN_ATTRIB. Linux also reports IN_UNMOUNT without
-        # an explicit subscription. Never log any event names.
-        watch = libc.inotify_add_watch(fd, os.fsencode(mount), 0x01000000 | 0x4)
-        if watch < 0:
-            raise OSError(ctypes.get_errno(), "inotify_add_watch")
-        yield
+        watched = {}
+        for key, path in paths.items():
+            wd = libc.inotify_add_watch(fd, os.fsencode(path), mask)
+            if wd < 0:
+                raise OSError(ctypes.get_errno(), "inotify_add_watch")
+            require(wd not in watched, "expected distinct test resources")
+            watched[wd] = key
 
-        def unmounted():
+        def events():
             try:
-                data = os.read(fd, 4096)
+                data = os.read(fd, 65536)
             except BlockingIOError:
-                return False
+                return
             while data:
-                descriptor, mask, _, length = struct.unpack_from("=iIII", data)
-                if descriptor == watch and mask & 0x2000:  # IN_UNMOUNT
-                    return True
+                descriptor, event, _, length = struct.unpack_from("=iIII", data)
+                require(descriptor in watched and not event & 0x4000, "lost inotify events")
+                yield watched[descriptor], event
                 data = data[16 + length:]
-            return False
 
-        until(unmounted)
+        yield events
     finally:
         os.close(fd)
+
+
+@contextmanager
+def watch_unmount(mount):
+    # A vanished /proc/PID/root path proves only that PID exited. Watch
+    # the backing filesystem itself, without keeping the mount alive.
+    # IN_ONLYDIR | IN_ATTRIB. IN_UNMOUNT is reported automatically.
+    with notifications({"profile": mount}, 0x01000000 | 0x4) as events:
+        yield
+        until(lambda: any(mask & 0x2000 for _, mask in events()))
 
 
 @contextmanager
@@ -146,11 +155,17 @@ def observe(owner, binary):
     with pidfd(browser) as handle:
         require(browser in children(owner), "browser outside owned subtree")
         mount = isolation(owner, browser)
+        watching = False
         try:
             with watch_unmount(mount):
+                watching = True
                 yield browser, handle
                 until(lambda: not any(process(pid).exists() for pid in owned | {owner}))
         except BaseException as error:
+            # No interruption was injected before the observer entered.
+            # Let the caller close its host in that case.
+            if not watching:
+                raise
             # Never leave a stopped browser behind if an assertion fails.
             # The original failure, including a missing unmount, still fails the test.
             try:

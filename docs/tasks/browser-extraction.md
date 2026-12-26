@@ -24,6 +24,96 @@ from [Talos #452](https://github.com/wjhuang88/talos/issues/452).
 Talos owns admission, permissions and supervision. Keep the full migration
 open until an integrated receipt is on main. Publication is separate.
 
+## B6 first installed run on 2026-12-26
+
+The plugin team tested the [I420 candidate](https://github.com/wjhuang88/talos/pull/1526)
+from [Talos 4c64e865](https://github.com/wjhuang88/talos/commit/4c64e865319ad130322d2b19d2503f45991f95db).
+The [host team's record](https://github.com/wjhuang88/talos/blob/e09a9e49059eb622d07a89ec1cfd6ae48aaaa7f2/docs/iterations/I420-browser-session.md#installed-evidence)
+covers their independently built copies of the [B5 inputs](#b5-package-acceptance-on-2026-12-26).
+Keep #9 open for the revised host. Its review identified issues with
+numeric precision, cancellation, process cleanup and CLI compatibility.
+These results apply to the first revision only.
+
+[Plugin #189](https://github.com/wjhuang88/talos-plugins/pull/189) reached main at
+`2461b371487bbd197dd4d46bd6dd82241173c2a0`.
+[Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51912708514)
+reproduced the B5 archive and helper digests. For B6 the first
+[installed driver](../../browser/qualification/installed.py) at
+`6649ef3e8ec117efc0bd5c5a6ca8e00751f5a9dc` and the extended checks at
+`3e997c30912ecb45d3fd5ae74d794e92053c7a94` each built all four packages
+twice from clean source. All four matched the original local packages
+from `a6564cfe1b9aa87a63021e5eb7950aa9cee9db9a` byte for byte.
+The platform and [Chrome 159 installation](#i001-local-acceptance-on-2026-12-26)
+were unchanged. The static musl helper ran on both GNU and musl CLI builds
+on this one Linux x86_64 machine.
+
+| Local executable | SHA-256 |
+|---|---|
+| Host team's CLI | `7e99b8c5f2936df2a051b04420028895e18eb99ae7b23d8ee2c6bf21e4a350fd` |
+| Host team's Test Kit | `ed86fcc0a07e69a46afa768f916b09028bf1d088124cc8bd16463796a49a73a9` |
+| Independent GNU CLI | `108141dfa6d7dc645bb24a464cdffd3ad160e97fff04b3024138383067182862` |
+| Independent musl CLI | `b92cec6725cc707919d67a3daf599e6c1f88bbd9469508cd47914954b366b483` |
+
+All four reported the same static inspection bytes as the two pinned B5
+inspectors for each archive. For each independent installation, start
+from a fresh Talos checkout of the indicated revision, Rust 1.99.0,
+a populated locked cache and a new absolute private directory `OUT`.
+Run once with `TARGET=x86_64-unknown-linux-gnu` and again with
+`TARGET=x86_64-unknown-linux-musl`, with that Rust target and musl-gcc installed.
+
+```sh
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4
+export CC_x86_64_unknown_linux_musl=musl-gcc
+cargo install --offline --debug --locked --path crates/talos-cli --target "$TARGET" \
+  --target-dir "$OUT/objects" --root "$OUT/installed" --bin talos
+CLI="$OUT/installed/bin/talos"
+sha256sum "$CLI"
+```
+
+Use the [two PTY commands](../../browser/README.md#verify-an-installed-host)
+with the trusted CLI's own digest and the corresponding four local packages.
+The three installations passed the nine plugin scenarios and the host
+script with both 120-second timeouts. These were automated confirmations
+on a private terminal with test-owned pages. No personal browser, live
+site, model session, persistent installation or publisher verification
+was involved.
+
+| Scenario | Observed result |
+|---|---|
+| Setup declined, package withdrawn | Decline exited successfully. Removing the copy made selection fail before the ready prompt. Both had zero reaped-child page faults. [Host selection](https://github.com/wjhuang88/talos/blob/4c64e865319ad130322d2b19d2503f45991f95db/crates/talos-tools/src/browser_executor/local.rs#L163-L185) verifies the package before launch. |
+| Normal selection, restoration | Reusing the path, original bytes and temporary home required fresh setup and approval. Refusing the first tab list left no browser. Wrong frame, stale snapshot, replay and declined calls caused no pipe activity. The extended driver checked all 16 unsupported operations. |
+| Clicks on separate frames | The counters in root, same-origin and other-origin order moved from `0/0/0` to `0/0/1`, `0/1/1` and `1/1/1`. Each approved click consumed its own snapshot. |
+| Frame replacement, changed origin, disconnected Chrome | The click returned `ContextUnavailable` with `notExecuted`. Both replacement variants verified zero effects before returning. |
+| Lost CDP reply | The [test helper](../../browser/src/qualification.rs) checked one increment in the third frame and zero guard hits. It sent a failure to Talos and Talos read it. |
+| Terminal interruption | The test paused its own Chrome, waited for click payload consumption and sent Ctrl+C. No response crossed the helper's output pipe. This and the lost reply both ended the session with `IndeterminateExecution` and `unknown`. No retry. |
+
+The driver checked the running images, temporary environment, exact
+approval scope and terminal diagnostics. Inotify on the two private
+pipes detects activity and direction without consuming content. It
+does not count messages. The counter checks establish effects. Child
+page faults corroborate the launch path but do not identify every
+short-lived process. From the first tab response the driver checked
+the observed browser subtree, isolated namespaces and private profile.
+The sampled processes exited, the profile filesystem reported
+`IN_UNMOUNT`, and the verified staging directory disappeared.
+
+Additional local checks on the three CLIs covered previous challenge
+codes, calls from a previous session, approval interruption, modified
+files, the 32-request limit and an actual 30-second in-flight timeout.
+A separate external Rust caller checked target binding, an abandoned
+grant against a new invocation of the same request, the final available
+slot, cross-session rejection, cancellation and expiry of a 120-second grant.
+
+Independent technical, safety and API reviews led to earlier checks of
+reference stability, exact refusal and diagnostic matching, CLI descriptor
+binding and separate pipe evidence. One live unit test observed an
+unknown outcome when a click followed termination of the bubblewrap
+supervisor. It had not established that Chrome was gone. The regression
+now waits for the observed subtree to exit and checks the full refusal.
+It passed 48 times across six workers. The clean suite then passed 16
+offline tests on each GNU and musl build and 21 live musl tests in
+three runs. The production helper and package format did not change.
+
 ## Helper lifecycle checks on 2026-12-26
 
 [B5 in #188](https://github.com/wjhuang88/talos-plugins/pull/188) reached

@@ -94,6 +94,14 @@ impl Witness {
     }
 }
 
+pub(super) fn disconnect(process: &mut Process) {
+    // Reaping the bubblewrap supervisor can precede the exit of Chromium.
+    // Establish loss of the browser before testing a new operation.
+    let witness = Witness::observe(process.pid());
+    process.abort();
+    witness.gone();
+}
+
 #[test]
 #[ignore = "requires isolated Linux with Chrome and bubblewrap"]
 fn teardown() {
