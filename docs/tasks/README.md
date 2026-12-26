@@ -6,6 +6,8 @@ Owner: wjhuang88
 
 At each handoff record revisions in both repositories, completed validation, remaining dependencies, next command and accountable actor.
 
+[Pull request checks](2026-12-26-ci-workflow-gates.md) · In Progress on merge of #190. Workflow orchestration only. Migration assignments remain unchanged.
+
 ## Develop language packages
 
 The [language owner](language-extraction.md) records the original source-relative imports, their replacement by guest-local modules, independent builds and candidate Test Kit evidence. Run the [README build commands](../../README.md#build-the-language-guests) from this repository. The [published Kit record](../language-ci.md#published-kit-record) pins Talos v0.12.0-preview.2. Check the [five platform results](language-extraction.md#upgrade-and-rollback-of-a-saved-language) before repeating the [installed checks](../language-ci.md#saved-choices-on-five-platforms) with a new candidate. Record the run and both artifact digests in the owner.
