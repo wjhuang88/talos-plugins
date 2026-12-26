@@ -102,7 +102,7 @@ codes, calls from a previous session, approval interruption, modified
 files, the 32-request limit and an actual 30-second in-flight timeout.
 A separate external Rust caller checked target binding, an abandoned
 grant against a new invocation of the same request, the final available
-slot, cross-session rejection, cancellation and expiry after 121 seconds.
+slot, cross-session rejection, cancellation and expiry of a 120-second grant.
 
 Independent technical, safety and API reviews led to earlier checks of
 reference stability, exact refusal and diagnostic matching, CLI descriptor
