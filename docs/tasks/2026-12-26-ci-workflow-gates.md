@@ -1,6 +1,8 @@
 # Plugin pull request checks
 
-Status: Review
+Status: Complete
+
+Completion Commit: 4d7adc0a36821759dae2c988dc7cc7c0cb8ca3f9
 
 Use the existing required `Language delivery` result to enforce the selected
 Language, Computer and Browser checks on pull requests. Keep the main
@@ -34,7 +36,7 @@ product changes, device actions, branch rules, tags, signing or publication.
 On failure stop dependent work, preserve the example and retry after a fix.
 Record any blocked check and the next command here. Roll back by reviewed PR.
 
-## Candidate checks
+## Verification on 2026-12-27
 
 The PR workflow runs governance once, calls the selected workflows and checks
 each result. The main and manual Language jobs retain their release contract.
@@ -42,17 +44,30 @@ The local routing test exercises all eight selections, unexpected skips,
 missing outputs, failures, cancellations, renames and deletions. The Windows
 fixture now writes the same LF build record as the Linux signing job.
 
-Run `python3 -B scripts/test_plugin_ci.py`, governance with the target base,
-its fixtures, the protection fixtures and the five-target comparison. Run
-the Kit tests on Linux with Python 3.14 and real symlink support. Before
-closure, check the candidate PR results and independent review, then record
-the merged revision and actual PR number. No device or publication evidence.
+The local governance, routing, release protection and five-target checks
+passed. On Linux, Python 3.14 exercised the real Kit symlink case and
+`cargo test --locked --workspace` passed. Windows verified the LF record.
+The local Windows account could not create a symlink for the Linux fixture.
+
+Independent agent review approved `64df2b2819aa1d4c39d42d6d78d9087ecbaa7c47`.
+The maintainer’s authorization is recorded separately on
+[#193](https://github.com/wjhuang88/talos-plugins/pull/193).
+The [PR run](https://github.com/wjhuang88/talos-plugins/actions/runs/51972655258)
+passed all 22 selected jobs. The nested Language governance job was skipped
+because the caller had already checked governance.
+
+On the merge commit, [Language](https://github.com/wjhuang88/talos-plugins/actions/runs/51974002105)
+passed all nine jobs in the first attempt.
+[Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/51974002050)
+passed all eleven, including five inactive installations.
+[Browser](https://github.com/wjhuang88/talos-plugins/actions/runs/51974002101)
+passed its offline checks. These checks confer no device or publication authority.
 
 ## Collaboration Claim
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | Plugin PR routing, prerequisite handling and result aggregation |
@@ -61,8 +76,8 @@ the merged revision and actual PR number. No device or publication evidence.
 | Governance Claim PR | #190 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer requires independent agent review and passing CI before merge. The shared account records the merge decision separately. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-26 |
+| Implementation PR | #193 |
+| Last Updated | 2026-12-27 |
 | Handoff / Release Condition | Record the merged checks and evidence here or hand off the remaining checks explicitly. |
 
-Assignment takes effect only when [#190](https://github.com/wjhuang88/talos-plugins/pull/190) reaches main.
+[#190](https://github.com/wjhuang88/talos-plugins/pull/190) established the assignment on main.
