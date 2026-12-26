@@ -24,6 +24,54 @@ from [Talos #452](https://github.com/wjhuang88/talos/issues/452).
 Talos owns admission, permissions and supervision. Keep the full migration
 open until an integrated receipt is on main. Publication is separate.
 
+## Helper lifecycle checks on 2026-12-26
+
+[B5 in #188](https://github.com/wjhuang88/talos-plugins/pull/188) reached
+main at `a6564cfe1b9aa87a63021e5eb7950aa9cee9db9a`.
+[Browser CI](https://github.com/wjhuang88/talos-plugins/actions/runs/51904742923)
+reproduced all four [archive and helper pairs](#b5-package-acceptance-on-2026-12-26).
+Two clean checkouts of `7b2ea60d772fee1ab8b9f547070fd93c255deef0` repeated
+the [build](../../browser/README.md#repeat-the-pinned-and-live-checks)
+and [test commands](#i001-local-acceptance-on-2026-12-26) on the same
+Arch Linux machine with Chrome 159.0.8154.112. All four archives matched
+the main build byte for byte. Both static inspectors passed their positive
+and negative cases. The GNU and musl offline suites each passed 16 tests.
+The 21 live musl tests passed three times.
+
+The [lifecycle driver](../../browser/qualification/lifecycle.py) ran the
+normal helper in eight fresh sessions. Each observed separate PID, network
+and mount namespaces, a private profile, no listening TCP socket and no
+host pipe inherited by the browser. Each checked the exit of the observed
+processes and received the kernel unmount event for the profile filesystem.
+
+| Case | Observation |
+|---|---|
+| Normal stop | Click acknowledged, stopped returned, both output pipes closed and the helper exited successfully. |
+| Browser disconnect before click | The helper returned `ContextUnavailable` with `notExecuted` and terminated. |
+| Forced helper exit | The private browser subtree disappeared and its filesystem unmounted. |
+| Cancellation, a second request, loss of either pipe | The driver paused the test browser and waited for the helper to consume the click. Each interruption ended a 30-second request in under five seconds. |
+| Expiry without an interruption | No reply. The test observed the helper exit between 500 and 1,000 ms from sending a 500 ms request. |
+
+Independent technical and safety review led to separate interruption
+and expiry checks, direct pidfd timing, bounded pipe closure and a
+filesystem check independent of PID disappearance. A local negative
+control held the private mount open after browser exit and the check
+failed as intended. Timing controls rejected 480 and 1,200 ms delays
+and accepted 500 and 560 ms. The driver samples descendants and measures
+when exit becomes observable. Scheduling can affect that measurement.
+API review confirmed that an explicit `--chromium` selects these tests.
+They do not change the helper protocol or start a browser in CI.
+
+Separately, the CLI and Test Kit built from
+[Talos 6e26c921](https://github.com/wjhuang88/talos/commit/6e26c9214370f602351a81ccf82480dbf876e22e)
+ran `check-protocol --capability browser` on offline frames. Both
+accepted a recording with two explicit refusals and rejected a missing
+reply, a late reply after cancellation, trailing data and a recording
+with zero requests. A live helper may stop immediately after the handshake
+under [decision 026](../decisions/026-browser-session.md). These are
+local driver and recording checks. [B6](../backlog/active/browser.md#b6-verify-an-installed-operation)
+still requires an installed Talos session.
+
 ## B5 package acceptance on 2026-12-26
 
 [B4 in #187](https://github.com/wjhuang88/talos-plugins/pull/187) reached

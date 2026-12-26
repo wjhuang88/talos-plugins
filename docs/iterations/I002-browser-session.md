@@ -52,3 +52,8 @@ supplies the normal candidate and three test variants. Use the commands
 and per-file digests in that record. [Talos I420](https://github.com/wjhuang88/talos/blob/6e26c9214370f602351a81ccf82480dbf876e22e/docs/iterations/I420-browser-session.md)
 owns the CLI and admission path for B6. Its claim was accepted in
 [Talos #1523](https://github.com/wjhuang88/talos/pull/1523).
+
+The [helper lifecycle check](../tasks/browser-extraction.md#helper-lifecycle-checks-on-2026-12-26)
+adds eight live teardown cases and an independent unmount check. It
+reproduced the same four B5 packages. Use the normal package for an
+installed session and the other three only for the named failure cases.
