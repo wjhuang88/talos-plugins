@@ -1,10 +1,15 @@
-# Plan the remaining language guests
+# Deliver the remaining language guests
 
 Status: In Progress
 
-[Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) assigns
-coordination and planning only to wjhuang88 / Codex on merge to main.
-Keep this assignment until a reviewed handoff or a separate delivery claim.
+[Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) assigns
+the 21 local guests to wjhuang88 / Codex on merge. Retain the assignment
+through producer verification and Talos handoff.
+
+[Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) covered
+[planning](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8114881188).
+The [implementation request](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8122377566)
+selects [I003](../iterations/I003-language-guests.md) for local delivery.
 
 [Plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197) is the
 receiving issue for [Talos #616 / LANG-004](https://github.com/wjhuang88/talos/issues/616).
@@ -61,13 +66,11 @@ Verify the chosen provider through dispatch evidence as well as the result.
 Keep an unrelated built-in usable. Check that revoking the Go choice restores
 the agreed route without changing the other selections.
 
-## Handoff before implementation
+## Planning baseline
 
-Return the merged planning record to the Talos owner and keep both issues
-open. Before selecting a delivery slice, compare the inventory with the
-then-current host, agree on the supported operations and check the public
-contract, Test Kit coverage, grammar build requirements and licensing.
-Obtain an effective implementation claim before changing a guest.
+The [Talos owner](https://github.com/wjhuang88/talos/issues/616#issuecomment-8115304575)
+confirmed the same 21 IDs. Keep the original guest queries and the host
+permission boundary. Record each package independently before handoff.
 
 For a future candidate, use [decision 004](../decisions/004-language-packages.md)
 and the [pinned Test Kit](../../.github/testkit-release.json) as the existing
@@ -80,5 +83,5 @@ producer CI, positive and negative Kit checks and the Talos installed result.
 
 The [Talos migration plan](https://github.com/wjhuang88/talos/blob/6310b9a3cea881b2f7138b2c528f0b715b62f917/docs/backlog/active/LANG-004-language-provider-composition-migration-closure.md)
 keeps distribution, compatibility, upgrade, downgrade, offline recovery,
-static parser removal and size evidence with the host. LANG-004-D and E,
-delivery iterations, releases and changes to defaults remain outside this claim.
+static parser removal and size evidence with the host. Grammar retirement,
+releases and changes to defaults remain outside this claim.

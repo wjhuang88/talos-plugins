@@ -2,6 +2,14 @@
 
 Owner: wjhuang88
 
+## I003 selection on 2026-12-27
+
+At `b000f59d`, I001 and I002 are complete. No numbered iteration remains
+active, planned, blocked or in review. [I003](I003-language-guests.md)
+selects [L2 under #197](../tasks/language-migration.md) for local guest
+delivery. Retain the separate Computer assignment, L1 proposal and deferred
+release work. Implementation starts after the delivery claim reaches main.
+
 ## I002 completion
 
 On 2026-12-27 the [installed Browser handoff](../tasks/browser-extraction.md#mainline-handoff)
