@@ -23,5 +23,27 @@ pub(super) fn lookup(language: &str) -> Option<LocalLanguage> {
             }
         };
     }
-    languages!("go")
+    languages!(
+        "go",
+        "javascript" ["jsdoc"],
+        "typescript" ["javascript", "jsdoc"],
+        "c",
+        "cpp" ["c"],
+        "java",
+        "kotlin" ["nvim-treesitter"],
+        "c-sharp",
+        "dart",
+        "swift",
+        "bash",
+        "powershell",
+        "lua",
+        "php",
+        "ruby",
+        "json",
+        "toml",
+        "sql",
+        "html" ["css", "javascript", "jsdoc"],
+        "css",
+        "markdown" ["css", "html", "javascript", "jsdoc", "toml", "yaml", "nvim-treesitter"],
+    )
 }

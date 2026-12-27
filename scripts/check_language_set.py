@@ -16,6 +16,26 @@ LANGUAGES = ("rust", "python")
 # Keys are selectable guests. Values are their additional notice files.
 LOCAL_GUESTS = {
     "go": (),
+    "javascript": ("jsdoc",),
+    "typescript": ("javascript", "jsdoc"),
+    "c": (),
+    "cpp": ("c",),
+    "java": (),
+    "kotlin": ("nvim-treesitter",),
+    "c-sharp": (),
+    "dart": (),
+    "swift": (),
+    "bash": (),
+    "powershell": (),
+    "lua": (),
+    "php": (),
+    "ruby": (),
+    "json": (),
+    "toml": (),
+    "sql": (),
+    "html": ("css", "javascript", "jsdoc"),
+    "css": (),
+    "markdown": ("css", "html", "javascript", "jsdoc", "toml", "yaml", "nvim-treesitter"),
 }
 SELECTABLE = (*LANGUAGES, *LOCAL_GUESTS)
 METADATA = ("1.root.json", "1.targets.json", "1.snapshot.json", "timestamp.json")

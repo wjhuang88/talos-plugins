@@ -10,3 +10,6 @@
 /package/computer-notices/accessibility-MIT.txt whitespace=-blank-at-eof
 /browser/THIRD-PARTY-NOTICES.txt text eol=lf
 /package/language-notices/*.txt text eol=lf
+/package/language-notices/inventory.tsv text eol=lf
+# Preserve upstream license whitespace.
+/package/language-notices/ruby.txt whitespace=-blank-at-eof

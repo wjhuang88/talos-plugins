@@ -1,0 +1,20 @@
+========================================
+arborium-kotlin v2.18.2
+arborium-kotlin 2.18.2, queries/highlights.scm
+The upstream query adapts nvim-treesitter's Kotlin highlighting rules.
+Changes include removing #lua-match? predicates and updating captures
+and grammar node names. Apache License, Version 2.0.
+https://github.com/nvim-treesitter/nvim-treesitter/blob/f8ab59861eed4a1c168505e3433462ed800f2bae/queries/kotlin/highlights.scm
+https://github.com/bearcove/arborium/blob/45fae8adc0d4e62a42d68eda0454f606b3fff6aa/langs/group-bark/kotlin/def/queries/highlights.scm
+Parser license (MIT)
+https://github.com/fwcd/tree-sitter-kotlin/blob/57fb4560ba8641865bc0baa6b3f413b236112c4c/LICENSE
+
+The MIT License (MIT)
+
+Copyright (c) 2019 fwcd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -360,3 +360,6 @@ macro_rules! export_provider {
         }
     };
 }
+
+#[cfg(feature = "swift")]
+pub mod swift;
