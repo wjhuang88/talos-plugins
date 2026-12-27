@@ -164,7 +164,7 @@ Do not wait for a second acknowledgement or replay the request.
 ## Try the isolated Browser session
 
 Use the [disposable Linux x86_64 environment](#disposable-browser-checks),
-the [tested Talos source](../docs/tasks/browser-extraction.md#b6-installed-acceptance)
+the [tested Talos source](../docs/tasks/browser-extraction.md#mainline-handoff)
 and the [local package build](#build-a-local-native-package). This runs a
 native executable with your account privileges. Review the build and
 keep its files private. The host stages the selected helper only for
@@ -253,7 +253,7 @@ This developer check runs the real Linux x86_64 CLI and Chrome on the
 PTY, procfs for child processes, pidfds and inotify on private pipes and the
 profile filesystem. Use a reviewed Talos build with the
 [I420 entry point](https://github.com/wjhuang88/talos/pull/1526).
-The [installed acceptance record](../docs/tasks/browser-extraction.md#b6-installed-acceptance)
+The [installed acceptance record](../docs/tasks/browser-extraction.md#mainline-handoff)
 identifies the source, build commands and limitations. A matching version
 string alone does not identify that code.
 

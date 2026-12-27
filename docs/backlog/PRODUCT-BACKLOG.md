@@ -2,8 +2,9 @@
 
 ## Current priorities
 
-[Browser B1–B6](../tasks/browser-extraction.md#b6-installed-acceptance)
-passed for the isolated local fixture in [I002](../iterations/I002-browser-session.md).
+[Browser #9](../tasks/browser-extraction.md#mainline-handoff) delivered
+the isolated local fixture in two iterations. [I001](../iterations/I001-browser-local.md)
+completed B1–B3. [I002](../iterations/I002-browser-session.md) completed B4–B6.
 **C1** can proceed under [Computer #10](../tasks/computer-extraction.md).
 Schedule **C2** or **C3** when the corresponding operator and desktop are available.
 

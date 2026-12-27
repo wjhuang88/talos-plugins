@@ -14,8 +14,8 @@ producers moved here.
 For [Browser #9](../tasks/browser-extraction.md), a user should be able to
 authorize one action on the selected document. A replacement document must
 receive no action from an earlier request. The [local browser test](../iterations/I001-browser-local.md)
-checks target identity. [Installed acceptance](../backlog/active/browser.md#b6-verify-an-installed-operation)
-additionally requires the Talos permission path under
+checks target identity. [Installed acceptance](../tasks/browser-extraction.md#mainline-handoff)
+verified the Talos permission path for the isolated fixture under
 [WEB-007](https://github.com/wjhuang88/talos/issues/452).
 
 The deferred [platform task](../tasks/distribution-followup.md) covers how users in mainland China can install, update and roll back the same verified release when GitHub and the global origin are unavailable. Record [regional qualification](../releases/distribution-options.md#mainland-china-access) for the index, verification material, selected archives and retained versions.

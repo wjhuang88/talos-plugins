@@ -11,6 +11,9 @@ acceptance and disposition. Update the owner before the Board.
 
 ## Migration history
 
+[Browser #9](../tasks/browser-extraction.md#mainline-handoff) completed
+[B1–B6](active/browser.md) for the isolated Linux x86_64 fixture.
+
 The [migration register](../migration.md) retains both repositories' owners.
 The [language handoff](../tasks/language-extraction.md#current-language-handoff)
 closed #4. The [signing receipt](../tasks/signed-candidates.md#cross-repository-qualification),

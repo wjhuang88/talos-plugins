@@ -2,6 +2,15 @@
 
 Owner: wjhuang88
 
+## I002 completion
+
+On 2026-12-27 the [installed Browser handoff](../tasks/browser-extraction.md#mainline-handoff)
+completed [I002](I002-browser-session.md) after [I001](I001-browser-local.md).
+These were the only two numbered plugin iterations at `5be6af5e`.
+Use the [backlog](../backlog/PRODUCT-BACKLOG.md)
+and [Board](../BOARD.md) for the next selection. The earlier entries
+describe their original scope.
+
 ## I002 selection on 2026-12-26
 
 At `c656a999`, [I001](I001-browser-local.md) has delivered
