@@ -1,6 +1,6 @@
 # I003 · Independently selectable language guests
 
-**Proposed · 2026-12-27 · wjhuang88 / Codex · [Plugin #197](../tasks/language-migration.md)**
+**Active on merge of [#199](https://github.com/wjhuang88/talos-plugins/pull/199) · 2026-12-27 · wjhuang88 / Codex · [Plugin #197](../tasks/language-migration.md)**
 
 The [implementation request](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8122377566)
 selects the [six batches](../tasks/language-migration.md#inventory-on-2026-12-27).

@@ -2,6 +2,10 @@
 
 Status: In Progress
 
+[Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) assigns
+the 21 local guests to wjhuang88 / Codex on merge. Retain the assignment
+through producer verification and Talos handoff.
+
 [Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) covered
 [planning](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8114881188).
 The [implementation request](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8122377566)
