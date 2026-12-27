@@ -149,6 +149,12 @@ jobs:
           node --version
           python3 -B scripts/verify_published_kit.py --local-guests target/local-guests \
             | tee "$RUNNER_TEMP/local-guests.txt"
+          (
+            cd target/local-guests
+            [[ "$(cat source.txt)" == "$SOURCE" ]]
+            [[ "$(wc -l < SHA256SUMS)" == 86 ]]
+            sha256sum --quiet -c SHA256SUMS
+          )
           {
             echo '### Local language checks'
             echo '```text'

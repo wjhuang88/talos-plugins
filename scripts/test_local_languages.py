@@ -180,7 +180,7 @@ def inspect(kit, root, target):
     return providers
 
 
-def record(output, source, providers):
+def write_handoff(output, source, providers):
     # The host can check one manifest digest and then every handed-off file.
     handoff = {"source": source, "providers": providers}
     (output / "source.txt").write_bytes((source + "\n").encode())
@@ -216,7 +216,7 @@ def qualify(executable, output):
     with pinned_kit(executable, version, checksum) as kit:
         providers = inspect(kit, output, target)
     subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], check=True)
-    record(output, source, providers)
+    write_handoff(output, source, providers)
 
 
 if __name__ == "__main__":
