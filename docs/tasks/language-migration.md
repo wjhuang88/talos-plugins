@@ -1,6 +1,10 @@
 # Plan the remaining language guests
 
-Status: Intake
+Status: In Progress
+
+[Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) assigns
+coordination and planning only to wjhuang88 / Codex on merge to main.
+Keep this assignment until a reviewed handoff or a separate delivery claim.
 
 [Plugin #197](https://github.com/wjhuang88/talos-plugins/issues/197) is the
 receiving issue for [Talos #616 / LANG-004](https://github.com/wjhuang88/talos/issues/616).
