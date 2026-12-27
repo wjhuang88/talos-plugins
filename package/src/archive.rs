@@ -31,9 +31,6 @@ fn valid_id(value: &str) -> bool {
 
 pub(super) fn author_identity(id: &str, language: &str) -> Result<(), Box<dyn Error>> {
     if !valid_id(id)
-        || id
-            .strip_prefix("talos-language-")
-            .is_some_and(|name| super::local_language::lookup(name).is_some())
         || matches!(
             id,
             "com0" | "lpt0" | "talos-language-rust" | "talos-language-python" | "talos-languages"

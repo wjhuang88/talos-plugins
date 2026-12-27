@@ -32,9 +32,17 @@ class Routing(unittest.TestCase):
             self.assertEqual(select(diff(path, *docs)), {component})
         self.assertEqual(select(diff("computer/v1/a", "browser/Cargo.lock")), {"browser", "computer"})
 
+    def test_shared_package_versions(self):
+        for workflow in ("computer.yml", "browser.yml"):
+            push = (WORKFLOWS / workflow).read_text(encoding="utf-8").split("  workflow_call:")[0]
+            self.assertIn("      - 'languages/*/BUNDLE_VERSION'", push)
+        for version in (WORKFLOWS.parents[1] / "languages").glob("*/BUNDLE_VERSION"):
+            self.assertEqual(select(diff(version.relative_to(WORKFLOWS.parents[1]).as_posix())), ALL)
+
     def test_shared_unknown_and_malformed(self):
         for path in ["browser/THIRD-PARTY-NOTICES.txt", "languages/python/BUNDLE_VERSION",
-                     "languages/rust/BUNDLE_VERSION", "package/src/main.rs", "Cargo.toml", "Cargo.lock",
+                     "languages/rust/BUNDLE_VERSION", "languages/c-sharp/BUNDLE_VERSION",
+                     "languages/future/BUNDLE_VERSION", "package/src/main.rs", "Cargo.toml", "Cargo.lock",
                      "scripts/check_computer_host.py", ".github/workflows/computer.yml", "docs/file.json",
                      "docs/../a.md", "docs/file\n.md", "unrecognized"]:
             self.assertEqual(select(diff(path)), ALL)
