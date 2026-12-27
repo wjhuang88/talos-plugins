@@ -28,6 +28,10 @@ At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo 
 
 ## Next language delivery
 
+[Remaining languages #197](language-migration.md) coordinates the candidate
+list and responsibilities with [Talos #616](https://github.com/wjhuang88/talos/issues/616).
+The first proposed guest is Go. Implementation needs a separate claim.
+
 [TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. [Per-language packages](language-extraction.md#per-language-packages) shipped under #4. Decision 004 took effect in #36. The proposed [packaged guest regression tests](../backlog/active/language.md) need a new receiving task. Check each downloaded CI artifact and run the README checks from a clean checkout. The host owns user-facing on-demand retrieval.
 
 ## Independent authors

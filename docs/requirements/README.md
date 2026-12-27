@@ -11,6 +11,12 @@ Register each request with its source, user-visible outcome and acceptance befor
 worked together in one installed session and the language and Computer
 producers moved here.
 
+Under [Talos #616](https://github.com/wjhuang88/talos/issues/616), users
+should be able to choose one additional language without changing how
+unrelated languages work. [Plugin #197](../tasks/language-migration.md)
+records the proposed checks for selection, coexistence and recovery.
+Current downloads and built-in defaults stay unchanged.
+
 For [Browser #9](../tasks/browser-extraction.md), a user should be able to
 authorize one action on the selected document. A replacement document must
 receive no action from an earlier request. The [local browser test](../iterations/I001-browser-local.md)
