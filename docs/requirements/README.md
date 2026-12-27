@@ -14,7 +14,8 @@ producers moved here.
 Under [Talos #616](https://github.com/wjhuang88/talos/issues/616), users
 should be able to choose one additional language without changing how
 unrelated languages work. [Plugin #197](../tasks/language-migration.md)
-records the proposed checks for selection, coexistence and recovery.
+records the [local candidates](../tasks/language-migration.md#local-producer-receipt)
+and the checks for selection, coexistence and recovery.
 Current downloads and built-in defaults stay unchanged.
 
 For [Browser #9](../tasks/browser-extraction.md), a user should be able to

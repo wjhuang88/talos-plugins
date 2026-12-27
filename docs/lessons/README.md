@@ -4,6 +4,26 @@ Owner: wjhuang88
 
 Record the observed failure, its cause, correction and a regression check that would have detected it.
 
+## Exercise the compiled guest on mixed syntax
+
+The initial Swift highlighter exhausted the host fuel budget even on
+`42`. An early correction passed the Kit probe but still failed on short
+examples combining declarations, calls and conditionals. The
+[Swift comparison](../../languages/guest/src/swift/tests.rs) checks the
+original capture names, ranges and priorities as well as the flattened
+tokens. Run the [mixed fixture](../../languages/guest/src/swift/mixed.swift)
+under the unchanged host limits before accepting the [compiled guest](../tasks/language-migration.md#swift-highlighting).
+For negative checks require the specific failure. A command-line usage
+error cannot demonstrate cancellation.
+
+## Check the handoff after package verification
+
+The first full [local producer run](../language-ci.md#reproduce-the-local-set)
+passed the package checks but failed while writing the inventory. A local
+Kit record shadowed the writer. Keep the writer's name distinct and run
+the complete command in CI. Check the source revision, count and digests
+of the files listed in `SHA256SUMS` before handing them to the host.
+
 ## Wait for a changed control before checking stale input
 
 An early [Linux session run](../tasks/computer-extraction.md#linux-session-acceptance-on-2026-12-23) checked the window state too soon after asking GTK to destroy or move a control. Sending the signal did not establish that the GTK event loop had processed it. The [qualification driver](../../computer/qualification/linux/atspi/verify-session.py) now waits for independent readback of the expected change before approving the old target. It then requires a stale response, unchanged values and no additional bus call.
