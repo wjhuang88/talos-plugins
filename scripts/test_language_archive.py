@@ -561,6 +561,8 @@ print(*lines, sep="\n")
         verify([signed] + selected, [expected[0], root / language, root / archive_name(language)]
                + releases)
     for extra in (["--language"], ["--language", ""], ["--language", "yaml"], ["--language", "js"],
+                  ["--language", "jsdoc"], ["--language", "guest"], ["--language", "../go"],
+                  ["--language", "c_sharp"], ["--language", "Go"], ["--language", "--help"],
                   ["--language", "rust", "python"], ["--language", "rust", "--language", "python"],
                   ["--language=rust"]):
         verify(extra, [], incomplete=True)

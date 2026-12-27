@@ -21,16 +21,18 @@ def download(directory, name, version, limit):
                    check=True, timeout=180)
 
 
-def verify(pin, manual=None, *, computer=None, sessions=None):
+def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None):
     if sessions is not None and not computer:
         raise ValueError("session checks require --computer")
     if computer and manual:
         raise ValueError("Computer checks require the pinned Kit")
+    if local_guests is not None and (manual or computer):
+        raise ValueError("local language checks require the pinned Kit in a separate run")
     if manual is None:
         raw, record = read_record(pin)
         if record is None:
-            if computer:
-                raise ValueError("Computer checks require a published Kit")
+            if computer or local_guests is not None:
+                raise ValueError("these checks require a published Kit")
             return "Published Test Kit pending. Only producer checks ran."
         if not isinstance(record, dict):
             raise ValueError("expected the reviewed Test Kit qualification record")
@@ -62,6 +64,9 @@ def verify(pin, manual=None, *, computer=None, sessions=None):
                 if sessions is not None:
                     from check_computer_session import inspect_candidates
                     inspect_candidates(kit, sessions)
+        elif local_guests is not None:
+            subprocess.run([sys.executable, "-B", "scripts/test_local_languages.py",
+                            directory / ASSET, local_guests], check=True, timeout=1500)
         else:
             subprocess.run(["scripts/verify-language-bundles.sh", directory / ASSET, version, digest,
                             "target/bundles", "target/signed"], check=True, stdout=sys.stderr, timeout=360)
@@ -76,9 +81,11 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--computer", nargs=2, metavar=("RECORD", "SIGNED"), type=Path)
     mode.add_argument("--manual", nargs=2, metavar=("VERSION", "SHA256"))
+    mode.add_argument("--local-guests", type=Path, metavar="NEW_DIRECTORY")
     parser.add_argument("--sessions", type=Path)
     args = parser.parse_args()
     try:
-        print(verify(PIN, args.manual, computer=args.computer, sessions=args.sessions))
+        print(verify(PIN, args.manual, computer=args.computer, sessions=args.sessions,
+                     local_guests=args.local_guests))
     except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
         sys.exit(f"Test Kit verification failed: {error}")
