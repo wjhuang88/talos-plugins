@@ -59,6 +59,15 @@ fn author_archive_is_reproducible_without_a_checkout_and_never_overwrites() {
 }
 
 #[test]
+fn local_guest_names_do_not_change_the_published_reservations() {
+    // ADR 005 keeps independent authors' histories usable. Matching a local
+    // filename gives a third party no trust or release credentials.
+    let dir = inputs();
+    let output = pack(dir.path(), "talos-language-go", "go", "1.2.3");
+    assert!(output.status.success(), "{:?}", output.stderr);
+}
+
+#[test]
 fn invalid_identity_and_version_leave_no_output() {
     let dir = inputs();
     let root = dir.path();

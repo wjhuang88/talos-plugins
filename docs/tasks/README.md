@@ -26,11 +26,13 @@ Review the [Computer inventory](computer-extraction.md) and [Browser inventory](
 
 At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo check --locked --workspace --offline` failed to locate `symbol.rs`. The guest also imported `symbol_queries.rs` from the host. The [stage 0 proposal](https://github.com/wjhuang88/talos/pull/1276) and [receiving source change](https://github.com/wjhuang88/talos-plugins/pull/7) preserve the original context and resolution.
 
-## Next language delivery
+## Additional local languages
 
 [Remaining languages #197](language-migration.md) tracks
-[I003](../iterations/I003-language-guests.md). Deliver Go first, then the
-other 20 guests. [Talos #616](https://github.com/wjhuang88/talos/issues/616)
+[I003](../iterations/I003-language-guests.md). Use the
+[build instructions](../language-ci.md#build-an-additional-local-language) and
+[local receipts](language-migration.md#local-producer-receipt) for all 21 guests.
+[Talos #616](https://github.com/wjhuang88/talos/issues/616)
 owns explicit local selection and installed-host checks.
 
 [TBND #31](tbnd.md#cross-repository-qualification) completed the single-format rehearsal. [Per-language packages](language-extraction.md#per-language-packages) shipped under #4. Decision 004 took effect in #36. The proposed [packaged guest regression tests](../backlog/active/language.md) need a new receiving task. Check each downloaded CI artifact and run the README checks from a clean checkout. The host owns user-facing on-demand retrieval.

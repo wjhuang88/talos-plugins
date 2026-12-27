@@ -5,6 +5,7 @@ on:
     paths:
       - 'computer/**'
       - 'package/**'
+      - 'languages/*/BUNDLE_VERSION'
       - 'Cargo.*'
       - 'rust-toolchain.toml'
       - 'LICENSE'

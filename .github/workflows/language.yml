@@ -141,6 +141,26 @@ jobs:
             args=(--manual "$KIT_VERSION" "$KIT_SHA256")
           fi
           python3 -B scripts/verify_published_kit.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Qualify the 21 local guests outside release inputs
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          node --version
+          python3 -B scripts/verify_published_kit.py --local-guests target/local-guests \
+            | tee "$RUNNER_TEMP/local-guests.txt"
+          (
+            cd target/local-guests
+            [[ "$(cat source.txt)" == "$SOURCE" ]]
+            [[ "$(wc -l < SHA256SUMS)" == 86 ]]
+            sha256sum --quiet -c SHA256SUMS
+          )
+          {
+            echo '### Local language checks'
+            echo '```text'
+            cat "$RUNNER_TEMP/local-guests.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Record the checked files before upload
         run: |
           set -euo pipefail

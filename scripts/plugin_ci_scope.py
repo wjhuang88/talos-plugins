@@ -4,8 +4,7 @@ import subprocess
 import sys
 
 COMPONENTS = ("language", "computer", "browser")
-SHARED = {"browser/THIRD-PARTY-NOTICES.txt", "languages/rust/BUNDLE_VERSION",
-          "languages/python/BUNDLE_VERSION"}
+SHARED = {"browser/THIRD-PARTY-NOTICES.txt"}
 
 
 def select(diff):
@@ -19,6 +18,7 @@ def select(diff):
             return set(COMPONENTS)
         path = raw.decode("utf-8", "surrogateescape")
         if (not path.isprintable() or "\\" in path or path in SHARED
+                or re.fullmatch(r"languages/[^/]+/BUNDLE_VERSION", path)
                 or any(part in {"", ".", ".."} for part in path.split("/"))):
             return set(COMPONENTS)
         if path in {"README.md", "AGENTS.md"} or (path.startswith("docs/") and path.endswith(".md")):

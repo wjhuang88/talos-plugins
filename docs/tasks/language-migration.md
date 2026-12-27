@@ -2,9 +2,11 @@
 
 Status: In Progress
 
-[Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) assigns
-the 21 local guests to wjhuang88 / Codex on merge. Retain the assignment
-through producer verification and Talos handoff.
+[Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) assigned
+the 21 local guests to wjhuang88 / Codex at
+[aecd5e81](https://github.com/wjhuang88/talos-plugins/commit/aecd5e8164627e31b908b12dd7625151501feb4b).
+See the [local producer receipt](#local-producer-receipt) and
+[installed checks](#installed-host-checks).
 
 [Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) covered
 [planning](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8114881188).
@@ -30,14 +32,14 @@ At [Talos 6310b9a3](https://github.com/wjhuang88/talos/blob/6310b9a3cea881b2f713
 the registry lists 24 canonical IDs. The [feature list](https://github.com/wjhuang88/talos/blob/6310b9a3cea881b2f7138b2c528f0b715b62f917/crates/talos-text/Cargo.toml)
 and [identity tests](https://github.com/wjhuang88/talos/blob/6310b9a3cea881b2f7138b2c528f0b715b62f917/crates/talos-text/tests/language_identity.rs)
 cover 23 built-in grammars with `code-intelligence` enabled. Of these,
-`rust` and `python` already have guests, leaving 21 for evaluation.
+`rust` and `python` already had guests, leaving 21 for I003.
 Talos recognizes `yaml` and its file extensions but has no built-in YAML
 grammar. Adding one would require a separate capability decision.
 
 These batches group related checks. Record a decision for each ID separately.
 Talos decides independently which built-in grammars to keep.
 
-| Proposed batch | Canonical IDs | What to compare |
+| Batch | Canonical IDs | What to compare |
 |---|---|---|
 | 1 | `go` | Compare the existing built-in control with a separately selected guest. |
 | 2 | `javascript`, `typescript` | Keep JSX and TSX with their respective languages. Treat `.mjs` as a file extension only. |
@@ -56,15 +58,16 @@ for highlighting, definitions, references, symbols and imports individually.
 Go has one file extension and no extra aliases. The
 [Talos lockfile](https://github.com/wjhuang88/talos/blob/6310b9a3cea881b2f7138b2c528f0b715b62f917/Cargo.lock)
 pins `arborium-go` 2.18.2, matching the Arborium version in the
-[guest workspace](../../languages/guest/Cargo.toml). Only Rust and Python
-have guest features today. The [session probe](../../scripts/check_language_sessions.py)
-already uses Go alongside both guests.
+[guest workspace](../../languages/guest/Cargo.toml). At intake only Rust and
+Python had guest features. The [session probe](../../scripts/check_language_sessions.py)
+already used Go alongside both guests.
 
 Preserve the [existing unselected Go control](../language-ci.md#check-four-cli-entry-points).
-In a separate future case, explicitly select Go alongside Rust and Python.
+In a separate case, explicitly select Go alongside Rust and Python.
 Verify the chosen provider through dispatch evidence as well as the result.
 Keep an unrelated built-in usable. Check that revoking the Go choice restores
-the agreed route without changing the other selections.
+the agreed route on a new selection without changing the other providers.
+Do not switch providers during a failed request.
 
 ## Planning baseline
 
@@ -72,7 +75,7 @@ The [Talos owner](https://github.com/wjhuang88/talos/issues/616#issuecomment-811
 confirmed the same 21 IDs. Keep the original guest queries and the host
 permission boundary. Record each package independently before handoff.
 
-For a future candidate, use [decision 004](../decisions/004-language-packages.md)
+Use [decision 004](../decisions/004-language-packages.md)
 and the [pinned Test Kit](../../.github/testkit-release.json) as the existing
 baseline. Build each selected language independently from a clean, locked
 workspace. Produce one portable TBND v1 with a schema 3 manifest, ABI 2
@@ -85,3 +88,225 @@ The [Talos migration plan](https://github.com/wjhuang88/talos/blob/6310b9a3cea88
 keeps distribution, compatibility, upgrade, downgrade, offline recovery,
 static parser removal and size evidence with the host. Grammar retirement,
 releases and changes to defaults remain outside this claim.
+
+## Local producer receipt
+
+[I003](../iterations/I003-language-guests.md) built the 21 guests from
+[85f3048cf9228c47764d2659785b2b747a23832c](https://github.com/wjhuang88/talos-plugins/commit/85f3048cf9228c47764d2659785b2b747a23832c).
+Each ID selects one `talos-language-<id>` 0.1.0 bundle and component,
+`language.<id>` 1.0.0, ABI 2, symbol protocol 1 and host protocol 1.
+Use `<id>/` for trusted local development or the separate
+`talos-language-<id>-0.1.0-portable.tbnd` for ordinary installation.
+There are no new defaults, signed targets or public downloads.
+
+Two clean Linux x86_64 checkouts ran the
+[producer commands](../language-ci.md#reproduce-the-local-set), one
+with a fresh Kit download and one with cached inputs offline. Both used
+Rust and Cargo 1.99.0, Clang and LLVM ar 23.1.7, Python 3.14.10,
+Node.js 26.15.1 and separate locked release builds for
+`wasm32-unknown-unknown`. The single-language Go example reproduced
+the same files. The 21 modules total 64,427,571 bytes. The 21 ordinary
+TBND files total 9,977,615 bytes. Each can be installed independently.
+
+| Input or output | SHA-256 |
+|---|---|
+| [Cargo.lock](../../Cargo.lock) | `e01be2d04496df12c56701d5d9087738fd4f064df8c6d8b5dc8cc39cd845703a` |
+| [Linux x86_64 musl Kit](../../.github/testkit-release.json) 0.12.0-preview.2 | `005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f` |
+| `providers.json` | `7a53880b92e459540797f1adb6f3523559a10d724c826ecc5239e75e95d054ea` |
+| `SHA256SUMS` | `1bc53f04e72603726ae4c79f9483c5c736bb5e9093c1ecfe0afdbd2490eef43e` |
+
+The two output trees matched byte for byte. Each checksum list covers
+21 TBNDs, 63 development files, `source.txt` and `providers.json`.
+The following digests identify these local outputs. A run at another
+commit records its own source and checksums.
+
+| ID | WASM bytes | WASM SHA-256 | TBND bytes | TBND SHA-256 |
+|---|---:|---|---:|---|
+| `go` | 1396676 | `55cbead158c7034fbcbb0cfec853ca59668119f901b6146c6d7ebd9f1c96ac6d` | 390781 | `da56be8159a8bdb2d9bc273544754336ab37d5d48685703b75f3e3f08c78b4f2` |
+| `javascript` | 1592541 | `47e96cb15b372c329e1d793f189585eae634824349ac35d19f3e154bdebc1327` | 403965 | `f684d365b01172b9e417b49a1562cab90d6cecace92cb8b3c4a2638834006a1a` |
+| `typescript` | 2627960 | `07da01d16b0c6e8579d0ecb46c0615bba53adbe1c53bee9d314cc4fb9f5a9a72` | 478895 | `bdb10c87cac705ec4865fd362f99fc30ee7bc08ac59625e87c19d207495b55b6` |
+| `c` | 1819589 | `7d4630d7152b43bad8dbad581c6c548891baac1f2c32eb2a99dfb4f9bd91dafe` | 413979 | `e1e1c59f4dd7bd5a0ef0f7b25e9d55dc803a4c31e2302f9d8736981831110402` |
+| `cpp` | 6630067 | `4691d04c4140c59e22c53f4fa996f216567807c73d677a896bc1fd1e22360ddb` | 649564 | `6c8040547a78d56f4e96df93d54014e1ac1fe689c75d2506e00ee9e07dacbcc0` |
+| `java` | 1597336 | `658ba156d01d5f7bfb3b11b82f8160b5a764a9bb700f974af4d19f150b5fd87b` | 401554 | `e2329705fbd6ed7d80be900c969a9bca67d3524fbb2b515fea68f4777afbbb3f` |
+| `kotlin` | 6676451 | `5d7546acc96bcb088a014818fc08b1a7bb3a56288a721b0684efa09b6500d9d8` | 611286 | `f1b481ee40e3b9f10a786ca49f3b8ce75a05ea28d4aef32fd6b596400f49d8fe` |
+| `c-sharp` | 6297814 | `9a5211731bca48827c4fb8bc5c931b2934247a3503efdca20e27c09539915b08` | 571686 | `147b9683d0977e32561c0ecb5a02b37e91042e86ecc79894999e3f5eb68ea27d` |
+| `dart` | 2163188 | `dec39e463d75bb739d4e21dc889f4555e9e291015a623e39f79f779a556dbef9` | 446531 | `043cb407e23f9515052dcf56c3d4e028904b7feb0bddb6dce2e3b9d248a4bce8` |
+| `swift` | 4579330 | `ce7903b1cd80c096a1e650d4b562acf4c7c37f75dd7a0b92620be215a73a9827` | 588516 | `dd600923e4b4bc25dc7b9a7f85ce04a95340d119ed042d376552c7e44c328f2e` |
+| `bash` | 2597006 | `e46ead7b447c982cf0252c1cd7f15e44f92115263f2399d455b4be5886ac5c36` | 516212 | `f4288c1ae901879dfd0a0784a7aac785b04b18f6131f516ec6428c90d286b9c5` |
+| `powershell` | 2264010 | `6cdf975c64b66cf85a4672b84b7ed51a5c46d302049f13083460bc281365af81` | 436449 | `3ac6aa5a1411b1b249411151a4b46b9a2642cc166fcb26c2f0ff654c73796280` |
+| `lua` | 1233344 | `5f8590c6fbc308cc132eee277545dddf5056e033b3524f68dc23be29e3e38318` | 371720 | `9ce4587d2035f1b33ecb6d716bddea2107a9561e0577b6dadccd4dc72cb9adcf` |
+| `php` | 2234640 | `bb2c8e531f61aa479a2edda7e967fbd107fc17b05c08bc3a338eaa15dfa3c755` | 445063 | `8add88615860010c874fedfc2fd8628daf4ecad892c6342a2b5a8bec7234a06a` |
+| `ruby` | 3312816 | `639b4b980acc6e367a2f9e7302c3094a45a45a8672383a5b5827d3d224846c1b` | 486627 | `93787f43313b981fdf551769d337ab4fee47a46a489d06727a74e2c0c361e3dd` |
+| `json` | 1187294 | `c66538435999138e6d72c8dcf502a98e489bb62bbf1d68ce07c6e7b4022d9322` | 361877 | `818a7fcd2abe1a189e746becc2ee5311c1978addde69bcf0f969041927202f3f` |
+| `toml` | 1206723 | `d0c7be152e2b9218d3d360b9f7a02cd37a9ea3ec2791dc09e00541f5bdd3214e` | 366731 | `bb54744442052262f9b937414f0a6feaebdbfa9c5fbbd86356148976daedc85c` |
+| `sql` | 10886188 | `c0f4b78f2d6e26cebf98278bce4ada5e731b06693821af2a6e2cad7e61639b6a` | 882688 | `61cff60df2147387d7280cb43798d3ef25b205b53b28f7815bc1f4d16076d80b` |
+| `html` | 1201608 | `3881cec62b41630d09148db1a19b33d63cbb35fd8e368c71ff41c917b164c6f6` | 366437 | `75fdb7044bcddc9dd9d9d126ffc6c3837f67c2c8c1f642be9282375e3555efc7` |
+| `css` | 1327961 | `9d08a927287443e53f9053babf81d296babaf5504883c1470751b03799915066` | 377761 | `3d206bb3b9ab890da83915f04eda833f86aa66e327e1125c60dfaf2dafccd79a` |
+| `markdown` | 1595029 | `059c5ce5c555a98445d40731308a5f8647970805f793750727316089745962c9` | 409293 | `ba4ed688ffa125df0f3d0218fea181fab9a443344064d12fdc6aa256e39df7a6` |
+
+### Producer checks
+
+The [runner](../../scripts/test_local_languages.py) compared the Cargo
+module, both directory manifests and the independently decoded TBND v1
+with a schema 3 manifest, one component and two assets.
+The [download check](../../scripts/verify_published_kit.py) matched
+the Kit record and tag to
+[bd9248f7](https://github.com/wjhuang88/talos/commit/bd9248f79a5dab4fd004543553781aefd23b33de).
+Both runs produced these results.
+
+| Check | Per language | All guests |
+|---|---:|---:|
+| Kit `verify` accepted the directory and TBND | 2 | 42 |
+| Kit `verify` rejected a stale directory digest, truncated file, wrong provider, changed license and changed notices | 5 | 105 |
+| Producer rejected changed assets even with recomputed digests | 2 | 42 |
+| Producer refused local IDs in its release signing command | 1 | 21 |
+| WASM refused 24 other IDs for highlights and symbol listing | 48 | 1,008 |
+
+The wrong-provider package had a valid envelope and updated digest.
+Kit `validate` accepted all 21 before `verify` rejected each language
+mismatch. The [Kit probe](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/crates/talos-plugin-testkit/src/main.rs)
+uses `42`. The [compiled guest checks](../../scripts/check_language_wasm.mjs)
+also require no imports, a single request per instance, the protocol
+version, source size limits and exact responses on 26 fixtures. These
+cover 360 token ranges including UTF-8 boundaries and 104 symbol queries.
+The [symbol](../../languages/guest/src/symbol.rs) and
+[query](../../languages/guest/src/symbol_queries.rs) files are unchanged
+from the claim baseline.
+
+### Results by language
+
+These are the observed counts on the first
+[fixture](../../scripts/language_fixtures.json) for each ID. Definition
+gives the line for `sample` or `null`. References count the separate
+`find_references` result. Retain empty results, duplicates and existing
+query omissions. No new semantic coverage is implied.
+
+| ID | Spans | Symbols | Definition | References | Imports |
+|---|---:|---:|---:|---:|---:|
+| `go` | 9 | 1 | 4 | 2 | 2 |
+| `javascript` | 17 | 1 | 2 | 2 | 4 |
+| `typescript` | 25 | 1 | 2 | 2 | 4 |
+| `c` | 12 | 0 | null | 2 | 0 |
+| `cpp` | 10 | 0 | null | 2 | 0 |
+| `java` | 14 | 3 | 2 | 2 | 1 |
+| `kotlin` | 28 | 0 | null | 0 | 2 |
+| `c-sharp` | 23 | 3 | 2 | 2 | 0 |
+| `dart` | 20 | 0 | null | 2 | 3 |
+| `swift` | 13 | 1 | null | 0 | 1 |
+| `bash` | 5 | 0 | null | 0 | 0 |
+| `powershell` | 5 | 0 | null | 0 | 0 |
+| `lua` | 14 | 1 | 2 | 2 | 0 |
+| `php` | 9 | 1 | 3 | 2 | 1 |
+| `ruby` | 12 | 0 | null | 2 | 0 |
+| `json` | 4 | 0 | null | 0 | 0 |
+| `toml` | 6 | 0 | null | 0 | 0 |
+| `sql` | 11 | 1 | null | 2 | 0 |
+| `html` | 17 | 0 | null | 0 | 0 |
+| `css` | 9 | 0 | null | 1 | 0 |
+| `markdown` | 2 | 0 | null | 0 | 0 |
+
+The other five cases exercise JSX, TSX, mixed Swift, HTML with style and
+script blocks, and a Markdown Go fence. The isolated guests returned
+19, 24, 36, 11 and 5 spans respectively. Independent comparison with
+the full host grammar set matched 24 of the 26 cases. In the last two
+cases the full set produced 20 and 11 spans. A single selected grammar
+does not provide the same secondary highlighting inside embedded content.
+
+### Swift highlighting
+
+Compiling the entire Swift highlight query exhausted the default host
+fuel even for `42`. The first [21-guest build](https://github.com/wjhuang88/talos-plugins/commit/e27912c6c9d1425d520817e4f9d8709f6b5ffbb1)
+passed the Kit probe after omitting impossible root types. Five mixed
+examples of 93, 150, 181, 191 and 319 bytes still exhausted the budget.
+Its Swift file with SHA-256
+`0c9b1593db24a42174755977d3488226f41040cc73abee4e1ba1452c4d60524b`
+is superseded. The remaining 20 packages are identical.
+
+The [correction](../../languages/guest/src/swift.rs) evaluates five
+named identifier paths during a bounded tree walk. It preserves the
+capture names and pattern indices, leaves the other 64 patterns with
+Tree-sitter and uses the original injection, local and normalization rules.
+The [native tests](../../languages/guest/src/swift/tests.rs) compare raw
+captures and flat tokens on 14 cases, cover all five paths and check
+excessive depth separately.
+
+A local probe used `WasmLanguageProvider` from
+[Talos 58ac3a64](https://github.com/wjhuang88/talos/blob/58ac3a645e80180d1f5e333df35384108615247c/crates/talos-text/src/wasm_provider.rs)
+with the original 2 billion fuel and 500 ms deadline. The compiled modules
+matched all 26 highlight fixtures. In 398 Swift calls on 397 distinct
+inputs, the revised module under these limits matched the full query
+executed in a separate WASM instance without the host budget. The
+comparison included the five failures, incomplete syntax, Unicode and
+[combined declarations](../../languages/guest/src/swift/mixed.swift).
+Independent API review also matched 239 Swift cases against native
+Arborium. These are sample results. An exhausted budget still makes
+that operation unavailable.
+
+### License and review record
+
+Independent license review compared the [parser inventory](../../package/language-notices/inventory.tsv)
+with 23 locked Arborium 2.18.2 archives and upstream MIT texts.
+Each isolated target tree includes 19 common dependencies. The
+[notice selection](../../package/src/local_language.rs) includes C for
+C++, JSDoc for JavaScript, JavaScript and JSDoc for TypeScript, and
+CSS, JavaScript and JSDoc for HTML. Markdown also needs HTML, TOML
+and YAML along with the HTML dependencies. These credits do not register
+additional providers. The 21 final license and notice payloads match
+the reviewed build byte for byte.
+
+Keep the [Microsoft scanner credit](../../package/language-notices/powershell.txt)
+and [Apache license](../../package/language-notices/nvim-treesitter.txt)
+for the adapted Kotlin and Markdown queries. Arborium records no Ruby
+source commit. Its grammar, scanner and highlight query matched
+[ab6dca77](https://github.com/tree-sitter/tree-sitter-ruby/tree/ab6dca77a8184abc94af6e3e82538741b5078d63)
+byte for byte. The [Ruby notice](../../package/language-notices/ruby.txt)
+identifies this as a reference revision.
+
+Review also identified two compatibility issues. The
+[author regression](../../package/tests/author_archive.rs) preserves
+existing author IDs and renewals under [decision 005](../decisions/005-independent-author-archives.md).
+All [shared version files](../../scripts/test_plugin_ci.py) now select
+the three package workflows. The default Rust and Python 0.3.2 modules
+and archives match the pre-implementation build at `b000f59d`. The
+workspace passed 73 tests, 11 isolated Rust and Python guest tests,
+formatting, Clippy with warnings denied and the existing archive and
+signing checks. The first full run at `0caf5f2e` stopped after
+verification because the Kit record shadowed the inventory writer.
+The [workflow](../../.github/workflows/language.yml)
+now checks the source, 86 entries and all listed digests. Independent
+API review reproduced the complete inventory after the correction.
+
+Independent security review rebuilt `85f3048c` offline in a third clean
+checkout. All files matched. In 49 Swift cases the native and WASM
+results matched across 1,215 tokens. A separate probe used the
+Talos runtime library at `58ac3a64` because the pinned Kit has no
+cancellation option. Both forms of all 21 guests returned
+`WasmRequestError::Cancelled` for an already cancelled token. Two
+delayed Swift cancellations also returned this error. All 42 requests
+with fresh tokens then succeeded. This covers the runtime library only.
+
+## Installed host checks
+
+The Talos owner used [58ac3a645e80180d1f5e333df35384108615247c](https://github.com/wjhuang88/talos/commit/58ac3a645e80180d1f5e333df35384108615247c)
+on Linux x86_64 GNU with Rust 1.99.0. `cargo build --locked -p talos-cli --bin talos`
+produced a CLI with SHA-256
+`182a71195a788faf28f8b5b87cce0261111eae642c75e2a95ab0fd1e57ced1b5`.
+
+- The [first Go package](https://github.com/wjhuang88/talos-plugins/commit/40cb0a5a32457648b02befccb26ecb427bfef624)
+  matches the Go row above. The host verified `PortableArchive::release_guest`
+  and `install_bundle`. Across 16 print, pipe, inline and RPC sessions,
+  24 Go dispatches matched the built-in controls for all four queries
+  with the existing RPC path prefix. Four additional sessions covered
+  selection order and removal alongside the public Rust and Python 0.3.0
+  modules, with TypeScript still built in. TUI rendering preserved the
+  Chinese text and returned 16 spans on the host sample. Denial caused
+  zero calls. Limits and disabling the guest caused no fallback. A new
+  selection restored Go. The existing omission of method `Other` remains.
+- On [e27912c6](https://github.com/wjhuang88/talos-plugins/commit/e27912c6c9d1425d520817e4f9d8709f6b5ffbb1)
+  the host checked all 86 entries against `providers.json` with SHA-256
+  `0806aa0ac1e030c7cb6b99f2d96b377827cc7874e11396ca7fb8b61c4094f00e`.
+  It confirmed the installed bytes of all 21 packages, valid highlighting,
+  84 queries matching the built-ins, no fallback on stop, continued access
+  to unrelated built-ins and restoration after rebuilding. Nine Swift
+  samples matched native rendering. The revised Swift file requires its
+  own installed check.

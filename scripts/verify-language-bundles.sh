@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: verify-language-bundles.sh EXECUTABLE VERSION SHA256 BUNDLE_ROOT [SIGNED_ROOT] [--language rust|python]" >&2
+  echo "usage: verify-language-bundles.sh EXECUTABLE VERSION SHA256 BUNDLE_ROOT [SIGNED_ROOT] [--language CANONICAL_ID]" >&2
   exit 1
 }
 [[ $# -ge 4 && -n $4 && $4 != --* ]] || usage
@@ -18,7 +18,7 @@ if (( $# )) && [[ $1 != --* ]]; then
   shift
 fi
 if (( $# )); then
-  [[ $# == 2 && $1 == --language && ( $2 == rust || $2 == python ) ]] || usage
+  [[ $# == 2 && $1 == --language && $2 =~ ^[a-z][a-z-]*$ ]] || usage
   language=$2
 fi
 

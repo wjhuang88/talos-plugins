@@ -4,6 +4,73 @@
 
 For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The [opt-in check](#check-the-public-030-previews) uses these public downloads. Regular CI builds 0.3.2 with disposable roots and a synthetic 0.3.3 upgrade. For [release preparation](tasks/github-releases.md#two-version-language-previews), compare each original 0.3.2 archive with the independent build and its WASM with the corresponding public 0.3.0 module. Exclude both synthetic versions (0.3.1 and 0.3.3) and all CI metadata.
 
+## Build an additional local language
+
+The [I003 inventory and receipts](tasks/language-migration.md#local-producer-receipt)
+cover 21 additional canonical IDs. Use a clean checkout of the recorded
+producer commit. Each package contains one ABI 2 provider. No additional
+language is selected when you omit `--language`. The default build still
+produces Rust and Python.
+
+With Rust 1.99.0, the WASM target, Clang, LLVM ar and Python 3.14 available,
+run these commands from the checkout root on Linux. Use the published
+Linux x86_64 musl Test Kit binary at `$KIT`. The wrapper checks a private
+copy against the version and digest in the [reviewed record](../.github/testkit-release.json).
+
+```sh
+rustup target add wasm32-unknown-unknown
+export CC_wasm32_unknown_unknown="$(command -v clang)"
+export AR_wasm32_unknown_unknown="$(command -v llvm-ar)"
+scripts/build-language-guests.sh target/local-go --language go
+python3 -B scripts/check_language_set.py target/local-go --language go
+scripts/verify-language-bundles.sh "$KIT" 0.12.0-preview.2 \
+  005dff42ef4eb42cdf9e60f50473ed0463c162739c3f3da0c9f7c6bc4918eb8f \
+  target/local-go --language go
+```
+
+The development directory is `target/local-go/go/`. Its
+`manifest.toml` binds the digest of `provider.wasm`. Use the separate
+`talos-plugin.toml` only in a trusted local development checkout.
+The ordinary file is `target/local-go/talos-language-go-0.1.0-portable.tbnd`.
+Choose a fresh destination and the same canonical ID for all three commands.
+For C# use `c-sharp`. JSX and TSX use `javascript` and `typescript`.
+An installation or a successful Kit check grants no activation or access.
+
+### Reproduce the local set
+
+For all 21 guests use the following [producer check](../scripts/test_local_languages.py)
+with Node.js available on the build machine. It verifies the release tag,
+downloads the pinned Kit and builds every language separately. With a
+verified local copy of the Kit and a populated Cargo cache, the second
+command reproduces those checks offline in another new directory.
+
+```sh
+python3 -B scripts/verify_published_kit.py --local-guests target/local-guests
+CARGO_NET_OFFLINE=true python3 -B scripts/test_local_languages.py "$KIT" target/second
+(cd target/local-guests && sha256sum -c SHA256SUMS)
+diff -r target/local-guests target/second
+```
+
+Use one compiler and toolchain for the byte comparison. The runner takes
+the source from Git, checks each isolated dependency tree and the
+[license inventory](../package/language-notices/inventory.tsv), compares
+the Cargo module with the directory and TBND, and matches both Kit
+reports. The [WASM tests](../scripts/check_language_wasm.mjs) run only
+the trusted local build outputs against [literal fixtures](../scripts/language_fixtures.json).
+Node.js and Python are producer tools. Neither runs inside a guest.
+
+On success, retain `source.txt`, `providers.json` and `SHA256SUMS`.
+Give the recipient the source revision and the hashes of the two lists
+through a trusted channel. The JSON maps canonical IDs to both digests,
+sizes and relative paths. The checksums also cover the development
+manifests. Use a new directory after a change or failed check.
+
+In [Language bundles](../.github/workflows/language.yml) this step runs
+in the Linux build job and records the result in its summary. The local
+set stays outside `target/bundles`, `target/signed`, the upload list and all
+release commands. The [independent author rules](decisions/005-independent-author-archives.md)
+continue to apply. A matching local ID implies no publisher reservation.
+
 ## Receiving checks
 
 The workspace tests exercise the [author command](../README.md#package-your-own-language) with the compiled plain-text example, separate directories and rejected inputs. The archive regression step also packages the two actual WASM builds under example IDs with distinct attribution files. The independent Python decoder checks their manifest, frame, lengths, digests and contents using the supplied inputs. These temporary unsigned files stay outside the official upload directories. The [signing tests](../package/tests/author_sign.rs) run within `cargo test --locked --workspace`. They use disposable external signers for the [independent workflow](author-signing.md). They check body and envelope bytes, detached signatures, rotation, renewal, withdrawal, restoration and rejected input. Keep author state, detached signatures and exports outside both official upload paths. Follow the [published Kit and CLI qualification](tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18) when the author tools or consumer change. Copy and hash the packager immediately after `cargo build --locked -p talos-plugin-package`. A workspace test build can replace the executable at the same path. Record the digest of the file you actually run.

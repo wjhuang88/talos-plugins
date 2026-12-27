@@ -17,7 +17,7 @@ does not change the [effective claims](../BOARD.md).
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
-| L2 | Build the remaining 21 language guests | Selected | P1 | Start with Go. Preserve existing queries, defaults and built-ins. Verify each local package independently. | [#197](../tasks/language-migration.md), [I003](../iterations/I003-language-guests.md), [LANG-004](https://github.com/wjhuang88/talos/issues/616), [004](../decisions/004-language-packages.md) |
+| L2 | Build the remaining 21 language guests | In review | P1 | Verify the [local packages](../tasks/language-migration.md#local-producer-receipt) against the installed host. Preserve existing queries, defaults and built-ins. | [#197](../tasks/language-migration.md), [I003](../iterations/I003-language-guests.md), [LANG-004](https://github.com/wjhuang88/talos/issues/616), [004](../decisions/004-language-packages.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 
 ## Blocked items

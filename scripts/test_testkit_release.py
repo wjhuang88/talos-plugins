@@ -160,7 +160,8 @@ class TestKitRelease(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "record mismatch for sha256"):
             check(*self.inputs)
 
-    def simulate(self, *, manual=None, tag=None, record=None, program=None, fail_probe=False):
+    def simulate(self, *, manual=None, tag=None, record=None, program=None, fail_probe=False,
+                 local_guests=None):
         version = self.record["version"]
         tag = tag if tag is not None else f"{'a' * 40}\trefs/tags/v{version}^{{}}\n"
         self.fetched = []
@@ -178,15 +179,34 @@ class TestKitRelease(unittest.TestCase):
 
         def probe(command, **kwargs):
             self.probes.append(command)
-            self.assertEqual(Path(command[1]).read_bytes(), self.binary.read_bytes())
-            self.assertEqual(command[2:], [version, self.digest, "target/bundles", "target/signed"])
+            if local_guests is None:
+                self.assertEqual(Path(command[1]).read_bytes(), self.binary.read_bytes())
+                self.assertEqual(command[2:], [version, self.digest, "target/bundles", "target/signed"])
+            else:
+                self.assertEqual(command[1:3], ["-B", "scripts/test_local_languages.py"])
+                self.assertEqual(Path(command[3]).read_bytes(), self.binary.read_bytes())
+                self.assertEqual(command[4:], [local_guests])
             if fail_probe:
                 raise subprocess.CalledProcessError(1, command)
 
         with patch("verify_published_kit.subprocess.check_output", return_value=tag), \
                 patch("verify_published_kit.download", side_effect=download), \
                 patch("verify_published_kit.subprocess.run", side_effect=probe):
-            return verify(self.metadata, manual)
+            return verify(self.metadata, manual, local_guests=local_guests)
+
+    def test_local_guests_require_the_reviewed_kit_and_a_successful_run(self):
+        output = self.root / "local"
+        self.assertIn(self.digest, self.simulate(local_guests=output))
+        self.assertEqual(len(self.probes), 1)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.simulate(local_guests=output, fail_probe=True)
+        with self.assertRaisesRegex(ValueError, "pinned Kit"):
+            self.simulate(local_guests=output, manual=(self.record["version"], self.digest))
+        self.assertFalse(self.fetched)
+        self.metadata.write_bytes(b"null\n")
+        with self.assertRaisesRegex(ValueError, "published Kit"):
+            self.simulate(local_guests=output)
+        self.assertFalse(self.probes)
 
     def test_new_candidate_cannot_replace_a_published_release(self):
         candidate = self.record | {"commands": [*self.record["commands"], "check-protocol"]}

@@ -1,0 +1,12 @@
+[package]
+name = "talos-language-bash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+talos-language-guest = { workspace = true, features = ["bash"] }

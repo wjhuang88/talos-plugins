@@ -85,7 +85,7 @@ pub(super) fn package(
     artifact: &Path,
     output: &Path,
 ) -> Result<(), Box<dyn Error>> {
-    let version = super::bundle_version(language)?;
+    let version = super::package_version(language)?;
     write_archive(output, || {
         let guest = super::read_guest(artifact).map_err(|e| format!("{language}: {e}"))?;
         encode(language, &guest, version)
@@ -283,6 +283,10 @@ pub(super) fn encode(
     version: &str,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let id = format!("talos-language-{language}");
+    if let Some(local) = super::local_language::lookup(language) {
+        let notices = local.notices.join("\n");
+        return encode_archive(&id, language, bytes, version, LICENSE, notices.as_bytes());
+    }
     encode_archive(&id, language, bytes, version, LICENSE, NOTICES)
 }
 

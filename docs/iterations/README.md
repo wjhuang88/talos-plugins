@@ -2,6 +2,14 @@
 
 Owner: wjhuang88
 
+## I003 producer verification
+
+[Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) took
+effect at `aecd5e81`. [I003](I003-language-guests.md) covers the
+[21 local packages](../tasks/language-migration.md#local-producer-receipt).
+Keep [the installed checks](../tasks/language-migration.md#installed-host-checks)
+separate from any decision to distribute guests or retire grammars.
+
 ## I003 selection on 2026-12-27
 
 At `b000f59d`, I001 and I002 are complete. No numbered iteration remains

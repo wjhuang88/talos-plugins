@@ -1,0 +1,711 @@
+{
+  "go": [
+    {
+      "source": "package demo\nimport \"fmt\"\n// 雪\nfunc sample() { fmt.Println(sample) }\n",
+      "tokens": [
+        [0, 7, "keyword", "package"],
+        [13, 19, "keyword", "import"],
+        [20, 25, "string", "\"fmt\""],
+        [26, 32, "comment", "// 雪"],
+        [33, 37, "keyword", "func"],
+        [38, 44, "variable", "sample"],
+        [49, 52, "variable", "fmt"],
+        [53, 60, "property", "Println"],
+        [61, 67, "variable", "sample"]
+      ],
+      "list_symbols": [{"file": "", "kind": "function_declaration", "line": 4, "name": "sample"}],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 4},
+        "kind": "function_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 6, "file": "", "line": 4}, {"column": 29, "file": "", "line": 4}],
+      "list_imports": [
+        {"file": "", "line": 2, "module": "\"fmt\"", "symbols": ["fmt"]},
+        {"file": "", "line": 2, "module": "", "symbols": ["fmt"]}
+      ]
+    }
+  ],
+  "javascript": [
+    {
+      "source": "import { value } from './view.js';\nfunction sample() { return value; }\nsample();\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 8, "punctuation", "{"],
+        [9, 14, "variable", "value"],
+        [15, 16, "punctuation", "}"],
+        [17, 21, "keyword", "from"],
+        [22, 33, "string", "'./view.js'"],
+        [33, 34, "punctuation", ";"],
+        [35, 43, "keyword", "function"],
+        [44, 50, "function", "sample"],
+        [50, 52, "punctuation", "()"],
+        [53, 54, "punctuation", "{"],
+        [55, 61, "keyword", "return"],
+        [62, 67, "variable", "value"],
+        [67, 68, "punctuation", ";"],
+        [69, 70, "punctuation", "}"],
+        [71, 77, "function", "sample"],
+        [77, 80, "punctuation", "();"]
+      ],
+      "list_symbols": [{"file": "", "kind": "function_declaration", "line": 2, "name": "sample"}],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 2},
+        "kind": "function_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 10, "file": "", "line": 2}, {"column": 1, "file": "", "line": 3}],
+      "list_imports": [
+        {"file": "", "line": 1, "module": "{", "symbols": ["value", "from './view.js"]},
+        {"file": "", "line": 1, "module": "value", "symbols": ["value"]},
+        {"file": "", "line": 1, "module": "value", "symbols": ["value"]},
+        {"file": "", "line": 1, "module": "", "symbols": ["value"]}
+      ]
+    },
+    {
+      "source": "import view from './view';\nfunction sample() { return <span>雪</span>; }\nsample();\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 11, "variable", "view"],
+        [12, 16, "keyword", "from"],
+        [17, 25, "string", "'./view'"],
+        [25, 26, "punctuation", ";"],
+        [27, 35, "keyword", "function"],
+        [36, 42, "function", "sample"],
+        [42, 44, "punctuation", "()"],
+        [45, 46, "punctuation", "{"],
+        [47, 53, "keyword", "return"],
+        [54, 55, "operator", "<"],
+        [55, 59, "variable", "span"],
+        [59, 60, "operator", ">"],
+        [65, 69, "variable", "span"],
+        [69, 70, "operator", ">"],
+        [70, 71, "punctuation", ";"],
+        [72, 73, "punctuation", "}"],
+        [74, 80, "function", "sample"],
+        [80, 83, "punctuation", "();"]
+      ],
+      "list_symbols": [{"file": "", "kind": "function_declaration", "line": 2, "name": "sample"}],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 2},
+        "kind": "function_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 10, "file": "", "line": 2}, {"column": 1, "file": "", "line": 3}],
+      "list_imports": [
+        {"file": "", "line": 1, "module": "view", "symbols": ["view from './view"]},
+        {"file": "", "line": 1, "module": "", "symbols": ["view"]}
+      ]
+    }
+  ],
+  "typescript": [
+    {
+      "source": "import { first } from './types';\nfunction sample(n: number): number { return n + first; }\nsample(2);\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 8, "punctuation", "{"],
+        [9, 14, "variable", "first"],
+        [15, 16, "punctuation", "}"],
+        [17, 21, "keyword", "from"],
+        [22, 31, "string", "'./types'"],
+        [31, 32, "punctuation", ";"],
+        [33, 41, "keyword", "function"],
+        [42, 48, "function", "sample"],
+        [48, 49, "punctuation", "("],
+        [49, 50, "variable", "n"],
+        [52, 58, "type", "number"],
+        [58, 59, "punctuation", ")"],
+        [61, 67, "type", "number"],
+        [68, 69, "punctuation", "{"],
+        [70, 76, "keyword", "return"],
+        [77, 78, "variable", "n"],
+        [79, 80, "operator", "+"],
+        [81, 86, "variable", "first"],
+        [86, 87, "punctuation", ";"],
+        [88, 89, "punctuation", "}"],
+        [90, 96, "function", "sample"],
+        [96, 97, "punctuation", "("],
+        [97, 98, "number", "2"],
+        [98, 100, "punctuation", ");"]
+      ],
+      "list_symbols": [{"file": "", "kind": "function_declaration", "line": 2, "name": "sample"}],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 2},
+        "kind": "function_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 10, "file": "", "line": 2}, {"column": 1, "file": "", "line": 3}],
+      "list_imports": [
+        {"file": "", "line": 1, "module": "{", "symbols": ["first", "from './types"]},
+        {"file": "", "line": 1, "module": "first", "symbols": ["first"]},
+        {"file": "", "line": 1, "module": "first", "symbols": ["first"]},
+        {"file": "", "line": 1, "module": "", "symbols": ["first"]}
+      ]
+    },
+    {
+      "source": "import { value } from './types';\nfunction sample(n: number) { return <b>{n}</b>; }\nsample(2);\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 8, "punctuation", "{"],
+        [9, 14, "variable", "value"],
+        [15, 16, "punctuation", "}"],
+        [17, 21, "keyword", "from"],
+        [22, 31, "string", "'./types'"],
+        [31, 32, "punctuation", ";"],
+        [33, 41, "keyword", "function"],
+        [42, 48, "function", "sample"],
+        [48, 49, "punctuation", "("],
+        [49, 50, "variable", "n"],
+        [52, 58, "type", "number"],
+        [58, 59, "punctuation", ")"],
+        [60, 61, "punctuation", "{"],
+        [62, 68, "keyword", "return"],
+        [69, 70, "punctuation", "<"],
+        [70, 71, "type", "b"],
+        [71, 73, "punctuation", ">{"],
+        [74, 75, "punctuation", "}"],
+        [75, 77, "operator", "</"],
+        [83, 89, "function", "sample"],
+        [89, 90, "punctuation", "("],
+        [90, 91, "number", "2"],
+        [91, 93, "punctuation", ");"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [{"column": 10, "file": "", "line": 2}, {"column": 1, "file": "", "line": 3}],
+      "list_imports": [
+        {"file": "", "line": 1, "module": "{", "symbols": ["value", "from './types"]},
+        {"file": "", "line": 1, "module": "value", "symbols": ["value"]},
+        {"file": "", "line": 1, "module": "value", "symbols": ["value"]},
+        {"file": "", "line": 1, "module": "", "symbols": ["value"]}
+      ]
+    }
+  ],
+  "c": [
+    {
+      "source": "#include <stdio.h>\nint sample(void) { return 42; }\nint main(void) { return sample(); }\n",
+      "tokens": [
+        [0, 8, "keyword", "#include"],
+        [9, 18, "string", "<stdio.h>"],
+        [19, 22, "type", "int"],
+        [23, 29, "function", "sample"],
+        [30, 34, "type", "void"],
+        [38, 44, "keyword", "return"],
+        [45, 47, "number", "42"],
+        [51, 54, "type", "int"],
+        [55, 59, "function", "main"],
+        [60, 64, "type", "void"],
+        [68, 74, "keyword", "return"],
+        [75, 81, "function", "sample"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [{"column": 5, "file": "", "line": 2}, {"column": 25, "file": "", "line": 3}],
+      "list_imports": []
+    }
+  ],
+  "cpp": [
+    {
+      "source": "#include <vector>\nint sample() { return 42; }\nint main() { return sample(); }\n",
+      "tokens": [
+        [0, 8, "keyword", "#include"],
+        [9, 17, "string", "<vector>"],
+        [18, 21, "type", "int"],
+        [22, 28, "function", "sample"],
+        [33, 39, "keyword", "return"],
+        [40, 42, "number", "42"],
+        [46, 49, "type", "int"],
+        [50, 54, "function", "main"],
+        [59, 65, "keyword", "return"],
+        [66, 72, "function", "sample"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [{"column": 5, "file": "", "line": 2}, {"column": 21, "file": "", "line": 3}],
+      "list_imports": []
+    }
+  ],
+  "java": [
+    {
+      "source": "import java.util.List;\nclass Box { int sample() { return 42; } int read() { return sample(); } }\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 11, "variable", "java"],
+        [12, 16, "variable", "util"],
+        [17, 21, "variable", "List"],
+        [23, 28, "keyword", "class"],
+        [29, 32, "type", "Box"],
+        [35, 38, "type", "int"],
+        [39, 45, "function", "sample"],
+        [50, 56, "keyword", "return"],
+        [57, 59, "number", "42"],
+        [63, 66, "type", "int"],
+        [67, 71, "function", "read"],
+        [76, 82, "keyword", "return"],
+        [83, 89, "function", "sample"]
+      ],
+      "list_symbols": [
+        {"file": "", "kind": "class_declaration", "line": 2, "name": "Box"},
+        {"file": "", "kind": "method_declaration", "line": 2, "name": "sample"},
+        {"file": "", "kind": "method_declaration", "line": 2, "name": "read"}
+      ],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 2},
+        "kind": "method_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 17, "file": "", "line": 2}, {"column": 61, "file": "", "line": 2}],
+      "list_imports": [{"file": "", "line": 1, "module": "java.util.List;", "symbols": ["java.util.List"]}]
+    }
+  ],
+  "kotlin": [
+    {
+      "source": "import kotlin.math.abs\nfun sample(n: Int) = abs(n)\nfun main() { sample(-2) }\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 13, "variable", "kotlin"],
+        [13, 14, "punctuation", "."],
+        [14, 18, "variable", "math"],
+        [18, 19, "punctuation", "."],
+        [19, 22, "variable", "abs"],
+        [23, 26, "keyword", "fun"],
+        [27, 33, "function", "sample"],
+        [33, 34, "punctuation", "("],
+        [34, 35, "variable", "n"],
+        [35, 36, "punctuation", ":"],
+        [37, 40, "type", "Int"],
+        [40, 41, "punctuation", ")"],
+        [42, 43, "operator", "="],
+        [44, 47, "function", "abs"],
+        [47, 48, "punctuation", "("],
+        [48, 49, "variable", "n"],
+        [49, 50, "punctuation", ")"],
+        [51, 54, "keyword", "fun"],
+        [55, 59, "function", "main"],
+        [59, 61, "punctuation", "()"],
+        [62, 63, "punctuation", "{"],
+        [64, 70, "function", "sample"],
+        [70, 71, "punctuation", "("],
+        [71, 72, "operator", "-"],
+        [72, 73, "number", "2"],
+        [73, 74, "punctuation", ")"],
+        [75, 76, "punctuation", "}"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": [
+        {"file": "", "line": 1, "module": "kotlin.math.abs", "symbols": ["kotlin.math.abs"]},
+        {"file": "", "line": 1, "module": "kotlin.math.abs", "symbols": ["kotlin.math.abs"]}
+      ]
+    }
+  ],
+  "c-sharp": [
+    {
+      "source": "using System;\nclass Box { int sample() { return 42; } int Read() { return sample(); } }\n",
+      "tokens": [
+        [0, 5, "keyword", "using"],
+        [6, 12, "variable", "System"],
+        [12, 13, "punctuation", ";"],
+        [14, 19, "keyword", "class"],
+        [20, 23, "type", "Box"],
+        [24, 25, "punctuation", "{"],
+        [26, 29, "type", "int"],
+        [30, 36, "function", "sample"],
+        [36, 38, "punctuation", "()"],
+        [39, 40, "punctuation", "{"],
+        [41, 47, "keyword", "return"],
+        [48, 50, "number", "42"],
+        [50, 51, "punctuation", ";"],
+        [52, 53, "punctuation", "}"],
+        [54, 57, "type", "int"],
+        [58, 62, "function", "Read"],
+        [62, 64, "punctuation", "()"],
+        [65, 66, "punctuation", "{"],
+        [67, 73, "keyword", "return"],
+        [74, 80, "variable", "sample"],
+        [80, 83, "punctuation", "();"],
+        [84, 85, "punctuation", "}"],
+        [86, 87, "punctuation", "}"]
+      ],
+      "list_symbols": [
+        {"file": "", "kind": "class_declaration", "line": 2, "name": "Box"},
+        {"file": "", "kind": "method_declaration", "line": 2, "name": "sample"},
+        {"file": "", "kind": "method_declaration", "line": 2, "name": "Read"}
+      ],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 2},
+        "kind": "method_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 17, "file": "", "line": 2}, {"column": 61, "file": "", "line": 2}],
+      "list_imports": []
+    }
+  ],
+  "dart": [
+    {
+      "source": "import 'dart:math';\nint sample() => max(2, 3);\nvoid main() { sample(); }\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 18, "string", "'dart:math'"],
+        [18, 19, "punctuation", ";"],
+        [20, 23, "type", "int"],
+        [24, 30, "function", "sample"],
+        [30, 32, "punctuation", "()"],
+        [33, 35, "operator", "=>"],
+        [36, 39, "function", "max"],
+        [39, 40, "punctuation", "("],
+        [40, 41, "number", "2"],
+        [41, 42, "punctuation", ","],
+        [43, 44, "number", "3"],
+        [44, 46, "punctuation", ");"],
+        [47, 51, "keyword", "void"],
+        [52, 56, "function", "main"],
+        [56, 58, "punctuation", "()"],
+        [59, 60, "punctuation", "{"],
+        [61, 67, "function", "sample"],
+        [67, 70, "punctuation", "();"],
+        [71, 72, "punctuation", "}"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [{"column": 5, "file": "", "line": 2}, {"column": 15, "file": "", "line": 3}],
+      "list_imports": [
+        {"file": "", "line": 1, "module": "'dart:math';", "symbols": ["dart:math"]},
+        {"file": "", "line": 1, "module": "'dart:math';", "symbols": ["dart:math"]},
+        {"file": "", "line": 1, "module": "'dart:math';", "symbols": ["dart:math"]}
+      ]
+    }
+  ],
+  "swift": [
+    {
+      "source": "import Foundation\nfunc sample() { print(\"雪\") }\nsample()\n",
+      "tokens": [
+        [0, 6, "keyword", "import"],
+        [7, 17, "variable", "Foundation"],
+        [18, 22, "keyword", "func"],
+        [23, 29, "function", "sample"],
+        [29, 31, "punctuation", "()"],
+        [32, 33, "punctuation", "{"],
+        [34, 39, "function", "print"],
+        [39, 40, "punctuation", "("],
+        [40, 45, "string", "\"雪\""],
+        [45, 46, "punctuation", ")"],
+        [47, 48, "punctuation", "}"],
+        [49, 55, "function", "sample"],
+        [55, 57, "punctuation", "()"]
+      ],
+      "list_symbols": [{"file": "", "kind": "import_declaration", "line": 1, "name": "Foundation"}],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": [{"file": "", "line": 1, "module": "Foundation", "symbols": ["Foundation"]}]
+    },
+    {
+      "source": "@MainActor class A { var v: Int; func f(_ x: Int) { print(x == 0 ? Foo.bar(label: x) : x) } }\n",
+      "tokens": [
+        [0, 10, "attribute", "@MainActor"],
+        [11, 16, "keyword", "class"],
+        [17, 18, "type", "A"],
+        [19, 20, "punctuation", "{"],
+        [21, 24, "keyword", "var"],
+        [25, 26, "variable", "v"],
+        [26, 27, "punctuation", ":"],
+        [28, 31, "type", "Int"],
+        [33, 37, "keyword", "func"],
+        [38, 39, "function", "f"],
+        [39, 40, "punctuation", "("],
+        [40, 41, "variable", "_"],
+        [42, 43, "variable", "x"],
+        [43, 44, "punctuation", ":"],
+        [45, 48, "type", "Int"],
+        [48, 49, "punctuation", ")"],
+        [50, 51, "punctuation", "{"],
+        [52, 57, "function", "print"],
+        [57, 58, "punctuation", "("],
+        [58, 59, "variable", "x"],
+        [60, 62, "operator", "=="],
+        [63, 64, "number", "0"],
+        [65, 66, "operator", "?"],
+        [67, 70, "type", "Foo"],
+        [70, 71, "punctuation", "."],
+        [71, 74, "function", "bar"],
+        [74, 75, "punctuation", "("],
+        [75, 80, "variable", "label"],
+        [80, 81, "punctuation", ":"],
+        [82, 83, "variable", "x"],
+        [83, 84, "punctuation", ")"],
+        [85, 86, "keyword", ":"],
+        [87, 88, "variable", "x"],
+        [88, 89, "punctuation", ")"],
+        [90, 91, "punctuation", "}"],
+        [92, 93, "punctuation", "}"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ],
+  "bash": [
+    {
+      "source": "#!/bin/bash\nsample() { echo \"雪\"; }\nsample\n",
+      "tokens": [
+        [0, 11, "comment", "#!/bin/bash"],
+        [12, 18, "function", "sample"],
+        [23, 27, "function", "echo"],
+        [28, 33, "string", "\"雪\""],
+        [37, 43, "function", "sample"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ],
+  "powershell": [
+    {
+      "source": "function sample { Write-Output \"雪\" }\nsample\n",
+      "tokens": [
+        [0, 8, "keyword", "function"],
+        [9, 15, "function", "sample"],
+        [18, 30, "function", "Write-Output"],
+        [31, 36, "string", "\"雪\""],
+        [39, 45, "function", "sample"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ],
+  "lua": [
+    {
+      "source": "local a = require('value')\nfunction sample() return a end\nsample()\n",
+      "tokens": [
+        [0, 5, "keyword", "local"],
+        [6, 7, "variable", "a"],
+        [10, 17, "function", "require"],
+        [17, 18, "punctuation", "("],
+        [18, 25, "string", "'value'"],
+        [25, 26, "punctuation", ")"],
+        [27, 35, "keyword", "function"],
+        [36, 42, "function", "sample"],
+        [42, 44, "punctuation", "()"],
+        [45, 51, "keyword", "return"],
+        [52, 53, "variable", "a"],
+        [54, 57, "keyword", "end"],
+        [58, 64, "function", "sample"],
+        [64, 66, "punctuation", "()"]
+      ],
+      "list_symbols": [{"file": "", "kind": "function_declaration", "line": 2, "name": "sample"}],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 2},
+        "kind": "function_declaration",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 10, "file": "", "line": 2}, {"column": 1, "file": "", "line": 3}],
+      "list_imports": []
+    }
+  ],
+  "php": [
+    {
+      "source": "<?php\nuse Demo\\Value;\nfunction sample() { return 42; }\nsample();\n",
+      "tokens": [
+        [0, 5, "tag", "<?php"],
+        [6, 9, "keyword", "use"],
+        [10, 14, "namespace", "Demo"],
+        [15, 20, "type", "Value"],
+        [22, 30, "keyword", "function"],
+        [31, 37, "function", "sample"],
+        [42, 48, "keyword", "return"],
+        [49, 51, "number", "42"],
+        [55, 61, "function", "sample"]
+      ],
+      "list_symbols": [{"file": "", "kind": "function_definition", "line": 3, "name": "sample"}],
+      "find_symbol": {
+        "definition": {"column": 0, "file": "", "line": 3},
+        "kind": "function_definition",
+        "name": "sample",
+        "references": []
+      },
+      "find_references": [{"column": 10, "file": "", "line": 3}, {"column": 1, "file": "", "line": 4}],
+      "list_imports": [{"file": "", "line": 2, "module": "Demo\\Value;", "symbols": ["Demo\\Value"]}]
+    }
+  ],
+  "ruby": [
+    {
+      "source": "require 'json'\ndef sample\n  JSON.generate(42)\nend\nsample\n",
+      "tokens": [
+        [0, 7, "function", "require"],
+        [8, 14, "string", "'json'"],
+        [15, 18, "keyword", "def"],
+        [19, 25, "function", "sample"],
+        [28, 32, "constant", "JSON"],
+        [32, 33, "punctuation", "."],
+        [33, 41, "function", "generate"],
+        [41, 42, "punctuation", "("],
+        [42, 44, "number", "42"],
+        [44, 45, "punctuation", ")"],
+        [46, 49, "keyword", "end"],
+        [50, 56, "function", "sample"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [{"column": 5, "file": "", "line": 2}, {"column": 1, "file": "", "line": 5}],
+      "list_imports": []
+    }
+  ],
+  "json": [
+    {
+      "source": "{\"sample\": 42, \"title\": \"雪\"}\n",
+      "tokens": [
+        [1, 9, "string", "\"sample\""],
+        [11, 13, "number", "42"],
+        [15, 22, "string", "\"title\""],
+        [24, 29, "string", "\"雪\""]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ],
+  "toml": [
+    {
+      "source": "[example]\nsample = 42\n",
+      "tokens": [
+        [0, 1, "punctuation", "["],
+        [1, 8, "property", "example"],
+        [8, 9, "punctuation", "]"],
+        [10, 16, "property", "sample"],
+        [17, 18, "operator", "="],
+        [19, 21, "number", "42"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ],
+  "sql": [
+    {
+      "source": "CREATE TABLE sample (id INTEGER);\nSELECT id FROM sample;\n",
+      "tokens": [
+        [0, 6, "keyword", "CREATE"],
+        [7, 12, "keyword", "TABLE"],
+        [13, 19, "type", "sample"],
+        [20, 21, "punctuation", "("],
+        [24, 31, "type", "INTEGER"],
+        [31, 33, "punctuation", ");"],
+        [34, 40, "keyword", "SELECT"],
+        [41, 43, "variable", "id"],
+        [44, 48, "keyword", "FROM"],
+        [49, 55, "type", "sample"],
+        [55, 56, "punctuation", ";"]
+      ],
+      "list_symbols": [{"file": "", "kind": "column_definition", "line": 1, "name": "id"}],
+      "find_symbol": null,
+      "find_references": [{"column": 14, "file": "", "line": 1}, {"column": 16, "file": "", "line": 2}],
+      "list_imports": []
+    }
+  ],
+  "html": [
+    {
+      "source": "<!DOCTYPE html><html><body><p id=\"sample\">雪</p></body></html>\n",
+      "tokens": [
+        [0, 14, "constant", "<!DOCTYPE html"],
+        [14, 16, "punctuation", "><"],
+        [16, 20, "tag", "html"],
+        [20, 22, "punctuation", "><"],
+        [22, 26, "tag", "body"],
+        [26, 28, "punctuation", "><"],
+        [28, 29, "tag", "p"],
+        [30, 32, "attribute", "id"],
+        [34, 40, "string", "sample"],
+        [41, 42, "punctuation", ">"],
+        [45, 47, "punctuation", "</"],
+        [47, 48, "tag", "p"],
+        [48, 51, "punctuation", "></"],
+        [51, 55, "tag", "body"],
+        [55, 58, "punctuation", "></"],
+        [58, 62, "tag", "html"],
+        [62, 63, "punctuation", ">"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    },
+    {
+      "source": "<style>p { color: red; }</style><script>const sample = 42;</script>\n",
+      "tokens": [
+        [0, 1, "punctuation", "<"],
+        [1, 6, "tag", "style"],
+        [6, 7, "punctuation", ">"],
+        [24, 26, "punctuation", "</"],
+        [26, 31, "tag", "style"],
+        [31, 33, "punctuation", "><"],
+        [33, 39, "tag", "script"],
+        [39, 40, "punctuation", ">"],
+        [58, 60, "punctuation", "</"],
+        [60, 66, "tag", "script"],
+        [66, 67, "punctuation", ">"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ],
+  "css": [
+    {
+      "source": ".sample { color: #123456; }\n",
+      "tokens": [
+        [0, 1, "punctuation", "."],
+        [1, 7, "property", "sample"],
+        [8, 9, "punctuation", "{"],
+        [10, 15, "property", "color"],
+        [15, 16, "punctuation", ":"],
+        [17, 18, "punctuation", "#"],
+        [18, 24, "string", "123456"],
+        [24, 25, "punctuation", ";"],
+        [26, 27, "punctuation", "}"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [{"column": 2, "file": "", "line": 1}],
+      "list_imports": []
+    }
+  ],
+  "markdown": [
+    {
+      "source": "# sample\n\nSome **bold** text.\n",
+      "tokens": [[0, 1, "punctuation", "#"], [2, 8, "title", "sample"]],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    },
+    {
+      "source": "# sample\n\n```go\nfunc sample() { print(\"雪\") }\n```\n",
+      "tokens": [
+        [0, 1, "punctuation", "#"],
+        [2, 8, "title", "sample"],
+        [10, 13, "punctuation", "```"],
+        [13, 16, "literal", "go\n"],
+        [16, 50, "punctuation", "func sample() { print(\"雪\") }\n```"]
+      ],
+      "list_symbols": [],
+      "find_symbol": null,
+      "find_references": [],
+      "list_imports": []
+    }
+  ]
+}

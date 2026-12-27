@@ -12,7 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 
-from check_language_set import LANGUAGES, REPO, check
+from check_language_set import SELECTABLE, REPO, check
 
 KIT_TIMEOUT = 30
 
@@ -72,7 +72,7 @@ def pinned_kit(executable, version, sha256):
 
 
 def main(executable, version, sha256, bundles, signed, language):
-    if language and language not in LANGUAGES:
+    if language and language not in SELECTABLE:
         raise ValueError("invalid language")
     with pinned_kit(executable, version, sha256) as kit:
         reports = check(Path(bundles), signed=Path(signed) if signed else None,
