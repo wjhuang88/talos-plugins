@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["languages/guest", "languages/rust", "languages/python", "package"]
+members = ["languages/*", "package"]
+default-members = ["languages/guest", "languages/rust", "languages/python", "package"]
 
 [workspace.package]
 version = "0.2.0"

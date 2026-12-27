@@ -321,7 +321,7 @@ def check_one(root, temp, language, other):
     package(language, guest, retired, ".tbnd")
     if retired.exists():
         raise ValueError("created a retired ZIP output")
-    package("unknown", guest, path, "expected rust or python")
+    package("unknown", guest, path, "unknown language package")
     package(language, REPO / "LICENSE", path, f"{language}:")
     if path.exists():
         raise ValueError("rejected package created an output")
@@ -560,7 +560,7 @@ print(*lines, sep="\n")
         verify([one_signed], [], incomplete=True, bundles=single)
         verify([signed] + selected, [expected[0], root / language, root / archive_name(language)]
                + releases)
-    for extra in (["--language"], ["--language", ""], ["--language", "go"],
+    for extra in (["--language"], ["--language", ""], ["--language", "yaml"], ["--language", "js"],
                   ["--language", "rust", "python"], ["--language", "rust", "--language", "python"],
                   ["--language=rust"]):
         verify(extra, [], incomplete=True)

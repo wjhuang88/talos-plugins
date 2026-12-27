@@ -7,7 +7,9 @@ use wasmparser::{ExternalKind, Operator, Parser, Payload, ValType, Validator};
 mod archive;
 mod author;
 mod candidate;
+mod local_language;
 
+// Signing and release tools retain the original two-language inventory.
 fn bundle_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
     let version = match language {
         "rust" => include_str!("../../languages/rust/BUNDLE_VERSION"),
@@ -17,6 +19,15 @@ fn bundle_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
     .trim();
     check_version(version)?;
     Ok(version)
+}
+
+fn package_version(language: &str) -> Result<&'static str, Box<dyn Error>> {
+    if matches!(language, "rust" | "python") {
+        return bundle_version(language);
+    }
+    let local = local_language::lookup(language).ok_or("unknown language package")?;
+    check_version(local.version)?;
+    Ok(local.version)
 }
 
 fn check_version(version: &str) -> Result<(), Box<dyn Error>> {
@@ -290,16 +301,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
     let [language, artifact, destination] = args.as_slice() else {
-        return Err("usage: talos-plugin-package rust|python ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package browser|browser-qualification LINUX_TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer-fixture TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package sign-computer-fixtures SOURCE RUN ATTEMPT RECORD INPUTS NEW_REPOSITORY\n       talos-plugin-package archive rust|python ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-plans RUST_PLAN RUST_UTC PYTHON_PLAN PYTHON_UTC\n       talos-plugin-package release-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-stage PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-download rust|python SNAPSHOT RELEASE_ID draft|public COMMIT ROOT_SHA256 ASSETS_SHA256 EVIDENCE ASSETS\n       talos-plugin-package release-restore rust|python ASSETS_SHA256 ASSETS NEW_REPOSITORY\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
+        return Err("usage: talos-plugin-package LANGUAGE ARTIFACT.wasm NEW_BUNDLE_DIRECTORY\n       talos-plugin-package browser|browser-qualification LINUX_TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package computer-fixture TARGET HELPER NEW_FILE.tbnd\n       talos-plugin-package sign-computer-fixtures SOURCE RUN ATTEMPT RECORD INPUTS NEW_REPOSITORY\n       talos-plugin-package archive LANGUAGE ARTIFACT.wasm NEW_BUNDLE.tbnd\n       talos-plugin-package author-archive ID LANGUAGE VERSION MODULE.wasm LICENSE NOTICES NEW_FILE.tbnd\n       talos-plugin-package author-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package author-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-plans RUST_PLAN RUST_UTC PYTHON_PLAN PYTHON_UTC\n       talos-plugin-package release-request PLAN FILES SIGNATURES NEW_BODY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-export PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-stage PLAN FILES SIGNATURES NEW_DIRECTORY [PREVIOUS STATE_SHA256]\n       talos-plugin-package release-check-download rust|python SNAPSHOT RELEASE_ID draft|public COMMIT ROOT_SHA256 ASSETS_SHA256 EVIDENCE ASSETS\n       talos-plugin-package release-restore rust|python ASSETS_SHA256 ASSETS NEW_REPOSITORY\n       talos-plugin-package sign-candidate rust|python BUNDLES WASM_BUILD_DIR NEW_REPOSITORY".into());
     };
-    let Some(language @ ("rust" | "python")) = language.to_str() else {
-        return Err("expected rust or python for a directory package".into());
-    };
+    let language = language.to_str().ok_or("invalid language")?;
+    let version = package_version(language)?;
     let bytes = read_guest(Path::new(artifact))?;
     let digest = digest(&bytes);
     let manifest = format!(
         "schema_version = 1\n\n[bundle]\nname = \"talos-language-{language}\"\nversion = \"{}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\ndigest = \"{digest}\"\ndescription = \"Source-only {language} Tree-sitter provider; requires language ABI v2 host\"\n\n[language_provider]\nlanguage = \"{language}\"\nartifact = \"provider.wasm\"\n",
-        bundle_version(language)?
+        version
     );
     // Never overwrite an existing package, install destination, or user directory.
     // All artifact validation completes before creating the explicitly chosen output.
@@ -310,7 +320,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // an install-implies-activation path or changing the host's loader policy.
     let activation = format!(
         "[plugin]\nname = \"talos-language-{language}\"\nversion = \"{}\"\ncarrier = \"wasm\"\nartifact = \"provider.wasm\"\n\n[language_provider]\nlanguage = \"{language}\"\nartifact = \"provider.wasm\"\n",
-        bundle_version(language)?
+        version
     );
     let written = (|| -> Result<(), std::io::Error> {
         fs::write(destination.join("provider.wasm"), bytes)?;

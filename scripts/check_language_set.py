@@ -11,11 +11,19 @@ from compression import zstd
 
 
 REPO = Path(__file__).resolve().parents[1]
+# Default builds, release downloads and signing still cover only this pair.
 LANGUAGES = ("rust", "python")
+# Keys are selectable guests. Values are their additional notice files.
+LOCAL_GUESTS = {
+    "go": (),
+}
+SELECTABLE = (*LANGUAGES, *LOCAL_GUESTS)
 METADATA = ("1.root.json", "1.targets.json", "1.snapshot.json", "timestamp.json")
 
 
 def bundle_version(language):
+    if language not in SELECTABLE:
+        raise ValueError("unknown language")
     version = (REPO / "languages" / language / "BUNDLE_VERSION").read_text(encoding="ascii").strip()
     if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
         raise ValueError("invalid language version")
@@ -32,8 +40,21 @@ def candidate_versions(version):
 
 
 def check_archive(root, version, language, archive):
+    notices = REPO / "THIRD-PARTY-NOTICES.txt"
+    if language in LOCAL_GUESTS:
+        directory = REPO / "package/language-notices"
+        names = ("common", language, *LOCAL_GUESTS[language])
+        notices = b"\n".join((directory / f"{name}.txt").read_bytes() for name in names)
     return check_contents(archive, f"talos-language-{language}", version, language,
-                          root / language / "provider.wasm", REPO / "LICENSE", REPO / "THIRD-PARTY-NOTICES.txt")
+                          root / language / "provider.wasm", REPO / "LICENSE", notices)
+
+
+def source_bytes(source):
+    return source if isinstance(source, bytes) else source.read_bytes()
+
+
+def source_size(source):
+    return len(source) if isinstance(source, bytes) else source.stat().st_size
 
 
 def check_contents(archive, plugin, version, language, provider, license_path, notices_path):
@@ -47,8 +68,8 @@ def check_contents(archive, plugin, version, language, provider, license_path, n
                     host_protocol_min=1, host_protocol_max=1), components=[component], assets=[])
     for entry, path in (("assets/license", license_path), ("assets/third-party-notices.txt", notices_path)):
         expected[entry] = path
-        digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
-        manifest["assets"].append(dict(entry=entry, size=path.stat().st_size, digest=digest))
+        digest = "sha256:" + hashlib.sha256(source_bytes(path)).hexdigest()
+        manifest["assets"].append(dict(entry=entry, size=source_size(path), digest=digest))
     digest = check_tbnd(archive, manifest, expected)
     print(f"{digest}  {archive.name}")
     return (f"{plugin} {version} sha256:{digest}\n"
@@ -75,7 +96,7 @@ def check_tbnd(archive, manifest, expected):
                    for row in actual["components"] + actual["assets"])):
         raise ValueError("unexpected TBND manifest or entry digest")
     frame = wire[16 + m:]
-    size = sum(path.stat().st_size for path in expected.values())
+    size = sum(source_size(path) for path in expected.values())
     if (size + m > 256 * 1024**2 or not frame.startswith(b"\x28\xb5\x2f\xfd")
             or not frame[4] or frame[4] & 0x1f or zstd.get_frame_size(frame) != p
             or zstd.get_frame_info(frame).decompressed_size != size):
@@ -89,8 +110,8 @@ def check_tbnd(archive, manifest, expected):
         raise ValueError("incorrect TBND frame consumption")
     offset = 0
     for entry, source in sorted(expected.items()):
-        end = offset + source.stat().st_size
-        if plain[offset:end] != source.read_bytes():
+        end = offset + source_size(source)
+        if plain[offset:end] != source_bytes(source):
             raise ValueError(f"{entry}: TBND payload differs from producer input")
         offset = end
     return hashlib.sha256(wire).hexdigest()
@@ -183,6 +204,10 @@ def check_signed(root, version, language, directory, archive, root_sha256, repor
 
 def check(root, archive=None, signed=None, selected=None, root_sha256=None):
     """Validate all inputs before returning the expected Kit reports in verification order."""
+    if selected is not None and selected not in SELECTABLE:
+        raise ValueError("unknown language")
+    if selected in LOCAL_GUESTS and signed is not None:
+        raise ValueError("local guests have no signed repository")
     languages = [selected] if selected else LANGUAGES
     if archive and not selected:
         raise ValueError("select one language for an alternate file")
@@ -201,8 +226,13 @@ def check(root, archive=None, signed=None, selected=None, root_sha256=None):
         if digest in providers.values():
             raise ValueError(f"{language}: duplicate provider bytes")
         providers[language] = digest
+        if language in LOCAL_GUESTS and {p.name for p in folder.iterdir()} != {
+                "manifest.toml", "talos-plugin.toml", "provider.wasm"}:
+            raise ValueError(f"{language}: unexpected development directory inventory")
         for filename, section in (("manifest.toml", "bundle"), ("talos-plugin.toml", "plugin")):
             path = folder / filename
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 64 * 1024:
+                raise ValueError(f"{path}: expected a bounded regular manifest")
             data = tomllib.loads(path.read_text())
             expected = dict(name=f"talos-language-{language}", version=version,
                             carrier="wasm", artifact="provider.wasm")
@@ -214,6 +244,14 @@ def check(root, archive=None, signed=None, selected=None, root_sha256=None):
                 raise ValueError(f"{path}: unexpected {language} package identity")
             if data["language_provider"] != dict(language=language, artifact="provider.wasm"):
                 raise ValueError(f"{path}: unexpected {language} provider")
+            if language in LOCAL_GUESTS:
+                fields = {section: expected, "language_provider": data["language_provider"]}
+                if section == "bundle":
+                    fields["schema_version"] = 1
+                    expected.update(digest=digest, description=(
+                        f"Source-only {language} Tree-sitter provider; requires language ABI v2 host"))
+                if data != fields:
+                    raise ValueError(f"{path}: unexpected development manifest")
     reports = {}
     signed_reports = {}
     keys = set()
@@ -238,8 +276,8 @@ def check(root, archive=None, signed=None, selected=None, root_sha256=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root", type=Path, help="reference directory containing rust and python")
-    parser.add_argument("--language", choices=LANGUAGES, help="check only this package")
+    parser.add_argument("root", type=Path, help="reference directory with the selected packages")
+    parser.add_argument("--language", choices=SELECTABLE, help="check only this package")
     parser.add_argument("--archive", type=Path, help="check this TBND file against the reference packages")
     parser.add_argument("--signed", type=Path, help="check the signed output against the same inputs")
     parser.add_argument("--root-sha256", help="compare one test root with the independently recorded build digest")

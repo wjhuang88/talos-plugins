@@ -342,4 +342,21 @@ macro_rules! export_provider {
             }
         }
     };
+    // Use one literal for both dispatch and highlighting in single-grammar crates.
+    ($language:literal) => {
+        $crate::export_provider!($language, super::analyze);
+
+        pub fn analyze(source: &str) -> Result<$crate::Analysis, String> {
+            $crate::analyze($language, source)
+        }
+
+        #[test]
+        fn provider_matches_package() {
+            assert_eq!(
+                env!("CARGO_PKG_NAME"),
+                concat!("talos-language-", $language)
+            );
+            analyze("42").expect("selected grammar");
+        }
+    };
 }

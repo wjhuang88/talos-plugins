@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: scripts/build-language-guests.sh OUTPUT_DIRECTORY [--language rust|python]" >&2
+  echo "usage: scripts/build-language-guests.sh OUTPUT_DIRECTORY [--language CANONICAL_ID]" >&2
   exit 1
 }
 [[ -n ${1:-} && $1 != --* ]] || usage
@@ -10,7 +10,7 @@ output=$1
 shift
 languages=(rust python)
 if (( $# )); then
-  [[ $# == 2 && $1 == --language && ( $2 == rust || $2 == python ) ]] || usage
+  [[ $# == 2 && $1 == --language && $2 =~ ^[a-z][a-z-]*$ && -f languages/$2/BUNDLE_VERSION ]] || usage
   languages=("$2")
 fi
 target_dir=${CARGO_TARGET_DIR:-target}
@@ -47,7 +47,7 @@ mkdir -p -- "$output"
 for language in "${languages[@]}"; do
   build_guest "$language"
   cargo run --locked -p talos-plugin-package -- \
-    "$language" "$target_dir/wasm32-unknown-unknown/release/talos_language_$language.wasm" "$output/$language"
+    "$language" "$target_dir/wasm32-unknown-unknown/release/talos_language_${language//-/_}.wasm" "$output/$language"
   version=$(<"languages/$language/BUNDLE_VERSION")
   cargo run --locked -p talos-plugin-package -- archive "$language" \
     "$output/$language/provider.wasm" "$output/talos-language-$language-$version-portable.tbnd"

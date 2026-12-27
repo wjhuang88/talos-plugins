@@ -17,12 +17,24 @@ version = "2.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "230e826fe3204178030e420751396c99431e4611fc67af63baf7767b4317bd75"
 dependencies = [
+ "arborium-go",
  "arborium-highlight",
  "arborium-python",
  "arborium-rust",
  "arborium-theme",
  "arborium-tree-sitter",
  "dlmalloc",
+]
+
+[[package]]
+name = "arborium-go"
+version = "2.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f297634bca52a796de2725149dc684c18286c78f0a096fa27d532f9627bb1e02"
+dependencies = [
+ "arborium-sysroot",
+ "cc",
+ "tree-sitter-language",
 ]
 
 [[package]]
@@ -580,6 +592,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "talos-language-go"
+version = "0.2.0"
+dependencies = [
+ "talos-language-guest",
 ]
 
 [[package]]

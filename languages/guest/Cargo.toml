@@ -15,3 +15,4 @@ arborium-theme = "=2.18.2"
 [features]
 rust = ["arborium/lang-rust"]
 python = ["arborium/lang-python"]
+go = ["arborium/lang-go"]
