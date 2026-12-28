@@ -2,6 +2,9 @@
 
 ## Current priorities
 
+[I005](../iterations/I005-regular-languages.md) selects L4 for regular
+Rust and Python releases and a public discovery index under #205.
+
 [Browser #9](../tasks/browser-extraction.md#mainline-handoff) delivered
 the isolated local fixture in two iterations. [I001](../iterations/I001-browser-local.md)
 completed B1–B3. [I002](../iterations/I002-browser-session.md) completed B4–B6.
@@ -19,6 +22,7 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
+| L4 | Regular Rust and Python releases and version lookup | Selected | P1 | Retain both previews and verify restoration. | [#205](../tasks/regular-languages.md), [028](../decisions/028-regular-languages-and-discovery.md) |
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 
