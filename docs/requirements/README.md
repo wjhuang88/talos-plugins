@@ -16,7 +16,9 @@ should be able to choose one additional language without changing how
 unrelated languages work. [Plugin #197](../tasks/language-migration.md)
 records the [local candidates](../tasks/language-migration.md#local-producer-receipt)
 and the checks for selection, coexistence and recovery.
-Current downloads and built-in defaults stay unchanged.
+The [21 portable downloads](../releases/languages-0.1.0.md#packages)
+are available individually. Host adoption and built-in defaults remain
+with Talos.
 
 For [Browser #9](../tasks/browser-extraction.md), a user should be able to
 authorize one action on the selected document. A replacement document must

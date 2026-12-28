@@ -1,0 +1,236 @@
+{
+  "repository": "wjhuang88/talos-plugins",
+  "source": "e58c22266f9bf43112a4d1ac2663632e52fcfb46",
+  "manifest": "https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json",
+  "manifest_sha256": "0aa7ddb097a1d8e47998eda5474ab5e0ba2119f9afcf1e61731de926a9b4b523",
+  "source_ci": 52202789503,
+  "publisher_commit": "7535cd755d30e9a9dadf748322750de5853f81f0",
+  "publisher_ci": 52217732188,
+  "publication_run": 52220047183,
+  "publication_attempt": 1,
+  "publication_job": 161483611971,
+  "publication_environment": "language-release",
+  "review": "approved",
+  "version": "0.1.0",
+  "draft": false,
+  "prerelease": false,
+  "immutable": true,
+  "attestation_type": "https://in-toto.io/attestation/release/v0.2",
+  "kit_target": "x86_64-unknown-linux-musl",
+  "kit_versions": [
+    "0.12.0-preview.2",
+    "0.12.0-preview.5"
+  ],
+  "results": [
+    {
+      "language": "go",
+      "release_id": 500287410,
+      "asset_id": 955878810,
+      "published_at": "2026-12-28T03:54:45Z",
+      "attested_payload_sha256": "6f35427e2e90ca416421c491e07fbac40339e6716d4dd99f4bd7eb1c3bad63b2",
+      "download_sha256": "da56be8159a8bdb2d9bc273544754336ab37d5d48685703b75f3e3f08c78b4f2",
+      "download_bytes": 390781,
+      "kits_passed": 2
+    },
+    {
+      "language": "javascript",
+      "release_id": 500288850,
+      "asset_id": 955882095,
+      "published_at": "2026-12-28T03:54:50Z",
+      "attested_payload_sha256": "57900008dfd6bcfa5e38fe3ae0ee34a0e8ea4bcfe5a1cff9a2a747af7dd43115",
+      "download_sha256": "f684d365b01172b9e417b49a1562cab90d6cecace92cb8b3c4a2638834006a1a",
+      "download_bytes": 403965,
+      "kits_passed": 2
+    },
+    {
+      "language": "typescript",
+      "release_id": 500289102,
+      "asset_id": 955883249,
+      "published_at": "2026-12-28T03:54:54Z",
+      "attested_payload_sha256": "beff13e91d2cf5d68e2bc5d226f60eb5a8a400565602e026a1dbfec4de7ec009",
+      "download_sha256": "bdb10c87cac705ec4865fd362f99fc30ee7bc08ac59625e87c19d207495b55b6",
+      "download_bytes": 478895,
+      "kits_passed": 2
+    },
+    {
+      "language": "c",
+      "release_id": 500289352,
+      "asset_id": 955884503,
+      "published_at": "2026-12-28T03:54:58Z",
+      "attested_payload_sha256": "23ceeaf20aa74a9d3c7057998e9bd8668e788574fb5d44ea737527f18db34148",
+      "download_sha256": "e1e1c59f4dd7bd5a0ef0f7b25e9d55dc803a4c31e2302f9d8736981831110402",
+      "download_bytes": 413979,
+      "kits_passed": 2
+    },
+    {
+      "language": "cpp",
+      "release_id": 500289543,
+      "asset_id": 955885340,
+      "published_at": "2026-12-28T03:55:02Z",
+      "attested_payload_sha256": "bf9398addbef8482c22362f9636f80ff4a8c4c03ecec88a05f212c56bf272ff5",
+      "download_sha256": "6c8040547a78d56f4e96df93d54014e1ac1fe689c75d2506e00ee9e07dacbcc0",
+      "download_bytes": 649564,
+      "kits_passed": 2
+    },
+    {
+      "language": "java",
+      "release_id": 500289813,
+      "asset_id": 955886717,
+      "published_at": "2026-12-28T03:55:06Z",
+      "attested_payload_sha256": "65d3fbf2b3ccf3f01d66db5696ebf726564418391d4f180dbf89c91c4acb4e2c",
+      "download_sha256": "e2329705fbd6ed7d80be900c969a9bca67d3524fbb2b515fea68f4777afbbb3f",
+      "download_bytes": 401554,
+      "kits_passed": 2
+    },
+    {
+      "language": "kotlin",
+      "release_id": 500290059,
+      "asset_id": 955887639,
+      "published_at": "2026-12-28T03:55:09Z",
+      "attested_payload_sha256": "b7ce3ca825afa2c3da1fa5f6320bbd10df04b5c45ab9e0be26050be46b9e40ce",
+      "download_sha256": "f1b481ee40e3b9f10a786ca49f3b8ce75a05ea28d4aef32fd6b596400f49d8fe",
+      "download_bytes": 611286,
+      "kits_passed": 2
+    },
+    {
+      "language": "c-sharp",
+      "release_id": 500290306,
+      "asset_id": 955888731,
+      "published_at": "2026-12-28T03:55:12Z",
+      "attested_payload_sha256": "220857c11eecd594a8fe79ff74cbd0145693702100f5e3ad4d0a23d70e5c4dfa",
+      "download_sha256": "147b9683d0977e32561c0ecb5a02b37e91042e86ecc79894999e3f5eb68ea27d",
+      "download_bytes": 571686,
+      "kits_passed": 2
+    },
+    {
+      "language": "dart",
+      "release_id": 500290515,
+      "asset_id": 955889689,
+      "published_at": "2026-12-28T03:55:15Z",
+      "attested_payload_sha256": "3070fe5752fdb72eeaba82ff913758a825caae160524e4b5797f29eae7c87f3d",
+      "download_sha256": "043cb407e23f9515052dcf56c3d4e028904b7feb0bddb6dce2e3b9d248a4bce8",
+      "download_bytes": 446531,
+      "kits_passed": 2
+    },
+    {
+      "language": "swift",
+      "release_id": 500290774,
+      "asset_id": 955890855,
+      "published_at": "2026-12-28T03:55:19Z",
+      "attested_payload_sha256": "0ce5930e11db1bc3862a7b4e0bb1b9e2c83469800cc0f4a19e2f88cc9c452ed0",
+      "download_sha256": "dd600923e4b4bc25dc7b9a7f85ce04a95340d119ed042d376552c7e44c328f2e",
+      "download_bytes": 588516,
+      "kits_passed": 2
+    },
+    {
+      "language": "bash",
+      "release_id": 500290991,
+      "asset_id": 955891750,
+      "published_at": "2026-12-28T03:55:23Z",
+      "attested_payload_sha256": "a6a8f3dbf673bb93ff6c9600fd6259f9c62c34d4ed9c0c0d26dd14a876dda171",
+      "download_sha256": "f4288c1ae901879dfd0a0784a7aac785b04b18f6131f516ec6428c90d286b9c5",
+      "download_bytes": 516212,
+      "kits_passed": 2
+    },
+    {
+      "language": "powershell",
+      "release_id": 500291185,
+      "asset_id": 955892621,
+      "published_at": "2026-12-28T03:55:27Z",
+      "attested_payload_sha256": "fea442e7fc9a576583d7ff4819fd83fa9086c18b10bbaedba016a1ec1829edd9",
+      "download_sha256": "3ac6aa5a1411b1b249411151a4b46b9a2642cc166fcb26c2f0ff654c73796280",
+      "download_bytes": 436449,
+      "kits_passed": 2
+    },
+    {
+      "language": "lua",
+      "release_id": 500291410,
+      "asset_id": 955893655,
+      "published_at": "2026-12-28T03:55:31Z",
+      "attested_payload_sha256": "8bc3baa5812fe6540e2b5f81fc3786f3a4d6ea95a7f789b134367b82a272ede6",
+      "download_sha256": "9ce4587d2035f1b33ecb6d716bddea2107a9561e0577b6dadccd4dc72cb9adcf",
+      "download_bytes": 371720,
+      "kits_passed": 2
+    },
+    {
+      "language": "php",
+      "release_id": 500291603,
+      "asset_id": 955894593,
+      "published_at": "2026-12-28T03:55:35Z",
+      "attested_payload_sha256": "0c4485f3d188cc852dcb685ba54b6f5e8ffbb6e6744911b834a2a003a840f93f",
+      "download_sha256": "8add88615860010c874fedfc2fd8628daf4ecad892c6342a2b5a8bec7234a06a",
+      "download_bytes": 445063,
+      "kits_passed": 2
+    },
+    {
+      "language": "ruby",
+      "release_id": 500291803,
+      "asset_id": 955895519,
+      "published_at": "2026-12-28T03:55:39Z",
+      "attested_payload_sha256": "b73e4e87f75b42c7b63f91e0f19d7a0352e13eebca38f125eb3e8bcb0cea8d59",
+      "download_sha256": "93787f43313b981fdf551769d337ab4fee47a46a489d06727a74e2c0c361e3dd",
+      "download_bytes": 486627,
+      "kits_passed": 2
+    },
+    {
+      "language": "json",
+      "release_id": 500292018,
+      "asset_id": 955896459,
+      "published_at": "2026-12-28T03:55:43Z",
+      "attested_payload_sha256": "abf9cb64fc6a512df14e69b79a3990b9e45ab01884325e63774c6df0af7a2a5e",
+      "download_sha256": "818a7fcd2abe1a189e746becc2ee5311c1978addde69bcf0f969041927202f3f",
+      "download_bytes": 361877,
+      "kits_passed": 2
+    },
+    {
+      "language": "toml",
+      "release_id": 500292248,
+      "asset_id": 955897398,
+      "published_at": "2026-12-28T03:55:47Z",
+      "attested_payload_sha256": "b57dd146b33c588d9f62adbb1137d4a062ca949b9c270f9bc476b7bb7d3df382",
+      "download_sha256": "bb54744442052262f9b937414f0a6feaebdbfa9c5fbbd86356148976daedc85c",
+      "download_bytes": 366731,
+      "kits_passed": 2
+    },
+    {
+      "language": "sql",
+      "release_id": 500292474,
+      "asset_id": 955898458,
+      "published_at": "2026-12-28T03:55:51Z",
+      "attested_payload_sha256": "698ff50b1a5213749ee85fd09ecdbaad4c32aee191c7375c6ff7aba0446d09be",
+      "download_sha256": "61cff60df2147387d7280cb43798d3ef25b205b53b28f7815bc1f4d16076d80b",
+      "download_bytes": 882688,
+      "kits_passed": 2
+    },
+    {
+      "language": "html",
+      "release_id": 500292742,
+      "asset_id": 955899416,
+      "published_at": "2026-12-28T03:55:55Z",
+      "attested_payload_sha256": "b15a4d8cccf9d12e8224b89affb4b2ad7938ab80e36355e514a702c196a549dc",
+      "download_sha256": "75fdb7044bcddc9dd9d9d126ffc6c3837f67c2c8c1f642be9282375e3555efc7",
+      "download_bytes": 366437,
+      "kits_passed": 2
+    },
+    {
+      "language": "css",
+      "release_id": 500292971,
+      "asset_id": 955900398,
+      "published_at": "2026-12-28T03:55:59Z",
+      "attested_payload_sha256": "6d146d87249f99e30e63ea03436fbaf7c0441fab834447c31a017f1d8b8db19b",
+      "download_sha256": "3d206bb3b9ab890da83915f04eda833f86aa66e327e1125c60dfaf2dafccd79a",
+      "download_bytes": 377761,
+      "kits_passed": 2
+    },
+    {
+      "language": "markdown",
+      "release_id": 500293147,
+      "asset_id": 955901293,
+      "published_at": "2026-12-28T03:56:04Z",
+      "attested_payload_sha256": "a6a19b05596dbc7ff075e829c6d428a057a091fd16286d4860c99db48b620139",
+      "download_sha256": "ba4ed688ffa125df0f3d0218fea181fab9a443344064d12fdc6aa256e39df7a6",
+      "download_bytes": 409293,
+      "kits_passed": 2
+    }
+  ]
+}

@@ -29,7 +29,10 @@ At host revision `f46e3d0596c042d8b94bfba804a177fec1b55c1b`, an isolated `cargo 
 ## Additional local languages
 
 [Remaining languages #197](language-migration.md) tracks
-[I003](../iterations/I003-language-guests.md). Use the
+[I003](../iterations/I003-language-guests.md) and
+[I004](../iterations/I004-language-releases.md#delivery). See the
+[0.1.0 public handoff](language-migration.md#direct-release-handoff)
+for regular downloads. Use the
 [build instructions](../language-ci.md#build-an-additional-local-language) and
 [local receipts](language-migration.md#local-producer-receipt) for all 21 guests.
 [Talos #616](https://github.com/wjhuang88/talos/issues/616)
