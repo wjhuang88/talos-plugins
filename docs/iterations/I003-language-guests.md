@@ -1,6 +1,19 @@
 # I003 · Independently selectable language guests
 
-**Active under [#199](https://github.com/wjhuang88/talos-plugins/pull/199) · 2026-12-27 · wjhuang88 / Codex · [Plugin #197](../tasks/language-migration.md)**
+**Complete under [#199](https://github.com/wjhuang88/talos-plugins/pull/199) · 2026-12-27 to 2026-12-28 · wjhuang88 / Codex · [Plugin #197](../tasks/language-migration.md)**
+
+## Delivery
+
+[PR #200](https://github.com/wjhuang88/talos-plugins/pull/200) merged at
+[`70617f02`](https://github.com/wjhuang88/talos-plugins/commit/70617f02483a9c5c81c725b5ff7ccb1d3eccae84).
+The [producer verification](../tasks/language-migration.md#mainline-verification)
+and [installed handoff](../tasks/language-migration.md#final-local-handoff)
+cover all six batches. The [query results](../tasks/language-migration.md#results-by-language)
+retain existing omissions and the embedded highlighting limits of
+single-grammar guests. Keep #197 and Talos #616 open. Further distribution,
+semantic changes and grammar retirement each require a separate decision.
+
+## Original scope
 
 Use the [local build commands](../language-ci.md#build-an-additional-local-language)
 and [per-language evidence](../tasks/language-migration.md#local-producer-receipt).

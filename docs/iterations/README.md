@@ -2,6 +2,16 @@
 
 Owner: wjhuang88
 
+## I003 completion on 2026-12-28
+
+[I003](I003-language-guests.md#delivery) completed L2 with the
+[installed handoff](../tasks/language-migration.md#final-local-handoff)
+of the 21 local language guests in
+[70617f02](https://github.com/wjhuang88/talos-plugins/commit/70617f02483a9c5c81c725b5ff7ccb1d3eccae84).
+Assignment #199 ended with both trackers open. I001 through I003
+are complete. See the [backlog](../backlog/PRODUCT-BACKLOG.md)
+for the remaining proposals and the separate Computer work.
+
 ## I003 producer verification
 
 [Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) took

@@ -11,6 +11,11 @@ acceptance and disposition. Update the owner before the Board.
 
 ## Migration history
 
+[I003](../iterations/I003-language-guests.md#delivery) delivered
+[L2](../tasks/language-migration.md#final-local-handoff) for 21 local
+language guests. The [L1 regression proposal](active/language.md)
+remains separate.
+
 [Browser #9](../tasks/browser-extraction.md#mainline-handoff) completed
 [B1–B6](active/browser.md) for the isolated Linux x86_64 fixture.
 
