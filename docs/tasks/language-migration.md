@@ -5,7 +5,8 @@ Status: Direct release qualification
 ## Direct release assignment
 
 [Claim #202](https://github.com/wjhuang88/talos-plugins/pull/202)
-assigns wjhuang88 / Codex the direct release work on merge.
+assigned wjhuang88 / Codex the direct release work at
+[7c38d698](https://github.com/wjhuang88/talos-plugins/commit/7c38d69897aed5e854e5890e16d957ec1bed056d).
 
 The [new request](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8136549395)
 selects [I004](../iterations/I004-language-releases.md) for 21 regular
@@ -24,6 +25,12 @@ on `af3c84e9` completed the Computer rollback, then encountered Windows
 sharing error 32 while deleting the temporary CLI. The lock owner is
 unknown. The next revision clarifies the scope of the I003 notes and
 retains the same tests and cleanup requirements.
+
+The [revised claim checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52211994192)
+passed all 22 selected jobs. See the [release record](../releases/languages-0.1.0.md)
+and [manifest](../releases/languages-0.1.0.json) for the clean rebuild,
+source CI, original host evidence, draft transfers and recovery.
+The previous approved bytes qualify each package independently.
 
 ## Earlier assignments
 

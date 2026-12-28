@@ -23,3 +23,10 @@ publisher. Preserve failed evidence without reusing a failed tag.
 and any future retirement. Retain the two existing previews, standalone
 YAML exclusion, default behavior, signed tooling and root README. Keep
 both issue trackers open.
+
+## Qualification
+
+The [rebuild and draft downloads](../releases/languages-0.1.0.md#qualified-inputs)
+matched all 21 accepted archives. The [manifest](../releases/languages-0.1.0.json)
+binds each entry to one release and asset ID. The public verification and
+retirement steps remain outstanding.
