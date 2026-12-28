@@ -2,6 +2,14 @@
 
 Owner: wjhuang88
 
+## I004 completion on 2026-12-28
+
+[I004](I004-language-releases.md#delivery) delivered
+[L3](../tasks/language-migration.md#direct-release-handoff) with
+21 verified, independent downloads. The assignment under #202 is
+released with both issues open. I001 through I004 are complete.
+No numbered iteration is active. Keep the Computer assignment separate.
+
 ## I004 selection on 2026-12-28
 
 [I004](I004-language-releases.md) selects L3 for the

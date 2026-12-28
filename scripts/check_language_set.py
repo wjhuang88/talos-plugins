@@ -11,7 +11,7 @@ from compression import zstd
 
 
 REPO = Path(__file__).resolve().parents[1]
-# Default builds, release downloads and signing still cover only this pair.
+# Default builds and the signed preview workflow cover only this pair.
 LANGUAGES = ("rust", "python")
 # Keys are selectable guests. Values are their additional notice files.
 LOCAL_GUESTS = {

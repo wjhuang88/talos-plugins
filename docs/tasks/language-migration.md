@@ -1,6 +1,47 @@
 # Deliver the remaining language guests
 
-Status: Direct release qualification
+Status: Direct releases verified, claim released
+
+## Direct release handoff
+
+On 2026-12-28 the [approved job](https://github.com/wjhuang88/talos-plugins/actions/runs/52220047183) published
+all [21 language packages](../releases/languages-0.1.0.md#packages) as
+regular, immutable GitHub Releases. Each has one versioned portable
+TBND. The [source](https://github.com/wjhuang88/talos-plugins/commit/e58c22266f9bf43112a4d1ac2663632e52fcfb46)
+reproduces every [accepted package](#local-producer-receipt).
+The [release manifest](https://github.com/wjhuang88/talos-plugins/blob/7535cd755d30e9a9dadf748322750de5853f81f0/docs/releases/languages-0.1.0.json)
+has SHA-256 `0aa7ddb097a1d8e47998eda5474ab5e0ba2119f9afcf1e61731de926a9b4b523`.
+The [verification results](../releases/languages-0.1.0-verification.json)
+bind the downloaded files and attested statements to the release and
+asset IDs. Use the [download check](../releases/languages-0.1.0.md#download-and-verify-one-package)
+to verify one. See the [trust and recovery limits](../releases/languages-0.1.0.md#trust-and-recovery).
+
+[PR #203](https://github.com/wjhuang88/talos-plugins/pull/203) merged at
+[7535cd75](https://github.com/wjhuang88/talos-plugins/commit/7535cd755d30e9a9dadf748322750de5853f81f0).
+Independent security and API reviewers checked the manifest, publisher,
+workflow and all draft downloads. The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/52216083782)
+passed 22 selected jobs. The reusable workflow skipped duplicate
+governance. The [claim](https://github.com/wjhuang88/talos-plugins/actions/runs/52213952129)
+and [publisher](https://github.com/wjhuang88/talos-plugins/actions/runs/52217732188)
+main builds passed all nine jobs. CI reproduced the original Clang
+21.1.8 module and package digests and kept the additional guests outside
+the Rust and Python upload list. The public files match the Clang 23.1.7
+[host acceptance](#final-local-handoff), including its recorded limitations.
+
+[I004](../iterations/I004-language-releases.md#delivery) ends the
+assignment under [#202](https://github.com/wjhuang88/talos-plugins/pull/202) with both
+[#197](https://github.com/wjhuang88/talos-plugins/issues/197) and
+[Talos #616](https://github.com/wjhuang88/talos/issues/616) open.
+The [host owner](https://github.com/wjhuang88/talos/issues/616#issuecomment-8138584311)
+verified the public archives with
+[Talos dd20fff6](https://github.com/wjhuang88/talos/commit/dd20fff63b7a3cb8043ca0aa1257fc0c4bd4973f)
+on Linux x86_64 GNU. The release CLI SHA-256 was
+`42eff0c48c2a7a2c8b297f5b1b3efd9041cce93dafd6de2b60cc472249a9cfe2`.
+See the [explicit selection checks](../releases/languages-0.1.0.md#host-check-of-the-public-files)
+for the scope and limits. The temporary publisher is retired.
+Talos owns direct installation, defaults and any later retirement.
+The release leaves built-in providers and the Rust and Python 0.3.0
+previews intact.
 
 ## Direct release assignment
 
@@ -19,7 +60,7 @@ integration and built-in retirement remain with Talos.
 
 Independent security and API review of the I004 release inputs confirmed
 structural checks and byte equality for all 21 archives and 63 development
-files. Review of the actual publisher and its exact drafts remains separate.
+files. The separate [publisher review](#direct-release-handoff) covered the exact drafts.
 The [first Windows check](https://github.com/wjhuang88/talos-plugins/actions/runs/52209349009/job/161452009024)
 on `af3c84e9` completed the Computer rollback, then encountered Windows
 sharing error 32 while deleting the temporary CLI. The lock owner is
@@ -30,7 +71,7 @@ The [revised claim checks](https://github.com/wjhuang88/talos-plugins/actions/ru
 passed all 22 selected jobs. See the [release record](../releases/languages-0.1.0.md)
 and [manifest](../releases/languages-0.1.0.json) for the clean rebuild,
 source CI, original host evidence, draft transfers and recovery.
-The previous approved bytes qualify each package independently.
+Each public download matches the approved bytes for that language.
 
 ## Earlier assignments
 
@@ -448,5 +489,6 @@ six SDK configurations and SQLite. See the [host receipt](https://github.com/wjh
 for the retained warnings and detailed controls.
 
 This completes I003 for local use. Keep #197 and Talos #616 open.
-Any semantics work, public distribution, offline delivery policy,
-static size comparison or grammar retirement needs a separate decision.
+[I004](#direct-release-handoff) separately delivered direct downloads.
+Semantics, offline delivery policy, static size comparison and grammar
+retirement each require a separate decision.

@@ -2,10 +2,12 @@
 
 Owner: wjhuang88
 
-For the 21 additional portable guests see the [0.1.0 review record](languages-0.1.0.md),
-the [direct release decision](../decisions/027-direct-language-releases.md)
-and [I004](../iterations/I004-language-releases.md). The existing
-signed preview workflow remains specific to Rust and Python.
+Download [one of the 21 portable 0.1.0 language packages](languages-0.1.0.md#packages)
+and [check its release and file](languages-0.1.0.md#download-and-verify-one-package).
+The [manifest](languages-0.1.0.json) gives the versioned URLs. See
+[public verification](languages-0.1.0.md#publication-and-verification)
+and [decision 027](../decisions/027-direct-language-releases.md) for the
+direct channel. The signed preview workflow remains specific to Rust and Python.
 
 The [Windows x64 Computer 0.1.0 developer preview](computer-0.1.0-windows.md#public-verification-on-2026-12-25) includes [download and verification steps](computer-0.1.0-windows.md#download-and-verify). Review the [WinForms source acceptance and outstanding manual checks](computer-0.1.0-windows.md#windows-source-acceptance).
 

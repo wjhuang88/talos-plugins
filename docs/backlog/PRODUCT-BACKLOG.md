@@ -7,7 +7,7 @@ the isolated local fixture in two iterations. [I001](../iterations/I001-browser-
 completed B1–B3. [I002](../iterations/I002-browser-session.md) completed B4–B6.
 [I003](../iterations/I003-language-guests.md#delivery) delivered L2 for
 explicit local selection. [I004](../iterations/I004-language-releases.md)
-selects L3 for public downloads. Default language selection stays unchanged.
+delivered L3 for public downloads. Default language selection stays unchanged.
 **C1** can proceed under [Computer #10](../tasks/computer-extraction.md).
 Schedule **C2** or **C3** when the corresponding operator and desktop are available.
 
@@ -19,7 +19,6 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
-| L3 | Publish 21 portable language packages | In progress | P1 | Require independent review and verification of each immutable release. Keep host integration separate. | [#197](../tasks/language-migration.md#direct-release-assignment), [I004](../iterations/I004-language-releases.md), [027](../decisions/027-direct-language-releases.md) |
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 
@@ -35,7 +34,8 @@ does not change the [effective claims](../BOARD.md).
 
 | Disposition | Record | When to revisit |
 |---|---|---|
-| Complete | [L2](../tasks/language-migration.md#final-local-handoff) | Keep [#197](../tasks/language-migration.md) and [LANG-004](https://github.com/wjhuang88/talos/issues/616) open. Recheck affected guests after parser, query, runtime or package changes. Distribution and built-in retirement require separate decisions. |
+| Complete | [L3](../tasks/language-migration.md#direct-release-handoff) | Use the [21 verified releases](../releases/languages-0.1.0.md#packages). Any correction requires a new reviewed version and tag under [027](../decisions/027-direct-language-releases.md). |
+| Complete | [L2](../tasks/language-migration.md#final-local-handoff) | Keep [#197](../tasks/language-migration.md) and [LANG-004](https://github.com/wjhuang88/talos/issues/616) open. Recheck affected guests after parser, query, runtime or package changes. L3 covers direct downloads. Talos owns built-in retirement. |
 | Complete | [B6](../tasks/browser-extraction.md#b6-installed-acceptance) | Repeat [both terminal drivers](../../browser/README.md#verify-an-installed-host) when the helper, host, contract or browser changes. |
 | Complete | [B5](../tasks/browser-extraction.md#b5-package-acceptance-on-2026-12-26) | Verify package identity whenever the helper or packager changes. |
 | Complete | [B4](../tasks/browser-extraction.md#b4-two-origin-acceptance-on-2026-12-26) | Recheck both origins and cancellation on backend changes. |
