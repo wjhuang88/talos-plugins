@@ -2,8 +2,8 @@
 
 Owner: wjhuang88
 
-For the 21 additional portable guests see the
-[direct release decision](../decisions/027-direct-language-releases.md)
+For the 21 additional portable guests see the [0.1.0 review record](languages-0.1.0.md),
+the [direct release decision](../decisions/027-direct-language-releases.md)
 and [I004](../iterations/I004-language-releases.md). The existing
 signed preview workflow remains specific to Rust and Python.
 
