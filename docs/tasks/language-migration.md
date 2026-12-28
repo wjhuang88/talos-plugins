@@ -1,12 +1,16 @@
 # Deliver the remaining language guests
 
-Status: In Progress
+Status: Local delivery accepted / Claim released
 
 [Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) assigned
 the 21 local guests to wjhuang88 / Codex at
 [aecd5e81](https://github.com/wjhuang88/talos-plugins/commit/aecd5e8164627e31b908b12dd7625151501feb4b).
-See the [local producer receipt](#local-producer-receipt) and
-[installed checks](#installed-host-checks).
+[PR #200](https://github.com/wjhuang88/talos-plugins/pull/200) delivered
+[I003](../iterations/I003-language-guests.md) on the plugin main branch
+at [70617f02](https://github.com/wjhuang88/talos-plugins/commit/70617f02483a9c5c81c725b5ff7ccb1d3eccae84).
+The assignment ended after [producer verification](#mainline-verification)
+and the [installed handoff](#final-local-handoff). Both trackers stay open
+for further decisions. These local packages have no public release.
 
 [Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) covered
 [planning](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8114881188).
@@ -308,8 +312,8 @@ produced a CLI with SHA-256
   It confirmed the installed bytes of all 21 packages, valid highlighting,
   84 queries matching the built-ins, no fallback on stop, continued access
   to unrelated built-ins and restoration after rebuilding. Nine Swift
-  samples matched native rendering. The revised Swift file requires its
-  own installed check.
+  samples matched native rendering. See the [final handoff](#final-local-handoff)
+  for the check of the revised Swift file.
 
 ## Mainline verification
 
@@ -368,3 +372,49 @@ to the run attempt. All Computer jobs were rerun together on the same
 commit without changing scripts or inputs. The [second Windows job](https://github.com/wjhuang88/talos-plugins/actions/runs/52138264734/job/161228093466)
 and all ten other [Computer jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/52138264734/attempts/2)
 passed. The process that held the file open in the first run is unknown.
+
+## Final local handoff
+
+On 2026-12-28 the [Talos owner](https://github.com/wjhuang88/talos/issues/616#issuecomment-8135212672)
+accepted all 21 local guests for explicit selection on Linux x86_64 GNU.
+[Talos 3ad536ed](https://github.com/wjhuang88/talos/commit/3ad536ed359788ced87e53e640bd365f91bf42f5)
+used Rust 1.99.0 and
+`CARGO_PROFILE_DEV_DEBUG=0 cargo build --offline --locked -p talos-cli --bin talos`.
+The CLI SHA-256 was
+`9c6065ca935023ab2e120ccab94018b8346d700c9070d40e0e238af485f0cb18`.
+The host verified the [Clang 23.1.7 handoff](#local-producer-receipt)
+at `85f3048c`, including the revised Swift module and TBND, and
+checked all 86 entries both in place and in a private copy.
+
+| Host check | Result |
+|---|---|
+| Archive and install | Each TBND module matched the corresponding installed development module. All 63 replacements with a missing file, stale digest or cancelled verification preserved the earlier installation. |
+| Access | All 21 approvals dispatched once each. All 21 denials dispatched zero times. |
+| CLI and terminal | 84 CLI queries matched built-in controls. Routing covered 31 extensions and six uppercase counterexamples. Nine terminal sessions exercised both symbol and highlight dispatch for every guest. Go and Swift also passed 40 print, pipe, inline and RPC sessions. |
+| Coexistence | With 21 explicitly selected guests, both selection orders gave the same routing and results across 23 languages. Eight further sessions exercised explicit combinations with the Rust and Python 0.3.0 packages and built-in TypeScript. |
+| Failure and recovery | Stopped handles became unavailable without switching provider. Stopping Swift left Go, HTML and built-in Rust usable. Rebuilding with the other 20 guests restored built-in Swift. |
+| Swift | All 25 host highlight cases matched native normalization, including the 351-byte [mixed fixture](../../languages/guest/src/swift/mixed.swift). Three cancellations allowed subsequent requests to succeed. A 262,145-byte input exceeded the guest limit. The same session still handled Go and smaller Swift inputs. |
+
+The installed route checks also matched the built-in results on all
+104 queries in each order for the 26 producer fixtures. All 26 preserved
+the source text. The host confirmed both
+[embedded highlighting differences](#results-by-language) even when
+the other languages were selected. Its Go control still omitted the
+method `Other`. Its Swift control listed `Foundation` without finding
+`Probe`.
+
+In the unoptimized host build under load, selecting all 21 guests and querying
+23 languages took 196.73 and 193.92 seconds in the two orders. These
+measurements include loading and do not establish release performance.
+
+Passing `--plugin` skips automatic loading of saved choices for that
+session. Starting a new session without it restored the saved Rust and
+Python selections. The [host CI](https://github.com/wjhuang88/talos/actions/runs/52137195179)
+skipped language checks by scope. The owner ran the consumer checks and
+full preflight locally, reporting 6,455 passing workspace tests, the
+six SDK configurations and SQLite. See the [host receipt](https://github.com/wjhuang88/talos/issues/616#issuecomment-8135212672)
+for the retained warnings and detailed controls.
+
+This completes I003 for local use. Keep #197 and Talos #616 open.
+Any semantics work, public distribution, offline delivery policy,
+static size comparison or grammar retirement needs a separate decision.
