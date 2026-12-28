@@ -4,6 +4,7 @@
 |---|---|---|---|
 | language | [#616](https://github.com/wjhuang88/talos/issues/616) | [#4](https://github.com/wjhuang88/talos-plugins/issues/4) | Closed |
 | language-migration | [#616](https://github.com/wjhuang88/talos/issues/616) | [#197](https://github.com/wjhuang88/talos-plugins/issues/197) | Released |
+| regular-languages | [#616](https://github.com/wjhuang88/talos/issues/616) | [#205](https://github.com/wjhuang88/talos-plugins/issues/205) | Claimed |
 | signed-candidates | [#1189](https://github.com/wjhuang88/talos/issues/1189) | [#26](https://github.com/wjhuang88/talos-plugins/issues/26) | Closed |
 | tbnd | [#1189](https://github.com/wjhuang88/talos/issues/1189) | [#31](https://github.com/wjhuang88/talos-plugins/issues/31) | Closed |
 | independent-authors | [#1189](https://github.com/wjhuang88/talos/issues/1189) | [#50](https://github.com/wjhuang88/talos-plugins/issues/50) | Closed |

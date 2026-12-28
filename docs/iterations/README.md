@@ -2,6 +2,11 @@
 
 Owner: wjhuang88
 
+## I005 selection on 2026-12-29
+
+[I005](I005-regular-languages.md) takes up [#205](../tasks/regular-languages.md)
+on merge of #206. Keep the separate Computer assignment unchanged.
+
 ## I004 completion on 2026-12-28
 
 [I004](I004-language-releases.md#delivery) delivered

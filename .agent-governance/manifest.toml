@@ -25,6 +25,15 @@ actor = "wjhuang88 / Codex"
 claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/202"
 
 [[claims]]
+slice = "regular-languages"
+owner = "docs/tasks/regular-languages.md"
+source = "https://github.com/wjhuang88/talos/issues/616"
+receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/205"
+state = "Claimed"
+actor = "wjhuang88 / Codex"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/206"
+
+[[claims]]
 slice = "signed-candidates"
 owner = "docs/tasks/signed-candidates.md"
 source = "https://github.com/wjhuang88/talos/issues/1189"
