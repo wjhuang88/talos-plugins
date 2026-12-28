@@ -19,7 +19,7 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
-| L3 | Publish 21 portable language packages | Selected | P1 | Require independent review and verification of each immutable release. Keep host integration separate. | [#197](../tasks/language-migration.md#direct-release-assignment), [I004](../iterations/I004-language-releases.md), [027](../decisions/027-direct-language-releases.md) |
+| L3 | Publish 21 portable language packages | In progress | P1 | Require independent review and verification of each immutable release. Keep host integration separate. | [#197](../tasks/language-migration.md#direct-release-assignment), [I004](../iterations/I004-language-releases.md), [027](../decisions/027-direct-language-releases.md) |
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 

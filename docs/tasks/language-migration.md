@@ -1,8 +1,11 @@
 # Deliver the remaining language guests
 
-Status: Direct releases selected
+Status: Direct release qualification
 
 ## Direct release assignment
+
+[Claim #202](https://github.com/wjhuang88/talos-plugins/pull/202)
+assigns wjhuang88 / Codex the direct release work on merge.
 
 The [new request](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8136549395)
 selects [I004](../iterations/I004-language-releases.md) for 21 regular

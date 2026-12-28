@@ -1,6 +1,6 @@
 # I004 · Public portable language releases
 
-**Selected on 2026-12-28 · wjhuang88 / Codex · [Plugin #197](../tasks/language-migration.md#direct-release-assignment)**
+**Active under [#202](https://github.com/wjhuang88/talos-plugins/pull/202) · 2026-12-28 · wjhuang88 / Codex · [Plugin #197](../tasks/language-migration.md#direct-release-assignment)**
 
 [I001](I001-browser-local.md), [I002](I002-browser-session.md) and
 [I003](I003-language-guests.md#delivery) are complete. No other numbered
