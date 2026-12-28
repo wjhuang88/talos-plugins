@@ -39,3 +39,74 @@ public releases after publication. Discovery is informational. The
 [host contract](https://github.com/wjhuang88/talos/blob/a2033645cf417ab26c6a656a9039caa325619e59/docs/decisions/153-direct-releases.md)
 retains fixed installation inputs. The host team handles installer
 changes and any later client for this index.
+
+## Qualification before publication
+
+[Claim #206](https://github.com/wjhuang88/talos-plugins/pull/206)
+merged at [8b73bf65](https://github.com/wjhuang88/talos-plugins/commit/8b73bf658edb6975a76094af8fddc18db2093a72).
+Its [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/52336258829)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52339590129)
+checks passed. Keep the package source at
+[b81af3db](https://github.com/wjhuang88/talos-plugins/commit/b81af3dbbcce7f91bb842a6152cbb1a33c065913).
+
+On Linux x86_64, two independent clean checkouts used Rust 1.99.0,
+the checked-in lockfile and Ubuntu Clang and LLVM ar 21.1.8-6ubuntu1.
+Each build had a fresh target directory per guest. With the two
+`*_wasm32_unknown_unknown` variables pointing to those tools, repeat
+the [guest build](../../scripts/build-language-guests.sh) as follows.
+
+```sh
+export CC_wasm32_unknown_unknown=/usr/bin/clang-21
+export AR_wasm32_unknown_unknown=/usr/bin/llvm-ar-21
+work=$(mktemp -d)
+for lang in rust python
+do
+  CARGO_TARGET_DIR="$work/target-$lang" \
+    bash scripts/build-language-guests.sh "$work/$lang" --language "$lang"
+done
+```
+
+Both archives and all six development files matched the source CI
+and the installed-host inputs. The independent security and license
+reviewers reproduced the files again. A trial with system Clang 23.1.7
+gave different Rust bytes and was excluded. The API reviewer confirmed
+that only the version byte at offset 87 in Rust and 89 in Python changed
+from the published 0.3.0 files. The WebAssembly modules, license,
+third-party notices and compressed data are byte-identical. The
+notice review covered 20 runtime dependencies per guest, 21 distinct
+dependencies, parser licenses and Unicode terms.
+
+The pinned Linux x86_64 musl Test Kits 0.12.0-preview.2 and
+0.12.0-preview.5 checked both TBNDs, restored files, development
+directories and original previews. All 16 checks passed. All 16
+truncated, extended or modified license and notice cases failed
+as expected. The producer also rejected the changed entries with
+recomputed digests. Independent security and API checks added
+module changes and header damage. The locked workspace tests,
+formatting, Clippy and archive regressions passed.
+
+[Talos 1ba64517](https://github.com/wjhuang88/talos/issues/616#issuecomment-8156830437)
+installed the two candidates one at a time, checked the five combinations
+through rollback and recovered all ten initial files byte for byte.
+The GNU and musl CLI checks matched the preview controls with explicit
+development directories in either order. Compare print, pipe, inline and
+RPC separately. RPC retains its `./` prefix. Near 256 KiB, highlighting
+can degrade and import and reference queries can exhaust the host budget.
+The existing public installer still pinned 0.3.0 at this check. The host
+owner manages any later changes to the installer.
+
+## Reviewed transfer
+
+Retain the exact [release manifest](../releases/languages-0.3.2.json)
+with SHA-256
+`6c92aabe5116efd63c4dbe264bdd3485b31f3045c384f6beed1e19a2ffaabc61`.
+The owner created both protected tags on the approved commit after
+checking GitHub rules, the environment, exclusive names and source CI.
+Each draft carries one ordinary TBND. The operator verified the release,
+both attachment listings and exact downloaded bytes. Both Kits passed
+the same checks on the retrieved files.
+
+An independent review and a single protected main job are required
+before changing draft visibility. Verify the immutable public state,
+download, GitHub attestation and all older releases separately. Hold
+these two versions out of the discovery index until then.

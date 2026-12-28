@@ -1,0 +1,47 @@
+name: Publish the reviewed I005 language packages
+on:
+  workflow_dispatch:
+    inputs:
+      main:
+        description: Reviewed full main commit containing this job
+        type: string
+        required: true
+      build:
+        description: Successful main Language bundles run for that commit
+        type: string
+        required: true
+      inventory:
+        description: Reviewed SHA-256 of the fixed two-file inventory
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: language-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wjhuang88/talos-plugins' &&
+      github.repository_id == '1492908369' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor_id == '6157210' && github.triggering_actor == 'wjhuang88' &&
+      github.run_attempt == '1' && github.sha == inputs.main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: language-release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check all drafts and publish only the reviewed IDs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_INPUTS: ${{ toJSON(inputs) }}
+        run: python3 -B scripts/publish_i005.py
