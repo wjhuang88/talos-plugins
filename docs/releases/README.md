@@ -2,13 +2,18 @@
 
 Owner: wjhuang88
 
+For the 21 additional portable guests see the
+[direct release decision](../decisions/027-direct-language-releases.md)
+and [I004](../iterations/I004-language-releases.md). The existing
+signed preview workflow remains specific to Rust and Python.
+
 The [Windows x64 Computer 0.1.0 developer preview](computer-0.1.0-windows.md#public-verification-on-2026-12-25) includes [download and verification steps](computer-0.1.0-windows.md#download-and-verify). Review the [WinForms source acceptance and outstanding manual checks](computer-0.1.0-windows.md#windows-source-acceptance).
 
 The [macOS Computer 0.1.0 developer preview](computer-0.1.0-macos.md#public-verification-on-2026-12-25) includes both [verified downloads](computer-0.1.0-macos.md#download-and-verify). Review the [Apple Silicon observations and limits of Intel Mac secondary support](computer-0.1.0-macos.md#scope-of-approval) before use.
 
 For the two Linux release targets use the [Computer 0.1.0 musl developer preview](computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). The [earlier GNU release](computer-0.1.0.md) remains available for compatible source builds.
 
-For this migration use [one existing GitHub Release TBND](../tasks/language-extraction.md#current-language-handoff). No new release, trust setup or key operation is needed. [Signed publishing](../tasks/github-releases.md) and [other platforms](../tasks/distribution-followup.md) are deferred. The procedures below describe earlier signed clients and separately authorized releases.
+For Rust and Python use [one existing GitHub Release TBND](../tasks/language-extraction.md#current-language-handoff). No new release, trust setup or key operation is needed for these two. [Signed publishing](../tasks/github-releases.md) and [other platforms](../tasks/distribution-followup.md) are deferred. The procedures below describe earlier signed clients and separately authorized releases.
 
 For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and the eligible rollback release or [recovery plan](#language-release-units).
 

@@ -2,6 +2,12 @@
 
 Owner: wjhuang88
 
+## I004 selection on 2026-12-28
+
+[I004](I004-language-releases.md) selects L3 for the
+[direct release assignment](../tasks/language-migration.md#direct-release-assignment).
+The first three iterations are complete. Retain Computer #157 separately.
+
 ## I003 completion on 2026-12-28
 
 [I003](I003-language-guests.md#delivery) completed L2 with the

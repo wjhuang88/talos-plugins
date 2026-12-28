@@ -20,9 +20,9 @@ slice = "language-migration"
 owner = "docs/tasks/language-migration.md"
 source = "https://github.com/wjhuang88/talos/issues/616"
 receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/197"
-state = "Released"
+state = "Claimed"
 actor = "wjhuang88 / Codex"
-claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/199"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/202"
 
 [[claims]]
 slice = "signed-candidates"

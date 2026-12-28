@@ -1,6 +1,31 @@
 # Deliver the remaining language guests
 
-Status: Local delivery accepted / Claim released
+Status: Direct release qualification
+
+## Direct release assignment
+
+[Claim #202](https://github.com/wjhuang88/talos-plugins/pull/202)
+assigns wjhuang88 / Codex the direct release work on merge.
+
+The [new request](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8136549395)
+selects [I004](../iterations/I004-language-releases.md) for 21 regular
+GitHub Releases. [Decision 027](../decisions/027-direct-language-releases.md)
+records the limits and delegated environment review. Each file must match
+the [approved digest table](#local-producer-receipt) and the [host receipt](#final-local-handoff).
+Keep [#197](https://github.com/wjhuang88/talos-plugins/issues/197) and
+[Talos #616](https://github.com/wjhuang88/talos/issues/616) open. Host
+integration and built-in retirement remain with Talos.
+
+Independent security and API review of the I004 release inputs confirmed
+structural checks and byte equality for all 21 archives and 63 development
+files. Review of the actual publisher and its exact drafts remains separate.
+The [first Windows check](https://github.com/wjhuang88/talos-plugins/actions/runs/52209349009/job/161452009024)
+on `af3c84e9` completed the Computer rollback, then encountered Windows
+sharing error 32 while deleting the temporary CLI. The lock owner is
+unknown. The next revision clarifies the scope of the I003 notes and
+retains the same tests and cleanup requirements.
+
+## Earlier assignments
 
 [Claim #199](https://github.com/wjhuang88/talos-plugins/pull/199) assigned
 the 21 local guests to wjhuang88 / Codex at
@@ -10,7 +35,7 @@ the 21 local guests to wjhuang88 / Codex at
 at [70617f02](https://github.com/wjhuang88/talos-plugins/commit/70617f02483a9c5c81c725b5ff7ccb1d3eccae84).
 The assignment ended after [producer verification](#mainline-verification)
 and the [installed handoff](#final-local-handoff). Both trackers stay open
-for further decisions. These local packages have no public release.
+for further decisions. I003 covered local packages only.
 
 [Claim #198](https://github.com/wjhuang88/talos-plugins/pull/198) covered
 [planning](https://github.com/wjhuang88/talos-plugins/issues/197#issuecomment-8114881188).
@@ -91,7 +116,7 @@ producer CI, positive and negative Kit checks and the Talos installed result.
 The [Talos migration plan](https://github.com/wjhuang88/talos/blob/6310b9a3cea881b2f7138b2c528f0b715b62f917/docs/backlog/active/LANG-004-language-provider-composition-migration-closure.md)
 keeps distribution, compatibility, upgrade, downgrade, offline recovery,
 static parser removal and size evidence with the host. Grammar retirement,
-releases and changes to defaults remain outside this claim.
+releases and changes to defaults were outside the I003 assignment.
 
 ## Local producer receipt
 
@@ -101,7 +126,7 @@ Each ID selects one `talos-language-<id>` 0.1.0 bundle and component,
 `language.<id>` 1.0.0, ABI 2, symbol protocol 1 and host protocol 1.
 Use `<id>/` for trusted local development or the separate
 `talos-language-<id>-0.1.0-portable.tbnd` for ordinary installation.
-There are no new defaults, signed targets or public downloads.
+I003 added no defaults, signed targets or public downloads.
 
 Two clean Linux x86_64 checkouts ran the
 [producer commands](../language-ci.md#reproduce-the-local-set), one

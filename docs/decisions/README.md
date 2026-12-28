@@ -2,6 +2,8 @@
 
 Owner: wjhuang88
 
+[Decision 027](027-direct-language-releases.md) covers the 21 regular GitHub releases under #197.
+
 [Decision 026](026-browser-session.md) covers one local Browser candidate, the live helper exchange and its withdrawal.
 
 [Decision 025](025-browser-pipe.md) selects private Chromium pipes for the local Browser fixture.

@@ -6,7 +6,8 @@
 the isolated local fixture in two iterations. [I001](../iterations/I001-browser-local.md)
 completed B1–B3. [I002](../iterations/I002-browser-session.md) completed B4–B6.
 [I003](../iterations/I003-language-guests.md#delivery) delivered L2 for
-explicit local selection. Default languages and downloads stay unchanged.
+explicit local selection. [I004](../iterations/I004-language-releases.md)
+selects L3 for public downloads. Default language selection stays unchanged.
 **C1** can proceed under [Computer #10](../tasks/computer-extraction.md).
 Schedule **C2** or **C3** when the corresponding operator and desktop are available.
 
@@ -18,6 +19,7 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
+| L3 | Publish 21 portable language packages | In progress | P1 | Require independent review and verification of each immutable release. Keep host integration separate. | [#197](../tasks/language-migration.md#direct-release-assignment), [I004](../iterations/I004-language-releases.md), [027](../decisions/027-direct-language-releases.md) |
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 
