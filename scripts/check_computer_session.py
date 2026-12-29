@@ -51,7 +51,8 @@ def exchange(child, session, message):
     return reply
 
 
-ACTION_CAPABILITIES = [*CAPABILITIES[:4], "invoke_element", *CAPABILITIES[4:]]
+SEMANTIC_ACTIONS = [*CAPABILITIES[:4], "invoke_element", *CAPABILITIES[4:]]
+ACTION_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click", "scroll", "type_text", "press_key"]
 
 
 def handshake(helper, *, actions=False):
@@ -79,9 +80,11 @@ def handshake(helper, *, actions=False):
                         "unexpected Computer result frame")
                 return decode(payload)
 
-            expected = ACTION_CAPABILITIES if actions else CAPABILITIES
-            require(call(1, {"capabilities": {}}) == {"capabilities": expected},
-                    "unexpected Computer capabilities")
+            caps = call(1, {"capabilities": {}})
+            expected = (SEMANTIC_ACTIONS, ACTION_CAPABILITIES) if actions else (CAPABILITIES,)
+            require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")
+            if actions:
+                print("Windows actions visual support:", caps["capabilities"] == ACTION_CAPABILITIES)
             result = call(2, {"open_session": {}})
             identifier = result["session_opened"]
             value = uuid.UUID(identifier)

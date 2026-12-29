@@ -75,3 +75,52 @@ The [host intake](https://github.com/wjhuang88/talos/issues/1583#issuecomment-81
 confirms that old hosts require 0.1.0. Keep 0.2.0 local, with separate
 checks for the legacy and extended entry points. Record the native tests,
 installed-host acceptance and distribution decision separately.
+
+### C5 isolated Windows result
+
+[PR #212](https://github.com/wjhuang88/talos-plugins/pull/212) merged at
+`1bcaeac9809c2c1ee27aaa8d33df72c4a7a667ab` after three independent
+reviews and [22 passing checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52517686251).
+On 2026-12-29 the [isolated manual job](https://github.com/wjhuang88/talos-plugins/actions/runs/52523717299/job/162499342057)
+used GitHub's Windows Server 2025 image 20261213.340.1, x64 MSVC,
+10.0.26100, session 2 at 96 DPI and Rust 1.99.0. The manual job allowed
+only its locally built WinForms target under the same unlocked user,
+with no capture or global input. Fixture SHA-256 was
+`a1e4ea92932fbd9217ad8220a3e5e308a7c5d755cb4bb041c22bdb53a2962e92`.
+All 13 cases passed. One invocation and one Unicode replacement were
+observed. The independent lost-reply case counted one invocation.
+Denial, stale and wrong targets caused no changes. All guard counts
+were zero. This was a private pipe caller, before installed-host review.
+
+The [main build](https://github.com/wjhuang88/talos-plugins/actions/runs/52523625844/job/162499021390),
+PR and local job reproduced a 723,456-byte helper
+`8a58e5ab8b885c2a24072c333644e1117987cad19eb2007a3e261c09738dcbb3`
+and a 293,868-byte Windows actions TBND
+`b84dc1fe457b7b1fb4803a60983880c58902792ea9af372d568b7d7528c2a714`.
+Both passive entries and the preview.5 CLI and Kit static reports
+matched. Preserve [the host receipt](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8186087488)
+and [the producer receipt](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8186088250).
+This semantic-only result does not qualify new visual actions.
+
+## C6 and C7 Windows handoff
+
+Use the [action profile and desktop procedure](../../computer/actions/README.md#approved-images-and-directed-input)
+with [the visual test vectors](../../computer/actions/visual.json).
+[Talos I436](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185481805)
+owns [the host boundary](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185513061).
+An observation carries a separate in-memory PNG. The consumer must
+review disclosure and the exact action independently. The helper
+never infers a desktop grant, transfers focus or retries a gesture.
+
+The build reuses the already locked Windows 0.62.2 crate for WinRT,
+D3D11, WGC and in-memory WIC encoding. Compare the complete runtime
+dependency and license graph for both Windows profiles before using
+the same notices. The local DLLs, .NET compiler, WinForms target and
+test driver are outside the bundle. The Test Kit checks the archive
+and standard frame envelope. Its v1 checks alone cannot qualify an
+image attachment or a device effect.
+
+Keep separate receipts for the 0.2.0 build, isolated native desktop,
+physical DPI and multi-monitor cases, and ordinary TUI and SDK
+installation. Carry forward only the evidence allowed by decision 024.
+Leave public 0.1.0 files intact.

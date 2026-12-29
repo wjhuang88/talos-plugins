@@ -1,4 +1,6 @@
 //! Direct UIA children of the selected foreground window only.
+mod capture;
+mod surface;
 use super::{
     Application, UIAutomation, UIElement, UIValuePattern, pid_conflicts, platform, top_level,
 };
@@ -59,6 +61,33 @@ fn rect(hwnd: HWND) -> Option<[i32; 4]> {
         return None;
     }
     Some([r.left, r.top, r.right, r.bottom])
+}
+
+// WindowFromPoint alone can skip disabled and transparent windows. Fail
+// closed on any visible top-level bounds above the selected hit, including
+// overlays that would normally let a pointer through. Read no window text.
+fn unobstructed(top: isize, child: isize, point: POINT) -> bool {
+    // SAFETY: pass only opaque handles and a screen point to USER32. Bound
+    // the walk in case the window order changes during the check.
+    unsafe {
+        let mut above = GetWindow(top as HWND, GW_HWNDPREV);
+        for _ in 0..256 {
+            if above.is_null() {
+                return WindowFromPoint(point) == child as HWND;
+            }
+            if IsWindowVisible(above) != 0 {
+                let mut area = RECT::default();
+                if GetWindowRect(above, &mut area) == 0
+                    || ((area.left..area.right).contains(&point.x)
+                        && (area.top..area.bottom).contains(&point.y))
+                {
+                    return false;
+                }
+            }
+            above = GetWindow(above, GW_HWNDPREV);
+        }
+    }
+    false
 }
 
 fn foreground(window: isize, pid: u32) -> Option<State> {
@@ -174,8 +203,7 @@ fn inspect(
         x: bounds[0].midpoint(bounds[2]),
         y: bounds[1].midpoint(bounds[3]),
     };
-    // SAFETY: the point is passed by value. The returned HWND is compared only.
-    if unsafe { WindowFromPoint(center) } != hwnd as HWND {
+    if !unobstructed(top, hwnd, center) {
         return Ok(None);
     }
     drop(_dpi);
@@ -201,6 +229,46 @@ fn inspect(
 impl Provider for Application {
     type State = State;
     type Child = Child;
+    type Layout = surface::Layout;
+
+    fn images_available(&self) -> bool {
+        capture::supported()
+    }
+
+    fn layout(&self, state: &State, live: impl Fn() -> bool) -> Option<Self::Layout> {
+        surface::Layout::read(self, state, live)
+    }
+
+    fn current_layout(
+        &self,
+        state: &State,
+        layout: &Self::Layout,
+        live: impl Fn() -> bool,
+    ) -> bool {
+        layout.matches(self, state, live)
+    }
+
+    fn deliver(
+        &self,
+        state: &State,
+        layout: &Self::Layout,
+        gesture: crate::domain::session::actions::input::Gesture<'_>,
+        current: impl Fn() -> bool,
+        live: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        layout.send(self, state, gesture, current, live)
+    }
+
+    fn capture(
+        &self,
+        state: &State,
+        layout: &Self::Layout,
+        live: impl Fn() -> bool,
+    ) -> Option<crate::domain::session::actions::visual::Capture> {
+        capture::one(*state, layout, || {
+            live() && layout.still_present(self, state) && live()
+        })
+    }
 
     fn state(&self, parent: &UIElement) -> Option<State> {
         let api = &self.client.as_ref()?.api;

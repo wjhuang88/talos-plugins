@@ -12,6 +12,12 @@ struct Mock {
     uncertain: Cell<bool>,
     revoked: Cell<bool>,
     revoke_at_call: Cell<bool>,
+    captures: Cell<u32>,
+    capture_change: Cell<bool>,
+    no_images: Cell<bool>,
+    layout: Cell<u32>,
+    layout_change: Cell<bool>,
+    inputs: RefCell<Vec<String>>,
 }
 
 impl Desktop for Mock {
@@ -46,6 +52,53 @@ impl Desktop for Mock {
 impl Provider for Mock {
     type State = u32;
     type Child = u32;
+    type Layout = u32;
+    fn images_available(&self) -> bool {
+        !self.no_images.get()
+    }
+    fn layout(&self, _: &u32, live: impl Fn() -> bool) -> Option<u32> {
+        live().then(|| self.layout.get())
+    }
+    fn current_layout(&self, _: &u32, saved: &u32, live: impl Fn() -> bool) -> bool {
+        live() && self.layout.get() == *saved
+    }
+    fn deliver(
+        &self,
+        state: &u32,
+        saved: &u32,
+        gesture: Gesture<'_>,
+        current: impl Fn() -> bool,
+        live: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        if self.revoke_at_call.get() {
+            self.revoked.set(true);
+        }
+        if !self.current_layout(state, saved, current) || !live() {
+            return WriteOutcome::Refused;
+        }
+        self.inputs.borrow_mut().push(match gesture {
+            Gesture::Click(x, y) => format!("click {x} {y}"),
+            Gesture::Scroll(x, y, h, v) => format!("scroll {x} {y} {h} {v}"),
+            Gesture::Insert(s) => format!("insert {s}"),
+            Gesture::Press(key) => serde_json::to_string(&key).unwrap(),
+        });
+        if self.uncertain.get() {
+            WriteOutcome::Indeterminate
+        } else {
+            WriteOutcome::Completed
+        }
+    }
+    fn capture(&self, _: &u32, _: &u32, current: impl Fn() -> bool) -> Option<Capture> {
+        assert!(current());
+        self.captures.set(self.captures.get() + 1);
+        if self.capture_change.get() {
+            self.generation.set(8);
+        }
+        if self.layout_change.get() {
+            self.layout.set(3);
+        }
+        Some(visual::example())
+    }
     fn state(&self, parent: &u32) -> Option<u32> {
         self.probes.set(self.probes.get() + 1);
         (*parent == 7 && !self.revoked.get()).then(|| self.generation.get())
@@ -109,9 +162,24 @@ type Test = Session<Mock>;
 
 #[test]
 fn published_samples_match_the_profile_without_exposing_native_handles() {
-    let cases: Vec<Value> =
-        serde_json::from_str(include_str!("../../../../actions/semantic.json")).unwrap();
+    let app = replay(include_str!("../../../../actions/semantic.json"), false);
+    assert_eq!(app.inventory.bound().captures.get(), 0);
+    assert_eq!(
+        *app.inventory.bound().changes.borrow(),
+        [(0, "".into()), (9, "目标✓".into())]
+    );
+    let app = replay(include_str!("../../../../actions/visual.json"), true);
+    assert_eq!(app.inventory.bound().captures.get(), 4);
+    assert_eq!(
+        *app.inventory.bound().inputs.borrow(),
+        ["scroll 1 0 0 -1", "click 1 0", "\"right\"", "insert 中文✓"]
+    );
+}
+
+fn replay(sample: &str, visual: bool) -> Test {
+    let cases: Vec<Value> = serde_json::from_str(sample).unwrap();
     let mut app = Test::bind(10).unwrap();
+    app.images = visual;
     let mut ids = std::collections::HashMap::<String, String>::new();
     fn translate(value: &mut Value, ids: &std::collections::HashMap<String, String>) {
         match value {
@@ -125,15 +193,28 @@ fn published_samples_match_the_profile_without_exposing_native_handles() {
         let mut request = case["request"].take();
         translate(&mut request, &ids);
         let bytes = serde_json::to_vec(&request).unwrap();
-        let actual: Value = serde_json::from_str(
-            &app.execute(&bytes, Instant::now() + LIFETIME, &AtomicBool::new(false))
-                .unwrap(),
-        )
-        .unwrap();
+        let (metadata, image) = app
+            .exchange(
+                &bytes,
+                Instant::now() + LIFETIME,
+                &AtomicBool::new(false),
+                visual,
+            )
+            .unwrap();
+        let actual: Value = serde_json::from_str(&metadata).unwrap();
+        if actual.get("observed").is_some() {
+            assert_eq!(
+                image.unwrap().into_live_png().unwrap().0,
+                visual::example().png
+            );
+        } else {
+            assert!(image.is_none());
+        }
         let mut expected = case["result"].take();
         let paths: &[&str] = match index {
             1 => &["/session_opened"],
             2 => &["/windows/0/window"],
+            3 | 5 | 7 | 9 if visual => &["/observed/observation/observation"],
             3 | 5 => &[
                 "/semantic_observed/observation/observation",
                 "/semantic_observed/elements/0/element",
@@ -152,10 +233,7 @@ fn published_samples_match_the_profile_without_exposing_native_handles() {
         assert_eq!(actual, expected);
     }
     assert!(app.ended);
-    assert_eq!(
-        *app.inventory.bound().changes.borrow(),
-        [(0, "".into()), (9, "目标✓".into())]
-    );
+    app
 }
 
 fn request(operation: Value) -> Vec<u8> {
@@ -404,13 +482,300 @@ fn strict_original_bytes_and_legacy_separation() {
             json!({"observe_semantic":[window.session,window.window]}),
         ))
         .unwrap(),
-        String::from_utf8(request(json!({"observe":window}))).unwrap(),
+        String::from_utf8(request(json!({"observe":[window.session,window.window]}))).unwrap(),
         String::from_utf8(request(
-            json!({"type_text":{"observation":view["observation"],"text":"hi"}}),
+            json!({"type_text":{"observation":view["observation"],"text":"hi","extra":0}}),
         ))
         .unwrap(),
         format!("{}{}", valid, " ".repeat(16384)),
     ] {
         assert!(parse(invalid.as_bytes()).is_err());
+    }
+}
+
+fn graphical() -> (Test, Window) {
+    let mut app = Test::bind(44).unwrap();
+    app.images = true;
+    let caps = app
+        .exchange(
+            &request(json!({"capabilities":{}})),
+            Instant::now() + LIFETIME,
+            &AtomicBool::new(false),
+            true,
+        )
+        .unwrap();
+    assert!(caps.0.contains("\"observe\"") && caps.1.is_none());
+    let open = send(&mut app, json!({"open_session":{}}));
+    let list = send(
+        &mut app,
+        json!({"list_windows":{"session":open["session_opened"]}}),
+    );
+    (
+        app,
+        serde_json::from_value(list["windows"][0].clone()).unwrap(),
+    )
+}
+
+fn picture(app: &mut Test, window: Window) -> (Value, Option<Image>) {
+    let (result, png) = app
+        .exchange(
+            &request(json!({"observe":window})),
+            Instant::now() + LIFETIME,
+            &AtomicBool::new(false),
+            true,
+        )
+        .unwrap();
+    (serde_json::from_str(&result).unwrap(), png)
+}
+
+#[test]
+fn image_transfer_requires_the_approved_channel_and_a_current_window() {
+    let (mut app, window) = listed();
+    assert_eq!(picture(&mut app, window).0, "unsupported");
+    assert_eq!(mock(&app, window).captures.get(), 0);
+    let (mut app, window) = graphical();
+    let semantic = observe(&mut app, window);
+    assert_eq!(mock(&app, window).captures.get(), 0);
+    let (receipt, image) = picture(&mut app, window);
+    let (png, expiry) = image.unwrap().into_live_png().unwrap();
+    assert!(Instant::now() < expiry);
+    assert_eq!(png, visual::example().png);
+    let binding = app.visual.as_ref().unwrap();
+    assert_eq!(
+        receipt,
+        json!({"observed":{"observation":binding.reference,"width":2,"height":1,
+        "scale_milli":1500,"elements":[],"png_bytes":png.len()}})
+    );
+    assert_eq!(binding.extent.scale_milli, 1500);
+    assert_eq!(binding.expires, expiry);
+    assert_eq!(binding.state, 0);
+    assert_eq!(send(&mut app, invoke(&semantic)), "stale_target");
+    assert!(mock(&app, window).changes.borrow().is_empty());
+    let (mut app, window) = graphical();
+    mock(&app, window).capture_change.set(true);
+    let (result, image) = picture(&mut app, window);
+    assert_eq!(result, "stale_target");
+    assert!(image.is_none() && app.visual.is_none());
+    let (mut app, window) = graphical();
+    mock(&app, window).layout_change.set(true);
+    let (result, image) = picture(&mut app, window);
+    assert_eq!(result, "stale_target");
+    assert!(image.is_none() && app.visual.is_none());
+}
+
+fn shot(app: &mut Test, window: Window) -> Value {
+    let (mut metadata, picture) = picture(app, window);
+    assert!(picture.unwrap().into_live_png().is_some());
+    metadata["observed"]["observation"].take()
+}
+
+#[test]
+fn image_cannot_outlive_owner_or_its_own_exchange() {
+    for case in 0..9 {
+        let (mut app, w) = graphical();
+        let (view, image) = picture(&mut app, w);
+        let mut image = image.unwrap();
+        let id = &view["observed"]["observation"];
+        match case {
+            0 => {
+                observe(&mut app, w);
+            }
+            1 => {
+                shot(&mut app, w);
+            }
+            2 => {
+                send(
+                    &mut app,
+                    json!({"press_key":{"observation":id,"key":"enter"}}),
+                );
+            }
+            3 => {
+                send(&mut app, json!({"close_session":{"session":w.session}}));
+            }
+            4 => {
+                assert!(
+                    app.execute(b"?", Instant::now() + LIFETIME, &AtomicBool::new(false))
+                        .is_err()
+                );
+            }
+            5 => {
+                app.execute(
+                    &request(json!({"observe":w})),
+                    Instant::now() + LIFETIME,
+                    &AtomicBool::new(true),
+                )
+                .unwrap();
+            }
+            6 => {
+                send(&mut app, json!({"list_windows":{"session":w.session}}));
+            }
+            7 => {
+                image.handoff = Instant::now();
+            }
+            _ => drop(app),
+        }
+        assert!(image.into_live_png().is_none(), "case {case}");
+    }
+}
+
+#[test]
+fn missing_visual_support_preserves_semantics() {
+    let mut app = Test::bind(77).unwrap();
+    app.images = true;
+    app.inventory.bound().no_images.set(true);
+    let result = app
+        .exchange(
+            &request(json!({"capabilities":{}})),
+            Instant::now() + LIFETIME,
+            &AtomicBool::new(false),
+            true,
+        )
+        .unwrap();
+    assert!(
+        !app.images && !result.0.contains("\"observe\"") && result.0.contains("\"invoke_element\"")
+    );
+    assert_eq!(app.inventory.bound().probes.get(), 0);
+    assert_eq!(app.inventory.bound().captures.get(), 0);
+}
+
+#[test]
+fn visual_input_consumes_fresh_pixels_and_cannot_replay() {
+    let (mut app, window) = graphical();
+    let mut ids = HashSet::new();
+    for n in 0..5 {
+        let id = shot(&mut app, window);
+        assert!(ids.insert(id["observation"].as_str().unwrap().to_owned()));
+        let target = json!({"pixel":{"observation":id,"x":1,"y":0}});
+        let op = match n {
+            0 => json!({"scroll":{"target":target,"horizontal":0,"vertical":-1}}),
+            1 => json!({"scroll":{"target":target,"horizontal":3,"vertical":0}}),
+            2 => json!({"click":{"target":target}}),
+            3 => json!({"type_text":{"observation":id,"text":"待办 ✓"}}),
+            _ => json!({"press_key":{"observation":id,"key":"right"}}),
+        };
+        assert_eq!(send(&mut app, op.clone()), json!({"completed":{}}));
+        assert!(app.visual.is_none());
+        if n == 4 {
+            assert_eq!(send(&mut app, op), "stale_target");
+        }
+    }
+    assert_eq!(
+        *mock(&app, window).inputs.borrow(),
+        [
+            "scroll 1 0 0 -1",
+            "scroll 1 0 3 0",
+            "click 1 0",
+            "insert 待办 ✓",
+            "\"right\""
+        ]
+    );
+    assert!(mock(&app, window).changes.borrow().is_empty());
+}
+
+#[test]
+fn visual_input_refuses_invalid_or_lost_binding_before_any_effect() {
+    for n in 0..18 {
+        let (mut app, w) = graphical();
+        let mut id = shot(&mut app, w);
+        let fake = mock(&app, w);
+        match n {
+            0 => fake.generation.set(1),
+            1 => fake.layout.set(2),
+            2 => fake.revoked.set(true),
+            3 => fake.revoke_at_call.set(true),
+            4 => app.visual.as_mut().unwrap().expires = Instant::now(),
+            5 => {
+                shot(&mut app, w);
+            }
+            6 => {
+                observe(&mut app, w);
+            }
+            7 => id["window"]["window"] = json!(Uuid::from_u128(2)),
+            8 => id["window"]["session"] = json!(Uuid::from_u128(3)),
+            9 => id["observation"] = json!(Uuid::from_u128(4)),
+            10 => {
+                send(&mut app, json!({"list_windows":{"session":w.session}}));
+            }
+            _ => {}
+        }
+        let target = json!({"pixel":{"observation":id,"x":0,"y":0}});
+        let op = match n {
+            11 => json!({"click":{"target":{"pixel":{"observation":id,"x":2,"y":0}}}}),
+            12 => {
+                json!({"scroll":{"target":{"pixel":{"observation":id,"x":0,"y":1}},"horizontal":0,"vertical":1}})
+            }
+            13 => json!({"scroll":{"target":target,"horizontal":1,"vertical":1}}),
+            14 => json!({"scroll":{"target":target,"horizontal":0,"vertical":0}}),
+            15 => json!({"scroll":{"target":target,"horizontal":i16::MIN,"vertical":0}}),
+            16 => json!({"scroll":{"target":target,"horizontal":0,"vertical":4}}),
+            17 => json!({"type_text":{"observation":id,"text":"\u{0}"}}),
+            _ => json!({"click":{"target":target}}),
+        };
+        assert_eq!(send(&mut app, op), "stale_target", "case {n}");
+        assert!(app.ended && app.inventory.bound().inputs.borrow().is_empty());
+    }
+}
+
+#[test]
+fn gesture_shape_rejects_chords_and_ambiguous_targets() {
+    let (mut app, w) = graphical();
+    let id = shot(&mut app, w);
+    for key in [
+        "enter",
+        "escape",
+        "tab",
+        "backspace",
+        "up",
+        "down",
+        "left",
+        "right",
+    ] {
+        assert!(parse(&request(json!({"press_key":{"observation":id,"key":key}}))).is_ok());
+    }
+    for invalid in [
+        json!({"press_key":{"observation":id,"key":"ctrl+c"}}),
+        json!({"press_key":{"observation":id,"key":{"tab":null}}}),
+        json!({"click":{"target":{"element":{"observation":id,"element":w.window}}}}),
+        json!({"click":{"target":{"pixel":{"observation":id,"x":-1,"y":0}}}}),
+        json!({"click":{"target":{"pixel":{"observation":id,"x":1.0,"y":0}}}}),
+        json!({"click":{"target":{"pixel":{"observation":id,"x":1,"y":0,"pid":9}}}}),
+        json!({"type_text":{"observation":id,"text":["x"]}}),
+        json!({"drag":{"observation":id}}),
+        json!({"focus_window":w}),
+    ] {
+        assert!(parse(&request(invalid)).is_err());
+    }
+    let target = json!({"pixel":{"observation":id,"x":0,"y":0}});
+    let raw = String::from_utf8(request(json!({"click":{"target":target}}))).unwrap();
+    assert!(parse(raw.replace("\"x\":", "\"x\":1,\"x\":").as_bytes()).is_err());
+    for s in ["", "\u{0}", "\t", "\n", "hi\u{202e}", &"x".repeat(4097)] {
+        assert!(!Gesture::Insert(s).valid(visual::example().extent));
+    }
+    assert!(Gesture::Insert(&"x".repeat(4096)).valid(visual::example().extent));
+}
+
+#[test]
+fn visual_uncertainty_and_cancellation_are_terminal() {
+    for cancel in [false, true] {
+        let (mut app, w) = graphical();
+        let id = shot(&mut app, w);
+        mock(&app, w).uncertain.set(true);
+        let op = request(json!({"type_text":{"observation":id,"text":"中文"}}));
+        let result = app
+            .execute(&op, Instant::now() + LIFETIME, &AtomicBool::new(cancel))
+            .unwrap();
+        assert_eq!(
+            result,
+            if cancel {
+                r#""cancelled_before_effect""#
+            } else {
+                r#""indeterminate""#
+            }
+        );
+        assert!(
+            app.execute(&op, Instant::now() + LIFETIME, &AtomicBool::new(false))
+                .is_err()
+        );
+        assert_eq!(mock(&app, w).inputs.borrow().len(), usize::from(!cancel));
     }
 }

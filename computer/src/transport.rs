@@ -73,9 +73,9 @@ fn monitor(
     cancelled: &AtomicBool,
 ) {
     while let Ok(frame) = read(&mut input, max_frame) {
-        // The output side holds this lock through the complete reply. A
-        // second request during native execution ends the session instead
-        // of blocking the EOF/cancellation reader behind a queued write.
+        // Only the final write that releases the peer holds this lock. A
+        // second request during native execution or an attachment ends the
+        // session instead of queuing a write behind an unread image.
         {
             let Ok(mut busy) = pending.lock() else {
                 break;
@@ -123,8 +123,15 @@ pub(super) fn run() -> Result<()> {
     }
     #[cfg(all(target_os = "windows", feature = "windows-actions"))]
     if mode == "--actions" && raw_pid.to_str() == Some(pid.to_string().as_str()) {
-        let mut backend = talos_computer_helper::ActionSession::new(pid)?;
-        return serve(|bytes, deadline, flag| backend.execute(bytes, deadline, flag));
+        let mut backend = talos_computer_helper::ActionSession::with_images(pid)?;
+        return serve(|bytes, deadline, flag| {
+            let (metadata, attachment) = backend.exchange(bytes, deadline, flag)?;
+            let image = match attachment {
+                Some(image) => Some(image.into_live_png().ok_or(INVALID)?),
+                None => None,
+            };
+            Ok((metadata, image))
+        });
     }
     if mode != "--session" {
         return Err(INVALID);
@@ -133,10 +140,58 @@ pub(super) fn run() -> Result<()> {
     let mut backend = ComputerSession::supervised(pid, || std::process::exit(1))?;
     #[cfg(not(target_os = "macos"))]
     let mut backend = ComputerSession::new(pid)?;
-    serve(|bytes, deadline, flag| backend.execute(bytes, deadline, flag))
+    serve(|bytes, deadline, flag| Ok((backend.execute(bytes, deadline, flag)?, None)))
 }
 
-fn serve(mut execute: impl FnMut(&[u8], Instant, &AtomicBool) -> Result<String>) -> Result<()> {
+type Response = (String, Option<(Vec<u8>, Instant)>);
+
+fn write_attachment(
+    output: &mut impl Write,
+    bytes: &[u8],
+    deadline: Instant,
+    flag: &AtomicBool,
+    pending: &Mutex<bool>,
+) -> Result<()> {
+    let live = || !flag.load(Ordering::Acquire) && Instant::now() < deadline;
+    if !(1..=2 * 1024 * 1024).contains(&bytes.len()) || !live() {
+        return Err(INVALID);
+    }
+    // write_all can issue more system calls after a partial write. Check
+    // revocation on every iteration, including interruptions and flushes.
+    let mut send_bytes = |mut chunk: &[u8]| -> Result<()> {
+        while !chunk.is_empty() {
+            if !live() {
+                return Err(INVALID);
+            }
+            match output.write(chunk) {
+                Ok(0) => return Err(INVALID),
+                Ok(n) => chunk = chunk.get(n..).ok_or(INVALID)?,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => return Err(INVALID),
+            }
+        }
+        if !live() {
+            return Err(INVALID);
+        }
+        output.flush().map_err(|_| INVALID)
+    };
+    let (last, prefix) = bytes.split_last().ok_or(INVALID)?;
+    for chunk in prefix.chunks(8192) {
+        send_bytes(chunk)?;
+    }
+    let mut busy = pending.lock().map_err(|_| INVALID)?;
+    if !*busy || !live() {
+        return Err(INVALID);
+    }
+    send_bytes(&[*last])?;
+    if !live() {
+        return Err(INVALID);
+    }
+    *busy = false;
+    Ok(())
+}
+
+fn serve(mut execute: impl FnMut(&[u8], Instant, &AtomicBool) -> Result<Response>) -> Result<()> {
     let mut input = std::io::stdin();
     let mut output = std::io::stdout().lock();
     let Frame::Hello {
@@ -199,11 +254,18 @@ fn serve(mut execute: impl FnMut(&[u8], Instant, &AtomicBool) -> Result<String>)
                 && (1..=16384).contains(&payload.len()) =>
             {
                 let deadline = arrival + Duration::from_millis(timeout_ms.into());
-                let reply = execute(payload.as_bytes(), deadline, &cancelled)?;
-                let mut busy = pending.lock().map_err(|_| INVALID)?;
+                let (reply, image) = execute(payload.as_bytes(), deadline, &cancelled)?;
+                let mut busy = if image.is_none() {
+                    Some(pending.lock().map_err(|_| INVALID)?)
+                } else {
+                    None
+                };
                 if cancelled.load(Ordering::Acquire)
                     || Instant::now() >= deadline
                     || reply.len() > 16384
+                    || image.as_ref().is_some_and(|(_, until)| {
+                        Instant::now() >= *until || reply.starts_with('"')
+                    })
                 {
                     return Err(INVALID);
                 }
@@ -217,7 +279,17 @@ fn serve(mut execute: impl FnMut(&[u8], Instant, &AtomicBool) -> Result<String>)
                     json!({"type":kind,"session":session,"id":id,"payload":reply}),
                     max_frame,
                 )?;
-                *busy = false;
+                if let Some((bytes, expires)) = image {
+                    write_attachment(
+                        &mut output,
+                        &bytes,
+                        deadline.min(expires),
+                        &cancelled,
+                        &pending,
+                    )?;
+                } else if let Some(ref mut flag) = busy {
+                    **flag = false;
+                }
                 if matches!(reply.as_str(), r#""indeterminate""# | r#""partial_effect""#) {
                     return Err(INVALID);
                 }
@@ -231,6 +303,70 @@ fn serve(mut execute: impl FnMut(&[u8], Instant, &AtomicBool) -> Result<String>)
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn attachment_has_no_extra_framing_and_respects_cancellation() {
+        let future = Instant::now() + Duration::from_secs(5);
+        let flag = AtomicBool::new(false);
+        let pending = Mutex::new(true);
+        let mut bytes = Vec::new();
+        assert!(write_attachment(&mut bytes, &[], future, &flag, &pending).is_err());
+        assert!(
+            write_attachment(
+                &mut bytes,
+                &vec![0; 2 * 1024 * 1024 + 1],
+                future,
+                &flag,
+                &pending
+            )
+            .is_err()
+        );
+        assert!(write_attachment(&mut bytes, b"expired", Instant::now(), &flag, &pending).is_err());
+        assert!(bytes.is_empty());
+        let expected = vec![128; 16385];
+        write_attachment(&mut bytes, &expected, future, &flag, &pending).unwrap();
+        assert!(!*pending.lock().unwrap());
+        flag.store(true, Ordering::Release);
+        assert!(write_attachment(&mut bytes, b"revoked", future, &flag, &pending).is_err());
+        assert_eq!(bytes, expected);
+    }
+    #[test]
+    fn cancellation_after_a_partial_write_or_interrupt_stops_immediately() {
+        struct Reader<'a>(&'a Mutex<bool>, &'a AtomicBool, usize, bool);
+        impl Write for Reader<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                assert!(*self.0.try_lock().expect("monitor must be able to cancel"));
+                self.1.store(true, Ordering::Release);
+                assert!(!bytes.is_empty());
+                self.2 += 1;
+                if self.3 {
+                    Err(std::io::ErrorKind::Interrupted.into())
+                } else {
+                    Ok(1)
+                }
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                panic!("flush after cancellation")
+            }
+        }
+        let pending = Mutex::new(true);
+        let flag = AtomicBool::new(false);
+        for interrupt in [true, false] {
+            flag.store(false, Ordering::Release);
+            let mut reader = Reader(&pending, &flag, 0, interrupt);
+            assert!(
+                write_attachment(
+                    &mut reader,
+                    &[7; 8193],
+                    Instant::now() + Duration::from_secs(1),
+                    &flag,
+                    &pending
+                )
+                .is_err()
+            );
+            assert_eq!(reader.2, 1);
+            assert!(*pending.lock().unwrap());
+        }
+    }
     #[test]
     fn unsolicited_second_frame_cancels_instead_of_queuing() {
         let (tx, rx) = mpsc::sync_channel(1);

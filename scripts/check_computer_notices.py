@@ -106,7 +106,10 @@ def inventory():
                  for p in lock["package"] if p.get("source") == REGISTRY}
     rows = {}
     for target, feature in TARGETS.items():
-        for key, details in graph(target, feature, checksums).items():
+        entries = graph(target, feature, checksums)
+        if feature == "windows-uia" and graph(target, "windows-actions", checksums) != entries:
+            raise ValueError("Windows action dependencies require a separate notice review")
+        for key, details in entries.items():
             rows.setdefault((key, *details), []).append(target)
     return rows
 

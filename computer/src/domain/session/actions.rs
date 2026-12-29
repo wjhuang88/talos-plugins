@@ -14,6 +14,11 @@ use std::{
 };
 use uuid::Uuid;
 
+pub(crate) mod input;
+pub(crate) mod visual;
+use input::{Gesture, Key, Target};
+use visual::{Capture, Image};
+
 const LIFETIME: Duration = Duration::from_secs(30);
 pub(crate) const MAX_CONTROLS: usize = 32;
 pub(crate) const MAX_LABEL: usize = 128;
@@ -32,11 +37,35 @@ struct Request {
 enum Operation {
     Capabilities {},
     OpenSession {},
-    CloseSession { session: Uuid },
-    ListWindows { session: Uuid },
+    CloseSession {
+        session: Uuid,
+    },
+    ListWindows {
+        session: Uuid,
+    },
     ObserveSemantic(Window),
+    Observe(Window),
+    Click {
+        target: Target,
+    },
+    Scroll {
+        target: Target,
+        horizontal: i16,
+        vertical: i16,
+    },
+    TypeText {
+        observation: ObservationRef,
+        text: String,
+    },
+    PressKey {
+        observation: ObservationRef,
+        key: Key,
+    },
     InvokeElement(ElementRef),
-    SetValue { target: ElementRef, value: String },
+    SetValue {
+        target: ElementRef,
+        value: String,
+    },
 }
 
 fn parse(bytes: &[u8]) -> Result<Operation, &'static str> {
@@ -96,8 +125,31 @@ pub(crate) enum Intent<'a> {
 pub(crate) trait Provider: Desktop {
     type State: Eq;
     type Child;
+    type Layout;
 
     fn state(&self, parent: &Self::Handle) -> Option<Self::State>;
+    fn images_available(&self) -> bool;
+    fn layout(&self, state: &Self::State, live: impl Fn() -> bool) -> Option<Self::Layout>;
+    fn current_layout(
+        &self,
+        state: &Self::State,
+        saved: &Self::Layout,
+        live: impl Fn() -> bool,
+    ) -> bool;
+    fn capture(
+        &self,
+        state: &Self::State,
+        layout: &Self::Layout,
+        live: impl Fn() -> bool,
+    ) -> Option<Capture>;
+    fn deliver(
+        &self,
+        state: &Self::State,
+        layout: &Self::Layout,
+        gesture: Gesture<'_>,
+        current: impl Fn() -> bool,
+        live: impl Fn() -> bool,
+    ) -> WriteOutcome;
     fn controls(
         &self,
         parent: &Self::Handle,
@@ -123,6 +175,9 @@ struct Snapshot<D: Provider> {
 struct Session<D: Provider> {
     // Drop controls before the inventory releases COM.
     observation: Option<Snapshot<D>>,
+    visual: Option<visual::Binding<D>>,
+    attachment: Option<std::rc::Rc<()>>,
+    images: bool,
     inventory: Inventory<D>,
     listed: Option<Window>,
     negotiated: bool,
@@ -141,6 +196,9 @@ impl<D: Provider> Session<D> {
         }
         Ok(Self {
             observation: None,
+            visual: None,
+            attachment: None,
+            images: false,
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
             listed: None,
             negotiated: false,
@@ -155,6 +213,20 @@ impl<D: Provider> Session<D> {
         deadline: Instant,
         cancelled: &AtomicBool,
     ) -> Result<String, &'static str> {
+        self.exchange(request, deadline, cancelled, false)
+            .map(|(metadata, _)| metadata)
+    }
+
+    fn exchange(
+        &mut self,
+        request: &[u8],
+        deadline: Instant,
+        cancelled: &AtomicBool,
+        receive_images: bool,
+    ) -> Result<(String, Option<Image>), &'static str> {
+        // Retire any previously returned, unconsumed attachment even if the
+        // next exchange is invalid, refused or cancelled before dispatch.
+        self.attachment = None;
         if self.ended {
             return Err("session ended");
         }
@@ -167,22 +239,23 @@ impl<D: Provider> Session<D> {
             deadline: deadline.min(Instant::now() + Duration::from_secs(60)),
         };
         if control.stopped() {
-            return Ok(r#""cancelled_before_effect""#.into());
+            return Ok((r#""cancelled_before_effect""#.into(), None));
         }
+        let mut image = None;
         let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.dispatch(operation, &control)
+            self.dispatch(operation, &control, receive_images, &mut image)
         }))
         .unwrap_or(Err(Failure::Indeterminate));
         match value {
             Ok(receipt) => {
                 let result = receipt.to_string();
                 if result.len() > super::super::LIMIT || control.stopped() {
-                    return Ok(r#""indeterminate""#.into());
+                    return Ok((r#""indeterminate""#.into(), None));
                 }
                 self.ended = closing;
-                Ok(result)
+                Ok((result, image))
             }
-            Err(error) => serde_json::to_string(&error).map_err(|_| INVALID),
+            Err(error) => Ok((serde_json::to_string(&error).map_err(|_| INVALID)?, None)),
         }
     }
 
@@ -190,6 +263,8 @@ impl<D: Provider> Session<D> {
         &mut self,
         operation: Operation,
         control: &ExecutionControl<'_>,
+        receive_images: bool,
+        image: &mut Option<Image>,
     ) -> Result<Value, Failure> {
         if !self.negotiated {
             check(matches!(operation, Operation::Capabilities {}))?;
@@ -200,10 +275,23 @@ impl<D: Provider> Session<D> {
             check(!matches!(operation, Operation::Capabilities {}))?;
         }
         match operation {
-            Operation::Capabilities {} => Ok(json!({"capabilities":[
-                "capabilities", "open_session", "list_windows", "observe_semantic",
-                "invoke_element", "set_value", "close_session"
-            ]})),
+            Operation::Capabilities {} => {
+                let mut caps = vec![
+                    "capabilities",
+                    "open_session",
+                    "list_windows",
+                    "observe_semantic",
+                    "invoke_element",
+                    "set_value",
+                    "close_session",
+                ];
+                if self.images && receive_images && self.inventory.bound().images_available() {
+                    caps.extend(["observe", "click", "scroll", "type_text", "press_key"]);
+                } else {
+                    self.images = false;
+                }
+                Ok(json!({"capabilities":caps}))
+            }
             Operation::OpenSession {} => {
                 check(self.id.is_none())?;
                 let id = fresh()?;
@@ -213,10 +301,12 @@ impl<D: Provider> Session<D> {
             Operation::CloseSession { session } => {
                 check(self.id.take() == Some(session))?;
                 self.observation = None;
+                self.visual = None;
                 Ok(json!({"completed":{}}))
             }
             Operation::ListWindows { session } => {
                 self.observation = None;
+                self.visual = None;
                 check(self.id == Some(session))?;
                 let windows = self.inventory.windows(session, control)?;
                 // A host must not guess which of several unlabeled windows to select.
@@ -233,7 +323,38 @@ impl<D: Provider> Session<D> {
                 self.listed = active.first().copied();
                 Ok(json!({"windows":active}))
             }
-            Operation::ObserveSemantic(window) => self.observe(window, control),
+            Operation::ObserveSemantic(window) => {
+                self.visual = None;
+                self.observe(window, control)
+            }
+            Operation::Observe(window) if self.images && receive_images => {
+                let (metadata, attachment) = self.capture(window, control)?;
+                *image = Some(attachment);
+                Ok(metadata)
+            }
+            Operation::Observe(_) => Err(Failure::Unsupported),
+            Operation::Click { target } => {
+                let Target::Pixel { observation, x, y } = target;
+                self.input(observation, Gesture::Click(x, y), control)
+            }
+            Operation::Scroll {
+                target,
+                horizontal,
+                vertical,
+            } => {
+                let Target::Pixel { observation, x, y } = target;
+                self.input(
+                    observation,
+                    Gesture::Scroll(x, y, horizontal, vertical),
+                    control,
+                )
+            }
+            Operation::TypeText { observation, text } => {
+                self.input(observation, Gesture::Insert(&text), control)
+            }
+            Operation::PressKey { observation, key } => {
+                self.input(observation, Gesture::Press(key), control)
+            }
             Operation::InvokeElement(target) => self.act(target, Intent::Invoke, control),
             Operation::SetValue { target, value } => {
                 check(!value.contains('\0'))?;
@@ -355,6 +476,25 @@ impl ActionSession {
         cancelled: &AtomicBool,
     ) -> Result<String, &'static str> {
         self.0.execute(request, deadline, cancelled)
+    }
+
+    /// Opt into the attachment-aware interface. This never grants capture.
+    /// Admit each observe request only after explicit local capture approval.
+    pub fn with_images(pid: u32) -> Result<Self, &'static str> {
+        let mut session = Self::new(pid)?;
+        session.0.images = true;
+        Ok(session)
+    }
+
+    /// Execute an approved request. Validate the result and consume any PNG
+    /// before its deadline. Public disclosure requires separate approval.
+    pub fn exchange(
+        &mut self,
+        request: &[u8],
+        deadline: Instant,
+        cancelled: &AtomicBool,
+    ) -> Result<(String, Option<Image>), &'static str> {
+        self.0.exchange(request, deadline, cancelled, true)
     }
 }
 
