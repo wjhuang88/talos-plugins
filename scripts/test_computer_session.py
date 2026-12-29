@@ -16,6 +16,20 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_actions_count_distinct_changes_separately_from_notifications(self):
+        from qualify_computer_actions import finish
+        for row, edits, valid in [("1 1 0 0 True 2", 1, True), ("1 1 0 0 True 1", 1, True),
+                                  ("1 1 0 0 True 0", 1, False), ("1 2 0 0 True 2", 1, False),
+                                  ("1 1 0 1 True 1", 1, False), ("1 0 0 0 True 1", 0, False),
+                                  ("1 0 0 0 True 0", 0, True)]:
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(f"READBACK {row}\n".encode()),
+                                  stderr=BytesIO(), wait=Mock(return_value=0))
+            if valid:
+                self.assertEqual(finish(app, 1, edits), int(row[-1]))
+            else:
+                with self.assertRaises(ValueError):
+                    finish(app, 1, edits)
+
     def test_intel_cross_build_is_static_only(self):
         with (patch("test_computer_fixture.subprocess.check_output") as rustc,
               patch("test_computer_fixture.compile_helper", return_value=("helper", "sha")) as compile_,

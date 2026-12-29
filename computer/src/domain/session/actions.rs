@@ -15,7 +15,8 @@ use std::{
 use uuid::Uuid;
 
 const LIFETIME: Duration = Duration::from_secs(30);
-const MAX_CONTROLS: usize = 32;
+pub(crate) const MAX_CONTROLS: usize = 32;
+pub(crate) const MAX_LABEL: usize = 128;
 const INVALID: &str = "invalid action request";
 const STALE: Failure = Failure::StaleTarget;
 
@@ -266,7 +267,7 @@ impl<D: Provider> Session<D> {
             if let Role::Button(_) = child.role {
                 check(
                     !name.is_empty()
-                        && name.len() <= 128
+                        && name.len() <= MAX_LABEL
                         && name.trim() == name
                         && name.chars().any(label_character)
                         && name

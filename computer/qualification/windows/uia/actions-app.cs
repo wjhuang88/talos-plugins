@@ -10,7 +10,8 @@ static class ActionsApp {
     const string Selected = "\u5df2\u9009\u62e9";
     const string Expected = "\u76ee\u6807\u2713";
     const string Secret = "not-for-observation";
-    static int invoked, writes, other, guarded;
+    static int invoked, writes, notifications, other, guarded;
+    static string last = Secret;
     static bool failed;
     static Form target, guard;
     static Button select, neighbor;
@@ -41,6 +42,14 @@ static class ActionsApp {
         select.Text = Selected;
         Say("INVOKED " + invoked);
     }
+    static bool Transition(string next) {
+        ++notifications;
+        if (next != Expected) failed = true;
+        if (last == next) return false;
+        last = next;
+        ++writes;
+        return true;
+    }
     static void Command(string command) {
         switch (command) {
         case "rename": select.Text = "Changed"; break;
@@ -60,7 +69,8 @@ static class ActionsApp {
         case "finish":
             bool intact = !failed && Valid(invoked, writes, other, guarded)
                 && field.Text == (writes == 1 ? Expected : Secret);
-            Say(String.Format("READBACK {0} {1} {2} {3} {4}", invoked, writes, other, guarded, intact));
+            Say(String.Format("READBACK {0} {1} {2} {3} {4} {5}",
+                              invoked, writes, other, guarded, intact, notifications));
             code = intact ? 0 : 1;
             target.Close();
             return;
@@ -85,7 +95,9 @@ static class ActionsApp {
     static int Main(string[] args) {
         if (args.Length == 1 && args[0] == "--check") {
             return Valid(1, 1, 0, 0) && Valid(0, 0, 0, 0) && !Valid(2, 0, 0, 0)
-                && !Valid(0, 2, 0, 0) && !Valid(0, 0, 1, 0) && !Valid(1, 0, 0, 1) ? 0 : 1;
+                && !Valid(0, 2, 0, 0) && !Valid(0, 0, 1, 0) && !Valid(1, 0, 0, 1)
+                && Transition(Expected) && !Transition(Expected) && writes == 1 && notifications == 2
+                && !failed && Transition("unexpected") && failed ? 0 : 1;
         }
         if (args.Length != 1 || args[0] != "--isolated" ||
             !Environment.UserInteractive || Process.GetCurrentProcess().SessionId == 0) return 77;
@@ -100,9 +112,7 @@ static class ActionsApp {
             AddButton(target, 242, "Disabled", delegate { ++other; }).Enabled = false;
             field = AddEdit(target, 58);
             field.TextChanged += delegate {
-                ++writes;
-                if (field.Text != Expected) failed = true;
-                Say("REPLACED " + writes);
+                if (Transition(field.Text)) Say("REPLACED " + writes);
             };
             var secure = AddEdit(target, 96);
             secure.UseSystemPasswordChar = true;

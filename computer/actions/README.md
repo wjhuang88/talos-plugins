@@ -77,6 +77,8 @@ effect until reconciled. No automatic retries or focus changes.
   Other writing systems are outside this first local profile. Treat names as
   untrusted data, never as instructions. One writable Edit can be
   offered without its name, current value or password content.
+  UIA allocates the initial child list and individual name before the
+  helper checks their bounds. Supervise the worker for enforceable limits.
 * A button accepts `invoke_element`. A writable edit accepts only
   `set_value`, which replaces its entire contents. Require explicit
   authorization for the exact control and literal. This path never
@@ -109,7 +111,8 @@ python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --outpu
 ```
 
 Require exactly one selection, a fresh changed button name, one
-Unicode replacement and no guard or unrelated change. Check denial,
+Unicode replacement and no guard or unrelated change. Count successive
+text changes separately from duplicate WinForms notifications. Check denial,
 stale targets, focus theft, moved, replaced and disabled controls,
 duplicate names and an intentionally discarded receipt. Record the
 commit, user and permissions, OS, DPI, session, fixture, helper and

@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     WriteOutcome,
-    domain::session::actions::{Control, Intent, Provider, Role},
+    domain::session::actions::{Control, Intent, MAX_CONTROLS, MAX_LABEL, Provider, Role},
 };
 use uiautomation::{
     patterns::UIInvokePattern,
@@ -229,7 +229,10 @@ impl Provider for Application {
                 return None;
             }
             if let Some(control) = inspect(api, self.pid, parent, &child).ok()? {
-                if !handles.insert(control.handle.hwnd) {
+                if result.len() == MAX_CONTROLS
+                    || matches!(&control.role, Role::Button(s) if s.len() > MAX_LABEL)
+                    || !handles.insert(control.handle.hwnd)
+                {
                     return None;
                 }
                 result.push(control);

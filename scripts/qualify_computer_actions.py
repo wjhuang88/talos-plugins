@@ -49,9 +49,12 @@ def change(app, event):
 def finish(app, clicks, edits):
     app.stdin.write(b"finish\n")
     app.stdin.flush()
-    require(line(app) == f"READBACK {clicks} {edits} 0 0 True", "independent readback mismatch")
+    status, _, events = line(app).rpartition(" ")
+    require(status == f"READBACK {clicks} {edits} 0 0 True" and events.isdecimal()
+            and (int(events) >= edits if edits else events == "0"), "independent readback mismatch")
     require(app.wait(timeout=5) == 0 and not app.stdout.read(1) and not app.stderr.read(1),
             "test application did not exit cleanly")
+    return int(events)
 
 
 class Session:
@@ -161,8 +164,9 @@ def exercise(app_binary, helper, case):
                     change(app, case)
                 client.call(invoke, error=True)
                 client.stop(close=False)
-        finish(app, clicks, edits)
-        print(f"PASS {case} session={ready[2]} dpi={ready[3]} clicks={clicks} edits={edits} other=0 guard=0",
+        events = finish(app, clicks, edits)
+        print(f"PASS {case} session={ready[2]} dpi={ready[3]} clicks={clicks} edits={edits} "
+              f"notifications={events} other=0 guard=0",
               flush=True)
 
 
