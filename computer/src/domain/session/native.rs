@@ -37,7 +37,7 @@ pub(super) struct Inventory<D: Desktop> {
 }
 
 impl<D: Desktop> Inventory<D> {
-    #[cfg(test)]
+    #[cfg(any(test, all(target_os = "windows", feature = "windows-actions")))]
     pub(super) fn bound(&self) -> &D {
         &self.app
     }

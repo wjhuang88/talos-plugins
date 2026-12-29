@@ -2,6 +2,8 @@
 from io import BytesIO
 from itertools import product
 import json
+import struct
+import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -16,6 +18,70 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_fixture_errors_only_report_matching_fixed_categories(self):
+        from qualify_computer_actions import Session
+        for session, raw, expected in [("ours", '"unsupported"', "fixture request 7 failed with unsupported"),
+                                       ("ours", '"stale_target"', "fixture request 7 failed with stale_target"),
+                                       ("other", '"stale_target"', "unexpected reply at request 7"),
+                                       ("ours", '"untrusted label"', "unexpected reply at request 7")]:
+            client = SimpleNamespace(nonce="ours", count=6, child=None)
+            reply = dict(type="error", session=session, id=7, payload=raw)
+            with patch("qualify_computer_actions.exchange", return_value=reply):
+                with self.assertRaisesRegex(ValueError, "^" + expected + "$"):
+                    Session.call(client, {"observe": {}})
+
+    def test_visual_fixture_requires_complete_exact_rgb_pixels(self):
+        from qualify_computer_actions import readback
+        decoder = readback()
+
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+        def png(rows, width=2, height=1, *, inner=b"", extra=b""):
+            return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(rows) + inner) + extra + chunk(b"IEND", b""))
+
+        raw = b"\0\x00\xff\x00\x00\x00\xff"
+        valid = png(raw)
+        self.assertEqual(len(valid), 72)
+        self.assertEqual(decoder.decode_png(valid, 2, 1), raw[1:])
+        self.assertEqual([decoder.predict(mode, 9, 20, 14) for mode in range(5)], [0, 9, 20, 14, 14])
+        for data in [valid[:-1], valid + valid, b"not PNG", valid[:-6] + b"x" + valid[-5:],
+                     png(raw, 1, 2), png(b"\x05" + raw[1:]), png(raw[:-1]), png(raw + bytes(2048)),
+                     png(raw, inner=zlib.compress(raw)), png(raw, extra=chunk(b"tEXt", b"hidden"))]:
+            with self.assertRaises((ValueError, zlib.error)):
+                decoder.decode_png(data, 2, 1)
+
+        def form(guard=False, field=False):
+            rows = bytearray()
+            for y in range(260):
+                row = bytearray(b"\0\0\xff" * 400)
+                if not field and 205 <= y < 225:
+                    row[60:1020] = bytes(960)
+                if guard and y == 140:
+                    row[240] = 255
+                rows.extend(b"\x00" + row)
+            return png(bytes(rows), 400, 260)
+
+        decoder.inspect_fixture(form(), b"\0\0\xff")
+        for bad in [form(guard=True), form(field=True)]:
+            with self.assertRaises(ValueError):
+                decoder.inspect_fixture(bad, b"\0\0\xff")
+
+    def test_visual_fixture_rejects_replayed_effects_and_guard_input(self):
+        from qualify_computer_actions import finish_visual
+        expected = "1 1 1 1 1 1 1"
+        for row, valid in [(expected + " 0 0 True", True), (expected + " 0 1 True", False),
+                           (expected + " 0 0 False", False), ("1 2 1 1 1 1 1 0 0 True", False),
+                           ("1 1 1 0 1 1 1 0 0 True", False)]:
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(f"FINAL {row}\n".encode()),
+                                  stderr=BytesIO(), wait=Mock(return_value=0))
+            if valid:
+                finish_visual(app, expected)
+            else:
+                with self.assertRaises(ValueError):
+                    finish_visual(app, expected)
+
     def test_actions_count_distinct_changes_separately_from_notifications(self):
         from qualify_computer_actions import finish
         for row, edits, valid in [("1 1 0 0 True 2", 1, True), ("1 1 0 0 True 1", 1, True),

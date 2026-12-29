@@ -1,5 +1,12 @@
 name: Qualify Windows Computer actions
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      visual:
+        description: Also capture the isolated local test form and check directed input
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -16,6 +23,7 @@ jobs:
       SOURCE: ${{ github.sha }}
       CARGO_TERM_COLOR: never
       PYTHONUTF8: '1'
+      CHECK_VISUAL: ${{ inputs.visual }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,6 +40,8 @@ jobs:
           $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
           Write-Output "Session $session on $env:ImageVersion"
           if (!$session -or ![Environment]::UserInteractive) { throw 'interactive worker unavailable' }
-          python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --output target/qualification
+          $optional = @()
+          if ($env:CHECK_VISUAL -eq 'true') { $optional += '--visual' }
+          python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --output target/qualification @optional
           if ($LASTEXITCODE) { throw 'Windows qualification did not pass' }
           git diff --exit-code HEAD --

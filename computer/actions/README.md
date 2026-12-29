@@ -1,9 +1,10 @@
-# Windows action session proposal
+# Windows action session
 
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) and
-[Talos #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8184173826)
-track this local Windows x64 candidate. The host has yet to adopt it.
-The existing installation path accepts 0.1.0 only. Do not replace an
+[Talos #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185481805)
+track this local Windows x64 candidate. The host has
+[claimed the separate action path](https://github.com/wjhuang88/talos/pull/1590).
+The legacy installation path accepts 0.1.0 only. Do not replace an
 installed helper or use action receipts on a legacy connection.
 
 ## Build and check without accessing a desktop
@@ -44,17 +45,20 @@ effect until reconciled. No automatic retries or focus changes.
 
 * `--session PID` and `ComputerSession::new(pid)` keep their original six
   capabilities and opaque semantic receipts. They cannot invoke a button.
-* `--actions PID` and `ActionSession::new(pid)` enable the separate profile.
+* `--actions PID` enables the separate profile.
   Use canonical decimal PID text. Use the
   [1.0 process envelope](https://github.com/wjhuang88/talos/blob/2bf91603d5ff8f3c4fee39d5c01389b8097a7b55/docs/decisions/146-helper-protocol.md)
   with capability `computer` and offer 65536 bytes. Preserve the 16 KiB
   limit on each payload. An embedded caller provides the original UTF-8
-  request, monotonic deadline and cancellation flag to `execute`.
-* [Synthetic exchanges](semantic.json) give decoded payloads in order.
+  request, monotonic deadline and cancellation flag. Use
+  `ActionSession::new(pid)` and `execute` for semantics only.
+  Use `ActionSession::with_images(pid)` and `exchange` for the executable's
+  attachment-aware behavior. Negotiate once on the selected interface.
+* [Semantic exchanges](semantic.json) give decoded payloads in order.
   Encode each `request` and `result` as a JSON **string** in its own
   frame. UUIDs are illustrative. Use the actual canonical hyphenated
-  lower-case IDs at runtime. Only `observe_semantic` has a new success
-  shape, `semantic_observed` with ordered `elements` objects. Each has
+  lower-case IDs at runtime. The `observe_semantic` result is
+  `semantic_observed` with ordered `elements` objects. Each has
   `element`, `role`, `name`, `state` and a singleton `actions` array. The
   state is `enabled`. Edits carry the empty string for `name`. Reject
   unknown fields, extra operations,
@@ -98,13 +102,91 @@ effect until reconciled. No automatic retries or focus changes.
   reconcile even if a late completion arrives. Never reuse a channel
   after an error or downgrade an in-flight request.
 
+## Approved images and directed input
+
+The [visual sample](visual.json) exercises twelve **synthetic** payloads.
+The two pixels and mock destinations test framing and references. Use
+the WinForms app below for actual targeting. Follow
+[the shared wire constraints](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185513061).
+Both callers must treat the reported capabilities as an upper bound.
+The helper checks Windows Graphics Capture support and the
+`IncludeSecondaryWindows` property without creating a target. If
+available, the visual profile appends `observe`, `click`, `scroll`,
+`type_text` and `press_key` in that order. Otherwise it preserves the
+seven semantic operations. Do not infer a grant from a capability.
+
+Require separate local capture and model disclosure decisions and a
+compatible model for a chat observation. On denial keep using eligible
+semantic controls without sending `observe`. Limit this first profile to
+known, isolated apps with synthetic contents. A custom surface can draw
+anything. Treat every label and pixel as untrusted. Never persist a
+capture in a file, JSON, terminal transcript, audit or ordinary history.
+
+1. A matched successful `observe` returns `observed` with the window
+   observation, empty `elements`, actual client `width` and `height`,
+   `scale_milli` and `png_bytes`. Read exactly that many raw PNG bytes
+   **immediately** after this result under the same request deadline.
+   There is no extra length word. Read no image on other replies.
+   Validate an 8-bit RGB, non-interlaced PNG, exact dimensions, scale
+   from 1000 to 5000, maximum 2 MiB, each side at most 2048 pixels and
+   at most 4,000,000 pixels. The bound also applies to the captured
+   outer frame before cropping. The small test PNG in
+   [the Rust fixture](../src/domain/session/actions/visual.rs) has
+   SHA-256 `39a4a236de565d09dc79a656c9b4c6848654601dfafa2614b34e428887c5d8ad`.
+2. The native source is the single inventoried HWND. Require a matching
+   per-monitor-aware window and DWM bounds. Disable cursor and secondary
+   window capture. Refuse translucent client pixels. Crop to the client
+   area, mask the native edits and encode with WIC in memory. Require a
+   flat set of at most 32 visible direct child windows with matching UIA
+   identities, owner thread, DPI and bounds. Refuse password controls,
+   nested HWNDs and unsupported roles. Every direct UIA element must
+   have a unique matching native child. A virtual control, including a
+   separate title bar, can prevent capture. Use the borderless fixture.
+   No whole-screen fallback.
+3. The host must terminate a blocked worker, discard any incomplete or
+   late result and revoke both image and input on stop, takeover, lost
+   authorization or context change. Move the optional embedded
+   `ActionImage` once via `into_live_png` before the next exchange or
+   session drop. Enforce the earlier of host
+   and helper expiry. For pipes start the 30-second observation budget
+   at request send, capped by inventory lifetime. Never pipeline a new
+   request before the last image byte. New observations replace all
+   prior references regardless of type.
+4. Admit each effect separately. Require a fresh visual observation
+   for each input, even after a successful gesture. Recheck the target,
+   focus, DPI, layout, hit point and active desktop. Only synchronous
+   messages to the verified child are permitted. No cursor motion,
+   foreground switch, global input, clipboard, chords or drag. The OS
+   cannot make provider checks and effects atomic. Loss of either half
+   of a gesture is indeterminate. Verify actual effects independently.
+
+Use this profile only with a qualified application that changes its
+canvas UIA name with every change of destination or effect. Observe the
+same nonempty name of at most 128 UTF-8 bytes through delivery. It stays
+private. An arbitrary repaint without a corresponding change cannot be
+detected by this check. Never recapture pixels to test freshness on an
+input grant. The Windows last-input tick must remain stable through
+observation and delivery. A local confirmation on the same interactive
+desktop can itself invalidate the observation. Keep that refusal, never
+reset the tick or relax consent. The host must arrange independent review
+or decline the action. Sampled ticks alone cannot prove absence of takeover.
+The host still owns revocation and interruption.
+
+| v1 operation | Eligible recipient and limits |
+| --- | --- |
+| `click` | One enabled custom, group or pane leaf at `target.pixel`. Use zero-based coordinates from the client image with no DPI conversion. Standard buttons use semantic invocation. |
+| `scroll` | Same recipient. One axis only, 1 to 3 wheel steps. Negative vertical scrolls down and positive horizontal scrolls right. |
+| `press_key` | The unique focused custom surface. One complete Enter, Escape, Tab, Backspace or arrow gesture. Send a lower-case v1 token. |
+| `type_text` | One writable focused native Edit with a stable insertion point and no selection. Insert 1 to 4096 UTF-8 bytes, excluding controls, line separators and bidirectional formatting controls. This uses Unicode replacement of an empty selection. IME composition is outside this test. |
+
 ## Isolated interactive check
 
 On a disposable Windows x64 desktop with no private content, use a
 fresh checkout and an empty output path. The test compiles its own
 WinForms application using the system .NET Framework compiler, starts
 its own two windows and binds the local helper to that child only.
-It never accepts a PID, an existing binary or a screenshot grant.
+It never accepts an external PID or binary. The default check takes
+no screenshots.
 
 ```powershell
 python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --output target/qualification
@@ -120,6 +202,34 @@ TBND hashes with the result. Keep approval, lock, logout, cross-session
 and installed TUI and SDK checks separate. The [manual hosted check](../../.github/workflows/qualify-computer-actions.yml)
 uses only a new GitHub-hosted Windows worker on reviewed main and
 fails if no interactive desktop exists. No desktop check runs in a PR.
+
+On a disposable, unlocked Windows desktop that supports the WGC profile,
+opt in to local capture of **only the new synthetic test form**. This
+command builds the same helper once for both suites and reproduces
+its bytes from scratch. No model or external recipient receives pixels.
+
+```powershell
+python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --visual --output target/visual
+```
+
+The [fixture](../qualification/windows/uia/visual-app.cs) has a
+400 × 260 client area. Select 待办, check 已选择, scroll down at (81, 140)
+to reveal Sample B, click to open details and verify 已完成. Both pointer
+gestures must hit exactly (61, 60) inside the canvas. Check a Right
+key gesture and insert 中文✓ between L and R. The seven counters in
+`FINAL` count invocation, wheel, mouse down, mouse up, key down, key up
+and insertion. Require exactly one each and zero wrong or guard events.
+Check blue, yellow and green in successive frames. Under an overlapping
+magenta window the target must stay blue and the covered click must
+fail. Also exercise focus, disabled overlay, dialog, expiry, process
+exit, stale references and lost scroll reply. Discard pixels in memory.
+
+Record actual DPI separately at 96, 144 and 192 DPI. Use a new output
+directory each time. Add `--second-monitor` to require a real cross-screen
+move and refusal of the old observation. A single monitor cannot satisfy
+this check. Wrong-scope approvals, takeover, lock and logout require
+independent installed-host or device evidence. On the manual workflow
+select `visual` explicitly to request the local fixture capture.
 
 For rollback, stop the session and reconcile possible effects before
 selecting the original [0.1.0 Windows preview](../../docs/releases/computer-0.1.0-windows.md)

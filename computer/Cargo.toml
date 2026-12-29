@@ -16,7 +16,10 @@ uuid = { version = "1", features = ["serde"] }
 [features]
 macos-ax = ["dep:rustix", "dep:getrandom", "dep:accessibility-sys", "dep:libc", "dep:core-foundation"]
 windows-uia = ["dep:getrandom", "dep:uiautomation", "dep:windows-sys"]
-windows-actions = ["windows-uia", "windows-sys/Win32_UI_HiDpi", "windows-sys/Win32_UI_Input_KeyboardAndMouse", "windows-sys/Win32_Graphics_Gdi"]
+windows-actions = [
+    "windows-uia", "dep:windows", "windows-sys/Win32_UI_HiDpi", "windows-sys/Win32_UI_Controls",
+    "windows-sys/Win32_UI_Input_KeyboardAndMouse", "windows-sys/Win32_Graphics_Gdi",
+]
 atspi = ["dep:zbus", "dep:tokio", "dep:getrandom"]
 x11 = ["dep:x11rb"]
 
@@ -42,6 +45,13 @@ core-foundation = { version = "=0.10.1", optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 uiautomation = { version = "=0.25.3", optional = true }
+windows = { version = "=0.62.2", optional = true, features = [
+    "Foundation_Metadata", "Graphics_Capture", "Graphics_DirectX_Direct3D11",
+    "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging",
+    "Win32_System_Com_StructuredStorage", "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture", "Win32_UI_HiDpi",
+] }
 windows-sys = { version = "=0.61.2", optional = true, features = [
     "Win32_Foundation", "Win32_Security", "Win32_System_Com",
     "Win32_System_RemoteDesktop", "Win32_System_Threading",

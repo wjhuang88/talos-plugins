@@ -63,3 +63,5 @@ pub use domain::ComputerSession;
 pub use domain::fixture_main;
 #[cfg(all(target_os = "windows", feature = "windows-actions"))]
 pub use domain::session::actions::ActionSession;
+#[cfg(all(target_os = "windows", feature = "windows-actions"))]
+pub use domain::session::actions::visual::Image as ActionImage;
