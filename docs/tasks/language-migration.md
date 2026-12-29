@@ -43,6 +43,14 @@ Talos owns direct installation, defaults and any later retirement.
 The release leaves built-in providers and the Rust and Python 0.3.0
 previews intact.
 
+The separate [Rust and Python handoff](regular-languages.md#public-handoff)
+added two regular 0.3.2 downloads. The [host owner](https://github.com/wjhuang88/talos/issues/616#issuecomment-8180443499)
+verified both upgrades and independent rollback on Linux x86_64 GNU and musl
+at [863887a2](https://github.com/wjhuang88/talos/commit/863887a25fa764ccb2e5eb11595481c5385616fd).
+The [version index](../releases/index.md) covers all 23 regular language
+packages. Host installation still depends on the individual pins in
+each CLI build. Keep #197 and Talos #616 open.
+
 ## Direct release assignment
 
 [Claim #202](https://github.com/wjhuang88/talos-plugins/pull/202)

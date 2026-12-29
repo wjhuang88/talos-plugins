@@ -1,11 +1,48 @@
 # Rust and Python releases and plugin discovery
 
-Status: In progress
+Status: Complete
+
+Completion Commit: 3ac277f0e9a261804931b6d072ad639eb1207478
 
 [Plugin #205](https://github.com/wjhuang88/talos-plugins/issues/205) ·
 [Host #616](https://github.com/wjhuang88/talos/issues/616) ·
 [Claim #206](https://github.com/wjhuang88/talos-plugins/pull/206) ·
-wjhuang88 / Codex on reviewed merge
+wjhuang88 / Codex
+
+## Public handoff
+
+[PR #208](https://github.com/wjhuang88/talos-plugins/pull/208) merged at
+[3ac277f0](https://github.com/wjhuang88/talos-plugins/commit/3ac277f0e9a261804931b6d072ad639eb1207478) after
+independent security and API review. Its [PR checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52494173363)
+passed all 22 selected jobs. The language workflow skipped duplicate
+governance. All nine [main jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/52496480916)
+passed. The merge tree matches the reviewed commit. Both builds
+reproduced the eight Rust and Python inputs and the module and TBND
+digests for the other 21 languages from the [source run](https://github.com/wjhuang88/talos-plugins/actions/runs/52228346798).
+The protected publisher ran once. Main no longer contains that workflow
+or its scripts. The original signed preview workflow is unchanged.
+
+The [live index](https://raw.githubusercontent.com/wjhuang88/talos-plugins/main/docs/releases/index.json) and
+[fixed snapshot](https://raw.githubusercontent.com/wjhuang88/talos-plugins/3ac277f0e9a261804931b6d072ad639eb1207478/docs/releases/index.json)
+returned the same 42,859 bytes as the [offline check](#version-discovery).
+The [lookup example](../releases/index.md) returned 0.3.2 for Rust and
+Python. The operator downloaded all 30 listed TBNDs anonymously and
+checked each tag, release and asset ID, size and digest against GitHub
+and the verified statements. Each component, license and notice matched
+its archive manifest. The Computer checks were static. The nine index
+tests also passed in a clean checkout with Git line ending conversion
+enabled.
+
+Use the [versioned downloads](../releases/languages-0.3.2.md#downloads)
+and [host recovery instructions](https://github.com/wjhuang88/talos/blob/a88da4972818a4c67691bcb24ad28022e0730475/docs/reference/LANGUAGE-DOWNLOAD.md#update-or-roll-back-rust-and-python)
+with a compatible build. The [host team](https://github.com/wjhuang88/talos/issues/616#issuecomment-8180443499)
+verified online installation of 0.3.2 and offline recovery of each
+language to 0.3.0 or 0.3.2 on Linux x86_64 GNU and musl. The original
+signatures apply only to the previews. The JSON file supports explicit
+discovery. It does not change installation, trust or saved versions.
+Future guest changes require a new assignment. Keep plugin
+[#197](https://github.com/wjhuang88/talos-plugins/issues/197) and
+[Talos #616](https://github.com/wjhuang88/talos/issues/616) open.
 
 ## Assignment
 

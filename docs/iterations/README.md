@@ -2,6 +2,14 @@
 
 Owner: wjhuang88
 
+## I005 completion on 2026-12-29
+
+[I005](I005-regular-languages.md#delivery) delivered
+[L4](../tasks/regular-languages.md#public-handoff) under #206.
+The two 0.3.2 downloads and the version index are public.
+I001 through I005 are complete. No numbered iteration is active.
+Retain the separate Computer assignment and the [backlog](../backlog/PRODUCT-BACKLOG.md).
+
 ## I005 selection on 2026-12-29
 
 [I005](I005-regular-languages.md) takes up [#205](../tasks/regular-languages.md)
