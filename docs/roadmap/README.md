@@ -13,6 +13,7 @@ the [Board](../BOARD.md) to check who can implement it.
 
 | Order | Outcome for users or maintainers | Evidence that unlocks the next step |
 |---|---|---|
+| Native Computer actions | [I006](../iterations/I006-computer-actions.md) starts with a Windows x64 button that works without capture. | [#210](../tasks/computer-actions.md) tracks permission, target, action count and cross-platform handoff to Talos. |
 | First new feature | [Browser #9](../iterations/I001-browser-local.md) can discover a button in a real, isolated browser and click it once. | A clean checkout reproduces the effect and rejects a stale target. This first run is local to the plugin. |
 | In parallel | [Computer #10](../backlog/active/computer.md) maintainers can check a five-target delivery offline and identify which device cases need new evidence. | Separate reports for the exact files, the tested source and the outstanding operator checks. A missing desktop only holds its own checks. |
 | Installed Browser milestone | [I002](../iterations/I002-browser-session.md#installed-result) verified one-shot actions and target changes on two local origins. | [Installed acceptance](../tasks/browser-extraction.md#mainline-handoff) passed with the Talos consumer under [#452](https://github.com/wjhuang88/talos/issues/452). Wider browsing and public distribution remain separate decisions. |
