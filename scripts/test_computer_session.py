@@ -1,4 +1,5 @@
 """No-device controls for the hosted candidate handoff."""
+from contextlib import nullcontext
 from io import BytesIO
 from itertools import product
 import json
@@ -19,6 +20,71 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_fixture_accepts_only_lf_or_crlf_and_limits_final_cover_errors(self):
+        from qualify_computer_actions import change, finish_visual
+        for ending in (b"\n", b"\r\n", b"\r\r\n", b"\r", b""):
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(b"CHANGED cover" + ending))
+            if ending in (b"\n", b"\r\n"):
+                change(app, "cover")
+            else:
+                with self.assertRaises(ValueError):
+                    change(app, "cover")
+            self.assertEqual(app.stdin.getvalue(), b"cover\n")
+        for reason in ("geometry", "private data"):
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(f"FAILED cover {reason}\r\n".encode()))
+            with self.assertRaises(ValueError) as err:
+                finish_visual(app, "0 0 0 0 0 0 0")
+            self.assertEqual(str(err.exception), "fixture cover failed at geometry" if reason == "geometry"
+                             else "visual application state or counters differ")
+            self.assertEqual(app.stdin.getvalue(), b"finish\n")
+
+    def test_occlusion_requires_cover_before_and_after_image_before_dispatch(self):
+        from qualify_computer_actions import exercise_visual
+        for receipt in (b"CHANGED check-cover\n", b"CHANGED cover\n", b"FAILED cover focus\n", b"\xff\n"):
+            with self.subTest(receipt=receipt):
+                app = SimpleNamespace(pid=12, stdin=BytesIO(), stderr=BytesIO(), wait=Mock(return_value=0),
+                                      stdout=BytesIO(b"READY 12 2 96 True\nCHANGED cover\n" + receipt
+                                                     + b"FINAL 0 0 0 0 0 0 0 0 0 True\n"))
+                client = Mock(observations={"obs"})
+
+                def picture(dpi):
+                    self.assertEqual(dpi, 96)
+                    self.assertEqual(app.stdin.getvalue(), b"cover\n")
+                    return "obs"
+
+                client.picture.side_effect = picture
+                with (patch("qualify_computer_actions.local_child",
+                            side_effect=[nullcontext(app), nullcontext(object())]),
+                      patch("qualify_computer_actions.Session", return_value=client), patch("sys.stdout")):
+                    if receipt == b"CHANGED check-cover\n":
+                        exercise_visual("app", "helper", "occlusion")
+                        client.call.assert_called_once_with(
+                            {"click": {"target": {"pixel": {"observation": "obs", "x": 81, "y": 140}}}},
+                            error=True)
+                        client.stop.assert_called_once_with(close=False)
+                        self.assertEqual(app.stdin.getvalue(), b"cover\ncheck-cover\nfinish\n")
+                    else:
+                        with self.assertRaises(ValueError):
+                            exercise_visual("app", "helper", "occlusion")
+                        client.call.assert_not_called()
+                        client.stop.assert_not_called()
+                        self.assertEqual(app.stdin.getvalue(), b"cover\ncheck-cover\n")
+                client.picture.assert_called_once_with(96)
+
+    def test_cover_requires_exact_receipt_and_reports_only_known_stages(self):
+        from qualify_computer_actions import change
+        for event in ("cover", "disabled-overlay", "check-cover"):
+            for stage in ("placement", "flush", "focus", "geometry", "hit", "state", "private data"):
+                app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(
+                    f"FAILED cover {stage}\nCHANGED {event}\n".encode()))
+                with self.assertRaises(ValueError) as err:
+                    change(app, event)
+                expected = ("application mutation failed" if stage == "private data"
+                            else "fixture cover failed at " + stage)
+                self.assertEqual(str(err.exception), expected)
+                self.assertEqual(app.stdin.getvalue(), f"{event}\n".encode())
+                self.assertEqual(app.stdout.read(), f"CHANGED {event}\n".encode())
+
     def test_short_fixture_frames_report_only_a_fixed_stage_and_process_outcome(self):
         from qualify_computer_actions import Session
         for data, code, stage, outcome in [

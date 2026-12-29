@@ -38,16 +38,23 @@ def local_child(*args):
             child.wait(timeout=5)
 
 
-def line(app):
+def line(app, *, check_cover=False):
     answer = app.stdout.readline(128)
-    require(answer.endswith(b"\n"), "missing application event")
-    return answer.decode("ascii").rstrip("\r\n")
+    require(answer.isascii() and answer.endswith(b"\n"), "missing application event")
+    reply = answer[:-1].removesuffix(b"\r").decode("ascii")
+    require("\r" not in reply, "invalid application event")
+    if check_cover:
+        for reason in ("placement", "flush", "focus", "geometry", "hit", "state"):
+            if reply == "FAILED cover " + reason:
+                raise ValueError("fixture cover failed at " + reason)
+    return reply
 
 
 def change(app, event):
     app.stdin.write((event + "\n").encode("ascii"))
     app.stdin.flush()
-    require(line(app) == "CHANGED " + event, "application mutation failed")
+    reply = line(app, check_cover=event in {"cover", "disabled-overlay", "check-cover"})
+    require(reply == "CHANGED " + event, "application mutation failed")
 
 
 def finish(app, clicks, edits):
@@ -234,7 +241,8 @@ def readback():
 def finish_visual(app, expected):
     app.stdin.write(b"finish\n")
     app.stdin.flush()
-    require(line(app) == f"FINAL {expected} 0 0 True", "visual application state or counters differ")
+    require(line(app, check_cover=True) == f"FINAL {expected} 0 0 True",
+            "visual application state or counters differ")
     require(app.wait(timeout=5) == 0 and not app.stdout.read(1) and not app.stderr.read(1),
             "visual application did not exit cleanly")
 
@@ -312,7 +320,9 @@ def exercise_visual(app_binary, helper, case):
                 elif case == "selection":
                     change(app, case)
                     operation = {"type_text": dict(observation=obs, text="中文✓")}
-                elif case != "occlusion":
+                elif case == "occlusion":
+                    change(app, "check-cover")
+                else:
                     change(app, case)
                 client.call(operation, error=True)
                 client.stop(close=False)

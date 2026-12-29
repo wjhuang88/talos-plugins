@@ -167,7 +167,7 @@ Use a new isolated run with the bounded failure categories before
 claiming visual support.
 
 The [no-window regression](https://github.com/wjhuang88/talos-plugins/actions/runs/52533399587/job/162532500620)
-at `7f9c3fab8589335f7d1a36e3b2475fe9ea5832f9` exercised the same WinRT
+at `7f9c3fab8589335f7d1a36e3b2475fe9ea5832f9` was designed to exercise the same WinRT
 initialization sequence, an empty graphics pool and a generated solid
 color buffer. The other 37 library tests passed. The process terminated
 with `STATUS_ACCESS_VIOLATION` (0xc0000005). This check uses no window
@@ -181,6 +181,77 @@ before leaving it. Repeat the no-window sequence three times in one
 process and check the live path separately. Keep the seven semantic
 operations available when the platform cannot support capture.
 
+### Windows activation lifetime and package checks
+
+[PR #214](https://github.com/wjhuang88/talos-plugins/pull/214) merged as
+`fcc94271fce2e13b09e8ea736cdc1f10b26874fe`. Its tree matches reviewed
+`7282b4d26935d8c45ebf84b78ee5b25fa261f1a4`. The independent technical,
+security and API reviews checked the scoped WinRT calls against the
+locked 0.62.2 ABI. The [22 PR checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584)
+passed. The [Windows x64 job](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584/job/162535696985)
+passed all 38 action library tests including the three-cycle regression.
+Its passive release check reported visual support. The [Windows consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584/job/162539386364)
+passed all five file and host tests, including the real temporary sharing
+violation, and the inactive install, upgrade and rollback.
+
+The MSVC builds used Rust 1.99.0, `windows-actions` and `/Brepro`.
+The resulting 833,024-byte executable has SHA-256
+`1396520cb4a4f5ae6ee667421e089ca0a29f82f0134f52438a885cacead0b384`.
+The 337,706-byte local 0.2.0 TBND has SHA-256
+`804773f544883f2356ebb6a6a0f479887b6177900c1f9265a8e83b07e35eff63`.
+Use [the local build commands](../../computer/actions/README.md#build-and-check-without-accessing-a-desktop)
+and the digest of that build. Keep the previous candidate out of use.
+
+On Linux x86_64, preview.5 CLI and Test Kit independently inspected
+the Windows candidate and the [original public 0.1.0](../releases/computer-0.1.0-windows.md#qualified-package).
+Anonymous reads of its three assets matched the immutable release and
+the retained files. Independent decoding checked each component,
+license and notices. Both tools refused four other targets, a short
+header, truncation, trailing data, a wrong component digest and a
+changed entry for each version. Both rejected a missing file between
+private selections of 0.1.0, 0.2.0, 0.1.0 and 0.2.0 with separate
+whole-file pins. This was a static withdrawal and restoration check.
+No downloaded executable was run.
+
+The [main Windows job](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711/job/162547007657)
+reproduced both hashes. The TBND matched the PR file byte for byte.
+All [11 Computer jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711)
+passed including the [Windows consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711/job/162552024672).
+On #213 the [first Intel language consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/job/162533842425)
+timed out listing artifacts for download. The
+[failed-job rerun](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/job/162538236257)
+rejected the previous attempt's producer. All nine jobs passed on the
+[unchanged full rerun](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/attempts/3)
+with each consumer bound to that attempt.
+
+### First successful Windows task sequence
+
+On 2026-12-29 the [isolated source run](https://github.com/wjhuang88/talos-plugins/actions/runs/52537719928/job/162547198054)
+at `fcc94271fce2e13b09e8ea736cdc1f10b26874fe` reproduced the above
+Windows executable and package. It used an unlocked GitHub-hosted
+Windows Server 2025 VM, 10.0.26100, image 20261213.340.1, session 2,
+96 DPI. Only the fixture's synthetic window was approved for local
+capture. No image left the private caller. The semantic and visual
+fixture SHA-256 values were
+`03cc9e2dc2a7bd59a51e80555f1ef4f03eb45d2d56c79df066a6199af9a2a221`
+and `4e7e5b866b44c81dc54768591f0cf6ac43372bc1fda6cdd436985fe63925754a`.
+
+All 13 semantic cases passed. The visual sequence selected 待办,
+reobserved 已选择, scrolled to Sample B, opened its details, verified
+已完成, sent Right and inserted 中文✓ between L and R. Four client images
+passed the color, dimensions and Edit masking checks. The application's
+seven counters were each one. A separate stop after one image produced
+no effects. No other or guard input was observed in the passing cases.
+
+The job then failed preparing the shield for the first occlusion case,
+before requesting that image or click. The aggregate fixture error did
+not identify the failing condition. See the
+[host handoff](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8188599592) and
+[producer receipt](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8188600692).
+Raise the existing shield without activation and check its position,
+focus and hit independently before accepting a covered sample. Keep
+the remaining refusal cases open until the full suite passes.
+
 ## C8 platform preflight
 
 This is the [#210](https://github.com/wjhuang88/talos-plugins/issues/210)
@@ -192,7 +263,7 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 
 | Host target | Semantic invocation | Window image | Directed input |
 | --- | --- | --- | --- |
-| x86_64-pc-windows-msvc | C5 passed on the isolated desktop | First C6 response failed | C7 blocked on a verified observation |
+| x86_64-pc-windows-msvc | 13 isolated cases passed | 96 DPI images passed, shield setup failed | Task sequence and stop passed, refusal checks pending |
 | aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
 | x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
 | x86_64-unknown-linux-musl | No action profile | X11 probe only, Wayland capability probes only | Unsupported |
@@ -251,3 +322,33 @@ interface still reported zero. Preserve the public answer. No screenshot
 approval, portal session, frame or pointer delivery was tested here.
 Keep real grant, revocation, target-bound input and image readback
 separate from discovery.
+
+### Native platform checks on 2026-12-29
+
+The [Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584/job/162535697027)
+and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584/job/162535696979)
+workers at `7282b4d26935d8c45ebf84b78ee5b25fa261f1a4` ran macOS 15.8.3,
+images 20261215.0602.1 and 20261215.0925.1 respectively. Each checked
+four synthetic permission combinations and then reported
+`accessibility=true screen_recording=true` for the passive probe
+itself. The probe SHA-256 values in that order were
+`c694c2230fa3b871c6dfab85e24c120adab327cc4fa1d9f7d5f8e278a744609e`
+and `af8143c4a8cbe1a4736eed467e66e357351ec99d363517f659b16dcd4401690c`.
+Neither worker requested permission or tested a window.
+
+The [Linux x64](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584/job/162535697001)
+and [ARM64](https://github.com/wjhuang88/talos-plugins/actions/runs/52534236584/job/162535697062)
+musl workers passed the private portal fixture. The same commit in a
+clean local x86_64 checkout repeated the seven X11 cases, GTK checks
+on both desktops and four samples per portal configuration. Three pairs
+of independent public property queries agreed in each configuration.
+The cold start reported 0/0 on this run even though the GNOME backend
+reported 7/7. The other four configurations matched the table above.
+The debug probe SHA-256 values were
+`b7cf84a020b08454111b779f28ab459eb157d28fe60827db3435794488ab9fe4` (X11),
+`61ea8f2e2d71d3d8bd588068f5a65b7e6aa4c174d60f9b1b268653c2cb2bbb7f` (AT-SPI) and
+`a3017c25e96303f243aec29a463c1a13c0f87aa649ca9cf3a69595d70f6898d1` (portal).
+Keep each debug build tied to its checkout.
+[Main](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711)
+confirmed both macOS versions, probe digests and flags, and both
+Linux private bus checks.
