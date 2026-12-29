@@ -16,6 +16,7 @@ static class VisualApp {
     static int code = 2;
     static bool failed;
     static bool changed;
+    static bool covered, disabledCover;
     static string previous = "LR";
     static Form target, popup;
     static Shield guard;
@@ -26,6 +27,10 @@ static class VisualApp {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point position);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", ExactSpelling=true)] static extern int GetWindowLongW(IntPtr window, int index);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after,
+        int x, int y, int width, int height, uint flags);
     [DllImport("dwmapi.dll")] static extern int DwmFlush();
 
     static void Say(string result) {
@@ -118,15 +123,55 @@ static class VisualApp {
             base.WndProc(ref m);
         }
     }
+    static bool CoversSample(Rectangle bounds) {
+        // The independent PNG reader checks this complete rectangle, including (81, 140).
+        return bounds.Contains(new Rectangle(68, 124, 32, 24));
+    }
+    static bool CheckCover(bool disabled) {
+        const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 8;
+        if (DwmFlush() != 0) return FailCover("flush");
+        if (Form.ActiveForm != target || GetForegroundWindow() != target.Handle || !area.Focused)
+            return FailCover("focus");
+        if (failed) return FailCover("state");
+        if (!guard.Visible || guard.Enabled == disabled ||
+            (GetWindowLongW(guard.Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0 ||
+            (GetWindowLongW(target.Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 ||
+            !CoversSample(target.RectangleToClient(guard.RectangleToScreen(guard.ClientRectangle))))
+            return FailCover("geometry");
+        // WindowFromPoint can skip disabled windows. Always test before disabling.
+        if (!disabled && WindowFromPoint(target.PointToScreen(new Point(81, 140))) != guard.Handle)
+            return FailCover("hit");
+        return true;
+    }
+    static bool FailCover(string reason) {
+        failed = true;
+        Say("FAILED cover " + reason);
+        return false;
+    }
     static void Command(string command) {
         switch (command) {
-        case "cover": case "disabled-overlay":
-            guard.Location = target.PointToScreen(new Point(48, 108));
-            guard.TopMost = true;
+        case "cover": case "disabled-overlay": {
+            // ShowWithoutActivation only governs showing the form. Move and raise
+            // this existing shield in one operation without activating it.
+            const uint SWP_NOSIZE = 1, SWP_NOACTIVATE = 0x10;
+            var pos = target.PointToScreen(new Point(48, 108));
+            covered = true;
+            if (!SetWindowPos(guard.Handle, new IntPtr(-1), pos.X, pos.Y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)) {
+                FailCover("placement");
+                return;
+            }
             guard.Refresh();
-            if (DwmFlush() != 0 || WindowFromPoint(target.PointToScreen(new Point(81, 140))) != guard.Handle
-                    || Form.ActiveForm != target) failed = true;
-            if (command == "disabled-overlay") guard.Enabled=false;
+            if (!CheckCover(false)) return;
+            if (command == "disabled-overlay") {
+                disabledCover = true;
+                guard.Enabled = false;
+                if (!CheckCover(true)) return;
+            }
+            break;
+        }
+        case "check-cover":
+            if (!covered) { FailCover("placement"); return; }
+            if (!CheckCover(disabledCover)) return;
             break;
         case "edit":
             field.Focus();
@@ -167,6 +212,7 @@ static class VisualApp {
             if (Screen.FromControl(target).DeviceName != next.DeviceName) failed = true;
             break;
         case "finish":
+            if (covered && !CheckCover(disabledCover)) return;
             bool ok = !failed && Counts(chosen, wheel, down, clicks, keyDown, keys, edits, other, guarded)
                 && field.Text == (edits == 1 ? Inserted : "LR")
                 && choose.Text == (clicks == 1 ? Done : chosen == 1 ? Chosen : Todo);
@@ -205,6 +251,8 @@ static class VisualApp {
                 && !Counts(1,1,1,1,1,0,0,0,0) && !Counts(1,1,1,1,1,1,1,1,0)
                 && !Counts(1,1,1,1,1,1,1,0,1) && !Counts(1,1,1,1,1,1,2,0,0)
                 && Decode(new IntPtr(0x000ffff6)) == new Point(-10,15)
+                && CoversSample(new Rectangle(48,108,76,68)) && CoversSample(new Rectangle(68,124,32,24))
+                && !CoversSample(new Rectangle(68,124,31,24)) && !CoversSample(new Rectangle(68,125,32,24))
                 && Canvas.CorrectPoint() ? 0 : 1;
         }
         if (args.Length != 1 || args[0] != "--isolated" ||
@@ -240,6 +288,8 @@ static class VisualApp {
             target.Controls.Add(field);
             timeout.Tick += delegate { target.Close(); };
             timeout.Start();
+            target.Deactivate += delegate { if (covered) failed = true; };
+            area.LostFocus += delegate { if (covered) failed = true; };
             guard.Show();
             target.Shown += delegate {
                 target.Activate();

@@ -40,14 +40,19 @@ def local_child(*args):
 
 def line(app):
     answer = app.stdout.readline(128)
-    require(answer.endswith(b"\n"), "missing application event")
+    require(answer.isascii() and answer.endswith(b"\n"), "missing application event")
     return answer.decode("ascii").rstrip("\r\n")
 
 
 def change(app, event):
     app.stdin.write((event + "\n").encode("ascii"))
     app.stdin.flush()
-    require(line(app) == "CHANGED " + event, "application mutation failed")
+    reply = line(app)
+    if event in {"cover", "disabled-overlay", "check-cover"}:
+        for reason in ("placement", "flush", "focus", "geometry", "hit", "state"):
+            if reply == "FAILED cover " + reason:
+                raise ValueError("fixture cover failed at " + reason)
+    require(reply == "CHANGED " + event, "application mutation failed")
 
 
 def finish(app, clicks, edits):
@@ -312,7 +317,9 @@ def exercise_visual(app_binary, helper, case):
                 elif case == "selection":
                     change(app, case)
                     operation = {"type_text": dict(observation=obs, text="中文✓")}
-                elif case != "occlusion":
+                elif case == "occlusion":
+                    change(app, "check-cover")
+                else:
                     change(app, case)
                 client.call(operation, error=True)
                 client.stop(close=False)
