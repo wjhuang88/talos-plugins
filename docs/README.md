@@ -5,6 +5,11 @@ Receiving maintainer: wjhuang88. Start with the applicable record below. The [Bo
 For plugin development, start with the [prioritized tasks](backlog/PRODUCT-BACKLOG.md)
 and the [iteration index](iterations/README.md). See the [Browser handoff](tasks/browser-extraction.md#mainline-handoff) for the installed fixture.
 
+For available plugins, see the [version lookup guide](releases/index.md)
+and the [public JSON index](https://raw.githubusercontent.com/wjhuang88/talos-plugins/main/docs/releases/index.json).
+The [release records](releases/README.md) list verified downloads and
+compatibility limits.
+
 | Record | Accountable maintainer |
 |---|---|
 | [Requirements](requirements/README.md) | wjhuang88 |
