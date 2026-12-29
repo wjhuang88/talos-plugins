@@ -1,0 +1,52 @@
+{
+  "repository": "wjhuang88/talos-plugins",
+  "source": "b81af3dbbcce7f91bb842a6152cbb1a33c065913",
+  "source_run": 52228346798,
+  "source_attempt": 1,
+  "version": "0.3.2",
+  "target": "portable",
+  "tbnd": 1,
+  "schema": 3,
+  "host_protocol": 1,
+  "language_abi": 2,
+  "capability_version": "1.0.0",
+  "symbol_protocol": 1,
+  "rust": "1.99.0",
+  "clang": "21.1.8",
+  "kit": "0.12.0-preview.2",
+  "installed_host": "1ba6451700b27f68020ee2f3d42d0cd96ad00b02",
+  "packages": [
+    {
+      "language": "rust",
+      "id": "talos-language-rust",
+      "capability": "language.rust",
+      "tag": "bundle-talos-language-rust-v0.3.2",
+      "release_id": 501188030,
+      "asset_id": 959726963,
+      "asset": "e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47.talos-language-rust-0.3.2-portable.tbnd",
+      "url": "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-rust-v0.3.2/e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47.talos-language-rust-0.3.2-portable.tbnd",
+      "bytes": 535922,
+      "sha256": "e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47",
+      "wasm_bytes": 3304357,
+      "wasm_sha256": "9fc56d315df56ca4a26eddce40ed24ad97cfc559ef656d70070c95ba26531fd5",
+      "title": "Talos Rust language package 0.3.2",
+      "notes_sha256": "242284b742ac6e1bee253f72b70f6d8260ddabf7d0a630ea366af800d430eb79"
+    },
+    {
+      "language": "python",
+      "id": "talos-language-python",
+      "capability": "language.python",
+      "tag": "bundle-talos-language-python-v0.3.2",
+      "release_id": 501188468,
+      "asset_id": 959728681,
+      "asset": "8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933.talos-language-python-0.3.2-portable.tbnd",
+      "url": "https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-language-python-v0.3.2/8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933.talos-language-python-0.3.2-portable.tbnd",
+      "bytes": 430942,
+      "sha256": "8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933",
+      "wasm_bytes": 1721507,
+      "wasm_sha256": "ecb167f943fb30997eff752d97341225f11021fab396c96bdcd51f9f1a1932ef",
+      "title": "Talos Python language package 0.3.2",
+      "notes_sha256": "5bec87347fe152a90131152db90c3eca17e11086f577f0c98ef8e15c6e1d01a4"
+    }
+  ]
+}
