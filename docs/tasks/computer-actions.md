@@ -166,6 +166,21 @@ and [the host notice](https://github.com/wjhuang88/talos/issues/1583#issuecommen
 Use a new isolated run with the bounded failure categories before
 claiming visual support.
 
+The [no-window regression](https://github.com/wjhuang88/talos-plugins/actions/runs/52533399587/job/162532500620)
+at `7f9c3fab8589335f7d1a36e3b2475fe9ea5832f9` exercised the same WinRT
+initialization sequence, an empty graphics pool and a generated solid
+color buffer. The other 37 library tests passed. The process terminated
+with `STATUS_ACCESS_VIOLATION` (0xc0000005). This check uses no window
+or image source. It narrows the problem without establishing a fault
+address or the exit code of the first interactive run.
+
+The Windows 0.62.2 static method projections can retain activation
+factories across the end of the capability probe's apartment. Acquire
+the system factories within each initialized runtime and release them
+before leaving it. Repeat the no-window sequence three times in one
+process and check the live path separately. Keep the seven semantic
+operations available when the platform cannot support capture.
+
 ## C8 platform preflight
 
 This is the [#210](https://github.com/wjhuang88/talos-plugins/issues/210)
