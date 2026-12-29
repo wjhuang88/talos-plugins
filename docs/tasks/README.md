@@ -10,8 +10,9 @@ At each handoff record revisions in both repositories, completed validation, rem
 
 ## Regular Rust and Python releases
 
-[Plugin #205](regular-languages.md) covers two regular 0.3.2 packages
-and a public discovery index. The earlier migration record below remains closed.
+[Plugin #205](regular-languages.md) records both
+[regular 0.3.2 packages](../releases/languages-0.3.2.md) and the public
+[version index](../releases/index.md). The earlier migration remains closed.
 
 ## Develop language packages
 

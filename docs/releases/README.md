@@ -2,6 +2,17 @@
 
 Owner: wjhuang88
 
+Use the [plugin version index](index.md) or request the
+[current JSON](https://raw.githubusercontent.com/wjhuang88/talos-plugins/main/docs/releases/index.json)
+to look up a package by ID, target and channel. Each installation still
+requires a compatible host and a separately approved version and digest.
+
+[Rust and Python 0.3.2](languages-0.3.2.md#downloads) are regular
+portable releases. Use [the exact file and verification commands](languages-0.3.2.md#download-and-verify)
+for the language you need. The two
+[0.3.0 developer previews](language-0.3.0.md) remain available to
+older hosts under their original terms.
+
 Download [one of the 21 portable 0.1.0 language packages](languages-0.1.0.md#packages)
 and [check its release and file](languages-0.1.0.md#download-and-verify-one-package).
 The [manifest](languages-0.1.0.json) gives the versioned URLs. See
@@ -15,11 +26,17 @@ The [macOS Computer 0.1.0 developer preview](computer-0.1.0-macos.md#public-veri
 
 For the two Linux release targets use the [Computer 0.1.0 musl developer preview](computer-0.1.0-linux-musl.md#public-verification-on-2026-12-24). The [earlier GNU release](computer-0.1.0.md) remains available for compatible source builds.
 
-For Rust and Python use [one existing GitHub Release TBND](../tasks/language-extraction.md#current-language-handoff). No new release, trust setup or key operation is needed for these two. [Signed publishing](../tasks/github-releases.md) and [other platforms](../tasks/distribution-followup.md) are deferred. The procedures below describe earlier signed clients and separately authorized releases.
+For the [language handoff](../tasks/language-extraction.md#current-language-handoff),
+select the exact archive the host supports. [Signed publishing](../tasks/github-releases.md)
+and [regional distribution](../tasks/distribution-followup.md) remain
+deferred. The procedures below retain the earlier signed workflow for
+compatible clients and separately authorized work.
 
 For each candidate record immutable tag, source SHA, host protocol and Test Kit versions, platform matrix, artifact digests, signature and provenance, CI and device receipts, approval and the eligible rollback release or [recovery plan](#language-release-units).
 
-The [Rust and Python 0.3.0 developer previews](language-0.3.0.md) were published on 2026-12-21. Stable qualification remains open. Obtain a separate maintainer decision after all required checks pass on the candidate bytes. PR jobs have read-only credentials.
+[Decision 028](../decisions/028-regular-languages-and-discovery.md) covers
+the two regular 0.3.2 downloads. The retained 0.3.0 signatures do not apply
+to them. Pull requests use read-only credentials.
 
 Use [GitHub Releases](../decisions/008-github-releases.md) first, including official packages for initial setup. [#80](../tasks/github-releases.md) owns the asset layout and publication evidence. The regional checks below apply to [later distribution work](../tasks/distribution-followup.md). An initial GitHub release leaves mainland coverage unverified.
 
@@ -31,7 +48,11 @@ The [offline rehearsal](../language-ci.md#offline-release-rehearsal) checks only
 
 The first two previews used `bundle-talos-language-rust-v0.3.0` and `bundle-talos-language-python-v0.3.0`. Use the numeric tag suffix expected by the released CLI, mark each GitHub release as a prerelease and label the title and notes as a developer preview. Each initial draft contained only the original 0.3.0 target and four authenticated metadata files.
 
-For [0.3.2 preparation](../tasks/github-releases.md#two-version-language-previews), keep each original root and verified history. Sign a new snapshot per language with exactly the retained 0.3.0 and the reviewed 0.3.2 targets. Expect six assets per draft including the unchanged initial root, numbered targets and snapshot metadata and the timestamp. Never promote CI signatures or synthetic 0.3.1 or 0.3.3 packages. Verify both inventories against the approved plans, the nine successful main jobs and the published host and Kit. Record deadlines. For a first release [withdraw before repair](../proposals/language-releases.md#recovery-before-a-previous-release-exists). For an eligible predecessor, check explicit rollback with fresh approval while retaining the newer trust history. The preview CLI requests a tag by package version. For renewal or withdrawal under a different tag, restore the reviewed snapshot and use the [offline host procedure](https://github.com/wjhuang88/talos/blob/bd9248f79a5dab4fd004543553781aefd23b33de/docs/reference/OFFLINE-BUNDLES.md) with the original pin.
+The [two-version signed preview plan](../tasks/github-releases.md#two-version-language-previews)
+was [deferred](../tasks/github-releases.md#hold-on-2026-12-21).
+Preserve the original roots and signed histories. Both 0.3.2 tags now
+belong to the regular downloads. Any later signed snapshot requires a
+separate decision and unused tag.
 
 ## Compare the public signing plans
 

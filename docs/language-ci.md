@@ -2,12 +2,16 @@
 
 [Direct host delivery](tasks/language-extraction.md#current-language-handoff) uses only the requested GitHub Release TBND. [Talos consumer CI](https://github.com/wjhuang88/talos/blob/56b45f39cbb36f14336d3860eb6c740c4685838a/scripts/validate_language_plugins.sh) no longer builds guests. This repository builds and tests them. To reproduce ordinary package checks without a host checkout, follow [Build and check one language](../README.md#build-and-check-one-language) and omit the optional signing steps. The published CLI, signing checks and release preparation below cover separate workflows.
 
-For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The [opt-in check](#check-the-public-030-previews) uses these public downloads. Regular CI builds 0.3.2 with disposable roots and a synthetic 0.3.3 upgrade. For [release preparation](tasks/github-releases.md#two-version-language-previews), compare each original 0.3.2 archive with the independent build and its WASM with the corresponding public 0.3.0 module. Exclude both synthetic versions (0.3.1 and 0.3.3) and all CI metadata.
+For the two [public 0.3.0 developer previews](releases/language-0.3.0.md), use the [release download check](releases/README.md#check-a-downloaded-github-snapshot). Each preview has five files and one eligible version. The [opt-in check](#check-the-public-030-previews) uses these public downloads. Regular CI builds 0.3.2 with disposable roots and a synthetic 0.3.3 upgrade. The [regular 0.3.2 downloads](releases/languages-0.3.2.md) match the independently built ordinary archives. Their WASM bytes match the corresponding 0.3.0 modules. Exclude both synthetic versions (0.3.1 and 0.3.3) and all CI metadata.
 
 The [21 additional language releases](releases/languages-0.1.0.md#packages)
 use direct versioned URLs. See the [published source and compiler versions](releases/languages-0.1.0.md#qualified-inputs)
 for byte comparisons. For the anonymous downloads, use the
 [release and asset check](releases/languages-0.1.0.md#download-and-verify-one-package).
+
+CI checks the [discovery index](releases/index.md#maintain-the-index)
+from versioned verification records. The check runs offline and never
+selects a new package or changes a build input.
 
 ## Build an additional local language
 

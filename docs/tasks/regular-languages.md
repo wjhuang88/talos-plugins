@@ -106,7 +106,37 @@ Each draft carries one ordinary TBND. The operator verified the release,
 both attachment listings and exact downloaded bytes. Both Kits passed
 the same checks on the retrieved files.
 
-An independent review and a single protected main job are required
-before changing draft visibility. Verify the immutable public state,
-download, GitHub attestation and all older releases separately. Hold
-these two versions out of the discovery index until then.
+## Public verification
+
+The [publisher](https://github.com/wjhuang88/talos-plugins/pull/207)
+merged at [10127a8a](https://github.com/wjhuang88/talos-plugins/commit/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7).
+Its [main checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52455086430)
+passed before the [protected publication](https://github.com/wjhuang88/talos-plugins/actions/runs/52457024623).
+The [download and verification record](../releases/languages-0.3.2.md)
+and [machine-readable receipt](../releases/languages-0.3.2-verification.json)
+identify both regular releases, their original attachments, public
+downloads and GitHub proofs. The temporary workflow, publisher and
+simulations are retired with the record. The signed preview workflow
+is unchanged. [Talos #616](https://github.com/wjhuang88/talos/issues/616#issuecomment-8180443499)
+confirmed the [installed host and recovery checks](../releases/languages-0.3.2.md#host-verification-of-public-downloads)
+on the two Linux builds of its main merge. The host uses fixed pins.
+It keeps the index outside the installation path.
+
+## Version discovery
+
+The [index](../releases/index.json) has SHA-256
+`36f48caa25d43219060018d0234f2a40366b7cf3bb925bb3568b5c6b872dd2b9` in the initial delivery.
+The [schema and update instructions](../releases/index.md) cover
+23 stable and seven preview entries. The producer verified all 27 earlier
+release statements, downloaded all 45 earlier assets anonymously and
+checked each file proof. Both Linux musl Kits checked all 29 previous
+TBNDs and each rejected 30 mismatched native targets. Computer checks
+were static. The GNU preview remains accessible outside the active set.
+
+The index was generated only after both new archives passed verification.
+The producer compared each row against GitHub IDs, the tag object,
+the resolved source, the verified release payload, the archive digest,
+the internal component and the two bundled assets. Check a fresh checkout
+with `python3 -B scripts/release_index.py` and
+`python3 -B scripts/test_release_index.py`. Keep [#197](language-migration.md)
+and Talos #616 open. Client discovery requires a separate host decision.

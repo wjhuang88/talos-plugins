@@ -214,7 +214,4 @@ class Publication(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # Run the temporary direct publisher simulations in the same read-only CI step.
-    from test_publish_i005 import DirectPublication
-
     unittest.main()
