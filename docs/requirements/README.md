@@ -2,6 +2,11 @@
 
 Owner: wjhuang88
 
+[Computer #210](../tasks/computer-actions.md) extends one approved
+application with semantic invocation and optional window observation and
+input. [Talos #1583](https://github.com/wjhuang88/talos/issues/1583)
+owns the ordinary chat task and SDK. Keep the previous edit-only path.
+
 Use [GitHub Release assets](../tasks/language-extraction.md#current-language-handoff) directly for the migration, one language on demand. [Publisher trust](../tasks/github-releases.md) and [platform selection](../tasks/distribution-followup.md) are independent deferred requirements.
 
 [Plugin #205](../tasks/regular-languages.md) provides one

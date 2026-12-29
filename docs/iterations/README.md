@@ -2,6 +2,12 @@
 
 Owner: wjhuang88
 
+## I006 selection on 2026-12-29
+
+[I006](I006-computer-actions.md) starts [#210](../tasks/computer-actions.md)
+under #211. Verify a Windows x64 button invocation without screen capture
+before adding visual actions and keyboard input.
+
 ## I005 completion on 2026-12-29
 
 [I005](I005-regular-languages.md#delivery) delivered

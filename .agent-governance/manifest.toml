@@ -79,6 +79,15 @@ actor = "wjhuang88 / Codex"
 claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/157"
 
 [[claims]]
+slice = "computer-actions"
+owner = "docs/tasks/computer-actions.md"
+source = "https://github.com/wjhuang88/talos/issues/1583"
+receiving_issue = "https://github.com/wjhuang88/talos-plugins/issues/210"
+state = "Claimed"
+actor = "wjhuang88 / Codex"
+claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/211"
+
+[[claims]]
 slice = "github-releases"
 owner = "docs/tasks/github-releases.md"
 source = "https://github.com/wjhuang88/talos/issues/1447"

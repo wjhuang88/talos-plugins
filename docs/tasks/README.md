@@ -26,6 +26,10 @@ The [publisher task](signed-candidates.md#cross-repository-qualification) record
 
 ## Native components
 
+Use [#210](computer-actions.md) for new native actions, starting with
+[Windows x64 controls](../iterations/I006-computer-actions.md). Preserve
+the 0.1.0 device observations with #10.
+
 Review the [Computer inventory](computer-extraction.md) and [Browser inventory](browser-extraction.md) before selecting work. Check the [Board](../BOARD.md) for effective claims. Talos owns host composition. [Computer #10](computer-extraction.md#remaining-release-and-device-work) retains the [preview and device checks](../backlog/active/computer.md). [Browser #9](browser-extraction.md#mainline-handoff) delivered the [isolated Linux x86_64 session](../../browser/README.md#try-the-isolated-browser-session).
 
 ## Historical language baseline
