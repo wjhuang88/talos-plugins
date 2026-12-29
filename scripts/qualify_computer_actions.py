@@ -94,28 +94,28 @@ class Session:
 
     def observe(self, name="待办"):
         value = self.call({"observe_semantic": self.window})
-        require(set(value) == {"controls_observed"}, "unexpected semantic disclosure")
-        view = value["controls_observed"]
+        require(set(value) == {"semantic_observed"}, "unexpected semantic disclosure")
+        view = value["semantic_observed"]
         obs = view["observation"]
-        require(set(view) == {"controls", "observation"} and obs["window"] == self.window
+        require(set(view) == {"elements", "observation"} and obs["window"] == self.window
                 and set(obs) == {"window", "observation"} and uuid.UUID(obs["observation"]).version == 4,
                 "unbound observation")
-        children = view["controls"]
+        children = view["elements"]
         require(len(children) == 3, "unexpected eligible control count")
         refs = {}
         for child in children:
             token = child.pop("element")
             require(uuid.UUID(token).version == 4, "invalid element token")
             label = child.get("name")
-            if label is None:
-                require(child == dict(role="edit", action="set_value"), "edit content or wrong action")
+            if label == "":
+                require(child == dict(role="edit", name="", state="enabled", actions=["set_value"]), "edit content or wrong action")
             else:
                 require(label in {name, "Other"} and child == dict(
-                    role="button", name=label, action="invoke_element"), "unexpected label or action")
+                    role="button", name=label, state="enabled", actions=["invoke_element"]), "unexpected label or action")
             refs[label] = dict(observation=obs, element=token)
-        require(set(refs) == {None, name, "Other"} and len({t["element"] for t in refs.values()}) == 3,
+        require(set(refs) == {"", name, "Other"} and len({t["element"] for t in refs.values()}) == 3,
                 "ambiguous action")
-        return refs[name], refs[None]
+        return refs[name], refs[""]
 
 
 def exercise(app_binary, helper, case):

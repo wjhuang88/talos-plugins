@@ -58,7 +58,7 @@
       }
     },
     "result": {
-      "controls_observed": {
+      "semantic_observed": {
         "observation": {
           "window": {
             "session": "10000000-0000-4000-8000-000000000001",
@@ -66,23 +66,33 @@
           },
           "observation": "10000000-0000-4000-8000-000000000003"
         },
-        "controls": [
+        "elements": [
           {
             "element": "10000000-0000-4000-8000-000000000004",
             "role": "button",
             "name": "Other",
-            "action": "invoke_element"
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
           },
           {
             "element": "10000000-0000-4000-8000-000000000005",
             "role": "button",
             "name": "待办",
-            "action": "invoke_element"
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
           },
           {
             "element": "10000000-0000-4000-8000-000000000006",
             "role": "edit",
-            "action": "set_value"
+            "name": "",
+            "state": "enabled",
+            "actions": [
+              "set_value"
+            ]
           }
         ]
       }
@@ -119,7 +129,7 @@
       }
     },
     "result": {
-      "controls_observed": {
+      "semantic_observed": {
         "observation": {
           "window": {
             "session": "10000000-0000-4000-8000-000000000001",
@@ -127,23 +137,33 @@
           },
           "observation": "10000000-0000-4000-8000-000000000007"
         },
-        "controls": [
+        "elements": [
           {
             "element": "10000000-0000-4000-8000-000000000008",
             "role": "button",
             "name": "Other",
-            "action": "invoke_element"
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
           },
           {
             "element": "10000000-0000-4000-8000-000000000009",
             "role": "button",
             "name": "已选择",
-            "action": "invoke_element"
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
           },
           {
             "element": "10000000-0000-4000-8000-000000000010",
             "role": "edit",
-            "action": "set_value"
+            "name": "",
+            "state": "enabled",
+            "actions": [
+              "set_value"
+            ]
           }
         ]
       }

@@ -135,10 +135,10 @@ fn published_samples_match_the_profile_without_exposing_native_handles() {
             1 => &["/session_opened"],
             2 => &["/windows/0/window"],
             3 | 5 => &[
-                "/controls_observed/observation/observation",
-                "/controls_observed/controls/0/element",
-                "/controls_observed/controls/1/element",
-                "/controls_observed/controls/2/element",
+                "/semantic_observed/observation/observation",
+                "/semantic_observed/elements/0/element",
+                "/semantic_observed/elements/1/element",
+                "/semantic_observed/elements/2/element",
             ],
             _ => &[],
         };
@@ -176,6 +176,7 @@ fn send(app: &mut Test, op: Value) -> Value {
 
 fn listed() -> (Test, Window) {
     let mut app = Test::bind(77).unwrap();
+    send(&mut app, json!({"capabilities":{}}));
     let id = send(&mut app, json!({"open_session":{}}));
     let windows = send(
         &mut app,
@@ -191,11 +192,11 @@ fn mock(app: &Test, window: Window) -> &Mock {
 }
 
 fn observe(app: &mut Test, window: Window) -> Value {
-    send(app, json!({"observe_semantic":window}))["controls_observed"].take()
+    send(app, json!({"observe_semantic":window}))["semantic_observed"].take()
 }
 
 fn element(view: &Value, i: usize) -> Value {
-    json!({"observation":view["observation"],"element":view["controls"][i]["element"]})
+    json!({"observation":view["observation"],"element":view["elements"][i]["element"]})
 }
 
 fn invoke(view: &Value) -> Value {
@@ -206,6 +207,16 @@ fn invoke(view: &Value) -> Value {
 fn passive_open_close_and_unknown_profile_do_not_probe() {
     assert!(Test::bind(0).is_err());
     assert!(Test::bind(u32::MAX).is_err());
+    let mut early = Test::bind(10).unwrap();
+    assert_eq!(send(&mut early, json!({"open_session":{}})), "stale_target");
+    assert!(early.ended);
+    let mut repeated = Test::bind(10).unwrap();
+    send(&mut repeated, json!({"capabilities":{}}));
+    assert_eq!(
+        send(&mut repeated, json!({"capabilities":{}})),
+        "stale_target"
+    );
+    assert!(repeated.ended);
     let mut app = Test::bind(10).unwrap();
     assert_eq!(
         send(&mut app, json!({"capabilities":{}})),
@@ -229,20 +240,20 @@ fn passive_open_close_and_unknown_profile_do_not_probe() {
 fn selection_is_named_one_shot_and_never_reads_edits() {
     let (mut app, window) = listed();
     let view = observe(&mut app, window);
-    let buttons = &view["controls"];
+    let buttons = &view["elements"];
     assert_eq!(buttons.as_array().unwrap().len(), 3);
     assert_eq!(
         buttons[1],
         json!({"element":buttons[1]["element"], "role":"button",
-                                  "name":"待办","action":"invoke_element"})
+                                  "name":"待办","state":"enabled","actions":["invoke_element"]})
     );
     assert_eq!(
         buttons[2],
-        json!({"element":buttons[2]["element"],"role":"edit","action":"set_value"})
+        json!({"element":buttons[2]["element"],"role":"edit","name":"","state":"enabled","actions":["set_value"]})
     );
     assert_eq!(send(&mut app, invoke(&view)), json!({"completed":{}}));
     let next = observe(&mut app, window);
-    assert_eq!(next["controls"][1]["name"], "已选择");
+    assert_eq!(next["elements"][1]["name"], "已选择");
     assert_ne!(next["observation"], view["observation"]);
     assert_eq!(
         send(
@@ -264,12 +275,25 @@ fn labels_are_bounded_unambiguous_and_untrusted() {
     for name in [
         "Other",
         "other",
+        "\u{115f}",
+        "\u{1160}",
+        "\u{3164}",
+        "\u{ffa0}",
+        "\u{345}",
+        "Other\u{115f}",
+        "Other\u{1160}",
+        "Other\u{3164}",
+        "Other\u{ffa0}",
+        "待\u{345}办",
+        "待办\u{3164}",
+        "...",
+        " \t",
         "a\nb",
         "a\u{202e}b",
         "no ",
         "",
         "<script>",
-        &"x".repeat(97),
+        &"x".repeat(129),
     ] {
         let (mut app, window) = listed();
         mock(&app, window).renamed.replace(Some(name.into()));
@@ -278,6 +302,7 @@ fn labels_are_bounded_unambiguous_and_untrusted() {
             "stale_target"
         );
         assert!(app.ended && app.observation.is_none());
+        assert!(app.inventory.bound().changes.borrow().is_empty());
     }
 }
 

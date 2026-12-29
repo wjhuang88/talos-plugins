@@ -72,8 +72,10 @@ impl Role {
     fn describe(&self, element: Uuid) -> Value {
         match self {
             Self::Button(name) => json!({"element":element,"role":"button","name":name,
-                                         "action":"invoke_element"}),
-            Self::Edit => json!({"element":element,"role":"edit","action":"set_value"}),
+                                         "state":"enabled","actions":["invoke_element"]}),
+            Self::Edit => {
+                json!({"element":element,"role":"edit","name":"","state":"enabled","actions":["set_value"]})
+            }
         }
     }
 }
@@ -122,6 +124,7 @@ struct Session<D: Provider> {
     observation: Option<Snapshot<D>>,
     inventory: Inventory<D>,
     listed: Option<Window>,
+    negotiated: bool,
     id: Option<Uuid>,
     ended: bool,
 }
@@ -139,6 +142,7 @@ impl<D: Provider> Session<D> {
             observation: None,
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
             listed: None,
+            negotiated: false,
             id: None,
             ended: false,
         })
@@ -186,6 +190,14 @@ impl<D: Provider> Session<D> {
         operation: Operation,
         control: &ExecutionControl<'_>,
     ) -> Result<Value, Failure> {
+        if !self.negotiated {
+            check(matches!(operation, Operation::Capabilities {}))?;
+            self.negotiated = true;
+        } else if self.id.is_none() {
+            check(matches!(operation, Operation::OpenSession {}))?;
+        } else {
+            check(!matches!(operation, Operation::Capabilities {}))?;
+        }
         match operation {
             Operation::Capabilities {} => Ok(json!({"capabilities":[
                 "capabilities", "open_session", "list_windows", "observe_semantic",
@@ -254,15 +266,16 @@ impl<D: Provider> Session<D> {
             if let Role::Button(_) = child.role {
                 check(
                     !name.is_empty()
-                        && name.len() <= 96
+                        && name.len() <= 128
                         && name.trim() == name
+                        && name.chars().any(label_character)
                         && name
                             .chars()
-                            .all(|c| c.is_alphanumeric() || " ._-+()".contains(c)),
+                            .all(|c| label_character(c) || " ._-+()".contains(c)),
                 )?;
             }
             // Multiple unnamed edits or duplicate button names cannot be selected safely.
-            check(labels.insert(name.to_lowercase()))?;
+            check(labels.insert(name.to_ascii_lowercase()))?;
             let token = fresh()?;
             check(controls.iter().all(|(id, _)| *id != token))?;
             descriptions.push(child.role.describe(token));
@@ -275,7 +288,7 @@ impl<D: Provider> Session<D> {
             state,
             controls,
         });
-        Ok(json!({"controls_observed":{"observation":reference,"controls":descriptions}}))
+        Ok(json!({"semantic_observed":{"observation":reference,"elements":descriptions}}))
     }
 
     fn act(
@@ -312,6 +325,12 @@ impl<D: Provider> Session<D> {
             _ => Err(Failure::Indeterminate),
         }
     }
+}
+
+// Reject combining marks and default-ignorable characters, including alphabetic
+// Hangul fillers. This initial profile deliberately covers a small repertoire.
+fn label_character(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
 }
 
 /// Explicit Windows profile for a trusted, single-threaded embedding host.

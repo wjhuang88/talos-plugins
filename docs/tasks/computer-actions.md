@@ -69,6 +69,8 @@ Keep this issue open while any required platform or host evidence is missing.
 The [explicit Windows profile](../../computer/actions/README.md) and
 [synthetic payloads](../../computer/actions/semantic.json) implement the
 [proposed split](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8184572036).
+The [extended semantic shape](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8184557636)
+keeps the v1 operation and adds typed elements only in the action profile.
 The [host intake](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8184173826)
 confirms that old hosts require 0.1.0. Keep 0.2.0 local, with separate
 checks for the legacy and extended entry points. Record the native tests,

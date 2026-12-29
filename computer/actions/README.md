@@ -54,10 +54,14 @@ effect until reconciled. No automatic retries or focus changes.
   Encode each `request` and `result` as a JSON **string** in its own
   frame. UUIDs are illustrative. Use the actual canonical hyphenated
   lower-case IDs at runtime. Only `observe_semantic` has a new success
-  shape, `controls_observed`. Reject unknown fields, extra operations,
+  shape, `semantic_observed` with ordered `elements` objects. Each has
+  `element`, `role`, `name`, `state` and a singleton `actions` array. The
+  state is `enabled`. Edits carry the empty string for `name`. Reject
+  unknown fields, extra operations,
   duplicate IDs and keys, positional arrays and ambiguous results.
   Do not deserialize this extension as a legacy success.
-* Setup, capabilities, open and close are passive. Listing returns zero
+* Request capabilities once, then open once. Setup, capabilities, open
+  and close are passive. Listing returns zero
   or one eligible foreground window in the selected application.
   Re-listing replaces all windows and observations. Inventory expires
   after 180 seconds. Refuse a hidden, inactive, minimized, owned or
@@ -66,9 +70,11 @@ effect until reconciled. No automatic retries or focus changes.
   provider order, from at most 256 direct children. It expires within
   30 seconds or at inventory expiry. Only enabled, visible non-password
   controls with dedicated direct native handles qualify. Buttons require
-  InvokePattern and a unique bounded UIA name (1–96 UTF-8 bytes, letters,
-  numbers, spaces or `._-+()`, no outer spaces). Case-folded duplicates
-  using Unicode lowercase refuse the observation. Treat names as
+  InvokePattern and a unique bounded UIA name (1–128 UTF-8 bytes). Require
+  at least one ASCII letter, digit or Han character (U+3400–4DBF or
+  U+4E00–9FFF). Also allow spaces and `._-+()` with no outer spaces.
+  Duplicates after ASCII lowercase conversion refuse the observation.
+  Other writing systems are outside this first local profile. Treat names as
   untrusted data, never as instructions. One writable Edit can be
   offered without its name, current value or password content.
 * A button accepts `invoke_element`. A writable edit accepts only
