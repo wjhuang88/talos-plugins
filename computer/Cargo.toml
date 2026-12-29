@@ -16,6 +16,7 @@ uuid = { version = "1", features = ["serde"] }
 [features]
 macos-ax = ["dep:rustix", "dep:getrandom", "dep:accessibility-sys", "dep:libc", "dep:core-foundation"]
 windows-uia = ["dep:getrandom", "dep:uiautomation", "dep:windows-sys"]
+windows-actions = ["windows-uia", "windows-sys/Win32_UI_HiDpi", "windows-sys/Win32_UI_Input_KeyboardAndMouse", "windows-sys/Win32_Graphics_Gdi"]
 atspi = ["dep:zbus", "dep:tokio", "dep:getrandom"]
 x11 = ["dep:x11rb"]
 

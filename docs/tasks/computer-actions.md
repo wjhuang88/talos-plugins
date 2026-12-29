@@ -63,3 +63,13 @@ At intake the [five existing previews](../releases/index.md#contents) have
 no delivery evidence for these new actions. The operator must be able to
 return to the matching 0.1.0 package after resolving any pending effect.
 Keep this issue open while any required platform or host evidence is missing.
+
+## C5 local producer
+
+The [explicit Windows profile](../../computer/actions/README.md) and
+[synthetic payloads](../../computer/actions/semantic.json) implement the
+[proposed split](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8184572036).
+The [host intake](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8184173826)
+confirms that old hosts require 0.1.0. Keep 0.2.0 local, with separate
+checks for the legacy and extended entry points. Record the native tests,
+installed-host acceptance and distribution decision separately.

@@ -303,6 +303,10 @@ pub(super) fn form_handles(pid: u32) -> Option<Vec<isize>> {
 }
 
 pub(super) fn owned_form_child(parent: isize, child: isize, pid: u32) -> bool {
+    owned_child(parent, child, pid) && form_class(parent) && form_class(child)
+}
+
+pub(super) fn owned_child(parent: isize, child: isize, pid: u32) -> bool {
     let (parent, child) = (parent as HWND, child as HWND);
     let (mut a, mut b) = (0, 0);
     // SAFETY: no HWND is dereferenced. Both PID outputs are local DWORDs.
@@ -316,8 +320,6 @@ pub(super) fn owned_form_child(parent: isize, child: isize, pid: u32) -> bool {
             && GetAncestor(child, GA_PARENT) == parent
             && GetAncestor(child, GA_ROOT) == parent
             && IsWindowVisible(child) != 0
-            && form_class(parent as isize)
-            && form_class(child as isize)
     }
 }
 

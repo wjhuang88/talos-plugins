@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from check_computer_notices import TARGETS, WORKSPACE, notice_path
 from check_computer_macos import check_pair
@@ -244,7 +244,8 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(journal.read_bytes(), b"unresolved")
 
     def test_desktop_handoff_requires_fresh_identical_build_and_package(self):
-        for platform, mismatch in product((WINDOWS, APPLE_SILICON, INTEL_MAC), ("helper", "archive", None)):
+        profiles = [(WINDOWS, False), (WINDOWS, True), (APPLE_SILICON, False), (INTEL_MAC, False)]
+        for (platform, actions), mismatch in product(profiles, ("helper", "archive", None)):
             with (self.subTest(platform=platform, mismatch=mismatch), TemporaryDirectory() as temp,
                   patch("test_computer_fixture.build") as build,
                   patch("test_computer_fixture.package_session") as package,
@@ -254,7 +255,10 @@ class SessionTests(unittest.TestCase):
                 root = Path(temp)
                 output = root / "output"
 
-                def compile_helper(target, *, session, target_dir=None):
+                expected_actions = actions
+
+                def compile_helper(target, *, session, actions, target_dir=None):
+                    self.assertEqual(actions, expected_actions)
                     self.assertEqual(target, platform)
                     self.assertTrue(session)
                     if target_dir is not None:
@@ -264,7 +268,8 @@ class SessionTests(unittest.TestCase):
                     path.write_bytes(b"changed" if target_dir and mismatch == "helper" else b"helper")
                     return path, digest(path)
 
-                def pack(target, helper, archive):
+                def pack(target, helper, archive, *, actions):
+                    self.assertEqual(actions, expected_actions)
                     self.assertEqual(helper.read_bytes(), b"helper")
                     archive.write_bytes(b"changed" if package.call_count == 2 and mismatch == "archive"
                                         else b"package")
@@ -275,15 +280,19 @@ class SessionTests(unittest.TestCase):
                 receipt = output / f"{platform}.json"
                 if mismatch:
                     with self.assertRaisesRegex(ValueError, "rebuild differs"):
-                        check_session(platform, output)
+                        check_session(platform, output, actions=actions)
                     record.assert_not_called()
                     self.assertFalse(output.exists())
                 else:
-                    check_session(platform, output)
+                    check_session(platform, output, actions=actions)
                     record.assert_called_once()
                     self.assertTrue(receipt.is_file())
-                    self.assertEqual((output / f"talos-computer-0.1.0-{platform}.tbnd").read_bytes(), b"package")
-                handshake.assert_called_once_with(root / "helper.exe")
+                    version = "0.2.0" if actions else "0.1.0"
+                    self.assertEqual((output / f"talos-computer-{version}-{platform}.tbnd").read_bytes(), b"package")
+                calls = [call(root / "helper.exe")]
+                if actions:
+                    calls.append(call(root / "helper.exe", actions=True))
+                self.assertEqual(handshake.call_args_list, calls)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)
 
@@ -310,6 +319,29 @@ class SessionTests(unittest.TestCase):
         with TemporaryDirectory() as temp, patch.dict("os.environ", GITHUB_RUN_ATTEMPT="1"):
             with self.assertRaisesRegex(ValueError, "missing or extra"):
                 inspect_candidates("kit", Path(temp))
+
+    def test_windows_actions_require_both_modes_and_a_separate_identity(self):
+        from check_computer_session import candidate_report
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / f"talos-computer-0.2.0-{WINDOWS}.tbnd"
+            archive.write_bytes(b"test")
+            receipt = root / f"{WINDOWS}.json"
+            data = dict(source="a" * 40, target=WINDOWS, feature="windows-actions", run="9", attempt="1",
+                        lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=archive.name,
+                        bytes=4, sha256=digest(archive), helper_sha256="b" * 64,
+                        helper_bytes=8, rust=RUST, notices_sha256=digest(notice_path(WINDOWS)),
+                        exchange={"--actions": EXCHANGE, "--session": EXCHANGE}, device=False, installed_host=False)
+            args = (root, WINDOWS, data["source"], "9", "1")
+            receipt.write_text(json.dumps(data))
+            self.assertIn("talos-computer 0.2.0", candidate_report(*args, actions=True)[2])
+            with self.assertRaises(ValueError):
+                candidate_report(*args)
+            for wrong in [dict(feature="windows-uia"), dict(exchange=EXCHANGE),
+                          dict(exchange={"--actions": EXCHANGE}), dict(device=True), dict(sha256="a" * 64)]:
+                receipt.write_text(json.dumps(data | wrong))
+                with self.assertRaises(ValueError):
+                    candidate_report(*args, actions=True)
 
     def test_require_exact_source_kit_report_and_no_device_claim(self):
         for target, feature in TARGETS.items():

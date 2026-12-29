@@ -1,5 +1,9 @@
 # Computer helper
 
+For the separate Windows x64 0.2.0 local candidate, see the
+[action profile, synthetic exchanges and isolated check](actions/README.md).
+Existing 0.1.0 downloads and the six-operation session remain unchanged.
+
 This standalone Rust workspace exercises the v1 window inventory and focus contracts against
 a deterministic in-process desktop. It requires no display server or desktop
 permission. Run these commands from this directory or an exported copy.

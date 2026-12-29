@@ -1,6 +1,7 @@
 """Run the published Linux Test Kit against language candidates or Computer packages."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,7 +22,9 @@ def download(directory, name, version, limit):
                    check=True, timeout=180)
 
 
-def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None):
+def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None, actions=None):
+    if actions is not None and sessions is None:
+        raise ValueError("action checks require --sessions")
     if sessions is not None and not computer:
         raise ValueError("session checks require --computer")
     if computer and manual:
@@ -64,6 +67,11 @@ def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None)
                 if sessions is not None:
                     from check_computer_session import inspect_candidates
                     inspect_candidates(kit, sessions)
+                if actions is not None:
+                    from check_computer_session import inspect_candidate
+                    inspect_candidate(kit, actions, "x86_64-pc-windows-msvc", os.environ["SOURCE"],
+                                      os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"],
+                                      actions=True)
         elif local_guests is not None:
             subprocess.run([sys.executable, "-B", "scripts/test_local_languages.py",
                             directory / ASSET, local_guests], check=True, timeout=1500)
@@ -83,9 +91,10 @@ if __name__ == "__main__":
     mode.add_argument("--manual", nargs=2, metavar=("VERSION", "SHA256"))
     mode.add_argument("--local-guests", type=Path, metavar="NEW_DIRECTORY")
     parser.add_argument("--sessions", type=Path)
+    parser.add_argument("--actions", type=Path)
     args = parser.parse_args()
     try:
         print(verify(PIN, args.manual, computer=args.computer, sessions=args.sessions,
-                     local_guests=args.local_guests))
+                     local_guests=args.local_guests, actions=args.actions))
     except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
         sys.exit(f"Test Kit verification failed: {error}")

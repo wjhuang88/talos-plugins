@@ -11,6 +11,8 @@ use uuid::Uuid;
 mod linux;
 #[cfg(target_os = "linux")]
 use linux::Platform;
+#[cfg(any(test, all(target_os = "windows", feature = "windows-actions")))]
+pub(crate) mod actions;
 #[cfg(any(test, target_os = "windows", target_os = "macos"))]
 pub(crate) mod native;
 #[cfg(target_os = "windows")]

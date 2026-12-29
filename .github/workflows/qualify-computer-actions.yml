@@ -1,0 +1,37 @@
+name: Qualify Windows Computer actions
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      SOURCE: ${{ github.sha }}
+      CARGO_TERM_COLOR: never
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Require an interactive hosted worker and exercise only the local fixture
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_ARCH -ne 'X64' -or
+              (git rev-parse HEAD) -ne $env:SOURCE) { throw 'wrong qualification worker or source' }
+          $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+          Write-Output "Session $session on $env:ImageVersion"
+          if (!$session -or ![Environment]::UserInteractive) { throw 'interactive worker unavailable' }
+          python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --output target/qualification
+          if ($LASTEXITCODE) { throw 'Windows qualification did not pass' }
+          git diff --exit-code HEAD --

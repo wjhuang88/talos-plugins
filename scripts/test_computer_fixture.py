@@ -29,16 +29,18 @@ TARGETS = {
 }
 
 
-def build(target, *, session=False, target_dir=COMPUTER / "target"):
+def build(target, *, session=False, target_dir=COMPUTER / "target", actions=False):
     host = subprocess.check_output(["rustc", "-vV"], cwd=COMPUTER, text=True)
     # The hosted Linux runners use a GNU compiler and run same-CPU musl builds.
     expected_host = target.removesuffix("-musl") + "-gnu" if target.endswith("-musl") else target
     if target not in TARGETS or f"host: {expected_host}" not in host.splitlines():
         raise ValueError("expected a supported native runner")
-    return compile_helper(target, session, target_dir)
+    return compile_helper(target, session, target_dir, actions=actions)
 
 
-def compile_helper(target, session, target_dir):
+def compile_helper(target, session, target_dir, *, actions=False):
+    if actions and (not session or target != WINDOWS):
+        raise ValueError("expected Windows x64 actions")
     # Keep the compiler's local Cargo cache and checkout out of the uploaded fixture.
     cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
     # Rust uses the last match. A cache inside the checkout must map to cargo.
@@ -49,7 +51,7 @@ def compile_helper(target, session, target_dir):
     env = os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--no-default-features", "--target", target]
     if session:
-        common.extend(["--features", FEATURES[target]])
+        common.extend(["--features", "windows-actions" if actions else FEATURES[target]])
     subprocess.run(["cargo", "build", "--release", "--target-dir", target_dir, *common],
                    cwd=COMPUTER, env=env, check=True)
     notices = notice_path(target) if session else NOTICES
@@ -114,7 +116,9 @@ def recordings(helper, target):
     return samples
 
 
-def check(archive, target, helper, *, session=False):
+def check(archive, target, helper, *, session=False, actions=False):
+    if actions and (not session or target != WINDOWS):
+        raise ValueError("expected Windows x64 actions")
     plugin = "talos-computer" if session else PLUGIN
     capability = "computer" if session else "test.computer"
     notices = notice_path(target) if session else NOTICES
@@ -127,7 +131,7 @@ def check(archive, target, helper, *, session=False):
         return dict(entry=name, size=len(data), digest="sha256:" + sha256(data).hexdigest())
 
     manifest = dict(schema_version=4,
-                    bundle=dict(id=plugin, version="0.1.0", host_protocol_min=1,
+                    bundle=dict(id=plugin, version="0.2.0" if actions else "0.1.0", host_protocol_min=1,
                                 host_protocol_max=1, target=target),
                     components=[dict(id=plugin, capability=capability,
                                      capability_version="1.0.0", abi=1, carrier="helper",
@@ -229,10 +233,10 @@ def qualify(target):
             print(f"{TARGETS[target]}={row}", file=output)
 
 
-def package_session(target, helper, archive):
+def package_session(target, helper, archive, *, actions=False):
     subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
-                    "computer", target, helper, archive], cwd=REPO, check=True)
-    return check(archive, target, helper, session=True)
+                    "computer-actions" if actions else "computer", target, helper, archive], cwd=REPO, check=True)
+    return check(archive, target, helper, session=True, actions=actions)
 
 
 def check_intel_build(target):
@@ -247,29 +251,32 @@ def check_intel_build(target):
         print(f"Build only {APPLE_SILICON} -> {target} helper {checksum} archive {digest}")
 
 
-def check_session(target, output=None):
+def check_session(target, output=None, *, actions=False):
     from check_computer_session import handshake, record
-    helper, tested = build(target, session=True)
+    helper, tested = build(target, session=True, actions=actions)
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
+    if actions:
+        handshake(helper, actions=True)
     with TemporaryDirectory() as temp:
-        archive = Path(temp) / f"talos-computer-0.1.0-{target}.tbnd"
-        digest = package_session(target, helper, archive)
+        version = "0.2.0" if actions else "0.1.0"
+        archive = Path(temp) / f"talos-computer-{version}-{target}.tbnd"
+        digest = package_session(target, helper, archive, actions=actions)
         if target in (WINDOWS, APPLE_SILICON, INTEL_MAC) and output is not None:
             # Recompile into an empty directory before emitting a handoff record.
             platform = "Windows" if target == WINDOWS else target
-            rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build")
+            rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build", actions=actions)
             if second != tested or rebuilt.read_bytes() != helper.read_bytes():
                 raise ValueError(f"{platform} helper rebuild differs: {tested} vs {second}")
             copy = Path(temp) / "rebuilt.tbnd"
-            if package_session(target, rebuilt, copy) != digest or copy.read_bytes() != archive.read_bytes():
+            if package_session(target, rebuilt, copy, actions=actions) != digest or copy.read_bytes() != archive.read_bytes():
                 raise ValueError(f"{platform} session archive rebuild differs")
             print(f"Reproduced {platform} session helper {tested} and archive {digest}")
         if sha256(helper.read_bytes()).hexdigest() != tested:
             raise ValueError("session helper changed")
         print(f"Checked local Computer {target} helper {tested} archive {digest}")
         if output is not None:
-            data = record(target, helper, archive, tested, digest)
+            data = record(target, helper, archive, tested, digest, actions=actions)
             encoded = json.dumps(data, indent=2) + "\n"
             output.mkdir(mode=0o700, parents=True)
             with (output / archive.name).open("xb") as bundle:
@@ -287,13 +294,14 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--recordings", type=Path, help="save examples to a new private directory")
     mode.add_argument("--session", action="store_true", help="check a local no-device candidate")
+    mode.add_argument("--actions", action="store_true", help="check both modes of a Windows x64 0.2.0 build")
     mode.add_argument("--build-only", action="store_true", help="cross-build Intel Mac on Apple Silicon")
-    parser.add_argument("--output", type=Path, help="new candidate directory for --session")
+    parser.add_argument("--output", type=Path, help="new candidate directory for --session or --actions")
     args = parser.parse_args()
-    if args.session:
-        check_session(args.target, args.output)
+    if args.session or args.actions:
+        check_session(args.target, args.output, actions=args.actions)
     elif args.output is not None:
-        parser.error("--output requires --session")
+        parser.error("--output requires --session or --actions")
     elif args.build_only:
         check_intel_build(args.target)
     elif args.recordings is None:
