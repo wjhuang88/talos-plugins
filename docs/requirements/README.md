@@ -4,8 +4,9 @@ Owner: wjhuang88
 
 Use [GitHub Release assets](../tasks/language-extraction.md#current-language-handoff) directly for the migration, one language on demand. [Publisher trust](../tasks/github-releases.md) and [platform selection](../tasks/distribution-followup.md) are independent deferred requirements.
 
-[Plugin #205](../tasks/regular-languages.md) covers one regular download
-per Rust and Python guest and explicit version lookup across public plugins.
+[Plugin #205](../tasks/regular-languages.md) provides one
+[regular download](../releases/languages-0.3.2.md) for each of Rust
+and Python and [explicit lookup](../releases/index.md) across public plugins.
 Keep prior releases, independent selection and recovery.
 
 Register each request with its source, user-visible outcome and acceptance before assigning a delivery slice.

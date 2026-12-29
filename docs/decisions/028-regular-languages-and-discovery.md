@@ -1,8 +1,10 @@
 # 028 Regular Rust and Python releases and explicit discovery
 
-Status: Effective on reviewed merge for
+Status: Accepted in [#206](https://github.com/wjhuang88/talos-plugins/pull/206) for
 [plugin #205](https://github.com/wjhuang88/talos-plugins/issues/205)
 under [I005](../iterations/I005-regular-languages.md).
+See the [delivery record](../releases/languages-0.3.2.md) and
+[discovery contract](../releases/index.md).
 
 ## Two direct releases
 

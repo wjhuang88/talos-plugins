@@ -1,0 +1,46 @@
+{
+  "repository": "wjhuang88/talos-plugins",
+  "source": "b81af3dbbcce7f91bb842a6152cbb1a33c065913",
+  "manifest": "https://github.com/wjhuang88/talos-plugins/blob/10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7/docs/releases/languages-0.3.2.json",
+  "manifest_sha256": "6c92aabe5116efd63c4dbe264bdd3485b31f3045c384f6beed1e19a2ffaabc61",
+  "source_ci": 52228346798,
+  "publisher_commit": "10127a8a533fd6d86bf5ecf0a44cc06b5a159bc7",
+  "publisher_ci": 52455086430,
+  "publication_run": 52457024623,
+  "publication_attempt": 1,
+  "publication_job": 162276616609,
+  "publication_environment": "language-release",
+  "review": "approved",
+  "version": "0.3.2",
+  "draft": false,
+  "prerelease": false,
+  "immutable": true,
+  "attestation_type": "https://in-toto.io/attestation/release/v0.2",
+  "kit_target": "x86_64-unknown-linux-musl",
+  "kit_versions": [
+    "0.12.0-preview.2",
+    "0.12.0-preview.5"
+  ],
+  "results": [
+    {
+      "language": "rust",
+      "release_id": 501188030,
+      "asset_id": 959726963,
+      "published_at": "2026-12-29T05:33:05Z",
+      "attested_payload_sha256": "b5fc07e8c0d2238260f09fe361c722b6c57483570790e913c60c06dfd0ba0d2b",
+      "download_sha256": "e92bb289b152ca83adb4cc36d50564aacb7f1a882fcd257b0252679dc6050d47",
+      "download_bytes": 535922,
+      "kits_passed": 2
+    },
+    {
+      "language": "python",
+      "release_id": 501188468,
+      "asset_id": 959728681,
+      "published_at": "2026-12-29T05:33:11Z",
+      "attested_payload_sha256": "6c85ea4b91ced2f07f81d8fbc3efb21d257e0017123939aba0b3a03e5508437c",
+      "download_sha256": "8c92eaaaf6636b1a3062709af1c82d11f43a0ae9bfa1be334837523bf7189933",
+      "download_bytes": 430942,
+      "kits_passed": 2
+    }
+  ]
+}
