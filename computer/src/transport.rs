@@ -93,19 +93,50 @@ fn monitor(
     cancelled.store(true, Ordering::Release);
 }
 
+pub(super) fn selected() -> bool {
+    match std::env::args_os()
+        .nth(1)
+        .as_deref()
+        .and_then(|s| s.to_str())
+    {
+        Some("--session") => true,
+        #[cfg(all(target_os = "windows", feature = "windows-actions"))]
+        Some("--actions") => {
+            // Build profile label for the packager, never a source or trust check.
+            std::hint::black_box(b"talos-computer/windows-actions/0.2.0");
+            true
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn run() -> Result<()> {
-    let mut args = std::env::args_os().skip(2);
-    let pid = args
-        .next()
-        .and_then(|s| s.to_str()?.parse().ok())
+    let mut args = std::env::args_os().skip(1);
+    let mode = args.next().ok_or(INVALID)?;
+    let raw_pid = args.next().ok_or(INVALID)?;
+    let pid = raw_pid
+        .to_str()
+        .and_then(|s| s.parse::<u32>().ok())
         .ok_or(INVALID)?;
     if args.next().is_some() {
+        return Err(INVALID);
+    }
+    #[cfg(all(target_os = "windows", feature = "windows-actions"))]
+    if mode == "--actions" && raw_pid.to_str() == Some(pid.to_string().as_str()) {
+        let mut backend = talos_computer_helper::ActionSession::new(pid)?;
+        return serve(|bytes, deadline, flag| backend.execute(bytes, deadline, flag));
+    }
+    if mode != "--session" {
         return Err(INVALID);
     }
     #[cfg(target_os = "macos")]
     let mut backend = ComputerSession::supervised(pid, || std::process::exit(1))?;
     #[cfg(not(target_os = "macos"))]
     let mut backend = ComputerSession::new(pid)?;
+    serve(|bytes, deadline, flag| backend.execute(bytes, deadline, flag))
+}
+
+fn serve(mut execute: impl FnMut(&[u8], Instant, &AtomicBool) -> Result<String>) -> Result<()> {
     let mut input = std::io::stdin();
     let mut output = std::io::stdout().lock();
     let Frame::Hello {
@@ -168,7 +199,7 @@ pub(super) fn run() -> Result<()> {
                 && (1..=16384).contains(&payload.len()) =>
             {
                 let deadline = arrival + Duration::from_millis(timeout_ms.into());
-                let reply = backend.execute(payload.as_bytes(), deadline, &cancelled)?;
+                let reply = execute(payload.as_bytes(), deadline, &cancelled)?;
                 let mut busy = pending.lock().map_err(|_| INVALID)?;
                 if cancelled.load(Ordering::Acquire)
                     || Instant::now() >= deadline

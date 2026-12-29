@@ -11,7 +11,7 @@ fn main() -> Result<(), &'static str> {
         all(target_os = "macos", feature = "macos-ax"),
         all(target_os = "windows", feature = "windows-uia")
     ))]
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--session")) {
+    if transport::selected() {
         // Never forward a dependency panic, OS detail or operator payload.
         std::panic::set_hook(Box::new(|_| {}));
         return std::panic::catch_unwind(transport::run)

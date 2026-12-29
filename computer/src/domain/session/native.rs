@@ -37,6 +37,11 @@ pub(super) struct Inventory<D: Desktop> {
 }
 
 impl<D: Desktop> Inventory<D> {
+    #[cfg(test)]
+    pub(super) fn bound(&self) -> &D {
+        &self.app
+    }
+
     pub(super) fn new(pid: u32) -> Option<Self> {
         Some(Self {
             snapshot: None,
@@ -75,6 +80,12 @@ impl<D: Desktop> Inventory<D> {
         }
         self.windows = windows;
         Ok(self.windows.iter().map(|(window, _)| *window).collect())
+    }
+
+    #[cfg(any(test, all(target_os = "windows", feature = "windows-actions")))]
+    pub(super) fn resolve(&self, window: Window) -> Option<(&D, &D::Handle, Instant)> {
+        let (_, handle) = self.windows.iter().find(|(w, _)| *w == window)?;
+        (Instant::now() < self.expires).then_some((&self.app, handle, self.expires))
     }
 
     pub(super) fn observe(

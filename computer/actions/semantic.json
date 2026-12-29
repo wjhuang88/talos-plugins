@@ -1,0 +1,208 @@
+[
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "capabilities": {}
+      }
+    },
+    "result": {
+      "capabilities": [
+        "capabilities",
+        "open_session",
+        "list_windows",
+        "observe_semantic",
+        "invoke_element",
+        "set_value",
+        "close_session"
+      ]
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "open_session": {}
+      }
+    },
+    "result": {
+      "session_opened": "10000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "list_windows": {
+          "session": "10000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    "result": {
+      "windows": [
+        {
+          "session": "10000000-0000-4000-8000-000000000001",
+          "window": "10000000-0000-4000-8000-000000000002"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "observe_semantic": {
+          "session": "10000000-0000-4000-8000-000000000001",
+          "window": "10000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    "result": {
+      "semantic_observed": {
+        "observation": {
+          "window": {
+            "session": "10000000-0000-4000-8000-000000000001",
+            "window": "10000000-0000-4000-8000-000000000002"
+          },
+          "observation": "10000000-0000-4000-8000-000000000003"
+        },
+        "elements": [
+          {
+            "element": "10000000-0000-4000-8000-000000000004",
+            "role": "button",
+            "name": "Other",
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
+          },
+          {
+            "element": "10000000-0000-4000-8000-000000000005",
+            "role": "button",
+            "name": "待办",
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
+          },
+          {
+            "element": "10000000-0000-4000-8000-000000000006",
+            "role": "edit",
+            "name": "",
+            "state": "enabled",
+            "actions": [
+              "set_value"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "invoke_element": {
+          "observation": {
+            "window": {
+              "session": "10000000-0000-4000-8000-000000000001",
+              "window": "10000000-0000-4000-8000-000000000002"
+            },
+            "observation": "10000000-0000-4000-8000-000000000003"
+          },
+          "element": "10000000-0000-4000-8000-000000000005"
+        }
+      }
+    },
+    "result": {
+      "completed": {}
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "observe_semantic": {
+          "session": "10000000-0000-4000-8000-000000000001",
+          "window": "10000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    "result": {
+      "semantic_observed": {
+        "observation": {
+          "window": {
+            "session": "10000000-0000-4000-8000-000000000001",
+            "window": "10000000-0000-4000-8000-000000000002"
+          },
+          "observation": "10000000-0000-4000-8000-000000000007"
+        },
+        "elements": [
+          {
+            "element": "10000000-0000-4000-8000-000000000008",
+            "role": "button",
+            "name": "Other",
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
+          },
+          {
+            "element": "10000000-0000-4000-8000-000000000009",
+            "role": "button",
+            "name": "已选择",
+            "state": "enabled",
+            "actions": [
+              "invoke_element"
+            ]
+          },
+          {
+            "element": "10000000-0000-4000-8000-000000000010",
+            "role": "edit",
+            "name": "",
+            "state": "enabled",
+            "actions": [
+              "set_value"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "set_value": {
+          "target": {
+            "observation": {
+              "window": {
+                "session": "10000000-0000-4000-8000-000000000001",
+                "window": "10000000-0000-4000-8000-000000000002"
+              },
+              "observation": "10000000-0000-4000-8000-000000000007"
+            },
+            "element": "10000000-0000-4000-8000-000000000010"
+          },
+          "value": "目标✓"
+        }
+      }
+    },
+    "result": {
+      "completed": {}
+    }
+  },
+  {
+    "request": {
+      "version": "talos.computer.executor/v1",
+      "operation": {
+        "close_session": {
+          "session": "10000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    "result": {
+      "completed": {}
+    }
+  }
+]

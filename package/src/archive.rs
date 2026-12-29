@@ -166,15 +166,26 @@ fn native_notices(target: &str, bytes: &[u8]) -> Option<&'static [u8]> {
 }
 
 /// Package the selected native build. This does not confer execution rights.
-pub(super) fn computer(target: &str, input: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+pub(super) fn computer(
+    target: &str,
+    input: &Path,
+    output: &Path,
+    actions: bool,
+) -> Result<(), Box<dyn Error>> {
     write_archive(output, || {
         let bytes = super::read_input(input, 64)?;
         let notices = native_notices(target, &bytes)
             .ok_or("unsupported or mismatched native Computer target")?;
+        let label = b"talos-computer/windows-actions/0.2.0";
+        if (actions && target != "x86_64-pc-windows-msvc")
+            || bytes.windows(label.len()).any(|part| part == label) != actions
+        {
+            return Err("Computer build profile mismatch".into());
+        }
         encode_native(
             target,
             &bytes,
-            "0.1.0",
+            if actions { "0.2.0" } else { "0.1.0" },
             "talos-computer",
             "computer",
             "1.0.0",

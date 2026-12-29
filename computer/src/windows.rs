@@ -5,6 +5,8 @@ use crate::{WriteOutcome, domain::session::native::Desktop, semantic_binding::Se
 use std::{collections::HashSet, time::Instant};
 use uiautomation::types::{ControlType, TreeScope, UIProperty};
 
+#[cfg(feature = "windows-actions")]
+mod actions;
 mod platform;
 pub(crate) use platform::{Apartment, Process};
 

@@ -61,3 +61,5 @@ mod domain;
 pub use domain::ComputerSession;
 #[doc(hidden)]
 pub use domain::fixture_main;
+#[cfg(all(target_os = "windows", feature = "windows-actions"))]
+pub use domain::session::actions::ActionSession;

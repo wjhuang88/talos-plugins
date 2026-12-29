@@ -1,0 +1,362 @@
+//! The explicit action profile shares the inventory and envelope with ComputerSession.
+//! Its success vocabulary is private to this profile. No legacy observation has a label.
+use super::{
+    ElementRef, ExecutionControl, Failure, ObservationRef, Window, fresh,
+    native::{Desktop, Inventory},
+};
+use crate::WriteOutcome;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::HashSet,
+    sync::atomic::AtomicBool,
+    time::{Duration, Instant},
+};
+use uuid::Uuid;
+
+const LIFETIME: Duration = Duration::from_secs(30);
+pub(crate) const MAX_CONTROLS: usize = 32;
+pub(crate) const MAX_LABEL: usize = 128;
+const INVALID: &str = "invalid action request";
+const STALE: Failure = Failure::StaleTarget;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    version: String,
+    operation: Operation,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum Operation {
+    Capabilities {},
+    OpenSession {},
+    CloseSession { session: Uuid },
+    ListWindows { session: Uuid },
+    ObserveSemantic(Window),
+    InvokeElement(ElementRef),
+    SetValue { target: ElementRef, value: String },
+}
+
+fn parse(bytes: &[u8]) -> Result<Operation, &'static str> {
+    if bytes.len() > super::super::LIMIT {
+        return Err(INVALID);
+    }
+    // Decode from original bytes first for duplicate fields. Compare the typed shape
+    // afterwards to reject positional structs, object-shaped keys and UUID aliases.
+    let request: Request = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
+    if request.version != "talos.computer.executor/v1"
+        || serde_json::to_value(&request).map_err(|_| INVALID)?
+            != serde_json::from_slice::<Value>(bytes).map_err(|_| INVALID)?
+    {
+        return Err(INVALID);
+    }
+    Ok(request.operation)
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) enum Role {
+    Button(String),
+    // Never query Name or Value on an edit control.
+    Edit,
+}
+
+impl Role {
+    fn label(&self) -> Option<&str> {
+        match self {
+            Self::Button(name) => Some(name),
+            Self::Edit => None,
+        }
+    }
+
+    fn describe(&self, element: Uuid) -> Value {
+        match self {
+            Self::Button(name) => json!({"element":element,"role":"button","name":name,
+                                         "state":"enabled","actions":["invoke_element"]}),
+            Self::Edit => {
+                json!({"element":element,"role":"edit","name":"","state":"enabled","actions":["set_value"]})
+            }
+        }
+    }
+}
+
+pub(crate) struct Control<H> {
+    pub(crate) role: Role,
+    pub(crate) handle: H,
+}
+
+pub(crate) enum Intent<'a> {
+    Invoke,
+    Replace(&'a str),
+}
+
+/// Retain native identities. A second enumeration must resolve the same controls in
+/// order, including the label and the action for the selected child.
+pub(crate) trait Provider: Desktop {
+    type State: Eq;
+    type Child;
+
+    fn state(&self, parent: &Self::Handle) -> Option<Self::State>;
+    fn controls(
+        &self,
+        parent: &Self::Handle,
+        live: impl Fn() -> bool,
+    ) -> Option<Vec<Control<Self::Child>>>;
+    fn same(&self, left: &Self::Child, right: &Self::Child) -> bool;
+    fn perform(
+        &self,
+        parent: &Self::Handle,
+        child: &Control<Self::Child>,
+        intent: Intent<'_>,
+        live: impl Fn() -> bool,
+    ) -> WriteOutcome;
+}
+
+struct Snapshot<D: Provider> {
+    reference: ObservationRef,
+    expires: Instant,
+    state: D::State,
+    controls: Vec<(Uuid, Control<D::Child>)>,
+}
+
+struct Session<D: Provider> {
+    // Drop controls before the inventory releases COM.
+    observation: Option<Snapshot<D>>,
+    inventory: Inventory<D>,
+    listed: Option<Window>,
+    negotiated: bool,
+    id: Option<Uuid>,
+    ended: bool,
+}
+
+fn check(condition: bool) -> Result<(), Failure> {
+    condition.then_some(()).ok_or(STALE)
+}
+
+impl<D: Provider> Session<D> {
+    fn bind(pid: u32) -> Result<Self, &'static str> {
+        if !(1..=i32::MAX as u32).contains(&pid) {
+            return Err("invalid application");
+        }
+        Ok(Self {
+            observation: None,
+            inventory: Inventory::new(pid).ok_or("application unavailable")?,
+            listed: None,
+            negotiated: false,
+            id: None,
+            ended: false,
+        })
+    }
+
+    fn execute(
+        &mut self,
+        request: &[u8],
+        deadline: Instant,
+        cancelled: &AtomicBool,
+    ) -> Result<String, &'static str> {
+        if self.ended {
+            return Err("session ended");
+        }
+        // Only a complete, timely success can reopen the gate.
+        self.ended = true;
+        let operation = parse(request)?;
+        let closing = matches!(operation, Operation::CloseSession { .. });
+        let control = ExecutionControl {
+            cancelled,
+            deadline: deadline.min(Instant::now() + Duration::from_secs(60)),
+        };
+        if control.stopped() {
+            return Ok(r#""cancelled_before_effect""#.into());
+        }
+        let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.dispatch(operation, &control)
+        }))
+        .unwrap_or(Err(Failure::Indeterminate));
+        match value {
+            Ok(receipt) => {
+                let result = receipt.to_string();
+                if result.len() > super::super::LIMIT || control.stopped() {
+                    return Ok(r#""indeterminate""#.into());
+                }
+                self.ended = closing;
+                Ok(result)
+            }
+            Err(error) => serde_json::to_string(&error).map_err(|_| INVALID),
+        }
+    }
+
+    fn dispatch(
+        &mut self,
+        operation: Operation,
+        control: &ExecutionControl<'_>,
+    ) -> Result<Value, Failure> {
+        if !self.negotiated {
+            check(matches!(operation, Operation::Capabilities {}))?;
+            self.negotiated = true;
+        } else if self.id.is_none() {
+            check(matches!(operation, Operation::OpenSession {}))?;
+        } else {
+            check(!matches!(operation, Operation::Capabilities {}))?;
+        }
+        match operation {
+            Operation::Capabilities {} => Ok(json!({"capabilities":[
+                "capabilities", "open_session", "list_windows", "observe_semantic",
+                "invoke_element", "set_value", "close_session"
+            ]})),
+            Operation::OpenSession {} => {
+                check(self.id.is_none())?;
+                let id = fresh()?;
+                self.id = Some(id);
+                Ok(json!({"session_opened":id}))
+            }
+            Operation::CloseSession { session } => {
+                check(self.id.take() == Some(session))?;
+                self.observation = None;
+                Ok(json!({"completed":{}}))
+            }
+            Operation::ListWindows { session } => {
+                self.observation = None;
+                check(self.id == Some(session))?;
+                let windows = self.inventory.windows(session, control)?;
+                // A host must not guess which of several unlabeled windows to select.
+                // Only expose the one currently eligible foreground window.
+                let mut active = Vec::new();
+                for window in windows {
+                    check(!control.stopped())?;
+                    let (app, handle, _) = self.inventory.resolve(window).ok_or(STALE)?;
+                    if app.state(handle).is_some() {
+                        active.push(window);
+                    }
+                }
+                check(active.len() <= 1)?;
+                self.listed = active.first().copied();
+                Ok(json!({"windows":active}))
+            }
+            Operation::ObserveSemantic(window) => self.observe(window, control),
+            Operation::InvokeElement(target) => self.act(target, Intent::Invoke, control),
+            Operation::SetValue { target, value } => {
+                check(!value.contains('\0'))?;
+                self.act(target, Intent::Replace(&value), control)
+            }
+        }
+    }
+
+    fn observe(
+        &mut self,
+        window: Window,
+        control: &ExecutionControl<'_>,
+    ) -> Result<Value, Failure> {
+        self.observation = None;
+        check(self.id == Some(window.session) && self.listed == Some(window))?;
+        let (app, parent, end) = self.inventory.resolve(window).ok_or(STALE)?;
+        let expires = end.min(Instant::now() + LIFETIME);
+        let state = app.state(parent).ok_or(STALE)?;
+        let live = || !control.stopped() && Instant::now() < expires;
+        let eligible = app.controls(parent, live).ok_or(STALE)?;
+        check(eligible.len() <= MAX_CONTROLS)?;
+        let reference = ObservationRef {
+            window,
+            observation: fresh()?,
+        };
+        let mut labels = HashSet::new();
+        let mut controls = Vec::new();
+        let mut descriptions = Vec::new();
+        for child in eligible {
+            let name = child.role.label().unwrap_or_default();
+            if let Role::Button(_) = child.role {
+                check(
+                    !name.is_empty()
+                        && name.len() <= MAX_LABEL
+                        && name.trim() == name
+                        && name.chars().any(label_character)
+                        && name
+                            .chars()
+                            .all(|c| label_character(c) || " ._-+()".contains(c)),
+                )?;
+            }
+            // Multiple unnamed edits or duplicate button names cannot be selected safely.
+            check(labels.insert(name.to_ascii_lowercase()))?;
+            let token = fresh()?;
+            check(controls.iter().all(|(id, _)| *id != token))?;
+            descriptions.push(child.role.describe(token));
+            controls.push((token, child));
+        }
+        check(live() && app.state(parent).as_ref() == Some(&state) && live())?;
+        self.observation = Some(Snapshot {
+            reference,
+            expires,
+            state,
+            controls,
+        });
+        Ok(json!({"semantic_observed":{"observation":reference,"elements":descriptions}}))
+    }
+
+    fn act(
+        &mut self,
+        target: ElementRef,
+        intent: Intent<'_>,
+        control: &ExecutionControl<'_>,
+    ) -> Result<Value, Failure> {
+        let snapshot = self.observation.take().ok_or(STALE)?;
+        check(target.observation == snapshot.reference)?;
+        let window = snapshot.reference.window;
+        let (_, selected) = snapshot
+            .controls
+            .iter()
+            .find(|(id, _)| *id == target.element)
+            .ok_or(STALE)?;
+        check(matches!(
+            (&selected.role, &intent),
+            (Role::Button(_), Intent::Invoke) | (Role::Edit, Intent::Replace(_))
+        ))?;
+        let (app, parent, _) = self.inventory.resolve(window).ok_or(STALE)?;
+        let live = || !control.stopped() && Instant::now() < snapshot.expires;
+        let current = || live() && app.state(parent).as_ref() == Some(&snapshot.state) && live();
+        check(current())?;
+        let controls = app.controls(parent, live).ok_or(STALE)?;
+        check(controls.len() == snapshot.controls.len())?;
+        for (now, (_, old)) in controls.iter().zip(&snapshot.controls) {
+            check(live() && now.role == old.role && app.same(&now.handle, &old.handle))?;
+        }
+        check(current())?;
+        match app.perform(parent, selected, intent, current) {
+            WriteOutcome::Completed if live() => Ok(json!({"completed":{}})),
+            WriteOutcome::Refused => Err(STALE),
+            _ => Err(Failure::Indeterminate),
+        }
+    }
+}
+
+// Reject combining marks and default-ignorable characters, including alphabetic
+// Hangul fillers. This initial profile deliberately covers a small repertoire.
+fn label_character(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
+}
+
+/// Explicit Windows profile for a trusted, single-threaded embedding host.
+/// The caller owns PID selection, grants, cancellation and effect recovery.
+/// Use the executable on private pipes when termination must be enforceable.
+#[cfg(all(target_os = "windows", feature = "windows-actions"))]
+pub struct ActionSession(Session<crate::windows::Application>);
+
+#[cfg(all(target_os = "windows", feature = "windows-actions"))]
+impl ActionSession {
+    /// Bind a live operator-selected PID without accessing UIA.
+    pub fn new(pid: u32) -> Result<Self, &'static str> {
+        Session::bind(pid).map(Self)
+    }
+
+    /// Execute one original request. End on any failure. Never retry an action.
+    pub fn execute(
+        &mut self,
+        request: &[u8],
+        deadline: Instant,
+        cancelled: &AtomicBool,
+    ) -> Result<String, &'static str> {
+        self.0.execute(request, deadline, cancelled)
+    }
+}
+
+#[cfg(test)]
+mod tests;
