@@ -1,15 +1,16 @@
 """Publication checks must stop before a wrong host or build is used."""
 import hashlib
 import io
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
 import tarfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import zipfile
 
-from check_computer_host import build_record, unpack
+from check_computer_host import build_record, remove_windows_cli, unpack
 from test_computer_fixture import COMPUTER, recordings
 
 
@@ -30,6 +31,43 @@ class LocalReplies(unittest.TestCase):
 
 
 class PublishedHosts(unittest.TestCase):
+    def test_only_temporary_sharing_violations_retry_unlink(self):
+        root = Path("private")
+        locked = PermissionError()
+        locked.winerror = 32
+        denied = PermissionError()
+        denied.winerror = 5
+        with patch("check_computer_host.time.sleep") as pause:
+            with patch.object(Path, "unlink", autospec=True, side_effect=[locked, locked, None]) as remove:
+                remove_windows_cli(root)
+                self.assertEqual(remove.call_args_list, [call(root / "talos.exe")] * 3)
+                self.assertEqual(pause.call_args_list, [call(0.025), call(0.05)])
+            for error in (denied, PermissionError(), FileNotFoundError()):
+                pause.reset_mock()
+                with patch.object(Path, "unlink", side_effect=error) as remove:
+                    with self.assertRaises(type(error)):
+                        remove_windows_cli(root)
+                    remove.assert_called_once()
+                    pause.assert_not_called()
+            with patch.object(Path, "unlink", side_effect=locked) as remove:
+                with self.assertRaises(PermissionError):
+                    remove_windows_cli(root)
+                self.assertEqual(remove.call_count, 7)
+                self.assertEqual(pause.call_count, 6)
+                self.assertLess(sum(args[0][0] for args in pause.call_args_list), 2)
+
+    @unittest.skipUnless(os.name == "nt", "requires Windows file sharing")
+    def test_windows_closes_a_held_fixture_before_deletion(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cli = root / "talos.exe"
+            cli.write_bytes(b"inert fixture")
+            with cli.open("rb") as reader, patch("check_computer_host.time.sleep",
+                                                side_effect=lambda _: reader.close()) as pause:
+                remove_windows_cli(root)
+                pause.assert_called_once_with(0.025)
+                self.assertFalse(cli.exists())
+
     def test_wrong_run_attempt_target_or_source(self):
         expected = ("x86_64-unknown-linux-musl", "a" * 40, "42", "2")
         target, source, run, attempt = expected

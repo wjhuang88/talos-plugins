@@ -9,6 +9,7 @@ import stat
 import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
+import time
 import zipfile
 
 from test_computer_fixture import PLUGIN, TARGETS
@@ -142,6 +143,20 @@ def exercise(cli, source, work, target, root_pin, original):
         print(f"Checked inactive {target} {op} {version} SHA-256 {sha}", flush=True)
 
 
+def remove_windows_cli(work):
+    """A finished CLI can briefly leave its private image locked on Windows."""
+    cli = work / "talos.exe"
+    for delay in (0.025, 0.05, 0.1, 0.2, 0.4, 0.8):
+        try:
+            cli.unlink()
+            return
+        except PermissionError as error:
+            if getattr(error, "winerror", None) != 32:
+                raise
+            time.sleep(delay)
+    cli.unlink()
+
+
 def verify(target, signed, root_pin, row, source, run, attempt, *, archive_dir=None):
     records = json.loads(PINS.read_text(encoding="utf-8"))
     if not re.fullmatch("[0-9a-f]{40}", records["source_commit"]):
@@ -166,7 +181,11 @@ def verify(target, signed, root_pin, row, source, run, attempt, *, archive_dir=N
         cli = unpack(archive_dir / pin["archive"], pin, work)
         print(f"Talos {records['version']} {records['source_commit']} {target} SHA-256 {pin['sha256']}")
         print(f"Producer {source} run {run} attempt {attempt} root SHA-256 {root_pin}")
-        exercise(cli, repository, work, target, root_pin, digest_0)
+        try:
+            exercise(cli, repository, work, target, root_pin, digest_0)
+        finally:
+            if os.name == "nt" and cli == work / "talos.exe":
+                remove_windows_cli(work)
 
 
 if __name__ == "__main__":

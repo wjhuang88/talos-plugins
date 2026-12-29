@@ -391,3 +391,50 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
     let png = encode(extent, &pixels)?;
     current().then_some(Capture { extent, png })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passive_probe_then_graphics_and_png_without_a_target() {
+        // Match the helper's order on a single worker. Do not resolve any
+        // HWND, create a capture item, start capture or access a surface.
+        let available = supported();
+        let _apartment = crate::windows::Apartment::enter().expect("MTA");
+        // SAFETY: same MTA thread, balanced by the guard below.
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.expect("Windows Runtime");
+        let _runtime = Runtime;
+        if available {
+            assert!(GraphicsCaptureSession::IsSupported().expect("second support query"));
+            let _ = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
+                .expect("capture interop");
+            let graphics = Graphics::new().expect("D3D11");
+            let _pool = Pool(
+                Direct3D11CaptureFramePool::CreateFreeThreaded(
+                    &graphics.device,
+                    DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                    1,
+                    SizeInt32 {
+                        Width: 400,
+                        Height: 260,
+                    },
+                )
+                .expect("empty pool"),
+            );
+        }
+        let extent = Extent {
+            width: 400,
+            height: 260,
+            scale_milli: 1000,
+        };
+        let bgr = [255, 0, 0].repeat(400 * 260);
+        assert!(encode(extent, &bgr[1..]).is_none());
+        let png = encode(extent, &bgr).expect("in-memory WIC PNG");
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"));
+        assert_eq!(png[16..20], 400u32.to_be_bytes());
+        assert_eq!(png[20..24], 260u32.to_be_bytes());
+        assert_eq!(png[24..29], [8, 2, 0, 0, 0]);
+        assert!(png.ends_with(b"\0\0\0\0IEND\xaeB\x60\x82"));
+    }
+}

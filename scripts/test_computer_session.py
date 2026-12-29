@@ -3,6 +3,7 @@ from io import BytesIO
 from itertools import product
 import json
 import struct
+import subprocess
 import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,6 +19,24 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_short_fixture_frames_report_only_a_fixed_stage_and_process_outcome(self):
+        from qualify_computer_actions import Session
+        for data, code, stage, outcome in [
+                (b"", 1, "EOF before Computer prefix", "session error"),
+                (b"", -1073741819, "EOF before Computer prefix", "access violation"),
+                (b"x", 0xc0000409, "short Computer prefix", "fast fail"),
+                (b"secret", 0x12345678, "invalid Computer frame length", "other exit"),
+                (b"\0\0\0\x10secret", None, "truncated Computer frame", "still running")]:
+            wait = Mock(return_value=code, side_effect=subprocess.TimeoutExpired("child", 1) if code is None else None)
+            child = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(data), wait=wait)
+            client = SimpleNamespace(nonce="ours", count=6, child=child)
+            with self.assertRaises(ValueError) as raised:
+                Session.call(client, {"observe": {"private": "secret"}})
+            self.assertEqual(str(raised.exception), f"fixture request 7 failed: {stage} ({outcome})")
+            wait.assert_called_once_with(timeout=1)
+            sent = child.stdin.getvalue()
+            self.assertEqual(int.from_bytes(sent[:4], "big"), len(sent) - 4)
+
     def test_fixture_errors_only_report_matching_fixed_categories(self):
         from qualify_computer_actions import Session
         for session, raw, expected in [("ours", '"unsupported"', "fixture request 7 failed with unsupported"),

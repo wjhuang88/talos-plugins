@@ -34,16 +34,24 @@ def decode(data):
     return json.loads(data, object_pairs_hook=fields, parse_float=reject, parse_constant=reject)
 
 
+class FrameReadError(ValueError):
+    """Only fixed descriptions. A partial response can contain sensitive bytes."""
+
+
 def exchange(child, session, message):
     data = json.dumps({"session": session, **message}).encode()
     child.stdin.write(len(data).to_bytes(4, "big") + data)
     child.stdin.flush()
     prefix = child.stdout.read(4)
+    if len(prefix) != 4:
+        raise FrameReadError("short Computer prefix" if prefix else "EOF before Computer prefix")
     size = int.from_bytes(prefix, "big")
     limit = 1024 if message["type"] == "hello" else 65536
-    require(len(prefix) == 4 and 1 <= size <= limit, "invalid Computer frame length")
+    if not 1 <= size <= limit:
+        raise FrameReadError("invalid Computer frame length")
     body = child.stdout.read(size)
-    require(len(body) == size, "truncated Computer frame")
+    if len(body) != size:
+        raise FrameReadError("truncated Computer frame")
     reply = decode(body)
     require(type(reply) is dict and reply.get("session") == session, "wrong Computer session")
     for key in ("id", "major", "minor", "max_frame"):

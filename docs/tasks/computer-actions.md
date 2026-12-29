@@ -102,6 +102,16 @@ matched. Preserve [the host receipt](https://github.com/wjhuang88/talos/issues/1
 and [the producer receipt](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8186088250).
 This semantic-only result does not qualify new visual actions.
 
+During the [first main package check](https://github.com/wjhuang88/talos-plugins/actions/runs/52523625844/job/162518818340)
+the Windows CLI installed the inactive 0.1.0 and 0.1.1 test packages
+and restored the original 0.1.0 digest. Removing the temporary CLI
+then failed with sharing violation 32. All 11 jobs passed on the
+[unchanged full rerun](https://github.com/wjhuang88/talos-plugins/actions/runs/52523625844/attempts/2)
+including [the Windows consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52523625844/job/162525734027).
+The session TBND matched in both attempts. Bound a cleanup retry to
+that temporary executable, after process exit and only for error 32.
+Never retry installation, rollback or an application action.
+
 ## C6 and C7 Windows handoff
 
 Use the [action profile and desktop procedure](../../computer/actions/README.md#approved-images-and-directed-input)
@@ -124,3 +134,105 @@ Keep separate receipts for the 0.2.0 build, isolated native desktop,
 physical DPI and multi-monitor cases, and ordinary TUI and SDK
 installation. Carry forward only the evidence allowed by decision 024.
 Leave public 0.1.0 files intact.
+
+### First Windows visual run
+
+[PR #213](https://github.com/wjhuang88/talos-plugins/pull/213) merged at
+`c86850dbb36a21cec01090e5175845ede911ed6e` after technical, security
+and API review and [22 passing checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52525282807).
+The [main build](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713866/job/162526583016)
+matched the [reviewed build](https://github.com/wjhuang88/talos-plugins/actions/runs/52525282807/job/162504821427)
+byte for byte. Windows x64 MSVC, Rust 1.99.0, 839,168-byte helper
+`b3e3ec0dd4814d4585effb6bf72423f801131eb533ef136cd2130752b2d0f2e7`,
+339,039-byte 0.2.0 TBND
+`29b8ecabae47d92f618dbbb7df785fd942daaadbc7b285f3f23346d3b7873d83`.
+Both passive sessions, CLI and Kit inspection and all 11 Computer
+jobs passed. The installed CLI checks covered inactive fixtures only.
+
+On 2026-12-29 the [isolated manual job](https://github.com/wjhuang88/talos-plugins/actions/runs/52531785559/job/162526838528)
+rebuilt both digests on GitHub Windows Server 2025, image 20261213.340.1,
+10.0.26100, session 2 at 96 DPI. The test authorized local capture of
+the new synthetic form only. All 13 semantic cases passed with zero
+guard or unrelated events. Semantic fixture SHA-256
+`5973329f79b4fe53be1c5079921aa28f30783bc5c2f86278c7cf17922ccdd378`,
+visual fixture
+`d50cd572e72adfe77d013d2544d501966c21d89f51248dce64f1daebe6700c24`.
+The visual case selected the button and reobserved its new label.
+The first image request failed at the response length check.
+The driver could not distinguish an early pipe close from an invalid
+length. No image was verified and no scroll or later input was sent.
+Keep [the producer report](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8187418926)
+and [the host notice](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8187417736).
+Use a new isolated run with the bounded failure categories before
+claiming visual support.
+
+## C8 platform preflight
+
+This is the [#210](https://github.com/wjhuang88/talos-plugins/issues/210)
+producer matrix for [#1583](https://github.com/wjhuang88/talos/issues/1583).
+A probe runs outside the bundle. No new operation is available in any
+[public 0.1.0 preview](../releases/index.md#contents). The legacy session
+can enumerate eligible windows, observe editable controls and replace an
+entire value. See [#10](computer-extraction.md) for its device limits.
+
+| Host target | Semantic invocation | Window image | Directed input |
+| --- | --- | --- | --- |
+| x86_64-pc-windows-msvc | C5 passed on the isolated desktop | First C6 response failed | C7 blocked on a verified observation |
+| aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
+| x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
+| x86_64-unknown-linux-musl | No action profile | X11 probe only, Wayland capability probes only | Unsupported |
+| aarch64-unknown-linux-musl | No action profile | No new device check | Unsupported |
+
+Do not infer authorization for a value, key, screenshot or model request
+from a capability. Without an action profile, keep these new operations
+unavailable. Run the [macOS checks](../../computer/qualification/macos/README.md#independent-passive-permission-checks)
+under the intended identity. A preflight for a separate executable
+does not establish AX invocation or permission for the installed helper.
+
+### Linux observations on 2026-12-29
+
+Built on Arch Linux x86_64 with Rust 1.99.0, locked, debug,
+`--target x86_64-unknown-linux-musl`. The test checkout started at
+`82b4fdf92a665b68c5a4238a839378716a64072f` and added the standalone
+portal example to the existing `atspi` feature. No helper source or
+lockfile changed in this check. Portal source SHA-256
+`7f527ad23ade4152921049a408cd9dc0ada817dd77db35610179ba7028ea87a4`,
+manifest `18dc5e7b9c28cfe98a2f0f13b8667481e1020a01d1fc0a5f3f710170a17371db`
+and lockfile `459517293066a22646ff10f280f940694adaa0ef435bff495b44ec3f80ab8037`.
+These identify local qualification tools. No new Linux TBND was made.
+
+Used disposable Bubblewrap sessions with private home, PID, runtime,
+D-Bus and network namespaces, software rendering and no host display
+or input device. Xvfb 26.1.0-4, GTK 4.24.2, AT-SPI 2.62.2, niri 26.04,
+headless Mutter 51.2, PipeWire 1.6.12, xdg-desktop-portal 1.22.2 and
+its GNOME backend 51.0. The document portal lacked FUSE in isolation.
+No document operations or live user sessions were required.
+
+| Example and feature | Local executable SHA-256 | Independent result |
+| --- | --- | --- |
+| [qualify_x11_capture](../../computer/examples/qualify_x11_capture.rs), x11,atspi | `306f928fa031994519dcc8f79a49aac69dcac88ec2791b093fdbebf63d4863a7` | Covered target 19,200 green pixels, visible control rectangle 19,200 red. Wrong session, previous observation, both revocation points, resize and destruction refused. |
+| [qualify_atspi](../../computer/qualification/linux/atspi/probe.rs), x11,atspi | `4a38b851db61229ae807df0da056d0e73cde82aaadcce5be71a14b88adb4d276` | GTK readback on X11 and nested niri verified Unicode replacement, stale and denied references and a lost reply after mutation. The write to A on niri kept B focused. |
+| [qualify_wayland_portal](../../computer/qualification/linux/portal.md), atspi | `992e089b0ff864ff75f2f0a0e6b954fadb0b48bd139f585719503f168da095e9` | Compared public property masks to independent busctl readings on each isolated session. |
+
+For each Wayland configuration the probe found no portal before explicit
+fixture startup. Then it took four samples, three with independent public
+property checks. The [private test bus](../../computer/qualification/linux/test-portal.py)
+also covered malformed values, denied reads, independent timeouts and
+withdrawal. It reported a window with an explicitly zero device mask
+separately from a window with an unavailable input interface.
+
+| Wayland configuration | ScreenCast sources | RemoteDesktop devices |
+| --- | --- | --- |
+| Nested niri over private Xvfb | 0 | 0 |
+| Headless Mutter with both GNOME interfaces ready before the public portal | 7 | 7 |
+| Headless Mutter with only ScreenCast configured | 7 | Unavailable |
+| Headless Mutter with only RemoteDesktop configured | Unavailable | 7 |
+| Headless Mutter with public portal started before backend readiness | 0 | 7 in this run, also 0 during setup experiments |
+
+The unavailable cases returned `InvalidArgs` for the omitted interface.
+Mask 7 includes all three known bits of the corresponding group. During
+cold startup the GNOME backend itself reported 7 while the public
+interface still reported zero. Preserve the public answer. No screenshot
+approval, portal session, frame or pointer delivery was tested here.
+Keep real grant, revocation, target-bound input and image readback
+separate from discovery.
