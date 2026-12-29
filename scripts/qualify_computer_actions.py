@@ -12,7 +12,8 @@ import threading
 import time
 import uuid
 
-from check_computer_session import ACTION_CAPABILITIES, SEMANTIC_ACTIONS, decode, digest, exchange, require
+from check_computer_session import (ACTION_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
+                                    decode, digest, exchange, require)
 from check_language_set import REPO
 from test_computer_fixture import COMPUTER, WINDOWS, check_session, check
 
@@ -60,6 +61,19 @@ def finish(app, clicks, edits):
     return int(events)
 
 
+def exit_reason(child):
+    # Never dump pipes, crash data or unrecognized exit values. Do not
+    # send another request or consume a later receipt on this channel.
+    try:
+        code = child.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        return "still running"
+    return {0: "normal exit", 1: "session error", 101: "panic", 0xc0000005: "access violation",
+            0xc00000fd: "stack overflow", 0xc0000374: "heap corruption",
+            0xc0000409: "fast fail", 0x80000003: "breakpoint",
+            0xe06d7363: "native exception"}.get(code & 0xffffffff, "other exit")
+
+
 class Session:
     def __init__(self, child):
         self.child = child
@@ -80,8 +94,12 @@ class Session:
     def call(self, operation, *, error=False):
         self.count += 1
         payload = json.dumps(dict(version=VERSION, operation=operation), separators=(",", ":"))
-        reply = exchange(self.child, self.nonce,
-                         dict(type="request", id=self.count, timeout_ms=15000, payload=payload))
+        try:
+            reply = exchange(self.child, self.nonce,
+                             dict(type="request", id=self.count, timeout_ms=15000, payload=payload))
+        except FrameReadError as error_reading:
+            detail = exit_reason(self.child)
+            raise ValueError(f"fixture request {self.count} failed: {error_reading} ({detail})") from None
         raw = reply.pop("payload", None)
         # Report only known protocol categories for this synthetic fixture.
         # Never copy a helper's payload, references or image into a failure log.

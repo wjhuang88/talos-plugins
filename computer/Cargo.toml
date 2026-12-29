@@ -62,3 +62,8 @@ windows-sys = { version = "=0.61.2", optional = true, features = [
 name = "qualify_session"
 path = "qualification/linux/atspi/session.rs"
 required-features = ["atspi"]
+
+[[example]]
+name = "qualify_wayland_portal"
+path = "qualification/linux/portal.rs"
+required-features = ["atspi"]

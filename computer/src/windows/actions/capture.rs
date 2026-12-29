@@ -8,10 +8,12 @@ use std::{
     time::{Duration, Instant},
 };
 use windows::{
+    Foundation::Metadata::{ApiInformation, IApiInformationStatics},
     Graphics::{
         Capture::{
             Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem,
-            GraphicsCaptureSession,
+            GraphicsCaptureSession, IDirect3D11CaptureFramePoolStatics2,
+            IGraphicsCaptureSessionStatics,
         },
         DirectX::{Direct3D11::IDirect3DDevice, DirectXPixelFormat},
         SizeInt32,
@@ -36,14 +38,85 @@ use windows::{
             WinRT::{
                 Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess},
                 Graphics::Capture::IGraphicsCaptureItemInterop,
-                RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize,
+                RO_INIT_MULTITHREADED, RoGetActivationFactory, RoInitialize, RoUninitialize,
             },
         },
     },
-    core::{Interface, factory},
+    core::{Interface, RuntimeName, Type, h},
 };
 
-struct Runtime;
+// The static WinRT methods in windows 0.62 cache agile factories across
+// RoUninitialize. A capabilities probe may own the last apartment in the
+// process. Acquire scoped factories for each call, including later sessions
+// in an embedding process. None can outlive the worker's runtime guard.
+struct Runtime(std::marker::PhantomData<std::rc::Rc<()>>);
+
+impl Runtime {
+    fn enter() -> Option<Self> {
+        // SAFETY: balances S_OK and S_FALSE on the same MTA thread.
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.ok()?;
+        Some(Self(std::marker::PhantomData))
+    }
+
+    fn supported(&self) -> Option<bool> {
+        // SAFETY: use each generated interface with its own vtable and
+        // initialized output. As in the windows 0.62 projection, pass the
+        // transparent HSTRING handles by value, not pointers to UTF-16 text.
+        // Both handles refer to static literals and remain borrowed.
+        unsafe {
+            let session: IGraphicsCaptureSessionStatics =
+                RoGetActivationFactory(&GraphicsCaptureSession::NAME.into()).ok()?;
+            let mut available = false;
+            (session.vtable().IsSupported)(session.as_raw(), &mut available)
+                .ok()
+                .ok()?;
+            if !available {
+                return Some(false);
+            }
+            let info: IApiInformationStatics =
+                RoGetActivationFactory(&ApiInformation::NAME.into()).ok()?;
+            let class = h!("Windows.Graphics.Capture.GraphicsCaptureSession");
+            let property = h!("IncludeSecondaryWindows");
+            let mut present = false;
+            (info.vtable().IsPropertyPresent)(
+                info.as_raw(),
+                std::mem::transmute_copy(class),
+                std::mem::transmute_copy(property),
+                &mut present,
+            )
+            .ok()
+            .ok()?;
+            Some(present)
+        }
+    }
+
+    fn interop(&self) -> Option<IGraphicsCaptureItemInterop> {
+        // SAFETY: request the interop interface of the system capture item.
+        unsafe { RoGetActivationFactory(&GraphicsCaptureItem::NAME.into()) }.ok()
+    }
+
+    fn pool(&self, device: &IDirect3DDevice, size: SizeInt32) -> Option<Pool> {
+        // SAFETY: use the generated free-threaded ABI with a live WinRT
+        // device. Adopt the returned reference once and only on success.
+        unsafe {
+            let factory: IDirect3D11CaptureFramePoolStatics2 =
+                RoGetActivationFactory(&Direct3D11CaptureFramePool::NAME.into()).ok()?;
+            let mut raw = null_mut();
+            (factory.vtable().CreateFreeThreaded)(
+                factory.as_raw(),
+                device.as_raw(),
+                DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                1,
+                size,
+                &mut raw,
+            )
+            .ok()
+            .ok()?;
+            Some(Pool(Type::from_abi(raw).ok()?))
+        }
+    }
+}
+
 impl Drop for Runtime {
     fn drop(&mut self) {
         // SAFETY: exactly one successful RoInitialize on this worker.
@@ -281,19 +354,9 @@ fn encode(extent: Extent, pixels: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub(super) fn supported() -> bool {
-    use windows::Foundation::Metadata::ApiInformation;
-    use windows::core::h;
-    // SAFETY: query platform support only. This creates no capture target,
-    // enumerates no windows and never requests permission.
-    if unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_err() {
-        return false;
-    }
-    let _runtime = Runtime;
-    GraphicsCaptureSession::IsSupported().unwrap_or(false)
-        && ApiInformation::IsPropertyPresent(
-            h!("Windows.Graphics.Capture.GraphicsCaptureSession"),
-            h!("IncludeSecondaryWindows"),
-        )
+    // Passive query only. No target, enumeration or permission request.
+    Runtime::enter()
+        .and_then(|runtime| runtime.supported())
         .unwrap_or(false)
 }
 
@@ -313,14 +376,12 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
     if !current() {
         return None;
     }
-    // SAFETY: this worker already owns an MTA. Balance even S_FALSE.
-    unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.ok()?;
-    let _runtime = Runtime;
-    if !GraphicsCaptureSession::IsSupported().ok()? {
+    let runtime = Runtime::enter()?;
+    if !runtime.supported()? {
         return None;
     }
     let hwnd = HWND(state.window as _);
-    let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().ok()?;
+    let interop = runtime.interop()?;
     if !current() {
         return None;
     }
@@ -344,15 +405,7 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
         scale_milli,
     };
     let graphics = Graphics::new()?;
-    let pool = Pool(
-        Direct3D11CaptureFramePool::CreateFreeThreaded(
-            &graphics.device,
-            DirectXPixelFormat::B8G8R8A8UIntNormalized,
-            1,
-            size,
-        )
-        .ok()?,
-    );
+    let pool = runtime.pool(&graphics.device, size)?;
     let session = Session(pool.0.CreateCaptureSession(&item).ok()?);
     session.0.SetIsCursorCaptureEnabled(false).ok()?;
     session.0.SetIncludeSecondaryWindows(false).ok()?;
@@ -390,4 +443,51 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
     layout.redact(state, &mut pixels)?;
     let png = encode(extent, &pixels)?;
     current().then_some(Capture { extent, png })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passive_probe_then_graphics_and_png_without_a_target() {
+        for _ in 0..3 {
+            exercise();
+        }
+    }
+
+    fn exercise() {
+        // Match the helper's order on a single worker. Do not resolve any
+        // HWND, create a capture item, start capture or access a surface.
+        let available = supported();
+        let _apartment = crate::windows::Apartment::enter().expect("MTA");
+        let runtime = Runtime::enter().expect("Windows Runtime");
+        assert_eq!(runtime.supported().unwrap_or(false), available);
+        if available {
+            let _interop = runtime.interop().expect("capture interop");
+            let graphics = Graphics::new().expect("D3D11");
+            let _pool = runtime
+                .pool(
+                    &graphics.device,
+                    SizeInt32 {
+                        Width: 400,
+                        Height: 260,
+                    },
+                )
+                .expect("empty pool");
+        }
+        let extent = Extent {
+            width: 400,
+            height: 260,
+            scale_milli: 1000,
+        };
+        let bgr = [255, 0, 0].repeat(400 * 260);
+        assert!(encode(extent, &bgr[1..]).is_none());
+        let png = encode(extent, &bgr).expect("in-memory WIC PNG");
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"));
+        assert_eq!(png[16..20], 400u32.to_be_bytes());
+        assert_eq!(png[20..24], 260u32.to_be_bytes());
+        assert_eq!(png[24..29], [8, 2, 0, 0, 0]);
+        assert!(png.ends_with(b"\0\0\0\0IEND\xaeB\x60\x82"));
+    }
 }

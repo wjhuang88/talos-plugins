@@ -37,6 +37,33 @@ failed on captured color values. The paired probe compares captured samples in
 the same format. Each phase starts a new probe process. Revocation during an
 active capture session requires separate evidence.
 
+### Independent passive permission checks
+
+On macOS 11 or later, compile the [paired preflight](check-access.swift)
+as a separate executable. Use a disposable account and keep the
+responsible application, launch method and executable fixed.
+
+```sh
+swiftc check-access.swift -o check-access
+./check-access --check
+shasum -a 256 check-access
+./check-access --isolated-macos
+```
+
+The self-test checks all four combinations without asking the OS for
+either permission. The second run checks `AXIsProcessTrusted` and
+`CGPreflightScreenCaptureAccess` separately for this probe. Neither
+check requests a grant, selects a target or samples pixels. Record
+both flags, OS, CPU and digest. A successful run can report two
+denials. The hosted checks measure this probe in the runner context.
+They cannot establish a grant for a helper installed under another
+identity or qualify the actual window operations.
+
+For a device run, record both denied, Accessibility alone, Screen
+Recording alone, both allowed and withdrawal separately with the
+operator. Relaunch if required by macOS. Keep the AX and paired window
+checks below separate. Do not prompt from implicit discovery.
+
 ### Passive Accessibility qualification
 
 Compile once with `swiftc check-ax.swift -o check-ax` in this directory. Run

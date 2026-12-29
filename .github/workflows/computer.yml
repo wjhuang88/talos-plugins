@@ -131,6 +131,17 @@ jobs:
         run: |
           cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
+      - name: Distinguish window sources and input devices on a private test bus
+        if: runner.os == 'Linux'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if ! /usr/bin/python3 -c 'from gi.repository import Gio' || ! command -v dbus-daemon; then
+            sudo apt-get update
+            sudo apt-get install -y python3-gi dbus-daemon
+          fi
+          cargo build --locked --target "$TARGET" --features atspi --example qualify_wayland_portal
+          /usr/bin/python3 -B qualification/linux/test-portal.py "target/$TARGET/debug/examples/qualify_wayland_portal"
       - name: Check Windows UI Automation and the standalone probe
         if: runner.os == 'Windows'
         run: |
@@ -160,6 +171,11 @@ jobs:
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
           "$RUNNER_TEMP/session-app" --check
+          "$RUNNER_TEMP/check-access" --check
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sw_vers -productVersion
+          shasum -a 256 "$RUNNER_TEMP/check-access"
+          "$RUNNER_TEMP/check-access" --isolated-macos
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
@@ -338,6 +354,9 @@ jobs:
         with:
           name: computer-signed-rehearsal
           path: ${{ runner.temp }}/computer-signed
+      - name: Check temporary CLI cleanup under Windows file sharing
+        if: runner.os == 'Windows'
+        run: python -B scripts/test_computer_host.py
       - name: Test inactive installation with the published CLI
         shell: bash
         env:

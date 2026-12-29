@@ -3,6 +3,10 @@
 For the separate Windows x64 0.2.0 local candidate, see the
 [action profile, synthetic exchanges and isolated check](actions/README.md).
 Existing 0.1.0 downloads and the six-operation session remain unchanged.
+See the [platform matrix](../docs/tasks/computer-actions.md#c8-platform-preflight),
+[Wayland source and input checks](qualification/linux/portal.md) and
+[macOS permission checks](qualification/macos/README.md#independent-passive-permission-checks)
+before selecting a device test.
 
 This standalone Rust workspace exercises the v1 window inventory and focus contracts against
 a deterministic in-process desktop. It requires no display server or desktop
