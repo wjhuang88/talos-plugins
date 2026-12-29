@@ -17,6 +17,12 @@ conformance, packaging and qualification of new operations. Talos owns
 the public protocol, supported versions, approvals, model disclosure,
 execution loop, recovery and acceptance of the installed TUI and SDK.
 
+The [96 DPI Windows result](#windows-x64-isolated-result-at-96-dpi)
+qualifies a local 0.2.0 candidate for isolated host testing. See the
+[remaining device and host checks](#next-windows-operator-checks) and
+the [five-target matrix](#c8-platform-preflight). All published 0.1.0
+files remain unchanged.
+
 ## Delivery sequence
 
 1. **C5 Windows controls.** Select an enabled named button in a window
@@ -163,8 +169,7 @@ The driver could not distinguish an early pipe close from an invalid
 length. No image was verified and no scroll or later input was sent.
 Keep [the producer report](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8187418926)
 and [the host notice](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8187417736).
-Use a new isolated run with the bounded failure categories before
-claiming visual support.
+The later runs below record the bounded failure checks and recovery.
 
 The [no-window regression](https://github.com/wjhuang88/talos-plugins/actions/runs/52533399587/job/162532500620)
 at `7f9c3fab8589335f7d1a36e3b2475fe9ea5832f9` was designed to exercise the same WinRT
@@ -248,9 +253,105 @@ before requesting that image or click. The aggregate fixture error did
 not identify the failing condition. See the
 [host handoff](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8188599592) and
 [producer receipt](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8188600692).
-Raise the existing shield without activation and check its position,
-focus and hit independently before accepting a covered sample. Keep
-the remaining refusal cases open until the full suite passes.
+The next run verified the shield independently.
+
+### Windows x64 isolated result at 96 DPI
+
+[PR #215](https://github.com/wjhuang88/talos-plugins/pull/215) merged as
+`bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf` after independent technical,
+security and API re-review of `9e4a8adab1d077f1a51ff058c7158f6d2714cc4c`
+and [22 successful checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52542102515).
+The trees match. Since #214, changes were confined to the test application,
+driver, tests and this record. The shield moves without requesting
+activation. In the occlusion case the app checks focus, the covered
+rectangle, foreground and stacking order before capture, after image
+validation and at completion. The disabled overlay case also verifies
+the hit before disabling the shield.
+
+The [manual main run](https://github.com/wjhuang88/talos-plugins/actions/runs/52545358866/job/162573563307)
+on 2026-12-29 rebuilt the helper from clean source on GitHub-hosted
+Windows Server 2025, image 20261213.340.1, OS 10.0.26100, x64 MSVC,
+Rust 1.99.0, Python 3.14, unlocked session 2 at 96 DPI. The operator
+authorized this private caller to act on its new WinForms target and
+locally capture only the synthetic visual form. No model received pixels.
+The table records SHA-256 for the two candidate files and the two
+separately compiled test applications.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| 0.2.0 actions TBND | 337,706 | `804773f544883f2356ebb6a6a0f479887b6177900c1f9265a8e83b07e35eff63` |
+| Native helper | 833,024 | `1396520cb4a4f5ae6ee667421e089ca0a29f82f0134f52438a885cacead0b384` |
+| [Semantic fixture](../../computer/qualification/windows/uia/actions-app.cs), compiled | Unrecorded | `bc17c21aa76e32e88642edfbad0a06fe0e9bdbdb8413a4930a83e6a506992a73` |
+| [Visual fixture](../../computer/qualification/windows/uia/visual-app.cs), compiled | Unrecorded | `8d86e99fd6e0327e1fa91a5660f0393e9e0490748f6490db0a1fc6c4c72763f8` |
+
+All 13 semantic and 23 visual cases passed. The [driver](../../scripts/qualify_computer_actions.py)
+read 26 complete 400 × 260 client PNGs at scale 1000. The
+[independent decoder](../../computer/qualification/windows/uia/readback.py)
+checked the target colors, masked Edit sample and absence of magenta.
+All 36 cases reported zero unrelated and guard events.
+
+| Check | Independent observation |
+| --- | --- |
+| No capture | One invocation and one whole-value replacement in the positive case. Stopping without dispatch and stale or ambiguous controls made no change. |
+| Visual task | Selected 待办, read 已选择, scrolled once at (81, 140), opened Sample B at the same point on a new observation and read 已完成. Blue, yellow and green samples matched. Right and insertion of 中文✓ into LR completed once. All seven counters were one. |
+| Occlusion | The covered sample remained blue. With a pre-existing cover, a newly placed cover or a disabled overlay the click returned `stale_target` and caused no input. |
+| Refusal and stop | Stale or out-of-range references, a standard button as a pixel target, movement, resize, child changes, focus loss, a dialog, selection, changed canvas, exit and expiry caused no input. The password case returned no image. Stopping after one image produced no effects. |
+| Lost reply | One invocation in the semantic case. One selection and a single wheel event in the visual case. The caller terminated the worker without resending. |
+
+The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/52542102515/job/162563027923)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52545306405/job/162573358648)
+TBND files matched each other and #214 byte for byte. The helper and
+TBND hashes matched the desktop build. All
+[11 Computer jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/52545306405)
+passed. The [pinned preview.2 Kit](https://github.com/wjhuang88/talos-plugins/actions/runs/52545306405/job/162576923504)
+checked the action package statically. The [Windows consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52545306405/job/162577399292)
+installed, upgraded and rolled back inactive test packages. The separate
+preview.5 CLI and Kit checks repeated the nine rejection cases per
+version, withdrawal and restoration above against this main artifact.
+See [the producer receipt](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8189533353)
+and [the installed-host handoff](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8189532091).
+The installed host and public release remain unverified.
+
+### Next Windows operator checks
+
+Use a disposable, unlocked Windows x64 account with only the synthetic
+application. Start from a separate clean checkout of `bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf`.
+Use Rust 1.99.0 MSVC, a Windows SDK and Python 3.14. Keep the target,
+helper and caller at the same integrity level. Use the
+[interactive procedure](../../computer/actions/README.md#isolated-interactive-check)
+with a fresh output directory for each real display configuration.
+Build locally and retain each actual whole-file digest. Never execute
+a downloaded CI helper.
+
+* At 150% and 200%, require 144 and 192 DPI respectively from the
+  visual fixture. The driver checks `scale_milli` on every image.
+  Expect 1500 and 2000 respectively. On the 150% desktop run
+  `python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --visual --output target/visual-144`.
+  Use a distinct path on the 200% desktop.
+  Add `--second-monitor` on a dual-display setup. Require a confirmed
+  screen change, a stale refusal and zero effects. Do not count a
+  simulated scale or a skipped display as a device pass.
+* For installed tests use the same source-built 0.2.0 action profile
+  in each client under [Talos I436](https://github.com/wjhuang88/talos/blob/0e9a66ce41357aafa1196a99b9975a37425b5bc1/docs/iterations/I436-computer-actions.md).
+  The fixture process and its independent counters must remain separate
+  from the model. Use a fresh instance for each scenario. For the chat
+  task ending at 已完成, send `finish` to the fixture's private input and
+  expect `FINAL 1 1 1 1 0 0 0 0 0 True`.
+  The longer direct test also exercises Right and insertion. A local
+  approval keystroke on the same desktop can invalidate an observation.
+  Use independent review or decline the action. Do not disable that check.
+* Record the source and host revisions, target, build and fixture hashes,
+  device and permission scope, DPI, counters, refusal category, recovery
+  and shutdown. Never attach screenshots, raw pipes, grants or logins.
+  Apply [decision 024](../decisions/024-computer-source-acceptance.md)
+  before repeating any prior run. Reconcile uncertain input before
+  selecting [the original Windows preview](../releases/computer-0.1.0-windows.md#qualified-package)
+  on the compatible legacy entry point. Its TBND SHA-256 is
+  `8e4e70a3cbd279be2ebe33dd53963efa774252eb28024703b976b382cf0de85d`.
+
+Keep lock, logout, session changes, revocation, real user takeover,
+model disclosure, installed TUI and SDK behavior and the distribution
+decision open until each has its own evidence.
 
 ## C8 platform preflight
 
@@ -263,10 +364,10 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 
 | Host target | Semantic invocation | Window image | Directed input |
 | --- | --- | --- | --- |
-| x86_64-pc-windows-msvc | 13 isolated cases passed | 96 DPI images passed, shield setup failed | Task sequence and stop passed, refusal checks pending |
+| x86_64-pc-windows-msvc | 13 isolated cases passed | 96 DPI, mask and overlap passed | Click, scroll, Right, insertion, stop and refusal cases passed in the isolated app |
 | aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
 | x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
-| x86_64-unknown-linux-musl | No action profile | X11 probe only, Wayland capability probes only | Unsupported |
+| x86_64-unknown-linux-musl | No action profile | X11 probe and [Wayland configuration](#window-source-configuration-without-an-input-interface) only | Unsupported |
 | aarch64-unknown-linux-musl | No action profile | No new device check | Unsupported |
 
 Do not infer authorization for a value, key, screenshot or model request
@@ -352,3 +453,26 @@ Keep each debug build tied to its checkout.
 [Main](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711)
 confirmed both macOS versions, probe digests and flags, and both
 Linux private bus checks.
+
+### Window source configuration without an input interface
+
+In three fresh headless Mutter sessions using the ScreenCast-only
+configuration above, an independent GIO client confirmed that the
+public owner exposed ScreenCast and omitted RemoteDesktop. Before,
+during and after each check, the same musl probe built from
+`7282b4d26935d8c45ebf84b78ee5b25fa261f1a4` reported a window source
+and no readable input mask. Property reads returned 7 and InvalidArgs.
+
+For each check the client subscribed to the matching request path
+before calling `CreateSession` and `SelectSources` on that owner.
+The options requested one window only (`types=2`, `multiple=false`),
+a hidden cursor (`cursor_mode=1`) and no persistence (`persist_mode=0`).
+Both responses succeeded. No stream, device or restore token was returned.
+An exploratory check had assumed a positive Session version. This
+portal exported version 0. The three checks verified
+the actual property and Session interface before `Close`, then an
+absent interface and UnknownMethod on the same property afterwards.
+
+The client stopped before `Start`. There was no chooser, user grant,
+PipeWire stream, captured image or input. The repository probe remains
+passive. A configured source does not authorize capture or a pointer.
