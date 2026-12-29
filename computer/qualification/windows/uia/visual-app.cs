@@ -28,7 +28,9 @@ static class VisualApp {
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point position);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll", ExactSpelling=true)] static extern int GetWindowLongW(IntPtr window, int index);
+    [DllImport("kernel32.dll", ExactSpelling=true)] static extern void SetLastError(uint error);
+    [DllImport("user32.dll", ExactSpelling=true, SetLastError=true)]
+    static extern int GetWindowLongW(IntPtr window, int index);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after,
         int x, int y, int width, int height, uint flags);
     [DllImport("dwmapi.dll")] static extern int DwmFlush();
@@ -127,15 +129,22 @@ static class VisualApp {
         // The independent PNG reader checks this complete rectangle, including (81, 140).
         return bounds.Contains(new Rectangle(68, 124, 32, 24));
     }
-    static bool CheckCover(bool disabled) {
+    static bool HasOrder(IntPtr window, bool topmost) {
         const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 8;
+        // A valid extended style can be zero. .NET Framework does not
+        // clear the previous native error before calling GetWindowLongW.
+        SetLastError(0);
+        int style = GetWindowLongW(window, GWL_EXSTYLE);
+        if (style == 0 && Marshal.GetLastWin32Error() != 0) return false;
+        return ((style & WS_EX_TOPMOST) != 0) == topmost;
+    }
+    static bool CheckCover(bool disabled) {
         if (DwmFlush() != 0) return FailCover("flush");
         if (Form.ActiveForm != target || GetForegroundWindow() != target.Handle || !area.Focused)
             return FailCover("focus");
         if (failed) return FailCover("state");
         if (!guard.Visible || guard.Enabled == disabled ||
-            (GetWindowLongW(guard.Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0 ||
-            (GetWindowLongW(target.Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 ||
+            !HasOrder(guard.Handle, true) || !HasOrder(target.Handle, false) ||
             !CoversSample(target.RectangleToClient(guard.RectangleToScreen(guard.ClientRectangle))))
             return FailCover("geometry");
         // WindowFromPoint can skip disabled windows. Always test before disabling.

@@ -218,7 +218,8 @@ reproduced both hashes. The TBND matched the PR file byte for byte.
 All [11 Computer jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711)
 passed including the [Windows consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52537668711/job/162552024672).
 On #213 the [first Intel language consumer](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/job/162533842425)
-timed out downloading. The [failed-job rerun](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/job/162538236257)
+timed out listing artifacts for download. The
+[failed-job rerun](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/job/162538236257)
 rejected the previous attempt's producer. All nine jobs passed on the
 [unchanged full rerun](https://github.com/wjhuang88/talos-plugins/actions/runs/52531713104/attempts/3)
 with each consumer bound to that attempt.

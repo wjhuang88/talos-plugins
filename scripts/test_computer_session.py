@@ -20,6 +20,24 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_fixture_accepts_only_lf_or_crlf_and_limits_final_cover_errors(self):
+        from qualify_computer_actions import change, finish_visual
+        for ending in (b"\n", b"\r\n", b"\r\r\n", b"\r", b""):
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(b"CHANGED cover" + ending))
+            if ending in (b"\n", b"\r\n"):
+                change(app, "cover")
+            else:
+                with self.assertRaises(ValueError):
+                    change(app, "cover")
+            self.assertEqual(app.stdin.getvalue(), b"cover\n")
+        for reason in ("geometry", "private data"):
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(f"FAILED cover {reason}\r\n".encode()))
+            with self.assertRaises(ValueError) as err:
+                finish_visual(app, "0 0 0 0 0 0 0")
+            self.assertEqual(str(err.exception), "fixture cover failed at geometry" if reason == "geometry"
+                             else "visual application state or counters differ")
+            self.assertEqual(app.stdin.getvalue(), b"finish\n")
+
     def test_occlusion_requires_cover_before_and_after_image_before_dispatch(self):
         from qualify_computer_actions import exercise_visual
         for receipt in (b"CHANGED check-cover\n", b"CHANGED cover\n", b"FAILED cover focus\n", b"\xff\n"):
