@@ -1,7 +1,14 @@
-# Windows action session
+# Native action sessions
 
-For the separate [Linux semantic producer](../qualification/linux/actions/README.md),
-use the same seven semantic operations and the Linux-specific device limits.
+Use [Linux AT-SPI](../qualification/linux/actions/README.md) or
+[macOS AX](../qualification/macos/README.md#isolated-semantic-actions)
+for the unpublished seven-operation producers. They use the
+[semantic payloads](semantic.json) with no attachments. Keep each
+application and helper in the same isolated local login. On all new
+action builds `set_value` requires a nonempty string without NUL. The
+legacy profile and historical binaries are unchanged.
+
+## Windows action session
 
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) tracks the
 [Windows x64 0.2.0 preview](../../docs/releases/computer-0.2.0-windows.md).

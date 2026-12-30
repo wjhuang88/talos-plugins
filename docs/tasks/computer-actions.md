@@ -425,8 +425,8 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 | Host target | Semantic invocation | Window image | Directed input |
 | --- | --- | --- | --- |
 | x86_64-pc-windows-msvc | 13 private cases and installed TUI and SDK checks | Mask and overlap at 96 DPI, installed visual app at 144 DPI | Click, scroll, Right, insertion, stop and refusal in the isolated app. [Installed results](#installed-windows-clients) include recovery. |
-| aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
-| x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
+| aarch64-apple-darwin | [AX semantic candidate](#five-target-action-candidates), device pending | Prior 2× standalone capture only | Unsupported |
+| x86_64-apple-darwin | AX semantic candidate, secondary, device pending | No physical check | Unsupported |
 | x86_64-unknown-linux-musl | [Local GTK actions on X11 and Wayland](#linux-semantic-producer) | [X11 and Wayland qualification only](#linux-display-qualification-on-2026-12-31) | Unsupported |
 | aarch64-unknown-linux-musl | Local build profile, no interactive evidence | No new device check | Unsupported |
 
@@ -506,6 +506,79 @@ No downloaded helper ran. This qualifies a local producer. ARM64
 interaction, actual seat transitions, installed-client approval and
 recovery, visual operations and distribution remain open. Return to the
 matching 0.1.0 legacy selection only after resolving any pending effect.
+
+[PR #219](https://github.com/wjhuang88/talos-plugins/pull/219) merged as
+`0fea3fd340deeb5b03c8b487fb64145a5c85a4ce`. [Main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/52797094782)
+reproduced the PR packages on both native Linux CPUs. The x86_64 build
+also matched a fresh local build from the merge. ARM64 was 1,561,084
+bytes, SHA-256 `3c0ac7da5a11abd8e597d6d6efe6aa3d1239d6034e8631c95ff74e5ed95dc1cc`.
+Both downloads passed the three offline readers above, 12 positive and
+48 negative checks in total. [PR #220](https://github.com/wjhuang88/talos-plugins/pull/220)
+merged the separate display qualification at
+`03fef6ef7b7c7ccacb851de5249025c46b9f9e51` after
+[22 successful checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52861577803)
+and one conditional skip.
+
+### Five-target action candidates
+
+Use the [pinned Talos action parser](https://github.com/wjhuang88/talos/blob/d7895c1e35dcec6c7a5b7dea924fb09ca6c3e5dc/crates/talos-tools/src/computer_host/local/actions.rs)
+and [semantic](../../computer/actions/semantic.json) and
+[visual](../../computer/actions/visual.json) samples. All five packages
+use `talos-computer` 0.2.0, schema 4, `computer` 1.0.0, ABI 1 and
+protocol 1.0. The Windows image-capable profile can add all five visual
+operations after the seven semantic ones. The other four builds offer
+only the seven. The reference parser accepts these two shapes. Any future
+partial visual profile must start its extension with `observe` and keep
+the remaining supported operations in order. It requires compatible host
+negotiation and separate approval to capture and disclose. No new image
+path, global input, default activation or distribution is part of this
+handoff. Keep [#1583](https://github.com/wjhuang88/talos/issues/1583)
+as the completed Windows record. Talos owns further client acceptance.
+
+The [macOS procedure](../../computer/qualification/macos/README.md#isolated-semantic-actions)
+covers the AX adapter, private AppKit control pipe, single foreground
+window and operator permission conditions. The standalone helper starts
+monitoring console ownership only at inventory. The old AX and Windows
+results remain tied to their own source and scope.
+
+Independent review rejected the first AX implementation `adef7f58`.
+A control could change during the last window query while its old
+authorization remained usable. [4519058f](https://github.com/wjhuang88/talos-plugins/commit/4519058fd961a763ab652e488eb7827fa9a789d3)
+rechecks the complete ordered projection after the query and the
+selected control again before dispatch. Portable tests cover a rename,
+a duplicate and lost writability with zero attempts. Authority loss
+after delivery leaves one uncertain effect. AX remains sampled.
+New action profiles also consume the observation and refuse empty or
+NUL-containing replacements. Legacy replacement is unchanged.
+
+Technical, security and API follow-up reviews accepted
+[d154b2a7](https://github.com/wjhuang88/talos-plugins/commit/d154b2a7eea2c5a4460f39f492ef62142c24ef13).
+The lock files and 59 reviewed dependency records are unchanged.
+Rust 1.99.0 passed all-target Clippy on both profile choices for
+x86_64 Linux musl, Windows MSVC and Apple Silicon. Local Linux tests
+passed for linux-actions (47), x11,atspi (53), the simulator (14)
+and the packager (40). The following x86_64 Linux results supersede
+the earlier producer for integration. Two clean builds and an
+independent build agreed. All three offline readers accepted the
+original and restored package and rejected the eight invalid cases.
+
+| Local file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| talos-computer-0.2.0-x86_64-unknown-linux-musl.tbnd | 1,580,401 | `f9020b4816ee2b42c85356d1d1ce25f1d53e532bf74370232b92ecb2dc7c36ea` |
+| plugins/talos-computer/helper | 5,411,616 | `f73023e88084d1b2a49450e8ec2cd31054fb7a21cb596f675c9e24814041c107` |
+
+The [native GTK application](../../computer/qualification/linux/actions/README.md#native-target-for-an-installed-host)
+compiled with GCC 16.2.1, SHA-256
+`a8280e50535ce5cfd93bd9ee3a0f4ccfb2f60aba5c9168fa9c5fe3731ef74a59`.
+On 2026-12-31 (Asia/Shanghai) the two isolated launchers each passed
+seven native executable cases and the 42 PyGObject cases above.
+Xvfb and nested niri each observed one invocation, a new label and
+one Unicode replacement in the native success case. Empty replacement,
+duplicate label, rename, changed focus, read-only edit and disable
+all refused with zero effects. Guard counts stayed zero. Login1 was
+simulated. No installed host or user desktop participated.
+Keep device interactions, lock transitions and host authorization
+separate from native builds, passive exchanges and Kit checks.
 
 ### Linux observations on 2026-12-29
 
