@@ -173,23 +173,33 @@ def refuse(app, case):
                 helper.stop(close=False)
                 expect(app)
                 return
-            elif case in ("late-label", "late-duplicate", "late-lock", "uncertain"):
+            elif case in ("late-label", "late-duplicate", "last-label", "last-duplicate",
+                          "last-readonly", "last-dialog", "late-lock", "locksignal", "seatsignal",
+                          "uncertain"):
                 # Three frame checks, then dispatch's full session check, a
                 # final lock sample and a post-delivery check on the same peer.
-                if case.startswith("late-") and case != "late-lock":
-                    MODE.write_text("after-4-hold")
+                if case.endswith(("label", "duplicate", "readonly", "dialog")):
+                    MODE.write_text("after-4-hold" if case.startswith("late-") else "after-5-hold")
 
                     def mutate():
                         until(Path("/tmp/queried").exists)
-                        state(app, "rename" if case == "late-label" else "duplicate")
+                        effect = case.split("-")[1]
+                        state(app, "rename" if effect == "label" else effect)
+                        if effect == "dialog":
+                            until(lambda: not state(app)["active"])
                         Path("/tmp/queried").unlink()
                         MODE.write_text("normal")
 
-                    helper.request("invoke_element", target, error="stale_target", barrier=mutate)
-                elif case == "late-lock":
-                    MODE.write_text("after-5-locked")
+                    if case == "last-readonly":
+                        helper.request("set_value", dict(target=edit, value="Task 演示"),
+                                       error="stale_target", barrier=mutate)
+                    else:
+                        helper.request("invoke_element", target, error="stale_target", barrier=mutate)
+                elif case != "uncertain":
+                    effect = "locked" if case == "late-lock" else case
+                    MODE.write_text(f"after-5-{effect}")
                     helper.request("invoke_element", target, error="stale_target")
-                    require(MODE.read_text() == "locked", "missing final lock check")
+                    require(MODE.read_text() == effect, "missing final lock check")
                 else:
                     MODE.write_text("after-6-locked")
                     helper.request("invoke_element", target, error="indeterminate")
@@ -201,6 +211,7 @@ def refuse(app, case):
                 MODE.write_text("normal")
                 helper.stop(close=False)
                 expect(app)
+                print("Confirmed refusal and zero effects", case)
                 return
             elif case == "cancel":
                 MODE.write_text("hold")
@@ -240,7 +251,8 @@ if __name__ == "__main__":
         require(login.stdout.readline() == b"ready\n", "private login fixture unavailable")
         happy()
         print("Button and Unicode edit passed")
-        cases = ["deny", "wrong", "visual", "relist", "reobserve", "replay", "duplicate",
+        cases = ["last-label", "last-duplicate", "last-readonly", "last-dialog", "locksignal",
+                 "seatsignal", "deny", "wrong", "visual", "relist", "reobserve", "replay", "duplicate",
                  "unsafe", "another", "protected", "masked", "focus", "rename", "disable",
                  "hide", "replace", "dialog", "locked", "inactive", "user", "seat",
                  "remote", "logout", "greeter", "tty", "session", "neighbor", "late-label",

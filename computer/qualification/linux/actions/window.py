@@ -100,6 +100,8 @@ def command(*_):
             return False
         extra.add_tick_callback(allocated)
         return True
+    elif op == "readonly":
+        entry.set_editable(False)
     elif op == "dialog":
         second.present()
     elif op != "status":

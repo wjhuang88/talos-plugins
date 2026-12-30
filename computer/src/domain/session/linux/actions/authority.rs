@@ -2,12 +2,16 @@
 //! can be shared between logins and is not proof of an interactive seat.
 use super::super::started;
 use std::{
+    cell::RefCell,
     fs::{self, File},
     os::unix::fs::MetadataExt,
     path::PathBuf,
+    pin::Pin,
+    task::{Context, Waker},
 };
 use zbus::{
-    Connection, Proxy, names::OwnedUniqueName, proxy::CacheProperties, zvariant::OwnedObjectPath,
+    Connection, MatchRule, MessageStream, Proxy, export::futures_core::Stream,
+    names::OwnedUniqueName, proxy::CacheProperties, zvariant::OwnedObjectPath,
 };
 
 pub(super) struct Process {
@@ -100,8 +104,64 @@ async fn proxy<'a>(
         .ok()
 }
 
+// Follow only the selected session and seat on the original system bus.
+// Changes invalidate the binding even if the next sample looks the same.
+// No subscription to application data or accessibility text events.
+pub(super) struct Watch(RefCell<Vec<MessageStream>>);
+
+impl Watch {
+    pub(super) async fn arm(bus: &Connection, login: &Login) -> Option<Self> {
+        let mut streams = Vec::with_capacity(3);
+        for path in [&login.session, &login.seat.1] {
+            let rule = MatchRule::builder()
+                .msg_type(zbus::message::Type::Signal)
+                .sender(login.owner.as_str())
+                .ok()?
+                .path(path.as_str())
+                .ok()?
+                .build();
+            streams.push(
+                MessageStream::for_match_rule(rule, bus, Some(8))
+                    .await
+                    .ok()?,
+            );
+        }
+        let owner = MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .sender("org.freedesktop.DBus")
+            .ok()?
+            .interface("org.freedesktop.DBus")
+            .ok()?
+            .member("NameOwnerChanged")
+            .ok()?
+            .add_arg(LOGIN)
+            .ok()?
+            .build();
+        streams.push(
+            MessageStream::for_match_rule(owner, bus, Some(8))
+                .await
+                .ok()?,
+        );
+        Some(Self(RefCell::new(streams)))
+    }
+
+    // Only pending is safe. A signal, error, closed or previously tripped
+    // stream is terminal. Check queued changes synchronously at dispatch.
+    pub(super) fn unchanged(&self) -> bool {
+        let mut streams = self.0.borrow_mut();
+        let mut cx = Context::from_waker(Waker::noop());
+        if streams
+            .iter_mut()
+            .any(|s| Pin::new(s).poll_next(&mut cx).is_ready())
+        {
+            streams.clear();
+        }
+        !streams.is_empty()
+    }
+}
+
 impl Login {
-    // Repeat the fast lock and activity checks after walking the control tree.
+    // Repeat the lock and activity checks before the final control comparison.
     // A query failure is never an unlocked indication.
     pub(super) async fn interactive(&self, bus: &Connection) -> bool {
         let Some(session) = proxy(

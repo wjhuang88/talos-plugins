@@ -2,6 +2,9 @@
 # Sandbox entry point. Refuse to run as a standalone desktop script.
 set -euo pipefail
 test "$0" = /fixture/start.sh && test -x /helper && test -x /xvfb || exit 1
+dbus-uuidgen > /etc/machine-id
+printf 'fixture:x:%s:%s:Fixture:/tmp/home:/bin/false\n' "$(id -u)" "$(id -g)" >/etc/passwd
+printf 'fixture:x:%s:\n' "$(id -g)" >/etc/group
 mkdir -m700 /tmp/home /tmp/runtime
 mkdir -m1777 /tmp/.X11-unix
 export DISPLAY=:37 GDK_BACKEND=x11

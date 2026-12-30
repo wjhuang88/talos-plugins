@@ -25,6 +25,12 @@ def prop(bus, sender, path, interface, key):
         else:
             mode = effect
             MODE.write_text(effect)
+    if key == "LockedHint" and mode in ("locksignal", "seatsignal"):
+        if mode == "locksignal":
+            bus.emit_signal(None, SESSION, SERVICE + ".Session", "Lock", None)
+        else:
+            change = GLib.Variant("(sa{sv}as)", (SERVICE + ".Seat", {}, ["ActiveSession"]))
+            bus.emit_signal(None, SEAT, "org.freedesktop.DBus.Properties", "PropertiesChanged", change)
     if key == "LockedHint" and mode == "hold":
         Path("/tmp/queried").touch()
         while MODE.read_text() == "hold":

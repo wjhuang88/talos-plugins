@@ -16,7 +16,6 @@ esac
 xvfb=$(command -v Xvfb)
 test -x "$xvfb"
 helper=$(python3 -B - "$target" <<'PY'
-from pathlib import Path
 import sys
 
 sys.path.insert(0, "scripts")
@@ -29,8 +28,8 @@ PY
 git rev-parse HEAD
 exec timeout -k 5 210 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
-    --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
-    --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/machine-id /etc/machine-id \
+    --ro-bind /etc/fonts /etc/fonts \
+    --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
     --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run --dir /var --symlink /run /var/run \
     --setenv HOME /tmp/home --setenv XDG_RUNTIME_DIR /tmp/runtime --setenv PATH /usr/bin \
     --setenv LANG C.UTF-8 --setenv GSK_RENDERER cairo --setenv GTK_A11Y atspi \

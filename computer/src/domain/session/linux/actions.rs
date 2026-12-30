@@ -10,7 +10,7 @@ use super::{
     connect,
 };
 use crate::{WriteOutcome, atspi::inventory::registered_owner};
-use authority::{Login, Process};
+use authority::{Login, Process, Watch};
 use std::{cell::Cell, time::Instant};
 use tokio::{runtime::Runtime, time::timeout_at};
 use tree::{Child, Node};
@@ -21,6 +21,7 @@ struct DesktopBus {
     owner: OwnedUniqueName,
     system: Connection,
     login: Login,
+    watch: Watch,
 }
 
 impl DesktopBus {
@@ -33,6 +34,7 @@ impl DesktopBus {
             .ok()?;
         let login = Login::inspect(&system, process).await?;
         live().then_some(())?;
+        let watch = Watch::arm(&system, &login).await?;
         let atspi = connect().await?;
         let owner = registered_owner(&atspi, process.pid, live).await?;
         Some(Self {
@@ -40,6 +42,7 @@ impl DesktopBus {
             owner,
             system,
             login,
+            watch,
         })
     }
 
@@ -50,7 +53,7 @@ impl DesktopBus {
             return None;
         }
         let owner = registered_owner(&self.atspi, process.pid, live).await?;
-        (self.owner == owner && process.live() && live()).then_some(())
+        (self.owner == owner && self.watch.unchanged() && process.live() && live()).then_some(())
     }
 }
 
@@ -63,8 +66,13 @@ pub(crate) struct Application {
 
 impl Drop for Application {
     fn drop(&mut self) {
-        self.bus.take();
         if let Some(runtime) = self.runtime.take() {
+            // Dropping a zbus match stream queues deregistration on Tokio.
+            // Enter this worker even on EOF, failure and passive stop.
+            {
+                let _guard = runtime.enter();
+                drop(self.bus.take());
+            }
             runtime.shutdown_background();
         }
     }
@@ -171,9 +179,16 @@ impl Provider for Application {
             // Login and registry checks can suspend. Compare the entire approved
             // projection again afterwards, including order, focus and labels.
             bus.check(&self.process, &live).await?;
+            if !bus.login.interactive(&bus.system).await || !live() {
+                return None;
+            }
+            // Keep the final sample close to dispatch even when a provider
+            // stalls. Any intervening login1 signal also retires the binding.
+            let sample = Instant::now();
             if bus.controls(parent, &live).await? != checked
                 || bus.frame().await? != *parent
-                || !bus.login.interactive(&bus.system).await
+                || sample.elapsed() > std::time::Duration::from_millis(250)
+                || !bus.watch.unchanged()
                 || !self.process.live()
                 || !live()
             {

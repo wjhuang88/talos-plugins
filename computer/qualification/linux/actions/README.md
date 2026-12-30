@@ -10,7 +10,8 @@ Existing Linux 0.1.0 packages and their session contract stay unchanged.
 ## Build and inspect
 
 Use a fresh checkout, Rust 1.99.0 and Python 3.14. Run at the project
-root on the matching native CPU. An output directory must be new.
+root with a Linux GNU-hosted toolchain on x86_64 or aarch64 targeting
+the same CPU with musl. An output directory must be new.
 
 ```sh
 target="$(uname -m)-unknown-linux-musl"
@@ -50,11 +51,17 @@ system bus. Missing PID membership, a non-graphical session, a lock hint
 or an inaccessible service prevents desktop work. A user service running
 outside the login scope may be ineligible. Revalidate the application
 and authorization independently in the host. Sampling cannot detect
-every transition between the last check and the native call.
+every transition between the last check and the native call. Watch for
+signals from the original login1 owner for this session and seat and
+for changes of the service owner. Refuse if the final control and frame
+comparison takes more than 250 ms after the last lock query.
 
 The first scope is one active GTK frame with one content panel and at
 most 32 direct children, including one focused eligible control.
-Buttons require an unambiguous bounded name, one label and one click
+In the tested GTK version, both enabled and disabled buttons omit the
+AT-SPI ENABLED flag. Require SENSITIVE, SHOWING and VISIBLE along with
+the relevant role and focus checks. Buttons require a bounded name
+unique among eligible buttons, one label and one click
 action. The single unnamed edit may only be a writable multi-line text
 view with visible, editable defaults. A masked single-line GtkEntry can
 report the ordinary TEXT role. Reject single-line edits and password
