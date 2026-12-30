@@ -18,10 +18,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod dispatch;
 mod geometry;
 use geometry::Bounds;
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(crate) struct State {
     bounds: Bounds,
     focused: Element,
@@ -35,6 +36,7 @@ impl Eq for State {}
 pub(crate) struct Child {
     element: Element,
     bounds: Bounds,
+    window: State,
 }
 
 fn bounded_title(value: CFType) -> Option<String> {
@@ -145,11 +147,29 @@ impl Application {
         self.process.live() && trusted()
     }
 
+    // Retain the window context with the control. This also lets the final
+    // targeted inspection compare focus without another full inventory.
+    fn context(&self, parent: &Element) -> Option<State> {
+        let app = self.root.as_ref()?;
+        let bounds = parent.bounds()?;
+        let focused = app.related(kAXFocusedUIElementAttribute)?;
+        if focused.pid()? != self.process.pid
+            || (focused != *parent && focused.related(kAXWindowAttribute)? != *parent)
+            || app.related(kAXMainWindowAttribute)? != *parent
+            || app.related(kAXFocusedWindowAttribute)? != *parent
+            || !app.flag(kAXFrontmostAttribute)?
+            || !self.active()
+        {
+            return None;
+        }
+        Some(State { bounds, focused })
+    }
+
     fn inspect(
         &self,
         parent: &Element,
         child: &Element,
-        window: Bounds,
+        window: &State,
         allowed: impl Fn() -> bool,
     ) -> Option<Option<Control<Child>>> {
         let pid = self.process.pid;
@@ -176,11 +196,8 @@ impl Application {
         {
             return None;
         }
-        if !button && !child.editable(pid, parent)? {
-            return Some(None);
-        }
         let bounds = child.bounds()?;
-        let (x, y) = bounds.center_in(window)?;
+        let (x, y) = bounds.center_in(window.bounds)?;
         if !allowed() || self.root.as_ref()?.hit(x, y)? != *child {
             return None;
         }
@@ -190,13 +207,21 @@ impl Application {
             }
             if !allowed()
                 || !child.matches(kAXRoleAttribute, kAXButtonRole)?
+                || !child.flag(kAXEnabledAttribute)?
                 || !plain(child.attribute(kAXSubroleAttribute))?
             {
                 return None;
             }
             Role::Button(bounded_title(child.attribute(kAXTitleAttribute).ok()?)?)
         } else {
-            // Never read AXTitle or AXValue on a text control.
+            // The hit test also talks to the app. Check writability last,
+            // without ever reading AXTitle or AXValue on a text control.
+            if !allowed()
+                || !plain(child.attribute(kAXSubroleAttribute))?
+                || !child.editable(pid, parent)?
+            {
+                return Some(None);
+            }
             Role::Edit
         };
         Some(Some(Control {
@@ -204,6 +229,7 @@ impl Application {
             handle: Child {
                 element: child.clone(),
                 bounds,
+                window: window.clone(),
             },
         }))
     }
@@ -232,18 +258,7 @@ impl Provider for Application {
         {
             return None;
         }
-        let bounds = parent.bounds()?;
-        let focused = app.related(kAXFocusedUIElementAttribute)?;
-        if focused.pid()? != pid
-            || (focused != *parent && focused.related(kAXWindowAttribute)? != *parent)
-            || app.related(kAXMainWindowAttribute)? != *parent
-            || app.related(kAXFocusedWindowAttribute)? != *parent
-            || !app.flag(kAXFrontmostAttribute)?
-            || !self.active()
-        {
-            return None;
-        }
-        Some(State { bounds, focused })
+        self.context(parent)
     }
 
     fn controls(&self, parent: &Element, live: impl Fn() -> bool) -> Option<Vec<Control<Child>>> {
@@ -251,10 +266,10 @@ impl Provider for Application {
         if !allowed() {
             return None;
         }
-        let window = parent.bounds()?;
+        let window = self.context(parent)?;
         let mut controls = Vec::new();
         for child in parent.elements(kAXChildrenAttribute, MAX_CONTROLS)? {
-            if let Some(control) = self.inspect(parent, &child, window, allowed)? {
+            if let Some(control) = self.inspect(parent, &child, &window, allowed)? {
                 controls.push(control);
             }
         }
@@ -274,52 +289,54 @@ impl Provider for Application {
         live: impl Fn() -> bool,
         checked: &[Control<Child>],
     ) -> WriteOutcome {
-        // Perform another full comparison after the last window check.
-        // Bound the age of this final projection, including the final
-        // focused-window check. No dispatch if any AX call stalls.
         let end = Instant::now() + Duration::from_millis(250);
         let fresh = || live() && Instant::now() < end;
-        if self.controls(parent, fresh).as_deref() != Some(checked)
-            || !fresh()
-            || !current()
-            || !fresh()
-        {
-            return WriteOutcome::Refused;
-        }
-        let element = &child.handle.element;
-        // State inspection invokes the provider too. Recheck the selected
-        // control after it, including title or writability and the scoped hit.
-        let Some(window) = parent.bounds() else {
-            return WriteOutcome::Refused;
-        };
         let guard = || fresh() && self.active() && fresh();
-        let Some(Some(latest)) = self.inspect(parent, element, window, guard) else {
-            return WriteOutcome::Refused;
+        let element = &child.handle.element;
+        let selected = || {
+            let Some(window) = self.context(parent) else {
+                return false;
+            };
+            window == child.handle.window
+                && self
+                    .inspect(parent, element, &window, guard)
+                    .flatten()
+                    .as_ref()
+                    == Some(child)
         };
-        if &latest != child || !guard() || !current() || !guard() {
-            return WriteOutcome::Refused;
-        }
-        // Both native setters call this gate immediately before dispatch,
-        // and once more only on a successful result. The result may arrive
-        // after the shorter projection budget, within the operation deadline.
+        // Native setters call this gate immediately before dispatch and
+        // again after a successful return. Completion can outlast the 250 ms
+        // projection budget, but never the outer deadline or authority.
         let first = std::cell::Cell::new(true);
         let allowed = || {
             let before = first.replace(false);
-            live() && self.active() && live() && (!before || fresh())
+            live()
+                && self.active()
+                && self
+                    .root
+                    .as_ref()
+                    .and_then(|app| app.flag(kAXFrontmostAttribute))
+                    == Some(true)
+                && self.active()
+                && live()
+                && (!before || fresh())
         };
-        let result = match (&child.role, intent) {
-            (Role::Button(_), Intent::Invoke) => element.press(allowed),
-            (Role::Edit, Intent::Replace(text))
-                if text.len() <= 16 * 1024 && !text.contains('\0') =>
-            {
-                element.set_value(text, allowed)
-            }
-            _ => return WriteOutcome::Refused,
-        };
-        match result {
-            WriteOutcome::Completed if !current() => WriteOutcome::Indeterminate,
-            other => other,
-        }
+        dispatch::dispatch(
+            checked,
+            current,
+            || self.controls(parent, fresh),
+            selected,
+            guard,
+            || match (&child.role, intent) {
+                (Role::Button(_), Intent::Invoke) => element.press(allowed),
+                (Role::Edit, Intent::Replace(text))
+                    if (1..=16 * 1024).contains(&text.len()) && !text.contains('\0') =>
+                {
+                    element.set_value(text, allowed)
+                }
+                _ => WriteOutcome::Refused,
+            },
+        )
     }
 }
 

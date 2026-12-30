@@ -332,6 +332,18 @@ fn selection_is_named_one_shot_and_never_reads_edits() {
 }
 
 #[test]
+fn empty_or_nul_replacements_are_never_dispatched() {
+    for value in ["", "\0", "ab\0cd"] {
+        let (mut app, window) = listed();
+        let view = observe(&mut app, window);
+        let command = json!({"set_value":{"target":element(&view,2),"value":value}});
+        assert_eq!(send(&mut app, command), "stale_target");
+        assert!(app.ended && app.observation.is_none());
+        assert!(mock(&app, window).changes.borrow().is_empty());
+    }
+}
+
+#[test]
 fn labels_are_bounded_unambiguous_and_untrusted() {
     for name in [
         "Other",

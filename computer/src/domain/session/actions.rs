@@ -372,7 +372,6 @@ impl<D: Provider> Session<D> {
             }
             Operation::InvokeElement(target) => self.act(target, Intent::Invoke, control),
             Operation::SetValue { target, value } => {
-                check(!value.contains('\0'))?;
                 self.act(target, Intent::Replace(&value), control)
             }
         }
@@ -435,6 +434,9 @@ impl<D: Provider> Session<D> {
         control: &ExecutionControl<'_>,
     ) -> Result<Value, Failure> {
         let snapshot = self.observation.take().ok_or(STALE)?;
+        if let Intent::Replace(value) = &intent {
+            check(!value.is_empty() && !value.contains('\0'))?;
+        }
         check(target.observation == snapshot.reference)?;
         let window = snapshot.reference.window;
         let (_, selected) = snapshot
