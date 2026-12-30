@@ -1,7 +1,8 @@
 # Computer helper
 
-For the separate Windows x64 0.2.0 local candidate, see the
-[action profile, synthetic exchanges and isolated check](actions/README.md).
+The [Windows x64 0.2.0 developer preview](../docs/releases/computer-0.2.0-windows.md)
+adds an opt-in action profile. Use the public download for static checks.
+The I436 TUI and SDK require a [trusted local build](actions/README.md#build-and-check-without-accessing-a-desktop).
 Existing 0.1.0 downloads and the six-operation session remain unchanged.
 See the [platform matrix](../docs/tasks/computer-actions.md#c8-platform-preflight),
 [Wayland source and input checks](qualification/linux/portal.md) and
@@ -125,6 +126,10 @@ No operator has verified interactive AX behavior on Intel.
 
 ## Use the Windows preview in chat
 
+For 0.2.0 actions, follow the [I436 procedure](../docs/releases/computer-0.2.0-windows.md#isolated-execution-and-rollback).
+Verify the local build and select it with `/computer actions SHA256 PATH`.
+The steps below apply only to the original 0.1.0 session.
+
 Use [Talos v0.12.0-preview.5](https://github.com/wjhuang88/talos/releases/tag/v0.12.0-preview.5)
 and the [Windows x64 developer preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.1.0-windows).
 Start with a disposable application in the same unlocked local session.
@@ -150,6 +155,9 @@ checks without desktop operations. Manual authorization and recovery remain
 unverified.
 
 ## Windows and macOS candidates
+
+The following table builds the legacy 0.1.0 session. For the Windows
+0.2.0 profile use the [actions build](actions/README.md#build-and-check-without-accessing-a-desktop).
 
 Use a clean checkout and a matching native runner with Rust 1.99.0 and Python 3.14. Run one command from the repository root with a new output directory. The runner selects the indicated feature automatically. The script builds with locked dependencies, checks the notice inventory, exercises a live non-graphical parent PID and packages the exact tested bytes.
 

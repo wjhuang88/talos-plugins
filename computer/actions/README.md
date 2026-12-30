@@ -1,9 +1,12 @@
 # Windows action session
 
-[Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) and
-[Talos #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185481805)
-track this local Windows x64 candidate. The host has
-[claimed the separate action path](https://github.com/wjhuang88/talos/pull/1590).
+[Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) tracks the
+[Windows x64 0.2.0 preview](../../docs/releases/computer-0.2.0-windows.md).
+[Talos #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8213741587)
+completed the [installed client checks](../../docs/tasks/computer-actions.md#installed-windows-clients).
+Use the release download for static comparison. For TUI or SDK execution,
+use a trusted local build at [the producer commit](https://github.com/wjhuang88/talos-plugins/tree/bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf)
+and [I436](../../docs/releases/computer-0.2.0-windows.md#isolated-execution-and-rollback).
 The legacy installation path accepts 0.1.0 only. Do not replace an
 installed helper or use action receipts on a legacy connection.
 
@@ -233,5 +236,5 @@ select `visual` explicitly to request the local fixture capture.
 
 For rollback, stop the session and reconcile possible effects before
 selecting the original [0.1.0 Windows preview](../../docs/releases/computer-0.1.0-windows.md)
-with its matching host and digest. Keep #210 open for installation,
-platform and distribution evidence.
+with its matching host and digest. Keep #210 open for the
+[remaining device and platform work](../../docs/tasks/computer-actions.md#next-windows-operator-checks).

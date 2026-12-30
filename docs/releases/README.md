@@ -20,6 +20,12 @@ The [manifest](languages-0.1.0.json) gives the versioned URLs. See
 and [decision 027](../decisions/027-direct-language-releases.md) for the
 direct channel. The signed preview workflow remains specific to Rust and Python.
 
+For window actions on Windows x64, see the
+[Computer 0.2.0 developer preview](computer-0.2.0-windows.md#download-and-verify).
+The distributed TBND supports static verification. The I436 TUI and SDK
+require a [trusted local build](computer-0.2.0-windows.md#isolated-execution-and-rollback).
+Keep the original package for the legacy path.
+
 The [Windows x64 Computer 0.1.0 developer preview](computer-0.1.0-windows.md#public-verification-on-2026-12-25) includes [download and verification steps](computer-0.1.0-windows.md#download-and-verify). Review the [WinForms source acceptance and outstanding manual checks](computer-0.1.0-windows.md#windows-source-acceptance).
 
 The [macOS Computer 0.1.0 developer preview](computer-0.1.0-macos.md#public-verification-on-2026-12-25) includes both [verified downloads](computer-0.1.0-macos.md#download-and-verify). Review the [Apple Silicon observations and limits of Intel Mac secondary support](computer-0.1.0-macos.md#scope-of-approval) before use.

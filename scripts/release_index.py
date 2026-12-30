@@ -25,6 +25,8 @@ STABLE = {
 }
 PREVIEWS = {
     "previews-2026-12-29.json": "60a483330ac2964b06269939e65ee861f99edd6758dfa3e0ef175367702d7c71",
+    "previews-2026-12-30-windows.json":
+        "3280c23c423e20e7134fe7da8912c41be6820c5902516ac6050ca18688907037",
 }
 NATIVE = {
     "x86_64-unknown-linux-musl": "linux-musl",

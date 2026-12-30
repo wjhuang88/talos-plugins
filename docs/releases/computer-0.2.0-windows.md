@@ -4,13 +4,17 @@
 
 The maintainer authorized a Windows x64 developer preview and a discovery
 index update under [#210 and claim #211](../tasks/computer-actions.md).
-Publication and public verification are pending. Retain the
-[original 0.1.0 preview](computer-0.1.0-windows.md) and every other
-platform's current version. The approval covers GitHub's immutable
-release proof for the tag and three files. There is no independent
-Talos or Authenticode signature.
+[Download the 0.2.0 preview](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.2.0-windows)
+and [verify its three files](#download-and-verify). The
+[original 0.1.0 preview](computer-0.1.0-windows.md) remains available.
+Other platforms keep their current versions. GitHub's immutable release
+proof covers the tag and three files. There is no independent Talos or
+Authenticode signature.
 
-The action path requires [Talos I436](https://github.com/wjhuang88/talos/commit/f70cf124e18247aae369eec963c55bba7fe02444)
+This preview can invoke a named button without capturing an image.
+With separate approvals it can observe a window, scroll, click,
+press a single key or insert text. The action path requires
+[Talos I436](https://github.com/wjhuang88/talos/commit/f70cf124e18247aae369eec963c55bba7fe02444)
 on Windows x64 MSVC. Talos v0.12.0-preview.5 can inspect this package
 but cannot select it for actions. The host defaults to Computer off.
 There is no automatic download, upgrade or fallback.
@@ -37,8 +41,8 @@ cause of the differing package and executable hashes remains unknown.
 [Decision 024](../decisions/024-computer-source-acceptance.md) accepts
 the source behavior. The installed clients did not test these exact
 distribution bytes. Evidence is limited to synthetic applications and
-a loopback test model. Keep 200% scaling, multiple displays, physical
-takeover, session transitions and external models unverified.
+a loopback test model. The tests did not cover 200% scaling, multiple
+displays, physical takeover, session transitions or external models.
 
 ## Qualified package
 
@@ -67,18 +71,81 @@ other targets and seven malformed variants per package. Together they
 recorded 36 successful inspections, 36 missing files and 132 invalid
 selections. No downloaded helper ran.
 
-## Publication controls
+## Public verification
 
-Use a single manual run from protected main for
-`bundle-talos-computer-v0.2.0-windows`. Verify the immutable setting,
-unused tag, reviewed draft, current main, independent reviews and CI
-before dispatch. The job checks the original ZIP and receipt, source
-runs, two asset listings and all three downloads. It makes one request
-to publish the specified draft as a prerelease at the producer commit.
-Keep the repository's latest release unchanged. The token has broader
-contents access than that one request. GitHub cannot lock the draft
-across requests. On any interruption inspect the remote state before
-taking further action. Never repeat an uncertain publication.
+[PR #217](https://github.com/wjhuang88/talos-plugins/pull/217) added a
+[single-use publisher](https://github.com/wjhuang88/talos-plugins/blob/537a71fa416f09cd7e65a9ffad84dab01db6abc2/.github/workflows/publish-computer-windows.yml)
+after independent technical, security and API review. Its
+[22 PR checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52714116144)
+and [nine main checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52717477486)
+passed. The [Windows PR job](https://github.com/wjhuang88/talos-plugins/actions/runs/52714116144/job/163143414674)
+also reproduced the qualified TBND. The producer stayed at `bda5389b`.
+
+A tag query failed after draft creation and before any upload. We
+confirmed the empty draft and unused tag, uploaded each file once
+and read all three back by ID. We checked the immutable release setting
+and protected main before dispatch. The [publisher](https://github.com/wjhuang88/talos-plugins/actions/runs/52720058295/job/163163306215)
+ran once, checked the reviewed draft, both asset inventories, native
+archive, receipt and source runs, then published immutable prerelease
+`503642017` at 2026-12-30 09:20:48 UTC. The direct tag
+`bundle-talos-computer-v0.2.0-windows` resolves to the producer.
+The repository's latest regular release did not change. This update
+retires the temporary workflow.
+
+Anonymous downloads of the [TBND](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.2.0-windows/talos-computer-0.2.0-x86_64-pc-windows-msvc.tbnd),
+[SHA256SUMS](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.2.0-windows/SHA256SUMS) and
+[provenance](https://github.com/wjhuang88/talos-plugins/releases/download/bundle-talos-computer-v0.2.0-windows/provenance.json) matched
+the staged files byte for byte. Their GitHub asset IDs in that order
+are `970475515`, `970476030` and `970476581`. GitHub CLI verified the
+release and each file. The [discovery receipt](previews-2026-12-30-windows.json)
+records the SHA-256 of the verified release statement payload,
+`22f9096169b60408ec91a495b0a82efe84ea36e0f526b99b83145b81f6e0a715`. We repeated
+the six-reader checks above on the public files and verified the original
+0.1.0 tag, proof and three attachments again.
+
+During readback, a workflow history query failed and a local check
+expected the draft's creation time. The public `created_at` matched the
+producer commit time. We checked the unchanged release and asset IDs,
+used `published_at` for the publication time and confirmed it fell within
+the sole successful job. Only read operations were repeated.
+
+## Download and verify
+
+Use a recent GitHub CLI, Talos with native bundle inspection and a new
+private directory on a fixed local drive. Run the following in PowerShell.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$repo = 'wjhuang88/talos-plugins'
+$tag = 'bundle-talos-computer-v0.2.0-windows'
+$target = 'x86_64-pc-windows-msvc'
+$file = "talos-computer-0.2.0-$target.tbnd"
+$sha = '804773f544883f2356ebb6a6a0f479887b6177900c1f9265a8e83b07e35eff63'
+gh release download $tag -R $repo -p $file -p SHA256SUMS -p provenance.json
+if ($LASTEXITCODE) { throw 'Download failed' }
+gh release verify $tag -R $repo
+if ($LASTEXITCODE) { throw 'Release verification failed' }
+foreach ($asset in @($file,'SHA256SUMS','provenance.json')) {
+    gh release verify-asset $tag $asset -R $repo
+    if ($LASTEXITCODE) { throw "Unverified file $asset" }
+    $bytes = (Get-Item -LiteralPath $asset).Length
+    $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash
+    Write-Output "$asset $bytes $hash"
+}
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ine $sha) {
+    throw 'Package digest mismatch'
+}
+$download = (Resolve-Path -LiteralPath $file).Path
+talos bundle inspect-native --target $target $download
+if ($LASTEXITCODE) { throw 'Inspection failed' }
+```
+
+Compare each size and SHA-256 with the [file table](#qualified-package).
+The inspection must report `static-only publisher=unverified`,
+`talos-computer 0.2.0`, the exact Windows target and a single
+`computer 1.0.0 ABI 1` helper matching the table. Stop on any discrepancy.
+GitHub authenticates the tag and assets. The host requires its own
+decision before using any local executable.
 
 ## Isolated execution and rollback
 

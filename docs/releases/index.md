@@ -27,7 +27,8 @@ uses fixed installation pins and makes no runtime request to this file.
 
 The current 30 rows cover [21 languages at 0.1.0](languages-0.1.0.md),
 [Rust and Python at 0.3.2](languages-0.3.2.md), the two retained
-[0.3.0 previews](language-0.3.0.md) and five Computer 0.1.0 previews.
+[0.3.0 previews](language-0.3.0.md) and five Computer previews.
+The Windows x64 row lists 0.2.0. The two macOS and two Linux rows list 0.1.0.
 Select `portable` for a language. Select an exact host target for Computer.
 
 | Computer target | Device evidence and limits |
@@ -35,7 +36,13 @@ Select `portable` for a language. Select an exact host target for Computer.
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | [AT-SPI checks](computer-0.1.0-linux-musl.md) |
 | `aarch64-apple-darwin` | [Apple Silicon AX evidence across host revisions](computer-0.1.0-macos.md#scope-of-approval) |
 | `x86_64-apple-darwin` | [Secondary support without interactive AX coverage](computer-0.1.0-macos.md#scope-of-approval) |
-| `x86_64-pc-windows-msvc` | [Source-level UIA acceptance and remaining manual checks](computer-0.1.0-windows.md#windows-source-acceptance) |
+| `x86_64-pc-windows-msvc` | [0.2.0 actions and host requirements](computer-0.2.0-windows.md#source-and-device-evidence). [Original 0.1.0](computer-0.1.0-windows.md#download-and-verify) for legacy sessions. |
+
+The Windows versions share a host protocol and ABI. Check the bundle
+version and entry point as well. Talos v0.12.0-preview.5 cannot activate
+0.2.0. The [I436 action path](computer-0.2.0-windows.md#isolated-execution-and-rollback)
+requires a trusted local build. Do not change an existing 0.1.0 pin
+based on this lookup.
 
 The [GNU preview](computer-0.1.0.md) remains historical. Local Browser
 fixtures and synthetic package versions have no entry. A Computer
@@ -81,8 +88,10 @@ The stable inputs pair each [0.1.0 manifest](languages-0.1.0.json) and
 [0.3.2 manifest](languages-0.3.2.json) with its
 [0.1.0](languages-0.1.0-verification.json) or
 [0.3.2](languages-0.3.2-verification.json) public verification.
-The [preview snapshot](previews-2026-12-29.json) records only the seven
-supported preview TBNDs and their release proofs.
+The [first preview snapshot](previews-2026-12-29.json) retains the seven
+original supported previews. The [Windows receipt](previews-2026-12-30-windows.json)
+adds one verified version to that history. Only the higher Windows
+version appears in the current index.
 
 For a new release, first check the immutable public tag and assets,
 download each file anonymously, verify the GitHub proofs and inspect
