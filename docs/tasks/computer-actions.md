@@ -17,11 +17,13 @@ conformance, packaging and qualification of new operations. Talos owns
 the public protocol, supported versions, approvals, model disclosure,
 execution loop, recovery and acceptance of the installed TUI and SDK.
 
-The [96 DPI Windows result](#windows-x64-isolated-result-at-96-dpi)
-qualifies a local 0.2.0 candidate for isolated host testing. See the
-[remaining device and host checks](#next-windows-operator-checks) and
-the [five-target matrix](#c8-platform-preflight). All published 0.1.0
-files remain unchanged.
+The [native Windows run](#windows-x64-isolated-result-at-96-dpi) and
+[installed TUI and SDK](#installed-windows-clients) qualify the same
+0.2.0 source in isolated applications. See the
+[Windows distribution record](../releases/computer-0.2.0-windows.md),
+[remaining device checks](#next-windows-operator-checks) and
+[five-target matrix](#c8-platform-preflight). All published 0.1.0 files
+remain unchanged.
 
 ## Delivery sequence
 
@@ -78,9 +80,9 @@ The [explicit Windows profile](../../computer/actions/README.md) and
 The [extended semantic shape](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8184557636)
 keeps the v1 operation and adds typed elements only in the action profile.
 The [host intake](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8184173826)
-confirms that old hosts require 0.1.0. Keep 0.2.0 local, with separate
-checks for the legacy and extended entry points. Record the native tests,
-installed-host acceptance and distribution decision separately.
+confirms that old hosts require 0.1.0. C5 used local 0.2.0 builds with
+separate checks for the legacy and extended entry points. Keep native tests,
+installed-host acceptance and distribution decisions separate.
 
 ### C5 isolated Windows result
 
@@ -310,7 +312,51 @@ preview.5 CLI and Kit checks repeated the nine rejection cases per
 version, withdrawal and restoration above against this main artifact.
 See [the producer receipt](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8189533353)
 and [the installed-host handoff](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8189532091).
-The installed host and public release remain unverified.
+
+### Installed Windows clients
+
+[Talos #1608](https://github.com/wjhuang88/talos/pull/1608) merged
+`f70cf124e18247aae369eec963c55bba7fe02444`.
+[I436](https://github.com/wjhuang88/talos/blob/84a58e8ec137f357dcddcb5f2e97bb9327cb7ab4/docs/iterations/I436-computer-actions.md#d-installed-clients)
+records the installed binaries, independent application counters and
+cleanup. [Talos closed #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8213741587)
+and [corrected the DPI breakdown](https://github.com/wjhuang88/talos-plugins/issues/210#issuecomment-8213742998).
+Use that breakdown for both runs on 2026-12-30.
+
+Both clients used a local Rust 1.99.0 MSVC build of
+[`bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf`](https://github.com/wjhuang88/talos-plugins/pull/215)
+with `windows-actions`. The sandbox TBND SHA-256 was
+`1917eb3f82a06c60deaf775339925b3a73e7e4d900f7825267bfc54fea987f1f`
+and its helper SHA-256 was
+`ebc0c1c214075d1c72dd683c30ac92c3aaf8aa0ae66eba3080124f327c3f57ce`.
+Each environment reproduced its own build. The two hashes differ from
+the [native run above](#windows-x64-isolated-result-at-96-dpi). The cause
+is unresolved. Under [decision 024](../decisions/024-computer-source-acceptance.md)
+the installed tests qualify source behavior. They do not establish
+installed execution of the distribution bytes.
+
+The Windows Sandbox 10.0.26100 AMD64 runs used a non-administrator
+account at medium integrity with network, clipboard and device redirection
+disabled. The clients and two synthetic WinForms applications shared the
+session. A loopback model supplied scripted requests. The first run
+passed 14 TUI and 19 SDK cases. The [two additional cases](https://github.com/wjhuang88/talos/blob/84a58e8ec137f357dcddcb5f2e97bb9327cb7ab4/docs/iterations/I436-computer-actions.md#additional-verification)
+bring the total to **15 TUI and 20 SDK**. The visual application ran
+31 cases at 144 DPI. The edit application ran four at 96 DPI,
+including 0.1.0 compatibility checks.
+
+* Both clients invoked a button without images and made separate
+  decisions for capture and disclosure. In the visual task each selected
+  待办, scrolled once, clicked Sample B and read 已完成. The longer task
+  added Right and 中文✓. Unrelated and guard counters stayed at zero.
+* Refusal, expiry, focus loss and interruption prevented further input.
+  SDK takeover stopped a pending scroll. After a delivered invocation
+  made the label ambiguous, each client reported an unverified result
+  with one invocation, no image, no retry and a clear journal.
+* Delaying the SDK scroll reply by 2,400 ms left one wheel event, no
+  click and a pending marker. Declining recovery kept the marker.
+  Independent readback and helper exit preceded confirmed recovery.
+  The clients checked application state, helper exit and staging cleanup
+  for each case.
 
 ### Next Windows operator checks
 
@@ -323,16 +369,16 @@ with a fresh output directory for each real display configuration.
 Build locally and retain each actual whole-file digest. Never execute
 a downloaded CI helper.
 
-* At 150% and 200%, require 144 and 192 DPI respectively from the
-  visual fixture. The driver checks `scale_milli` on every image.
-  Expect 1500 and 2000 respectively. On the 150% desktop run
-  `python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --visual --output target/visual-144`.
-  Use a distinct path on the 200% desktop.
+* At 200%, require 192 DPI from the visual fixture and `scale_milli`
+  2000 on each image. Run
+  `python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --visual --output target/visual-192`.
+  The installed 150% results cover their own cases. For additional
+  private driver coverage at 150%, check 144 DPI and 1500 separately.
   Add `--second-monitor` on a dual-display setup. Require a confirmed
   screen change, a stale refusal and zero effects. Do not count a
   simulated scale or a skipped display as a device pass.
-* For installed tests use the same source-built 0.2.0 action profile
-  in each client under [Talos I436](https://github.com/wjhuang88/talos/blob/0e9a66ce41357aafa1196a99b9975a37425b5bc1/docs/iterations/I436-computer-actions.md).
+* For additional installed tests use the same source-built 0.2.0 action
+  profile in each client under [Talos I436](https://github.com/wjhuang88/talos/blob/84a58e8ec137f357dcddcb5f2e97bb9327cb7ab4/docs/iterations/I436-computer-actions.md).
   The fixture process and its independent counters must remain separate
   from the model. Use a fresh instance for each scenario. For the chat
   task ending at 已完成, send `finish` to the fixture's private input and
@@ -349,9 +395,9 @@ a downloaded CI helper.
   on the compatible legacy entry point. Its TBND SHA-256 is
   `8e4e70a3cbd279be2ebe33dd53963efa774252eb28024703b976b382cf0de85d`.
 
-Keep lock, logout, session changes, revocation, real user takeover,
-model disclosure, installed TUI and SDK behavior and the distribution
-decision open until each has its own evidence.
+Keep lock, logout, session changes, device revocation, physical user
+takeover, external models and provider retention open. The isolated
+tests cover only their recorded applications, approvals and displays.
 
 ## C8 platform preflight
 
@@ -364,7 +410,7 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 
 | Host target | Semantic invocation | Window image | Directed input |
 | --- | --- | --- | --- |
-| x86_64-pc-windows-msvc | 13 isolated cases passed | 96 DPI, mask and overlap passed | Click, scroll, Right, insertion, stop and refusal cases passed in the isolated app |
+| x86_64-pc-windows-msvc | 13 private cases and installed TUI and SDK checks | Mask and overlap at 96 DPI, installed visual app at 144 DPI | Click, scroll, Right, insertion, stop and refusal in the isolated app. [Installed results](#installed-windows-clients) include recovery. |
 | aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
 | x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
 | x86_64-unknown-linux-musl | No action profile | X11 probe and [Wayland configuration](#window-source-configuration-without-an-input-interface) only | Unsupported |
