@@ -44,7 +44,9 @@ impl Desktop for Application {
         }
         windows(application, live)
     }
+}
 
+impl crate::domain::session::native::LegacyDesktop for Application {
     fn observe(
         &self,
         handle: &Element,

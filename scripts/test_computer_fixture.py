@@ -10,7 +10,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from check_computer_notices import TARGETS as FEATURES, notice_path, runtime_dependencies
+from check_computer_notices import ACTION_FEATURES, TARGETS as FEATURES, notice_path, runtime_dependencies
 from check_language_set import REPO, check_tbnd
 
 COMPUTER = REPO / "computer"
@@ -39,8 +39,8 @@ def build(target, *, session=False, target_dir=COMPUTER / "target", actions=Fals
 
 
 def compile_helper(target, session, target_dir, *, actions=False):
-    if actions and (not session or target != WINDOWS):
-        raise ValueError("expected Windows x64 actions")
+    if actions and (not session or target not in ACTION_FEATURES):
+        raise ValueError("expected a supported action profile")
     # Keep the compiler's local Cargo cache and checkout out of the uploaded fixture.
     cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
     # Rust uses the last match. A cache inside the checkout must map to cargo.
@@ -51,7 +51,7 @@ def compile_helper(target, session, target_dir, *, actions=False):
     env = os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--no-default-features", "--target", target]
     if session:
-        common.extend(["--features", "windows-actions" if actions else FEATURES[target]])
+        common.extend(["--features", ACTION_FEATURES[target] if actions else FEATURES[target]])
     subprocess.run(["cargo", "build", "--release", "--target-dir", target_dir, *common],
                    cwd=COMPUTER, env=env, check=True)
     notices = notice_path(target) if session else NOTICES
@@ -117,8 +117,8 @@ def recordings(helper, target):
 
 
 def check(archive, target, helper, *, session=False, actions=False):
-    if actions and (not session or target != WINDOWS):
-        raise ValueError("expected Windows x64 actions")
+    if actions and (not session or target not in ACTION_FEATURES):
+        raise ValueError("expected a supported action profile")
     plugin = "talos-computer" if session else PLUGIN
     capability = "computer" if session else "test.computer"
     notices = notice_path(target) if session else NOTICES
@@ -257,12 +257,12 @@ def check_session(target, output=None, *, actions=False):
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
     if actions:
-        handshake(helper, actions=True)
+        handshake(helper, actions=True, visual=target == WINDOWS)
     with TemporaryDirectory() as temp:
         version = "0.2.0" if actions else "0.1.0"
         archive = Path(temp) / f"talos-computer-{version}-{target}.tbnd"
         digest = package_session(target, helper, archive, actions=actions)
-        if target in (WINDOWS, APPLE_SILICON, INTEL_MAC) and output is not None:
+        if (actions or target in (WINDOWS, APPLE_SILICON, INTEL_MAC)) and output is not None:
             # Recompile into an empty directory before emitting a handoff record.
             platform = "Windows" if target == WINDOWS else target
             rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build", actions=actions)
@@ -294,7 +294,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--recordings", type=Path, help="save examples to a new private directory")
     mode.add_argument("--session", action="store_true", help="check a local no-device candidate")
-    mode.add_argument("--actions", action="store_true", help="check both modes of a Windows x64 0.2.0 build")
+    mode.add_argument("--actions", action="store_true", help="check both modes of a native 0.2.0 build")
     mode.add_argument("--build-only", action="store_true", help="cross-build Intel Mac on Apple Silicon")
     parser.add_argument("--output", type=Path, help="new candidate directory for --session or --actions")
     args = parser.parse_args()

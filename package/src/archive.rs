@@ -176,9 +176,12 @@ pub(super) fn computer(
         let bytes = super::read_input(input, 64)?;
         let notices = native_notices(target, &bytes)
             .ok_or("unsupported or mismatched native Computer target")?;
-        let label = b"talos-computer/windows-actions/0.2.0";
-        if (actions && target != "x86_64-pc-windows-msvc")
-            || bytes.windows(label.len()).any(|part| part == label) != actions
+        let has = |label: &[u8]| bytes.windows(label.len()).any(|part| part == label);
+        let windows = has(b"talos-computer/windows-actions/0.2.0");
+        let linux = has(b"talos-computer/linux-actions/0.2.0");
+        if actions != (windows || linux)
+            || windows && target != "x86_64-pc-windows-msvc"
+            || linux && !target.ends_with("-linux-musl")
         {
             return Err("Computer build profile mismatch".into());
         }

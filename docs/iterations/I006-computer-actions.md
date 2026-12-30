@@ -21,3 +21,12 @@ Apply [decision 029](../decisions/029-computer-actions.md). Each candidate
 needs negative tests, a clean build, applicable notice and Kit checks,
 independent review and a recorded host boundary. Unavailable devices
 hold their own evidence. Do not close the assignment on a simulated run.
+
+## Platform handoff
+
+The [Windows preview](../releases/computer-0.2.0-windows.md) and
+[installed Windows clients](../tasks/computer-actions.md#installed-windows-clients)
+cover the first task. Continue C8 with the
+[Linux semantic producer](../tasks/computer-actions.md#linux-semantic-producer)
+and independent host integration. Keep real login transitions, missing
+devices and operation-specific visual evidence open.

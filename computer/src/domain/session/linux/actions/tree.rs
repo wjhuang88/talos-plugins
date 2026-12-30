@@ -1,0 +1,311 @@
+//! The first qualified profile is deliberately small. One GTK frame, one
+//! content panel and direct controls. No recursive name or text discovery.
+use super::{Control, DesktopBus, Role};
+use crate::{
+    atspi::inventory::{ROOT, accessible, child_count},
+    domain::session::actions::{MAX_CONTROLS, MAX_LABEL},
+};
+use std::collections::{HashMap, HashSet};
+use zbus::{
+    Proxy, names::OwnedUniqueName, proxy::CacheProperties, zvariant::OwnedObjectPath as Path,
+};
+
+const COMPONENT: &str = "org.a11y.atspi.Component";
+pub(super) const ACTION: &str = "org.a11y.atspi.Action";
+pub(super) const EDIT: &str = "org.a11y.atspi.EditableText";
+
+// Numeric ATSPI roles and state positions. In particular GTK reports the
+// localized role "text box" for both PASSWORD_TEXT (40) and TEXT (61).
+const FRAME: u32 = 23;
+const LABEL: u32 = 29;
+const PANEL: u32 = 39;
+const PASSWORD: u32 = 40;
+const BUTTON: u32 = 43;
+const TEXT: u32 = 61;
+const APPLICATION: u32 = 75;
+const ACTIVE: u64 = 1 << 1;
+const EDITABLE: u64 = 1 << 7;
+const FOCUSABLE: u64 = 1 << 11;
+const FOCUSED: u64 = 1 << 12;
+const MULTI_LINE: u64 = 1 << 17;
+const SENSITIVE: u64 = 1 << 24;
+const SHOWING: u64 = 1 << 25;
+const VISIBLE: u64 = 1 << 30;
+// Invalid, busy, defunct, iconified, modal, stale, transient, managed
+// descendants, indeterminate, truncated, popup and read-only.
+const UNSAFE: u64 = 1
+    | 1 << 3
+    | 1 << 6
+    | 1 << 15
+    | 1 << 16
+    | 1 << 27
+    | 1 << 28
+    | 1 << 31
+    | 1 << 32
+    | 1 << 34
+    | 1 << 42
+    | 1 << 43;
+
+type Bounds = (i32, i32, i32, i32);
+
+fn inside((x, y, w, h): Bounds, (px, py, pw, ph): Bounds) -> bool {
+    x >= px
+        && y >= py
+        && w > 0
+        && h > 0
+        && x.checked_add(w)
+            .is_some_and(|end| end <= px.saturating_add(pw))
+        && y.checked_add(h)
+            .is_some_and(|end| end <= py.saturating_add(ph))
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Node {
+    pub(super) path: Path,
+    role: u32,
+    bits: u64,
+    rect: Bounds,
+}
+
+impl Node {
+    fn eligible(&self, required: u64) -> bool {
+        let required = SENSITIVE | SHOWING | VISIBLE | required;
+        self.bits & required == required && self.bits & UNSAFE == 0
+    }
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct Child {
+    pub(super) node: Node,
+    panel: Node,
+    label: Option<Path>,
+}
+
+async fn role(proxy: &Proxy<'_>) -> Option<u32> {
+    proxy.call("GetRole", &()).await.ok()
+}
+
+async fn gtk(proxy: &Proxy<'_>) -> Option<()> {
+    let attributes: HashMap<String, String> = proxy.call("GetAttributes", &()).await.ok()?;
+    (attributes.get("toolkit")? == "GTK").then_some(())
+}
+
+impl DesktopBus {
+    async fn object<'a>(&'a self, path: &'a str) -> Option<Proxy<'a>> {
+        accessible(&self.atspi, self.owner.as_str(), path)
+            .await
+            .ok()
+    }
+
+    pub(super) async fn interface<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'static str,
+    ) -> Option<Proxy<'a>> {
+        zbus::proxy::Builder::new(&self.atspi)
+            .destination(self.owner.as_str())
+            .ok()?
+            .path(path.as_str())
+            .ok()?
+            .interface(name)
+            .ok()?
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await
+            .ok()
+    }
+
+    async fn child(&self, parent: &Proxy<'_>, index: usize) -> Option<Path> {
+        let (owner, path): (OwnedUniqueName, Path) = parent
+            .call("GetChildAtIndex", &(i32::try_from(index).ok()?,))
+            .await
+            .ok()?;
+        if owner != self.owner
+            || path.as_str().len() > 512
+            || path.as_str() == ROOT
+            || path.as_str() == parent.path().as_str()
+        {
+            return None;
+        }
+        let object = self.object(path.as_str()).await?;
+        let (owner, up): (OwnedUniqueName, Path) = object.get_property("Parent").await.ok()?;
+        (owner == self.owner && up.as_str() == parent.path().as_str()).then_some(path)
+    }
+
+    async fn only_child(&self, parent: &Proxy<'_>) -> Option<Path> {
+        if child_count(parent, 1).await.ok()? != 1 {
+            return None;
+        }
+        self.child(parent, 0).await
+    }
+
+    async fn node(&self, path: Path) -> Option<Node> {
+        let object = self.object(path.as_str()).await?;
+        let role = role(&object).await?;
+        let words: Vec<u32> = object.call("GetState", &()).await.ok()?;
+        let [lo, hi] = *words.as_slice() else {
+            return None;
+        };
+        let bits = u64::from(lo) | u64::from(hi) << 32;
+        // ATSPI_COORD_TYPE_WINDOW, never a global input coordinate.
+        let component = self.interface(&path, COMPONENT).await?;
+        let rect: Bounds = component.call("GetExtents", &(1u32,)).await.ok()?;
+        Some(Node {
+            path,
+            role,
+            bits,
+            rect,
+        })
+    }
+
+    pub(super) async fn frame(&self) -> Option<Node> {
+        let app = self.object(ROOT).await?;
+        gtk(&app).await?;
+        if role(&app).await? != APPLICATION {
+            return None;
+        }
+        let window = self.node(self.only_child(&app).await?).await?;
+        (window.role == FRAME
+            && window.eligible(ACTIVE)
+            && window.rect.0 == 0
+            && window.rect.1 == 0
+            && inside(window.rect, (0, 0, 32768, 32768)))
+        .then_some(window)
+    }
+
+    async fn button(&self, node: &Node, object: &Proxy<'_>) -> Option<(Role, Path)> {
+        let label = self.only_child(object).await?;
+        let leaf = self.object(label.as_str()).await?;
+        if role(&leaf).await? != LABEL || child_count(&leaf, 0).await.ok()? != 0 {
+            return None;
+        }
+        let action = self.interface(&node.path, ACTION).await?;
+        if action.get_property::<i32>("NActions").await.ok()? != 1 {
+            return None;
+        }
+        let verb: String = action.call("GetName", &(0i32,)).await.ok()?;
+        if verb != "click" {
+            return None;
+        }
+        // No Name reads on the window, on labels or on any text box.
+        let name: String = object.get_property("Name").await.ok()?;
+        (name.len() <= MAX_LABEL).then_some((Role::Button(name), label))
+    }
+
+    pub(super) async fn controls(
+        &self,
+        window: &Node,
+        live: &impl Fn() -> bool,
+    ) -> Option<Vec<Control<Child>>> {
+        let frame = self.object(window.path.as_str()).await?;
+        let panel = self.node(self.only_child(&frame).await?).await?;
+        if panel.role != PANEL || !panel.eligible(0) || !inside(panel.rect, window.rect) {
+            return None;
+        }
+        let container = self.object(panel.path.as_str()).await?;
+        let count = child_count(&container, MAX_CONTROLS).await.ok()?;
+        let mut seen = HashSet::from([window.path.clone(), panel.path.clone()]);
+        let mut controls = Vec::new();
+        let mut focused = false;
+        for index in 0..count {
+            live().then_some(())?;
+            let node = self.node(self.child(&container, index).await?).await?;
+            if !seen.insert(node.path.clone()) {
+                return None;
+            }
+            let focus = node.bits & FOCUSED != 0;
+            if focus && focused {
+                return None;
+            }
+            focused |= focus;
+            if !node.eligible(FOCUSABLE) || !inside(node.rect, panel.rect) {
+                if focus {
+                    return None;
+                }
+                continue;
+            }
+            let object = self.object(node.path.as_str()).await?;
+            let (role, label) = match node.role {
+                BUTTON if node.bits & EDITABLE == 0 => {
+                    let (role, label) = self.button(&node, &object).await?;
+                    if !seen.insert(label.clone()) {
+                        return None;
+                    }
+                    (role, Some(label))
+                }
+                // GtkEntry with visibility=false can report ordinary TEXT.
+                // Restrict writes to editable multi-line views with an explicit
+                // visible default style. Never read text to infer its sensitivity.
+                TEXT if node.eligible(EDITABLE | MULTI_LINE) => {
+                    let text = self.interface(&node.path, "org.a11y.atspi.Text").await?;
+                    let attrs: HashMap<String, String> =
+                        text.call("GetDefaultAttributes", &()).await.ok()?;
+                    if attrs.get("invisible")? != "false" || attrs.get("editable")? != "true" {
+                        return None;
+                    }
+                    if child_count(&object, 0).await.ok()? != 0 {
+                        return None;
+                    }
+                    let interfaces: Vec<String> = object.call("GetInterfaces", &()).await.ok()?;
+                    if !interfaces.iter().any(|s| s == EDIT) {
+                        return None;
+                    }
+                    (Role::Edit, None)
+                }
+                PASSWORD if focus => return None,
+                _ if !focus => continue,
+                _ => return None,
+            };
+            controls.push(Control {
+                role,
+                handle: Child {
+                    node,
+                    panel: panel.clone(),
+                    label,
+                },
+            });
+        }
+        (focused && live() && child_count(&container, MAX_CONTROLS).await.ok()? == count)
+            .then_some(controls)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_geometry_and_required_states() {
+        let bounds = (0, 0, 320, 100);
+        assert!(inside(bounds, bounds));
+        for rect in [
+            (-1, 0, 1, 2),
+            (1, 1, 0, 2),
+            (1, 2, 5, 99),
+            (1, 0, i32::MAX, 4),
+        ] {
+            assert!(!inside(rect, bounds));
+        }
+        let mut node = Node {
+            path: Path::try_from("/candidate").unwrap(),
+            role: BUTTON,
+            bits: VISIBLE | SHOWING | FOCUSABLE | SENSITIVE,
+            rect: bounds,
+        };
+        assert!(node.eligible(FOCUSABLE));
+        for bit in [
+            SENSITIVE,
+            SHOWING,
+            VISIBLE,
+            FOCUSABLE,
+            1 << 6,
+            1 << 15,
+            1 << 27,
+            1 << 43,
+        ] {
+            node.bits ^= bit;
+            assert!(!node.eligible(FOCUSABLE));
+            node.bits ^= bit;
+        }
+    }
+}

@@ -6,7 +6,7 @@ import subprocess
 import threading
 import uuid
 
-from check_computer_notices import TARGETS, WORKSPACE, notice_path
+from check_computer_notices import ACTION_FEATURES, TARGETS, WORKSPACE, notice_path
 from check_language_set import REPO
 
 CAPABILITIES = ["capabilities", "open_session", "list_windows", "observe_semantic",
@@ -63,7 +63,7 @@ SEMANTIC_ACTIONS = [*CAPABILITIES[:4], "invoke_element", *CAPABILITIES[4:]]
 ACTION_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click", "scroll", "type_text", "press_key"]
 
 
-def handshake(helper, *, actions=False):
+def handshake(helper, *, actions=False, visual=False):
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
@@ -89,10 +89,12 @@ def handshake(helper, *, actions=False):
                 return decode(payload)
 
             caps = call(1, {"capabilities": {}})
-            expected = (SEMANTIC_ACTIONS, ACTION_CAPABILITIES) if actions else (CAPABILITIES,)
+            expected = (SEMANTIC_ACTIONS,) if actions else (CAPABILITIES,)
+            if actions and visual:
+                expected += (ACTION_CAPABILITIES,)
             require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")
             if actions:
-                print("Windows actions visual support:", caps["capabilities"] == ACTION_CAPABILITIES)
+                print("Computer actions visual support:", caps["capabilities"] == ACTION_CAPABILITIES)
             result = call(2, {"open_session": {}})
             identifier = result["session_opened"]
             value = uuid.UUID(identifier)
@@ -121,7 +123,7 @@ def record(target, helper, archive, tested, checksum, *, actions=False):
     require(source == os.environ.get("SOURCE", source), "wrong Computer source")
     require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO),
             "candidate requires a clean checkout")
-    return dict(source=source, target=target, feature="windows-actions" if actions else TARGETS[target],
+    return dict(source=source, target=target, feature=ACTION_FEATURES[target] if actions else TARGETS[target],
                 run=os.environ.get("GITHUB_RUN_ID"), attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),
                 rust=subprocess.check_output(["rustc", "--version"], cwd=WORKSPACE, text=True).strip(),
                 lock_sha256=digest(WORKSPACE / "Cargo.lock"),
@@ -137,7 +139,7 @@ def exchanges(actions):
 
 def candidate_report(directory, target, source, run, attempt, *, actions=False):
     """Validate the producer receipt and derive the exact expected static report."""
-    require(not actions or target == "x86_64-pc-windows-msvc", "expected Windows x64 actions")
+    require(not actions or target in ACTION_FEATURES, "expected an action target")
     version = "0.2.0" if actions else "0.1.0"
     name = f"talos-computer-{version}-{target}.tbnd"
     archive = directory / name
@@ -148,7 +150,7 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False):
         require(not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= limit,
                 "expected bounded session files")
     data = decode(receipt.read_bytes())
-    expected = dict(source=source, target=target, feature="windows-actions" if actions else TARGETS[target],
+    expected = dict(source=source, target=target, feature=ACTION_FEATURES[target] if actions else TARGETS[target],
                     run=run, attempt=attempt,
                     rust=RUST,
                     lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=name,
@@ -188,3 +190,16 @@ def inspect_candidates(kit, directory):
     require(set(directory.iterdir()) == set(paths.values()), "missing or extra Computer session packages")
     for target, path in paths.items():
         inspect_candidate(kit, path, target, os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"], attempt)
+
+
+def inspect_actions(kit, directory):
+    """Require one independent passive build record for every supported action target."""
+    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+    paths = {}
+    for target, feature in ACTION_FEATURES.items():
+        key = "windows" if feature == "windows-actions" else target
+        paths[target] = directory / f"computer-actions-{key}-{attempt}"
+    require(set(directory.iterdir()) == set(paths.values()), "missing or extra Computer actions packages")
+    for target, path in paths.items():
+        inspect_candidate(kit, path, target, os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"],
+                          attempt, actions=True)

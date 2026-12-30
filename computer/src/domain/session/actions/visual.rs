@@ -10,6 +10,7 @@ pub(crate) const MAX_PNG: usize = 2 * 1024 * 1024;
 
 // Bind every direct provider child to exactly one native leaf. A virtual
 // child, a duplicate, or an omitted leaf would invalidate the mask.
+#[cfg(any(test, target_os = "windows"))]
 pub(crate) fn match_children(native: &[isize], provider: &[isize]) -> Option<Vec<usize>> {
     if native.is_empty() || native.len() > super::MAX_CONTROLS || provider.len() != native.len() {
         return None;

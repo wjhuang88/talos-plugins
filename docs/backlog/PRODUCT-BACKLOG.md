@@ -2,8 +2,8 @@
 
 ## Current priorities
 
-[I006](../iterations/I006-computer-actions.md) starts with Windows x64
-semantic invocation. [#210](../tasks/computer-actions.md) owns the new
+[I006](../iterations/I006-computer-actions.md) delivered the [Windows x64 preview](../releases/computer-0.2.0-windows.md)
+and is qualifying Linux semantic actions. [#210](../tasks/computer-actions.md) owns the new
 operations. Retain C1 through C4 for the existing previews under #10.
 
 [Browser #9](../tasks/browser-extraction.md#mainline-handoff) delivered
@@ -25,10 +25,10 @@ does not change the [effective claims](../BOARD.md).
 
 | ID | Title | Status | Priority | Decision context | Required reads |
 |---|---|---|---|---|---|
-| C5 | Invoke a Windows control without capture | Selected | P1 | Verify a single target and independent effect. | [#210](../tasks/computer-actions.md), [029](../decisions/029-computer-actions.md) |
-| C6 | Observe one authorized window | Planned | P1 | Check pixels, scale and separate disclosure. | [Sequence](../tasks/computer-actions.md#delivery-sequence) |
-| C7 | Deliver target-bound pointer and key actions | Planned | P1 | Require fresh observations and an unaffected neighbor. | [Sequence](../tasks/computer-actions.md#delivery-sequence) |
-| C8 | Verify platforms and hand off packages | Planned | P1 | Record operation support per target and installed task evidence. | [Acceptance](../tasks/computer-actions.md#acceptance) |
+| C5 | Invoke a Windows control without capture | Windows preview | P1 | Retain independent event counts and installed-client evidence. | [#210](../tasks/computer-actions.md), [029](../decisions/029-computer-actions.md) |
+| C6 | Observe one authorized window | Partial | P1 | Retain Windows evidence at 96 and 144 DPI. Check 200%, multiple displays and disclosure separately. | [Sequence](../tasks/computer-actions.md#delivery-sequence) |
+| C7 | Deliver target-bound pointer and key actions | Windows preview | P1 | Extend platform checks without global input. | [Sequence](../tasks/computer-actions.md#delivery-sequence) |
+| C8 | Verify platforms and hand off packages | In progress | P1 | Qualify [Linux actions](../tasks/computer-actions.md#linux-semantic-producer) and record installed-client evidence per target. | [Acceptance](../tasks/computer-actions.md#acceptance) |
 | C1 | Verify five public packages offline | Proposed | P1 | Confirm checker scope under #10. Keep source acceptance separate from published file identity. | [C1](active/computer.md#c1-check-the-five-published-packages-offline), [024](../decisions/024-computer-source-acceptance.md), [022](../decisions/022-computer-intel-mac.md) |
 | L1 | Check language positions in WASM | Proposed | P2 | New task needed. Verify the actual bytes from each independent build. | [L1](active/language.md), [004](../decisions/004-language-packages.md), [prior checks](../lessons/README.md#language-callbacks) |
 
