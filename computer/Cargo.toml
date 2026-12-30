@@ -27,7 +27,7 @@ x11 = ["dep:x11rb"]
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "=5.19.0", optional = true, default-features = false, features = ["tokio"] }
 tokio = { version = "1", optional = true, features = ["time"] }
-x11rb = { version = "=0.14.0", optional = true, default-features = false, features = ["composite"] }
+x11rb = { version = "=0.14.0", optional = true, default-features = false, features = ["composite", "res"] }
 
 [[example]]
 name = "qualify_x11_capture"
@@ -67,4 +67,9 @@ required-features = ["atspi"]
 [[example]]
 name = "qualify_wayland_portal"
 path = "qualification/linux/portal.rs"
+required-features = ["atspi"]
+
+[[example]]
+name = "qualify_wayland_window"
+path = "qualification/linux/window.rs"
 required-features = ["atspi"]

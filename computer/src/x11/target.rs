@@ -63,6 +63,7 @@ pub struct ObservedWindow<'a> {
     window: Window,
     dimensions: (u16, u16),
     layout: WindowImageLayout,
+    selected: Option<u32>,
 }
 
 /// Limits and identity supplied by the trusted host for a fresh observation.
@@ -88,6 +89,42 @@ pub fn with_observed_window<T>(
     request: ObservationRequest<'_>,
     operation: impl FnOnce(ObservedWindow<'_>) -> io::Result<T>,
 ) -> io::Result<T> {
+    with_candidate(socket, screen, auth, deadline, request, None, operation)
+}
+
+/// Additionally require the selected local process to own the focused,
+/// topmost drawable on a trusted XRes 1.2 server in the same PID namespace.
+/// The caller must recheck process lifetime, session and capture grants.
+/// This establishes no mapping to a semantic control or input authority.
+pub fn with_focused_window<T>(
+    socket: UnixStream,
+    screen: usize,
+    auth: (Vec<u8>, Vec<u8>),
+    deadline: Instant,
+    request: ObservationRequest<'_>,
+    selected_pid: u32,
+    operation: impl FnOnce(ObservedWindow<'_>) -> io::Result<T>,
+) -> io::Result<T> {
+    with_candidate(
+        socket,
+        screen,
+        auth,
+        deadline,
+        request,
+        Some(selected_pid),
+        operation,
+    )
+}
+
+fn with_candidate<T>(
+    socket: UnixStream,
+    screen: usize,
+    auth: (Vec<u8>, Vec<u8>),
+    deadline: Instant,
+    request: ObservationRequest<'_>,
+    selected: Option<u32>,
+    operation: impl FnOnce(ObservedWindow<'_>) -> io::Result<T>,
+) -> io::Result<T> {
     with_connection(
         socket,
         screen,
@@ -105,7 +142,21 @@ pub fn with_observed_window<T>(
             if connection.setup().roots.iter().any(|s| s.root == locator) {
                 return Err(ErrorKind::PermissionDenied.into());
             }
-            let mask = EventMask::STRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_NOTIFY;
+            let mut mask = EventMask::STRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_NOTIFY;
+            if selected.is_some() {
+                mask |= EventMask::FOCUS_CHANGE | EventMask::VISIBILITY_CHANGE;
+                // InputOnly siblings can intercept events without changing
+                // visibility. Treat even transient root restacks as stale.
+                connection
+                    .change_window_attributes(
+                        root.root,
+                        &ChangeWindowAttributesAux::new()
+                            .event_mask(EventMask::SUBSTRUCTURE_NOTIFY),
+                    )
+                    .map_err(Error::other)?
+                    .check()
+                    .map_err(Error::other)?;
+            }
             connection
                 .change_window_attributes(
                     locator,
@@ -170,7 +221,11 @@ pub fn with_observed_window<T>(
                 window: locator,
                 dimensions,
                 layout,
+                selected,
             };
+            if let Some(pid) = selected {
+                super::focused::check(connection, locator, pid)?;
+            }
             target.check_generation()?;
             operation(target)
         },
@@ -188,10 +243,17 @@ impl ObservedWindow<'_> {
         requested: WindowRef,
         authorized: &impl Fn(WindowRef) -> bool,
     ) -> io::Result<()> {
-        if self.reference != requested
-            || !authorized(requested)
-            || self.revoked.load(std::sync::atomic::Ordering::Acquire)
-        {
+        self.check_live()?;
+        if self.reference != requested || !authorized(requested) {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        self.check_live()
+    }
+
+    // Nonblocking. The watchdog can interrupt a stalled server, but its
+    // polling interval must never become a disclosure grace period.
+    fn check_live(&self) -> io::Result<()> {
+        if self.revoked.load(std::sync::atomic::Ordering::Acquire) {
             return Err(ErrorKind::PermissionDenied.into());
         }
         if Instant::now() >= self.deadline {
@@ -207,6 +269,10 @@ impl ObservedWindow<'_> {
             .map_err(Error::other)?
             .reply()
             .map_err(Error::other)?;
+        self.check_events()
+    }
+
+    fn check_events(&self) -> io::Result<()> {
         if self
             .connection
             .poll_for_event()
@@ -218,7 +284,7 @@ impl ObservedWindow<'_> {
                 "X11 window observation invalidated",
             ));
         }
-        Ok(())
+        self.check_live()
     }
 
     /// Capture once and recheck the caller's live grant before returning the RGBA bytes.
@@ -227,24 +293,44 @@ impl ObservedWindow<'_> {
         requested: WindowRef,
         authorized: impl Fn(WindowRef) -> bool,
     ) -> io::Result<CapturedFrame> {
-        self.check_grant(requested, &authorized)?;
-        self.check_generation()?;
         let c = self.connection;
+        // The external authorization check can itself yield to other
+        // clients. Fence server state after each callback, including the
+        // last one before disclosure.
+        let revalidate = || -> io::Result<()> {
+            self.check_grant(requested, &authorized)?;
+            if let Some(pid) = self.selected {
+                super::focused::check(c, self.window, pid)?;
+            }
+            self.check_generation()
+        };
+        revalidate()?;
         composite::query_version(c, 0, 4)
             .map_err(Error::other)?
             .reply()
             .map_err(Error::other)?;
+        if self.selected.is_some() {
+            revalidate()?;
+        } else {
+            self.check_events()?;
+        }
         composite::redirect_window(c, self.window, composite::Redirect::AUTOMATIC)
             .map_err(Error::other)?
             .check()
             .map_err(Error::other)?;
         // An early error drops the dedicated connection, destroying all of its X resources.
+        self.check_events()?;
         let pixmap = c.generate_id().map_err(Error::other)?;
         composite::name_window_pixmap(c, self.window, pixmap)
             .map_err(Error::other)?
             .check()
             .map_err(Error::other)?;
-        let pixels = read_backing_pixmap(c, pixmap, self.dimensions, &self.layout)?;
+        if self.selected.is_some() {
+            revalidate()?;
+        }
+        let pixels = read_backing_pixmap(c, pixmap, self.dimensions, &self.layout, || {
+            self.check_events()
+        })?;
         c.free_pixmap(pixmap)
             .map_err(Error::other)?
             .check()
@@ -254,8 +340,7 @@ impl ObservedWindow<'_> {
             .check()
             .map_err(Error::other)?;
         let observation = fresh_id()?;
-        self.check_generation()?;
-        self.check_grant(requested, &authorized)?;
+        revalidate()?;
         Ok(CapturedFrame {
             receipt: CaptureReceipt {
                 observation: SnapshotRef {
