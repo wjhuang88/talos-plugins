@@ -361,7 +361,9 @@ including 0.1.0 compatibility checks.
 ### Windows x64 distribution
 
 [Immutable prerelease 503642017](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.2.0-windows)
-retains producer `bda5389b` and the exact TBND and helper digests above.
+retains producer `bda5389b`. Its TBND and helper match the
+[96 DPI native build](#windows-x64-isolated-result-at-96-dpi).
+The [installed clients](#installed-windows-clients) used a separate build.
 [PR #217](https://github.com/wjhuang88/talos-plugins/pull/217) and the
 [publication job](https://github.com/wjhuang88/talos-plugins/actions/runs/52720058295/job/163163306215)
 record the approval, review and one-time dispatch. See
