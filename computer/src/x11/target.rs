@@ -243,10 +243,17 @@ impl ObservedWindow<'_> {
         requested: WindowRef,
         authorized: &impl Fn(WindowRef) -> bool,
     ) -> io::Result<()> {
-        if self.reference != requested
-            || !authorized(requested)
-            || self.revoked.load(std::sync::atomic::Ordering::Acquire)
-        {
+        self.check_live()?;
+        if self.reference != requested || !authorized(requested) {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        self.check_live()
+    }
+
+    // Nonblocking. The watchdog can interrupt a stalled server, but its
+    // polling interval must never become a disclosure grace period.
+    fn check_live(&self) -> io::Result<()> {
+        if self.revoked.load(std::sync::atomic::Ordering::Acquire) {
             return Err(ErrorKind::PermissionDenied.into());
         }
         if Instant::now() >= self.deadline {
@@ -262,6 +269,10 @@ impl ObservedWindow<'_> {
             .map_err(Error::other)?
             .reply()
             .map_err(Error::other)?;
+        self.check_events()
+    }
+
+    fn check_events(&self) -> io::Result<()> {
         if self
             .connection
             .poll_for_event()
@@ -273,7 +284,7 @@ impl ObservedWindow<'_> {
                 "X11 window observation invalidated",
             ));
         }
-        Ok(())
+        self.check_live()
     }
 
     /// Capture once and recheck the caller's live grant before returning the RGBA bytes.
@@ -300,12 +311,15 @@ impl ObservedWindow<'_> {
             .map_err(Error::other)?;
         if self.selected.is_some() {
             revalidate()?;
+        } else {
+            self.check_events()?;
         }
         composite::redirect_window(c, self.window, composite::Redirect::AUTOMATIC)
             .map_err(Error::other)?
             .check()
             .map_err(Error::other)?;
         // An early error drops the dedicated connection, destroying all of its X resources.
+        self.check_events()?;
         let pixmap = c.generate_id().map_err(Error::other)?;
         composite::name_window_pixmap(c, self.window, pixmap)
             .map_err(Error::other)?
@@ -314,7 +328,9 @@ impl ObservedWindow<'_> {
         if self.selected.is_some() {
             revalidate()?;
         }
-        let pixels = read_backing_pixmap(c, pixmap, self.dimensions, &self.layout)?;
+        let pixels = read_backing_pixmap(c, pixmap, self.dimensions, &self.layout, || {
+            self.check_events()
+        })?;
         c.free_pixmap(pixmap)
             .map_err(Error::other)?
             .check()

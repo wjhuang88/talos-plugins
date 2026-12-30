@@ -67,6 +67,7 @@ fn read_backing_pixmap(
     pixmap: u32,
     dimensions: (u16, u16),
     layout: &WindowImageLayout,
+    check_events: impl FnOnce() -> std::io::Result<()>,
 ) -> std::io::Result<Vec<u8>> {
     use std::io::{Error, ErrorKind};
     use x11rb::protocol::xproto::{ConnectionExt, ImageFormat};
@@ -82,6 +83,9 @@ fn read_backing_pixmap(
             "X11 backing geometry changed",
         ));
     }
+    // The server can pause during the pixmap query. Check queued changes
+    // and local withdrawal again immediately before issuing GetImage.
+    check_events()?;
     connection.stream().limit_payload(layout.bytes);
     let reply = connection
         .get_image(
