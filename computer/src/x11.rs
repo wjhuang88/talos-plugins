@@ -1,11 +1,12 @@
 //! Pixel layout validation for the XComposite window capture adapter.
 mod bounded_stream;
 mod connection;
+mod focused;
 type CaptureConnection = x11rb::rust_connection::RustConnection<bounded_stream::BoundedStream>;
 mod target;
 pub use target::{
     CaptureReceipt, CapturedFrame, ObservationRequest, ObservedWindow, SnapshotRef,
-    with_observed_window,
+    with_focused_window, with_observed_window,
 };
 use x11rb::protocol::xproto::{Format, GetImageReply, ImageOrder, VisualClass, Visualtype};
 

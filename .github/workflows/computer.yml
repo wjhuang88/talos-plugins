@@ -141,8 +141,9 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y python3-gi dbus-daemon
           fi
-          cargo build --locked --target "$TARGET" --features atspi --example qualify_wayland_portal
+          cargo build --locked --target "$TARGET" --features atspi --example qualify_wayland_portal --example qualify_wayland_window
           /usr/bin/python3 -B qualification/linux/test-portal.py "target/$TARGET/debug/examples/qualify_wayland_portal"
+          /usr/bin/python3 -B qualification/linux/test-window.py "target/$TARGET/debug/examples/qualify_wayland_window"
       - name: Check Windows UI Automation and the standalone probe
         if: runner.os == 'Windows'
         run: |

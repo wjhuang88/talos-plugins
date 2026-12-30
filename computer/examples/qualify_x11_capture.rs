@@ -1,5 +1,9 @@
 //! Run via qualification/linux/replay-helper-capture.sh against its private Xvfb.
 #[cfg(target_os = "linux")]
+#[path = "x11/focused.rs"]
+mod focused;
+
+#[cfg(target_os = "linux")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use std::{
         cell::Cell,
@@ -57,6 +61,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         value & 0xffffff == 0xff0000
     }));
+    // The root is used above only as a color control in private Xvfb.
+    focused::exercise(&c, &path, target, cover)?;
     let mut previous = None;
     for scenario in [
         "overlap",
