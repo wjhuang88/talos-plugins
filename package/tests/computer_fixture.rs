@@ -267,8 +267,13 @@ fn real_candidate_binds_identity_cpu_entry_and_platform_notices() {
         assert!(!actions().status.success());
         let windows = b"talos-computer/windows-actions/0.2.0".as_slice();
         let linux = b"talos-computer/linux-actions/0.2.0".as_slice();
+        let macos = b"talos-computer/macos-actions/0.2.0".as_slice();
         for (labels, valid) in [
             (vec![windows, linux], false),
+            (vec![windows, macos], false),
+            (vec![linux, macos], false),
+            (vec![windows, macos, linux], false),
+            (vec![macos], target.ends_with("-apple-darwin")),
             (vec![windows], arch == 0),
             (vec![linux], matches!(arch, 62 | 183)),
         ] {

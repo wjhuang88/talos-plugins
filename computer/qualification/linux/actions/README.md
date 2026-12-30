@@ -76,7 +76,9 @@ write reconcile the effect independently and never replay it.
 
 Run the two checks separately on a disposable Linux user account with
 unprivileged Bubblewrap, Xvfb, xdotool, niri, GTK 4, AT-SPI, D-Bus and
-Python 3.14 with PyGObject. The launcher assumes a merged /usr layout
+Python 3.14 with PyGObject. Building the native test application also
+requires a C17 compiler, pkg-config and GTK 4 development headers.
+The launcher assumes a merged /usr layout
 and these tools under /usr/bin except for Xvfb, resolved from PATH.
 It builds from local source. Never substitute an executable from CI.
 
@@ -97,3 +99,54 @@ timeout, changes during revalidation and a lost reply. A forced terminal
 failure can print a fixed exchange error. Only the final counters and
 a zero launcher exit status indicate success. This does not qualify a real
 login transition, a physical device, host approvals or public distribution.
+
+## Native target for an installed host
+
+Use [actions-app.c](actions-app.c) for a distinct native process identity.
+This application is built separately and never packed in the helper.
+Build it locally at the pinned plugin revision. These commands run at
+the repository root in a fresh, non-root, disposable graphical login.
+
+```sh
+work=$(mktemp -d)
+cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
+  -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
+env -i "$work/actions-app" --check
+sha256sum "$work/actions-app"
+```
+
+Keep the following two runs separate. Only the test application uses
+display variables. Use the private session's D-Bus and accessibility
+services. X11 needs its own `DISPLAY` and any required X authorization.
+Wayland needs the private `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY`.
+Do not add any of these display variables to the helper environment.
+
+```sh
+GTK_A11Y=atspi GDK_BACKEND=x11 "$work/actions-app" --isolated
+```
+
+```sh
+GTK_A11Y=atspi GDK_BACKEND=wayland "$work/actions-app" --isolated
+```
+
+Let a separate controller keep the application's input and output pipes
+open. Wait for `READY PID`, check the child process and digest, then
+select only that process. Keep the test window active and its first
+button focused throughout the positive case. Never switch focus on
+behalf of an action. Confirm each exact operation independently.
+Invoke 待办, check `INVOKED 1`, reobserve 已选择, and replace the entire
+value of the unnamed edit with `目标✓`. Expect `REPLACED 1`. The line
+`status` on the application pipe gives `STATUS 1 1 0 1` for one click,
+one change, zero guard events and an active window. Send `finish` after
+the helper stops. Require `READBACK 1 1 0` and exit zero. The program
+checks the actual value internally. It exits after at most about three
+minutes. Never use the counters as a substitute for host approval.
+
+Use a new process for each refusal. Send `duplicate`, `rename`, `disable`
+or `focus` on the application pipe after observation. Wait for `CHANGED`
+and the command name before trying the old button. For `readonly` test
+the old edit. Check that an empty replacement is also refused. Each
+case must end with `READBACK 0 0 0` and exit zero. The isolated launchers
+above check all seven native cases alongside the PyGObject scenarios.
+Private Xvfb has no window manager. Only its test controller uses
+xdotool for initial focus of the single visible window of its own child.

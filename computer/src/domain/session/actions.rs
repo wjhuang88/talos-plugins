@@ -184,6 +184,8 @@ struct Session<D: Provider> {
     attachment: Option<std::rc::Rc<()>>,
     images: bool,
     inventory: Inventory<D>,
+    #[cfg(target_os = "macos")]
+    on_logout: Option<fn() -> !>,
     listed: Option<Window>,
     negotiated: bool,
     id: Option<Uuid>,
@@ -205,6 +207,8 @@ impl<D: Provider> Session<D> {
             attachment: None,
             images: false,
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
+            #[cfg(target_os = "macos")]
+            on_logout: None,
             listed: None,
             negotiated: false,
             id: None,
@@ -314,6 +318,11 @@ impl<D: Provider> Session<D> {
                 self.observation = None;
                 self.visual = None;
                 check(self.id == Some(session))?;
+                #[cfg(target_os = "macos")]
+                if let Some(on_logout) = self.on_logout.take() {
+                    check(!control.stopped() && crate::macos::console_session_live())?;
+                    crate::macos::monitor_logout(on_logout).map_err(|_| STALE)?;
+                }
                 let windows = self.inventory.windows(session, control)?;
                 // A host must not guess which of several unlabeled windows to select.
                 // Only expose the one currently eligible foreground window.
@@ -363,7 +372,6 @@ impl<D: Provider> Session<D> {
             }
             Operation::InvokeElement(target) => self.act(target, Intent::Invoke, control),
             Operation::SetValue { target, value } => {
-                check(!value.contains('\0'))?;
                 self.act(target, Intent::Replace(&value), control)
             }
         }
@@ -426,6 +434,9 @@ impl<D: Provider> Session<D> {
         control: &ExecutionControl<'_>,
     ) -> Result<Value, Failure> {
         let snapshot = self.observation.take().ok_or(STALE)?;
+        if let Intent::Replace(value) = &intent {
+            check(!value.is_empty() && !value.contains('\0'))?;
+        }
         check(target.observation == snapshot.reference)?;
         let window = snapshot.reference.window;
         let (_, selected) = snapshot
@@ -463,6 +474,8 @@ fn label_character(c: char) -> bool {
 
 #[cfg(all(target_os = "linux", feature = "linux-actions"))]
 use super::linux::actions::Application;
+#[cfg(all(target_os = "macos", feature = "macos-actions"))]
+use crate::macos::Application;
 #[cfg(all(target_os = "windows", feature = "windows-actions"))]
 use crate::windows::Application;
 
@@ -470,12 +483,14 @@ use crate::windows::Application;
 /// The caller owns PID selection, grants, cancellation and effect recovery.
 /// Use the executable on private pipes when termination must be enforceable.
 #[cfg(any(
+    all(target_os = "macos", feature = "macos-actions"),
     all(target_os = "windows", feature = "windows-actions"),
     all(target_os = "linux", feature = "linux-actions")
 ))]
 pub struct ActionSession(Session<Application>);
 
 #[cfg(any(
+    all(target_os = "macos", feature = "macos-actions"),
     all(target_os = "windows", feature = "windows-actions"),
     all(target_os = "linux", feature = "linux-actions")
 ))]
@@ -483,6 +498,15 @@ impl ActionSession {
     /// Bind a live operator-selected PID without accessing the desktop.
     pub fn new(pid: u32) -> Result<Self, &'static str> {
         Session::bind(pid).map(Self)
+    }
+
+    /// Standalone helper only. Begin console monitoring at first authorized inventory.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn supervised(pid: u32, on_logout: fn() -> !) -> Result<Self, &'static str> {
+        let mut session = Self::new(pid)?;
+        session.0.on_logout = Some(on_logout);
+        Ok(session)
     }
 
     /// Execute one original request. End on any failure. Never retry an action.

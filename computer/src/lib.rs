@@ -62,11 +62,13 @@ pub use domain::ComputerSession;
 #[doc(hidden)]
 pub use domain::fixture_main;
 #[cfg(any(
+    all(target_os = "macos", feature = "macos-actions"),
     all(target_os = "windows", feature = "windows-actions"),
     all(target_os = "linux", feature = "linux-actions")
 ))]
 pub use domain::session::actions::ActionSession;
 #[cfg(any(
+    all(target_os = "macos", feature = "macos-actions"),
     all(target_os = "windows", feature = "windows-actions"),
     all(target_os = "linux", feature = "linux-actions")
 ))]

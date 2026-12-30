@@ -25,6 +25,7 @@ on:
       - 'scripts/check_computer_session.py'
       - 'scripts/test_computer_session.py'
       - 'scripts/qualify_computer_actions.py'
+      - 'scripts/qualify_computer_ax_actions.py'
       - '.github/workflows/qualify-computer-actions.yml'
       - 'scripts/check_computer_host.py'
       - 'scripts/test_computer_host.py'
@@ -132,6 +133,17 @@ jobs:
           cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo test --locked --target "$TARGET" --features linux-actions --all-targets
+      - name: Compile the native GTK target and check counters without a display
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          if ! pkg-config --exists gtk4; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libgtk-4-dev pkg-config
+          fi
+          cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/actions-app.c \
+            -o "$RUNNER_TEMP/actions-app" $(pkg-config --cflags --libs gtk4)
+          env -i "$RUNNER_TEMP/actions-app" --check
       - name: Distinguish window sources and input devices on a private test bus
         if: runner.os == 'Linux'
         env:
@@ -169,10 +181,12 @@ jobs:
         run: |
           cargo check --locked --features macos-ax --all-targets
           cargo test --locked --features macos-ax --all-targets
+          cargo test --locked --features macos-actions --all-targets
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
           "$RUNNER_TEMP/session-app" --check
+          "$RUNNER_TEMP/actions-app" --check
           "$RUNNER_TEMP/check-access" --check
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sw_vers -productVersion
@@ -220,14 +234,12 @@ jobs:
           python -B scripts/test_computer_fixture.py "$TARGET"
           git diff --exit-code HEAD --
       - name: Reproduce the native actions candidate and check both passive sessions
-        if: runner.os == 'Windows' || runner.os == 'Linux'
         working-directory: .
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
           TARGET: ${{ matrix.target }}
         run: python -B scripts/test_computer_fixture.py "$TARGET" --actions --output target/computer-actions
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: runner.os == 'Windows' || runner.os == 'Linux'
         with:
           name: computer-actions-${{ runner.os == 'Windows' && 'windows' || matrix.target }}-${{ github.run_attempt }}
           path: target/computer-actions

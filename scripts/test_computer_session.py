@@ -20,6 +20,58 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_ax_driver_rejects_hosted_desktops_and_other_platforms_before_build(self):
+        import qualify_computer_ax_actions as ax
+        with patch.object(ax, "check_session") as build:
+            for system, machine, env in [("Darwin", "arm64", {"CI": "true"}),
+                                         ("Darwin", "x86_64", {"GITHUB_ACTIONS": "true"}),
+                                         ("Darwin", "i386", {}), ("Linux", "arm64", {})]:
+                with (self.subTest(system=system, machine=machine, env=env),
+                      patch.object(ax.platform, "system", return_value=system),
+                      patch.object(ax.platform, "machine", return_value=machine),
+                      patch.object(ax.os, "getuid", create=True, return_value=501),
+                      patch.dict("os.environ", env, clear=True), self.assertRaises(ValueError)):
+                    ax.qualify(Path("unused"))
+            build.assert_not_called()
+
+    def test_ax_readback_requires_exact_counts_and_clean_exit(self):
+        import qualify_computer_ax_actions as ax
+        for output, status, success in [
+            (b"READBACK 1 1 0\n", 0, True),
+            (b"READBACK 1 1 1\n", 0, False),
+            (b"READBACK 1 2 0\n", 0, False),
+            (b"READBACK 0 1 0\n", 0, False),
+            (b"READBACK 1 1 0\n", 1, False),
+            (b"READBACK 1 1 0\nextra", 0, False),
+        ]:
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(output), wait=Mock(return_value=status))
+            with self.subTest(output=output), (nullcontext() if success else self.assertRaises(ValueError)):
+                ax.finish(app, 1, 1)
+            self.assertEqual(app.stdin.getvalue(), b"finish\n")
+
+    def test_ax_lost_receipts_use_only_independent_readback(self):
+        import qualify_computer_ax_actions as ax
+        for case, action, reply, counts in [
+            ("lost", {"invoke_element": "button"}, b"INVOKED 1\n", (1, 0)),
+            ("lost-edit", {"set_value": {"target": "field", "value": "目标✓"}}, b"REPLACED 1\n", (0, 1)),
+        ]:
+            app, child = Mock(pid=10), Mock()
+            app.poll.return_value = None
+            app.stdout = BytesIO(b"READY 10\n" + reply)
+            session = Mock(images=False)
+            session.observe.return_value = ("button", "field")
+            with (self.subTest(case=case), patch.object(ax, "Session", return_value=session),
+                  patch.object(ax, "process", side_effect=[nullcontext(app), nullcontext(child)]) as start,
+                  patch.object(ax, "finish") as finish, patch("builtins.print")):
+                ax.exercise("local-app", "local-helper", case)
+                self.assertEqual(start.call_args_list,
+                                 [call("local-app", "--isolated"), call("local-helper", "--actions", "10")])
+                session.discard.assert_called_once_with(action)
+                session.call.assert_not_called()
+                session.stop.assert_not_called()
+                child.kill.assert_called_once_with()
+                finish.assert_called_once_with(app, *counts)
+
     def test_fixture_accepts_only_lf_or_crlf_and_limits_final_cover_errors(self):
         from qualify_computer_actions import change, finish_visual
         for ending in (b"\n", b"\r\n", b"\r\r\n", b"\r", b""):
@@ -487,6 +539,7 @@ class SessionTests(unittest.TestCase):
                 inspect_candidates("kit", Path(temp))
 
     def test_action_artifacts_bind_all_targets_and_the_exact_attempt(self):
+        self.assertEqual(set(ACTION_FEATURES), set(TARGETS))
         from check_computer_session import inspect_actions
         env = dict(SOURCE="a" * 40, GITHUB_RUN_ID="9", GITHUB_RUN_ATTEMPT="2")
         with (TemporaryDirectory() as temp, patch.dict("os.environ", env),

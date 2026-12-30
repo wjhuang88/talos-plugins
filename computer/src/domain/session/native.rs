@@ -43,6 +43,7 @@ pub(super) struct Inventory<D: Desktop> {
 impl<D: Desktop> Inventory<D> {
     #[cfg(any(
         test,
+        all(target_os = "macos", feature = "macos-actions"),
         all(target_os = "windows", feature = "windows-actions"),
         all(target_os = "linux", feature = "linux-actions")
     ))]
@@ -92,6 +93,7 @@ impl<D: Desktop> Inventory<D> {
 
     #[cfg(any(
         test,
+        all(target_os = "macos", feature = "macos-actions"),
         all(target_os = "windows", feature = "windows-actions"),
         all(target_os = "linux", feature = "linux-actions")
     ))]

@@ -27,6 +27,7 @@ hold their own evidence. Do not close the assignment on a simulated run.
 The [Windows preview](../releases/computer-0.2.0-windows.md) and
 [installed Windows clients](../tasks/computer-actions.md#installed-windows-clients)
 cover the first task. Continue C8 with the
-[Linux semantic producer](../tasks/computer-actions.md#linux-semantic-producer)
+[Linux semantic producer](../tasks/computer-actions.md#linux-semantic-producer),
+[macOS semantic actions and five native builds](../tasks/computer-actions.md#five-target-action-candidates)
 and independent host integration. Keep real login transitions, missing
 devices and operation-specific visual evidence open.

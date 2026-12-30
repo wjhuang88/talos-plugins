@@ -1,4 +1,85 @@
-# macOS window capture qualification
+# macOS Computer qualification
+
+## Isolated semantic actions
+
+The [#210](../../../docs/tasks/computer-actions.md#five-target-action-candidates)
+producer supports native arm64 and x86_64, with Intel at
+[secondary support](../../../docs/decisions/022-computer-intel-mac.md).
+Use a clean native checkout, Rust 1.99.0, Python 3.14 and the macOS SDK
+with Swift. Run from the plugin repository root. Use a new output folder.
+Keep downloaded CI packages for static checks only.
+
+```sh
+target="$(rustc -vV | sed -n 's/^host: //p')"
+cargo test --locked --manifest-path computer/Cargo.toml --features macos-actions --all-targets
+python3 -B scripts/test_computer_fixture.py "$target" --actions --output target/ax-candidate
+path="target/ax-candidate/talos-computer-0.2.0-$target.tbnd"
+shasum -a 256 "$path"
+talos-plugin-testkit inspect-native --target "$target" "$path"
+```
+
+`--actions PID` reports the [seven semantic capabilities](../../actions/semantic.json).
+`--session PID` retains the six legacy operations. The helper needs no
+environment variable, third-party process, capture or input device. A
+trusted caller must choose a single live process, use private pipes,
+confirm each operation, supervise deadlines and reconcile uncertainty.
+Setup, capabilities, open and close do not query a desktop. At first
+inventory the standalone helper starts monitoring console ownership.
+The embedded caller must provide its own termination and revocation.
+
+Desktop work needs an unlocked local login, the non-root console owner
+and a matching process generation. Use Accessibility for the responsible
+identity. The helper checks trust without requesting a prompt. Keep
+Screen Recording denied. No image or global input operation is offered.
+Only one frontmost standard window is eligible. Direct children must
+include a unique eligible target. AX must confirm the parent, role,
+enabled state, bounds, application-scoped center hit and support for
+pressing a button or setting an ordinary text field. The helper never
+requests an editable value or editable title. It excludes specialized
+and secure subroles. The host and operator must trust the selected
+application's metadata.
+
+For the local interactive suite use a fresh disposable desktop with
+only the synthetic application. Confirm its use before running. Run
+natively outside CI as the console user. The [driver](../../../scripts/qualify_computer_ax_actions.py)
+builds another local pair and runs its own [AppKit target](actions-app.swift).
+It accepts neither a helper path nor an external PID.
+
+```sh
+python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop --output target/ax-qualification
+```
+
+For an independent host test compile the target alone. Have a separate
+test controller own its private stdin and stdout. Run one fresh instance
+per case. The self-check exits before opening a window.
+
+```sh
+work=$(mktemp -d)
+xcrun swiftc computer/qualification/macos/actions-app.swift -o "$work/actions-app"
+"$work/actions-app" --check
+shasum -a 256 "$work/actions-app"
+"$work/actions-app" --isolated
+```
+
+Wait for `READY PID` and verify the actual child identity. Keep the
+application in front. Invoke 待办 once, wait for `INVOKED 1`, reobserve
+已选择 and replace the sole edit with `目标✓`. Expect `REPLACED 1`.
+After stopping the helper, send the line `finish` to the application.
+Require `READBACK 1 1 0` and exit zero. For a stale case send `duplicate`
+after observation and wait for `CHANGED duplicate` before submitting
+the old reference. Expect refusal, `READBACK 0 0 0` and exit zero.
+Discard an uncertain receipt and count the effect separately. Never
+repeat the request.
+
+AX queries are synchronous and sampled. The 250 ms final check limits
+age but cannot prevent changes between queries. A local hit does not
+prove global visibility. Keep physical lock, logout, permission changes,
+host recovery and interactive receipts separate from passive CI checks.
+
+## macOS window capture qualification
+
+The following standalone probes are outside the 0.2.0 semantic package.
+Run them separately only with the corresponding permission decisions.
 
 Use a disposable unlocked macOS desktop. The candidate enumerates visible windows.
 Record macOS and Xcode versions, screen recording permission, display scale and

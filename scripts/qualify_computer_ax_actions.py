@@ -1,0 +1,126 @@
+"""Opt-in AppKit test of a fresh macOS source build in a disposable login."""
+import argparse
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import platform
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Timer
+
+from check_computer_session import decode, digest, require
+from qualify_computer_actions import Session, change, line
+from test_computer_fixture import APPLE_SILICON, COMPUTER, INTEL_MAC, REPO, check, check_session
+
+APP = COMPUTER / "qualification/macos/actions-app.swift"
+CASES = ("success", "deny", "wrong-role", "reobserve", "rename", "duplicate",
+         "disable", "move", "replace", "hide", "dialog", "lost", "lost-edit")
+
+
+@contextmanager
+def process(*args):
+    # Launch the action helper without inherited variables, as in the
+    # installed caller. The AppKit test process owns its GUI environment.
+    env = {} if args[1] == "--actions" else None
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, env=env) as child:
+        watchdog = Timer(60, child.kill)
+        watchdog.start()
+        try:
+            yield child
+        finally:
+            watchdog.cancel()
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=5)
+
+
+def finish(app, clicks, edits):
+    app.stdin.write(b"finish\n")
+    app.stdin.flush()
+    require(line(app) == f"READBACK {clicks} {edits} 0", "AX readback mismatch")
+    require(app.wait(timeout=5) == 0 and not app.stdout.read(1), "unexpected AppKit shutdown")
+
+
+def exercise(app_binary, helper, case):
+    require(case in CASES, "unknown AX case")
+    clicks = edits = 0
+    with process(app_binary, "--isolated") as app:
+        require(line(app) == f"READY {app.pid}" and app.poll() is None, "no foreground fixture")
+        with process(helper, "--actions", str(app.pid)) as child:
+            client = Session(child)
+            require(not client.images, "unexpected macOS capture profile")
+            button, field = client.observe()
+            invoke = {"invoke_element": button}
+            if case == "success":
+                require(client.call(invoke) == {"completed": {}} and line(app) == "INVOKED 1",
+                        "button count mismatch")
+                current, field = client.observe("已选择")
+                require(current["observation"] != button["observation"], "stale observation")
+                write = {"set_value": {"target": field, "value": "目标✓"}}
+                require(client.call(write) == {"completed": {}} and line(app) == "REPLACED 1",
+                        "field count mismatch")
+                clicks = edits = 1
+                client.call({"invoke_element": current}, error=True)
+                client.stop(close=False)
+            elif case == "deny":
+                client.stop()
+            elif case in ("lost", "lost-edit"):
+                # Discard the effect receipt. Only the app can establish the outcome.
+                clicks, edits = int(case == "lost"), int(case == "lost-edit")
+                client.discard(invoke if clicks else {"set_value": {"target": field, "value": "目标✓"}})
+                require(line(app) == ("INVOKED 1" if clicks else "REPLACED 1"), "missing effect")
+                child.kill()
+                child.wait(timeout=5)
+            else:
+                if case == "wrong-role":
+                    invoke = {"invoke_element": field}
+                elif case == "reobserve":
+                    client.observe()
+                else:
+                    change(app, case)
+                client.call(invoke, error=True)
+                client.stop(close=False)
+        finish(app, clicks, edits)
+    print(f"PASS {case} clicks={clicks} edits={edits} guard=0", flush=True)
+
+
+def qualify(output):
+    targets = {"arm64": APPLE_SILICON, "x86_64": INTEL_MAC}
+    machine = platform.machine()
+    require(platform.system() == "Darwin" and machine in targets and os.getuid() != 0
+            and not os.environ.get("CI") and not os.environ.get("GITHUB_ACTIONS"),
+            "requires a disposable local macOS desktop")
+    target = targets[machine]
+    if target == INTEL_MAC:
+        translated = subprocess.run(["/usr/sbin/sysctl", "-in", "sysctl.proc_translated"],
+                                    capture_output=True, check=True, timeout=5)
+        require(translated.stdout.strip() in (b"", b"0"), "requires a native Intel process")
+    source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    require(os.environ.get("SOURCE", source) == source and not subprocess.check_output(
+        ["git", "status", "--porcelain"], cwd=REPO), "expected an exact clean checkout")
+    check_session(target, output, actions=True)
+    helper = COMPUTER / "target" / target / "release/talos-computer-helper"
+    record = decode((output / f"{target}.json").read_bytes())
+    require(record["source"] == source and record["feature"] == "macos-actions"
+            and digest(helper) == record["helper_sha256"] and check(
+                output / record["asset"], target, helper, session=True, actions=True) == record["sha256"],
+            "wrong source, profile or local package")
+    with TemporaryDirectory() as directory:
+        app = Path(directory) / "actions-app"
+        subprocess.run(["/usr/bin/swiftc", APP, "-o", app], check=True)
+        subprocess.run([app, "--check"], check=True, timeout=10)
+        fixture = digest(app)
+        print(f"Source {source} macOS {platform.mac_ver()[0]} {target} fixture {fixture}", flush=True)
+        for case in CASES:
+            print(f"Checking {case}", flush=True)
+            require(not helper.is_symlink() and digest(helper) == record["helper_sha256"]
+                    and digest(app) == fixture, "modified local executable")
+            exercise(app, helper, case)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--isolated-macos-desktop", action="store_true", required=True)
+    parser.add_argument("--output", type=Path, required=True, help="new local candidate directory")
+    qualify(parser.parse_args().output.resolve())

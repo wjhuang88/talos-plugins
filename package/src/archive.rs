@@ -179,7 +179,9 @@ pub(super) fn computer(
         let has = |label: &[u8]| bytes.windows(label.len()).any(|part| part == label);
         let windows = has(b"talos-computer/windows-actions/0.2.0");
         let linux = has(b"talos-computer/linux-actions/0.2.0");
-        if actions != (windows || linux)
+        let macos = has(b"talos-computer/macos-actions/0.2.0");
+        if actions != (windows || linux || macos)
+            || macos && !target.ends_with("-apple-darwin")
             || windows && target != "x86_64-pc-windows-msvc"
             || linux && !target.ends_with("-linux-musl")
         {

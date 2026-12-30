@@ -1,4 +1,6 @@
 //! Core Foundation ownership, AX type checks and the Darwin process identity.
+#[cfg(feature = "macos-actions")]
+mod actions;
 use accessibility_sys::*;
 use core_foundation::{
     array::CFArray,
