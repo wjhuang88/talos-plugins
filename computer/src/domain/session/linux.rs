@@ -1,3 +1,6 @@
+#[cfg(feature = "linux-actions")]
+pub(in crate::domain::session) mod actions;
+
 use super::{
     ElementRef, ExecutionControl, Failure, ObservationRef, REFERENCE_LIFETIME, Uuid, Window,
 };

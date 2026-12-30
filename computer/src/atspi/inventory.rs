@@ -2,7 +2,7 @@
 use super::*;
 use zbus::names::OwnedUniqueName;
 
-const ROOT: &str = "/org/a11y/atspi/accessible/root";
+pub(crate) const ROOT: &str = "/org/a11y/atspi/accessible/root";
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
 
 /// Private native coordinates for a top-level accessibility object.
@@ -11,7 +11,7 @@ pub(super) struct NativeWindow {
     pub(super) path: OwnedObjectPath,
 }
 
-async fn child_count(proxy: &Proxy<'_>, remaining: usize) -> zbus::Result<usize> {
+pub(crate) async fn child_count(proxy: &Proxy<'_>, remaining: usize) -> zbus::Result<usize> {
     let count: i32 = proxy.get_property("ChildCount").await?;
     usize::try_from(count)
         .ok()
@@ -19,7 +19,7 @@ async fn child_count(proxy: &Proxy<'_>, remaining: usize) -> zbus::Result<usize>
         .ok_or_else(|| zbus::Error::Failure("inventory exceeds limit".into()))
 }
 
-async fn accessible<'a>(
+pub(crate) async fn accessible<'a>(
     connection: &'a Connection,
     owner: &'a str,
     path: &'a str,
@@ -82,6 +82,48 @@ async fn discover(
     Ok(windows)
 }
 
+pub(crate) async fn registered_owner(
+    connection: &Connection,
+    pid: u32,
+    authorized: &impl Fn() -> bool,
+) -> Option<OwnedUniqueName> {
+    let owner = {
+        let registry = accessible(connection, "org.a11y.atspi.Registry", ROOT)
+            .await
+            .ok()?;
+        let bus = zbus::fdo::DBusProxy::new(connection).await.ok()?;
+        let mut found = None;
+        if !authorized() {
+            return None;
+        }
+        for index in 0..child_count(&registry, 165).await.ok()? {
+            if !authorized() {
+                return None;
+            }
+            let (owner, root): (OwnedUniqueName, OwnedObjectPath) = registry
+                .call("GetChildAtIndex", &(index as i32,))
+                .await
+                .ok()?;
+            if !authorized() {
+                return None;
+            }
+            if bus
+                .get_connection_unix_process_id(owner.as_ref().clone().into())
+                .await
+                .ok()?
+                == pid
+            {
+                if found.is_some() || root.as_str() != ROOT {
+                    return None;
+                }
+                found = Some(owner);
+            }
+        }
+        found?
+    };
+    authorized().then_some(owner)
+}
+
 /// A semantic snapshot, including its identity when no editable controls are present.
 pub struct EditableObservation {
     /// Identity of the inventoried window and this observation.
@@ -119,40 +161,7 @@ impl WindowInventory {
         pid: u32,
         authorized: impl Fn() -> bool,
     ) -> Option<Self> {
-        let owner = {
-            let registry = accessible(&connection, "org.a11y.atspi.Registry", ROOT)
-                .await
-                .ok()?;
-            let bus = zbus::fdo::DBusProxy::new(&connection).await.ok()?;
-            let mut found = None;
-            if !authorized() {
-                return None;
-            }
-            for index in 0..child_count(&registry, 165).await.ok()? {
-                if !authorized() {
-                    return None;
-                }
-                let (owner, root): (OwnedUniqueName, OwnedObjectPath) = registry
-                    .call("GetChildAtIndex", &(index as i32,))
-                    .await
-                    .ok()?;
-                if !authorized() {
-                    return None;
-                }
-                if bus
-                    .get_connection_unix_process_id(owner.as_ref().clone().into())
-                    .await
-                    .ok()?
-                    == pid
-                {
-                    if found.is_some() || root.as_str() != ROOT {
-                        return None;
-                    }
-                    found = Some(owner);
-                }
-            }
-            found?
-        };
+        let owner = registered_owner(&connection, pid, &authorized).await?;
         authorized().then(|| Self::new(connection, session, owner))
     }
 

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from check_computer_notices import check, evidence, inventory, render, runtime_dependencies
+from check_computer_notices import ACTION_FEATURES, check, evidence, inventory, render, runtime_dependencies
 
 
 class NoticeTests(unittest.TestCase):
@@ -21,18 +21,19 @@ class NoticeTests(unittest.TestCase):
         check(self.rows, self.expected, strict=True)
 
     @patch("check_computer_notices.graph")
-    def test_windows_actions_share_only_identical_notice_evidence(self, graph):
+    def test_actions_share_only_identical_notice_evidence(self, graph):
         key, *data = self.row
         graph.return_value = {key: tuple(data)}
         self.assertIn(self.row, inventory())
         for field in range(3):
             other = data.copy()
             other[field] = "drift"
-            graph.side_effect = lambda target, feature, checksums: {
-                key: tuple(other if feature == "windows-actions" else data)
-            }
-            with self.assertRaisesRegex(ValueError, "action dependencies"):
-                inventory()
+            for platform, profile in ACTION_FEATURES.items():
+                graph.side_effect = lambda target, feature, checksums: {
+                    key: tuple(other if (target, feature) == (platform, profile) else data)
+                }
+                with self.assertRaisesRegex(ValueError, "action dependencies"):
+                    inventory()
 
     @patch("check_computer_notices.cargo")
     def test_tree_collapses_only_plain_duplicate_markers(self, cargo):

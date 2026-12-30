@@ -1,5 +1,4 @@
 use super::*;
-use crate::semantic_binding::SemanticBinding;
 use std::cell::{Cell, RefCell};
 
 #[derive(Default)]
@@ -28,24 +27,6 @@ impl Desktop for Mock {
     fn windows(&mut self, allowed: impl Fn() -> bool) -> Option<Vec<u32>> {
         self.probes.set(self.probes.get() + 1);
         allowed().then_some(vec![5, 7])
-    }
-    fn observe(
-        &self,
-        _: &u32,
-        _: Window,
-        _: Instant,
-        _: impl Fn() -> bool,
-    ) -> Option<SemanticBinding<(u32, u32)>> {
-        unreachable!()
-    }
-    fn replace(
-        &self,
-        _: &mut SemanticBinding<(u32, u32)>,
-        _: ElementRef,
-        _: &str,
-        _: impl Fn() -> bool,
-    ) -> WriteOutcome {
-        unreachable!()
     }
 }
 
@@ -134,6 +115,8 @@ impl Provider for Mock {
         control: &Control<u32>,
         intent: Intent<'_>,
         live: impl Fn() -> bool,
+        _permitted: impl Fn() -> bool,
+        _checked: &[Control<Self::Child>],
     ) -> WriteOutcome {
         assert_eq!(*parent, 7);
         if self.revoke_at_call.get() {

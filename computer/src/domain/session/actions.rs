@@ -110,6 +110,7 @@ impl Role {
     }
 }
 
+#[derive(PartialEq, Eq)]
 pub(crate) struct Control<H> {
     pub(crate) role: Role,
     pub(crate) handle: H,
@@ -128,28 +129,30 @@ pub(crate) trait Provider: Desktop {
     type Layout;
 
     fn state(&self, parent: &Self::Handle) -> Option<Self::State>;
-    fn images_available(&self) -> bool;
-    fn layout(&self, state: &Self::State, live: impl Fn() -> bool) -> Option<Self::Layout>;
-    fn current_layout(
-        &self,
-        state: &Self::State,
-        saved: &Self::Layout,
-        live: impl Fn() -> bool,
-    ) -> bool;
-    fn capture(
-        &self,
-        state: &Self::State,
-        layout: &Self::Layout,
-        live: impl Fn() -> bool,
-    ) -> Option<Capture>;
+    // Async adapters bound each exchange, including the last native dispatch.
+    fn begin(&self, _deadline: Instant) {}
+    fn images_available(&self) -> bool {
+        false
+    }
+    fn layout(&self, _: &Self::State, _: impl Fn() -> bool) -> Option<Self::Layout> {
+        None
+    }
+    fn current_layout(&self, _: &Self::State, _: &Self::Layout, _: impl Fn() -> bool) -> bool {
+        false
+    }
+    fn capture(&self, _: &Self::State, _: &Self::Layout, _: impl Fn() -> bool) -> Option<Capture> {
+        None
+    }
     fn deliver(
         &self,
-        state: &Self::State,
-        layout: &Self::Layout,
-        gesture: Gesture<'_>,
-        current: impl Fn() -> bool,
-        live: impl Fn() -> bool,
-    ) -> WriteOutcome;
+        _: &Self::State,
+        _: &Self::Layout,
+        _: Gesture<'_>,
+        _: impl Fn() -> bool,
+        _: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        WriteOutcome::Refused
+    }
     fn controls(
         &self,
         parent: &Self::Handle,
@@ -161,7 +164,9 @@ pub(crate) trait Provider: Desktop {
         parent: &Self::Handle,
         child: &Control<Self::Child>,
         intent: Intent<'_>,
+        current: impl Fn() -> bool,
         live: impl Fn() -> bool,
+        checked: &[Control<Self::Child>],
     ) -> WriteOutcome;
 }
 
@@ -266,6 +271,7 @@ impl<D: Provider> Session<D> {
         receive_images: bool,
         image: &mut Option<Image>,
     ) -> Result<Value, Failure> {
+        self.inventory.bound().begin(control.deadline);
         if !self.negotiated {
             check(matches!(operation, Operation::Capabilities {}))?;
             self.negotiated = true;
@@ -441,7 +447,7 @@ impl<D: Provider> Session<D> {
             check(live() && now.role == old.role && app.same(&now.handle, &old.handle))?;
         }
         check(current())?;
-        match app.perform(parent, selected, intent, current) {
+        match app.perform(parent, selected, intent, current, live, &controls) {
             WriteOutcome::Completed if live() => Ok(json!({"completed":{}})),
             WriteOutcome::Refused => Err(STALE),
             _ => Err(Failure::Indeterminate),
@@ -455,15 +461,26 @@ fn label_character(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}')
 }
 
-/// Explicit Windows profile for a trusted, single-threaded embedding host.
+#[cfg(all(target_os = "linux", feature = "linux-actions"))]
+use super::linux::actions::Application;
+#[cfg(all(target_os = "windows", feature = "windows-actions"))]
+use crate::windows::Application;
+
+/// Explicit action profile for a trusted, single-threaded embedding host.
 /// The caller owns PID selection, grants, cancellation and effect recovery.
 /// Use the executable on private pipes when termination must be enforceable.
-#[cfg(all(target_os = "windows", feature = "windows-actions"))]
-pub struct ActionSession(Session<crate::windows::Application>);
+#[cfg(any(
+    all(target_os = "windows", feature = "windows-actions"),
+    all(target_os = "linux", feature = "linux-actions")
+))]
+pub struct ActionSession(Session<Application>);
 
-#[cfg(all(target_os = "windows", feature = "windows-actions"))]
+#[cfg(any(
+    all(target_os = "windows", feature = "windows-actions"),
+    all(target_os = "linux", feature = "linux-actions")
+))]
 impl ActionSession {
-    /// Bind a live operator-selected PID without accessing UIA.
+    /// Bind a live operator-selected PID without accessing the desktop.
     pub fn new(pid: u32) -> Result<Self, &'static str> {
         Session::bind(pid).map(Self)
     }

@@ -146,7 +146,9 @@ impl Desktop for Application {
         }
         live().then_some(result)
     }
+}
 
+impl crate::domain::session::native::LegacyDesktop for Application {
     fn observe(
         &self,
         handle: &UIElement,

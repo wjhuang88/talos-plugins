@@ -326,6 +326,8 @@ impl Provider for Application {
         selected: &Control<Child>,
         intent: Intent<'_>,
         live: impl Fn() -> bool,
+        _permitted: impl Fn() -> bool,
+        _checked: &[Control<Self::Child>],
     ) -> WriteOutcome {
         let Some(client) = self.client.as_ref() else {
             return WriteOutcome::Refused;

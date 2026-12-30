@@ -1,0 +1,92 @@
+# Linux semantic action qualification
+
+[Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) covers
+the native implementation. [Talos #1583](https://github.com/wjhuang88/talos/issues/1583)
+introduced the action protocol on Windows. The Linux producer uses the
+same [semantic exchange](../../../actions/semantic.json) and version.
+Linux action selection and application consent need a matching host.
+Existing Linux 0.1.0 packages and their session contract stay unchanged.
+
+## Build and inspect
+
+Use a fresh checkout, Rust 1.99.0 and Python 3.14. Run at the project
+root on the matching native CPU. An output directory must be new.
+
+```sh
+target="$(uname -m)-unknown-linux-musl"
+rustup target add "$target"
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features linux-actions --all-targets
+python3 -B scripts/test_computer_fixture.py "$target" --actions --output target/linux-actions
+path="target/linux-actions/talos-computer-0.2.0-$target.tbnd"
+talos bundle inspect-native --target "$target" "$path"
+talos-plugin-testkit inspect-native --target "$target" "$path"
+```
+
+The native job builds twice, compares the helpers and TBNDs byte for
+byte and runs the two passive profiles on the first local build. Use
+the [pinned Kit](../../../../.github/testkit-release.json) in CI. Inspect
+CI downloads as data only. A marker distinguishes the build profiles
+during packaging. The host still needs to verify the expected source,
+target, version, entire package digest and component. No device access
+is required for setup, capabilities, open, close or stop.
+
+## Host integration
+
+Use private pipes, protocol 1.0, the approved local Unix
+`DBUS_SESSION_BUS_ADDRESS` and a live operator-selected PID in canonical
+decimal form. No display address, Wayland socket, login override, session
+token, clipboard or external commands are needed by the helper.
+`--session PID` retains the six legacy capabilities. Only `--actions PID`
+offers the seven ordered capabilities in the sample, ending with
+`invoke_element`, `set_value` and `close_session`. Even the attachment-aware
+interface offers no images or coordinate, text insertion or key input.
+The Rust caller must use a dedicated thread outside Tokio. See the
+[host responsibilities](../../../../docs/decisions/029-computer-actions.md).
+
+Use only trusted desktop services and a qualified GTK application whose
+accessible objects have stable identities. Both processes must have the
+same local, active, unlocked graphical logind session and seat on the
+system bus. Missing PID membership, a non-graphical session, a lock hint
+or an inaccessible service prevents desktop work. A user service running
+outside the login scope may be ineligible. Revalidate the application
+and authorization independently in the host. Sampling cannot detect
+every transition between the last check and the native call.
+
+The first scope is one active GTK frame with one content panel and at
+most 32 direct children, including one focused eligible control.
+Buttons require an unambiguous bounded name, one label and one click
+action. The single unnamed edit may only be a writable multi-line text
+view with visible, editable defaults. A masked single-line GtkEntry can
+report the ordinary TEXT role. Reject single-line edits and password
+roles. Never request text, editable names or window titles. Changes to
+the eligible controls, layout within the frame, focus, application,
+session or provider invalidate delivery. Window-relative extents convey
+no global placement or occlusion evidence. This profile offers no
+pixel targeting. After failure discard the session. After an uncertain
+write reconcile the effect independently and never replay it.
+
+## Isolated execution
+
+Run the two checks separately on a disposable Linux user account with
+unprivileged Bubblewrap, Xvfb, xdotool, niri, GTK 4, AT-SPI, D-Bus and
+Python 3.14 with PyGObject. The launcher assumes a merged /usr layout
+and these tools under /usr/bin except for Xvfb, resolved from PATH.
+It builds from local source. Never substitute an executable from CI.
+
+```sh
+bash computer/qualification/linux/actions/verify.sh x11
+bash computer/qualification/linux/actions/verify.sh wayland
+```
+
+Each run has fresh PID, filesystem, network, D-Bus and display namespaces.
+Only the test program uses xdotool to focus its own Xvfb window. Wayland
+runs in a private nested niri compositor. No calls go to the everyday
+desktop. A test peer under the private /run simulates login1. GTK,
+the accessibility registry, D-Bus transport and helper actions are real.
+The harness checks effects through a separate application pipe. It covers
+a named button, a Unicode replacement, a protected neighbor, duplicate
+and changed labels, focus transfer, role mismatch, session withdrawal,
+timeout, changes during revalidation and a lost reply. A forced terminal
+failure can print a fixed exchange error. Only the final counters and
+a zero launcher exit status indicate success. This does not qualify a real
+login transition, a physical device, host approvals or public distribution.

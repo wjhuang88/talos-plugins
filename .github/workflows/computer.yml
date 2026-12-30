@@ -131,6 +131,7 @@ jobs:
         run: |
           cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
+          cargo test --locked --target "$TARGET" --features linux-actions --all-targets
       - name: Distinguish window sources and input devices on a private test bus
         if: runner.os == 'Linux'
         env:
@@ -217,17 +218,17 @@ jobs:
           cargo test --locked -p talos-plugin-package --test computer_fixture --test computer_signing
           python -B scripts/test_computer_fixture.py "$TARGET"
           git diff --exit-code HEAD --
-      - name: Reproduce the Windows actions candidate and check both passive sessions
-        if: runner.os == 'Windows'
+      - name: Reproduce the native actions candidate and check both passive sessions
+        if: runner.os == 'Windows' || runner.os == 'Linux'
         working-directory: .
         env:
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
           TARGET: ${{ matrix.target }}
         run: python -B scripts/test_computer_fixture.py "$TARGET" --actions --output target/computer-actions
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' || runner.os == 'Linux'
         with:
-          name: computer-actions-windows-${{ github.run_attempt }}
+          name: computer-actions-${{ runner.os == 'Windows' && 'windows' || matrix.target }}-${{ github.run_attempt }}
           path: target/computer-actions
           if-no-files-found: error
           compression-level: 0
@@ -294,7 +295,7 @@ jobs:
           path: ${{ runner.temp }}/session-inputs
       - uses: actions/download-artifact@v4
         with:
-          name: computer-actions-windows-${{ github.run_attempt }}
+          pattern: computer-actions-*-${{ github.run_attempt }}
           path: ${{ runner.temp }}/action-inputs
       - name: Inspect fixtures and local candidates with the published Test Kit
         env:

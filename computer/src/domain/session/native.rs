@@ -1,8 +1,8 @@
-//! Inventory lifetime and invalidation shared by the two synchronous desktop providers.
-use super::{
-    ElementRef, ExecutionControl, Failure, ObservationRef, REFERENCE_LIFETIME, Uuid, Window, fresh,
-};
-use crate::{WriteOutcome, semantic_binding::SemanticBinding};
+//! Inventory lifetime and invalidation shared by the native desktop providers.
+use super::{ExecutionControl, Failure, REFERENCE_LIFETIME, Uuid, Window, fresh};
+use crate::semantic_binding::SemanticBinding;
+#[cfg(any(test, not(target_os = "linux")))]
+use crate::{ElementRef, ObservationRef, WriteOutcome};
 use std::time::Instant;
 
 type Snapshot<H> = SemanticBinding<(H, H)>;
@@ -12,6 +12,10 @@ pub(crate) trait Desktop: Sized {
     /// Bind the selected process only. No desktop, UIA, AX or prompt at construction.
     fn bind(pid: u32) -> Option<Self>;
     fn windows(&mut self, allowed: impl Fn() -> bool) -> Option<Vec<Self::Handle>>;
+}
+
+#[cfg(any(test, not(target_os = "linux")))]
+pub(crate) trait LegacyDesktop: Desktop {
     fn observe(
         &self,
         handle: &Self::Handle,
@@ -37,7 +41,11 @@ pub(super) struct Inventory<D: Desktop> {
 }
 
 impl<D: Desktop> Inventory<D> {
-    #[cfg(any(test, all(target_os = "windows", feature = "windows-actions")))]
+    #[cfg(any(
+        test,
+        all(target_os = "windows", feature = "windows-actions"),
+        all(target_os = "linux", feature = "linux-actions")
+    ))]
     pub(super) fn bound(&self) -> &D {
         &self.app
     }
@@ -82,12 +90,19 @@ impl<D: Desktop> Inventory<D> {
         Ok(self.windows.iter().map(|(window, _)| *window).collect())
     }
 
-    #[cfg(any(test, all(target_os = "windows", feature = "windows-actions")))]
+    #[cfg(any(
+        test,
+        all(target_os = "windows", feature = "windows-actions"),
+        all(target_os = "linux", feature = "linux-actions")
+    ))]
     pub(super) fn resolve(&self, window: Window) -> Option<(&D, &D::Handle, Instant)> {
         let (_, handle) = self.windows.iter().find(|(w, _)| *w == window)?;
         (Instant::now() < self.expires).then_some((&self.app, handle, self.expires))
     }
+}
 
+#[cfg(any(test, not(target_os = "linux")))]
+impl<D: LegacyDesktop> Inventory<D> {
     pub(super) fn observe(
         &mut self,
         window: Window,
@@ -160,6 +175,9 @@ mod tests {
         fn windows(&mut self, allowed: impl Fn() -> bool) -> Option<Vec<u32>> {
             allowed().then(|| (0..self.count as u32).collect())
         }
+    }
+
+    impl LegacyDesktop for Fake {
         fn observe(
             &self,
             handle: &u32,

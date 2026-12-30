@@ -18,6 +18,11 @@ TARGETS = {
     "aarch64-apple-darwin": "macos-ax",
     "x86_64-apple-darwin": "macos-ax",
 }
+ACTION_FEATURES = {
+    "x86_64-unknown-linux-musl": "linux-actions",
+    "aarch64-unknown-linux-musl": "linux-actions",
+    "x86_64-pc-windows-msvc": "windows-actions",
+}
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 PLATFORMS = {"windows-uia": "Windows", "macos-ax": "macOS", "atspi": "Linux"}
 
@@ -107,8 +112,8 @@ def inventory():
     rows = {}
     for target, feature in TARGETS.items():
         entries = graph(target, feature, checksums)
-        if feature == "windows-uia" and graph(target, "windows-actions", checksums) != entries:
-            raise ValueError("Windows action dependencies require a separate notice review")
+        if target in ACTION_FEATURES and graph(target, ACTION_FEATURES[target], checksums) != entries:
+            raise ValueError(f"{target} action dependencies require a separate notice review")
         for key, details in entries.items():
             rows.setdefault((key, *details), []).append(target)
     return rows

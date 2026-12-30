@@ -1,5 +1,8 @@
 # Windows action session
 
+For the separate [Linux semantic producer](../qualification/linux/actions/README.md),
+use the same seven semantic operations and the Linux-specific device limits.
+
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) tracks the
 [Windows x64 0.2.0 preview](../../docs/releases/computer-0.2.0-windows.md).
 [Talos #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8213741587)

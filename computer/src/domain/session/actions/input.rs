@@ -49,7 +49,7 @@ impl Gesture<'_> {
             Self::Insert(text) => (1..=4096).contains(&text.len())
                 && !text.chars().any(|c| c.is_control() || matches!(c,
                 '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')),
-            Self::Press(_) => true,
+            Self::Press(Key::Enter | Key::Escape | Key::Tab | Key::Backspace | Key::Left | Key::Right | Key::Up | Key::Down) => true,
         }
     }
 }

@@ -1,7 +1,6 @@
 """Run the published Linux Test Kit against language candidates or Computer packages."""
 import argparse
 import hashlib
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -68,10 +67,8 @@ def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None,
                     from check_computer_session import inspect_candidates
                     inspect_candidates(kit, sessions)
                 if actions is not None:
-                    from check_computer_session import inspect_candidate
-                    inspect_candidate(kit, actions, "x86_64-pc-windows-msvc", os.environ["SOURCE"],
-                                      os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"],
-                                      actions=True)
+                    from check_computer_session import inspect_actions
+                    inspect_actions(kit, actions)
         elif local_guests is not None:
             subprocess.run([sys.executable, "-B", "scripts/test_local_languages.py",
                             directory / ASSET, local_guests], check=True, timeout=1500)

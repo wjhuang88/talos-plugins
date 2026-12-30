@@ -265,18 +265,30 @@ fn real_candidate_binds_identity_cpu_entry_and_platform_notices() {
                 .unwrap()
         };
         assert!(!actions().status.success());
-        let mut marked = header.to_vec();
-        marked.extend_from_slice(b"talos-computer/windows-actions/0.2.0");
-        fs::write(root.join("input"), marked).unwrap();
-        assert!(!encode(target, "bad.tbnd").status.success());
-        assert_eq!(actions().status.success(), arch == 0);
-        if arch == 0 {
-            let bytes = fs::read(root.join("action.tbnd")).unwrap();
-            let size = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
-            let manifest = std::str::from_utf8(&bytes[16..16 + size]).unwrap();
-            assert!(manifest.contains("version = \"0.2.0\""));
-            assert!(manifest.contains("capability_version = \"1.0.0\""));
-            assert!(!actions().status.success());
+        let windows = b"talos-computer/windows-actions/0.2.0".as_slice();
+        let linux = b"talos-computer/linux-actions/0.2.0".as_slice();
+        for (labels, valid) in [
+            (vec![windows, linux], false),
+            (vec![windows], arch == 0),
+            (vec![linux], matches!(arch, 62 | 183)),
+        ] {
+            let mut marked = header.to_vec();
+            marked.extend(labels.concat());
+            fs::write(root.join("input"), marked).unwrap();
+            assert!(!encode(target, "bad.tbnd").status.success());
+            assert_eq!(actions().status.success(), valid);
+            let action = root.join("action.tbnd");
+            if valid {
+                let bytes = fs::read(&action).unwrap();
+                let size = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+                let manifest = std::str::from_utf8(&bytes[16..16 + size]).unwrap();
+                assert!(manifest.contains("version = \"0.2.0\""));
+                assert!(manifest.contains("capability_version = \"1.0.0\""));
+                assert!(!actions().status.success());
+                fs::remove_file(action).unwrap();
+            } else {
+                assert!(!action.exists());
+            }
         }
     }
 }
