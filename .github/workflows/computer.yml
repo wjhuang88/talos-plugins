@@ -133,6 +133,17 @@ jobs:
           cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo test --locked --target "$TARGET" --features linux-actions --all-targets
+      - name: Compile the native GTK target and check counters without a display
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          if ! pkg-config --exists gtk4; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libgtk-4-dev pkg-config
+          fi
+          cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/actions-app.c \
+            -o "$RUNNER_TEMP/actions-app" $(pkg-config --cflags --libs gtk4)
+          env -i "$RUNNER_TEMP/actions-app" --check
       - name: Distinguish window sources and input devices on a private test bus
         if: runner.os == 'Linux'
         env:

@@ -90,11 +90,11 @@ class Session:
         require(len(windows) == 1, "expected one foreground frame")
         self.window = windows[0]
 
-    def observe(self):
+    def observe(self, name="待办"):
         data = self.request("observe_semantic", self.window)["semantic_observed"]
         controls = data["elements"]
         require([(e["role"], e["name"], e["state"], e["actions"]) for e in controls] == [
-            ("button", "待办", "enabled", ["invoke_element"]),
+            ("button", name, "enabled", ["invoke_element"]),
             ("button", "Other", "enabled", ["invoke_element"]),
             ("edit", "", "enabled", ["set_value"])], "wrong metadata")
         require(all(set(e) == {"element", "name", "role", "state", "actions"} for e in controls),
@@ -115,6 +115,52 @@ def session(app):
     with child(["/helper", "--actions", str(app.pid)],
                {"DBUS_SESSION_BUS_ADDRESS": os.environ["DBUS_SESSION_BUS_ADDRESS"]}) as process:
         yield Session(process)
+
+
+def native(case):
+    """Use the same native target that the installed host can select by PID."""
+    with child(["/actions-app", "--isolated"]) as app:
+        if os.environ["GDK_BACKEND"] == "x11":
+            # This private Xvfb has no window manager. Only focus the one
+            # visible window belonging to the child we just started.
+            ids = subprocess.check_output(
+                ["xdotool", "search", "--sync", "--onlyvisible", "--pid", str(app.pid)],
+                timeout=5).split()
+            require(len(ids) == 1 and ids[0].isdigit(), "ambiguous fixture window")
+            subprocess.run(["xdotool", "windowfocus", ids[0]], check=True, timeout=5)
+        require(app.stdout.readline() == f"READY {app.pid}\n".encode(), "native app unavailable")
+
+        def signal(command, expected):
+            app.stdin.write((command + "\n").encode())
+            app.stdin.flush()
+            require(app.stdout.readline() == (expected + "\n").encode(), "wrong native app state")
+
+        count = int(case == "success")
+        with session(app) as helper:
+            helper.select()
+            target, _, field = helper.observe()
+            if count:
+                require(helper.request("invoke_element", target) == {"completed": {}}, "no invoke")
+                require(app.stdout.readline() == b"INVOKED 1\n", "unexpected invocation count")
+                entry = helper.observe("已选择")[2]
+                require(helper.request("set_value", dict(target=entry, value="目标✓")) ==
+                        {"completed": {}}, "no replacement")
+                require(app.stdout.readline() == b"REPLACED 1\n", "unexpected edit count")
+                helper.stop()
+            elif case == "empty":
+                helper.request("set_value", dict(target=field, value=""), error="stale_target")
+                helper.stop(close=False)
+            else:
+                signal(case, "CHANGED " + case)
+                if case == "readonly":
+                    helper.request("set_value", dict(target=field, value="目标✓"), error="stale_target")
+                else:
+                    helper.request("invoke_element", target, error="stale_target")
+                helper.stop(close=False)
+        signal("status", f"STATUS {count} {count} 0 1")
+        signal("finish", f"READBACK {count} {count} 0")
+        require(app.wait(timeout=3) == 0 and app.stdout.read(1) == b"", "native readback failed")
+    print(f"Native {case} passed clicks={count} edits={count} guards=0")
 
 
 def happy():
@@ -249,6 +295,8 @@ if __name__ == "__main__":
         raise SystemExit("Run verify.sh in a clean local checkout")
     with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
         require(login.stdout.readline() == b"ready\n", "private login fixture unavailable")
+        for name in ("success", "empty", "duplicate", "rename", "focus", "readonly", "disable"):
+            native(name)
         happy()
         print("Button and Unicode edit passed")
         cases = ["last-label", "last-duplicate", "last-readonly", "last-dialog", "locksignal",
