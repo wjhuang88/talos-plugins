@@ -58,6 +58,39 @@ class Discovery(unittest.TestCase):
             self.assertNotEqual(preview["tag_sha"], preview["source"])
             self.assertEqual(stable["tag_sha"], stable["source"])
 
+    def test_windows_action_preview_replaces_only_the_legacy_lookup(self):
+        old_batch = load("previews-2026-12-29.json")
+        new_batch = load("previews-2026-12-30-windows.json")
+        old = [index.package(p, "preview") for p in old_batch["packages"]]
+        row, = new_batch["packages"]
+        current = index.package(row, "preview")
+        windows = "x86_64-pc-windows-msvc"
+        previous, = (p for p in old if p["target"] == windows)
+        self.assertEqual((previous["version"], current["version"]), ("0.1.0", "0.2.0"))
+        self.assertEqual((current["id"], current["target"]), ("talos-computer", windows))
+        self.assertNotEqual(previous["sha256"], current["sha256"])
+        self.assertNotEqual(previous["component"]["sha256"], current["component"]["sha256"])
+        expected = [current if p == previous else p for p in index.latest(old)]
+        self.assertEqual(index.latest([current, *old]), expected)
+        self.assertEqual(index.latest([*old, current]), expected)
+        history = list(index.history(index.ROOT))
+        self.assertIn(previous, history)
+        self.assertIn(current, history)
+        self.assertEqual([p for p in load("index.json")["packages"] if p["channel"] == "preview"], expected)
+
+    def test_refuse_invalid_windows_preview_evidence(self):
+        batch = load("previews-2026-12-30-windows.json")
+        row, = batch["packages"]
+        for change in (dict(draft=True), dict(immutable=False), dict(prerelease=False)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                index.public(batch | change, True)
+        for change in (dict(version="0.1.0"), dict(target="aarch64-apple-darwin"),
+                       dict(tag_sha="0" * 40), dict(asset_id=True)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                index.package(row | change, "preview")
+        with self.assertRaises(ValueError):
+            index.package(row, "stable")
+
     def test_latest_is_numeric_per_key_and_order_independent(self):
         base = self.manifest["packages"][0]
 

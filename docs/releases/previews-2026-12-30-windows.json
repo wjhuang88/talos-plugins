@@ -1,0 +1,26 @@
+{
+  "repository": "wjhuang88/talos-plugins",
+  "draft": false,
+  "prerelease": true,
+  "immutable": true,
+  "attestation_type": "https://in-toto.io/attestation/release/v0.2",
+  "packages": [
+    {
+      "id": "talos-computer",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.2.0",
+      "source": "bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf",
+      "tag": "bundle-talos-computer-v0.2.0-windows",
+      "tag_sha": "bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf",
+      "release_id": 503642017,
+      "asset": "talos-computer-0.2.0-x86_64-pc-windows-msvc.tbnd",
+      "asset_id": 970475515,
+      "bytes": 337706,
+      "sha256": "804773f544883f2356ebb6a6a0f479887b6177900c1f9265a8e83b07e35eff63",
+      "component_bytes": 833024,
+      "component_sha256": "1396520cb4a4f5ae6ee667421e089ca0a29f82f0134f52438a885cacead0b384",
+      "published_at": "2026-12-30T09:20:48Z",
+      "attested_payload_sha256": "22f9096169b60408ec91a495b0a82efe84ea36e0f526b99b83145b81f6e0a715"
+    }
+  ]
+}

@@ -358,6 +358,20 @@ including 0.1.0 compatibility checks.
   The clients checked application state, helper exit and staging cleanup
   for each case.
 
+### Windows x64 distribution
+
+[Immutable prerelease 503642017](https://github.com/wjhuang88/talos-plugins/releases/tag/bundle-talos-computer-v0.2.0-windows)
+retains producer `bda5389b`. Its TBND and helper match the
+[96 DPI native build](#windows-x64-isolated-result-at-96-dpi).
+The [installed clients](#installed-windows-clients) used a separate build.
+[PR #217](https://github.com/wjhuang88/talos-plugins/pull/217) and the
+[publication job](https://github.com/wjhuang88/talos-plugins/actions/runs/52720058295/job/163163306215)
+record the approval, review and one-time dispatch. See
+[public readback and attestation](../releases/computer-0.2.0-windows.md#public-verification),
+[selection and rollback](../releases/computer-0.2.0-windows.md#isolated-execution-and-rollback)
+and [discovery](../releases/index.md#contents). The original Windows
+package remains available. This release adds no actions on other targets.
+
 ### Next Windows operator checks
 
 Use a disposable, unlocked Windows x64 account with only the synthetic
