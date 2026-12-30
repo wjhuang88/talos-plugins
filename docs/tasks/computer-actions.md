@@ -427,7 +427,7 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 | x86_64-pc-windows-msvc | 13 private cases and installed TUI and SDK checks | Mask and overlap at 96 DPI, installed visual app at 144 DPI | Click, scroll, Right, insertion, stop and refusal in the isolated app. [Installed results](#installed-windows-clients) include recovery. |
 | aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
 | x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
-| x86_64-unknown-linux-musl | [Local GTK actions on X11 and Wayland](#linux-semantic-producer) | X11 probe and [Wayland configuration](#window-source-configuration-without-an-input-interface) only | Unsupported |
+| x86_64-unknown-linux-musl | [Local GTK actions on X11 and Wayland](#linux-semantic-producer) | [X11 and Wayland qualification only](#linux-display-qualification-on-2026-12-31) | Unsupported |
 | aarch64-unknown-linux-musl | Local build profile, no interactive evidence | No new device check | Unsupported |
 
 Do not infer authorization for a value, key, screenshot or model request
@@ -607,3 +607,55 @@ absent interface and UnknownMethod on the same property afterwards.
 The client stopped before `Start`. There was no chooser, user grant,
 PipeWire stream, captured image or input. The repository probe remains
 passive. A configured source does not authorize capture or a pointer.
+
+### Linux display qualification on 2026-12-31
+
+These are isolated checks outside both Linux package profiles. The
+[focused X11 example](../../computer/qualification/linux/x11.md)
+requires XRes 1.2 to supply a matching local client PID. The
+[Wayland configuration example](../../computer/qualification/linux/portal.md#configure-a-single-source-and-close-before-start)
+addresses the running public portal. It never starts a stream. The
+original passive probe still makes only the two property queries.
+
+On Arch Linux x86_64, Rust 1.99.0, locked debug musl builds from clean
+clones produced these local test tools. The digests identify the runs.
+They are not release assets. The correction affected X11 only.
+
+| Tool | Source | SHA-256 |
+| --- | --- | --- |
+| qualify_x11_capture | [89cba9a5](https://github.com/wjhuang88/talos-plugins/commit/89cba9a56668e9fe6e6cd80c0783e985e00fce3e) | `a387a1886910a89f8d580cd9699979cb8ef6c9bae7167490a36996fb1b03cf04` |
+| qualify_wayland_portal | [4f1776dd](https://github.com/wjhuang88/talos-plugins/commit/4f1776ddd09d83598ab1ec8aeafd4a3baa0fa0f0) | `2b0c97ca72e9c2a4166d6b3b2ab7a225692ea99284e86f3a769510b65e502ae3` |
+| qualify_wayland_window | [4f1776dd](https://github.com/wjhuang88/talos-plugins/commit/4f1776ddd09d83598ab1ec8aeafd4a3baa0fa0f0) | `23311b533bf15c20b0e321fa11fad705aa313a4f48b27bd24b290f1e41812201` |
+
+Private Xvfb passed seven existing checks and thirteen focused checks.
+The latter accepted the selected green drawable with a deliberately
+incorrect client PID property. They rejected a foreign PID, coverage,
+focus loss, a focus round trip, withdrawal, clipping and mapped or
+transient InputOnly siblings. The low-level overlap check still read
+green while the synthetic root control showed red.
+
+Technical and API review rejected the X11 code at `4f1776dd`. A private
+one-pixel peer demonstrated a read after withdrawal during the geometry
+reply and a frame reaching the caller before the outer guard rejected
+it. At `89cba9a5` both paths recheck events, expiry and withdrawal after
+blocking queries, immediately before GetImage and before returning the
+frame. The [private peer regression](../../computer/tests/x11_revocation.rs)
+checks the request and the inner result separately, including expiry.
+All 52 Linux x11,atspi tests passed. Independent technical, security
+and API follow-up reviews accepted the corrected qualification scope.
+
+One fresh headless Mutter 51.2 session ran PipeWire 1.6.12, the public
+portal 1.22.2 and GNOME backend 51.0. Private bubblewrap namespaces
+excluded host displays, input devices and networking. No owner was
+present before explicit startup. With RemoteDesktop disabled, three
+successive requests on fresh private connections configured window-only
+sources and verified session closure. The passive probe reported all
+three source types and InvalidArgs for devices. A separate private bus
+checked withdrawal and reacquisition of the same owner, mismatched and
+duplicate responses, denial, missing replies, malformed results and
+failed closure. No chooser, user grant, screen frame or device input
+occurred on Wayland.
+
+Both results require further work to bind a native source to a selected
+semantic window, protect private content and validate a separate input
+route. They add no capability or dependency to a distributed helper.
