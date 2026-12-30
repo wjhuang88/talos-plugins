@@ -427,14 +427,85 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 | x86_64-pc-windows-msvc | 13 private cases and installed TUI and SDK checks | Mask and overlap at 96 DPI, installed visual app at 144 DPI | Click, scroll, Right, insertion, stop and refusal in the isolated app. [Installed results](#installed-windows-clients) include recovery. |
 | aarch64-apple-darwin | No action profile | Prior 2× standalone capture only | Unsupported |
 | x86_64-apple-darwin | No action profile, secondary | No physical check | Unsupported |
-| x86_64-unknown-linux-musl | No action profile | X11 probe and [Wayland configuration](#window-source-configuration-without-an-input-interface) only | Unsupported |
-| aarch64-unknown-linux-musl | No action profile | No new device check | Unsupported |
+| x86_64-unknown-linux-musl | [Local GTK actions on X11 and Wayland](#linux-semantic-producer) | X11 probe and [Wayland configuration](#window-source-configuration-without-an-input-interface) only | Unsupported |
+| aarch64-unknown-linux-musl | Local build profile, no interactive evidence | No new device check | Unsupported |
 
 Do not infer authorization for a value, key, screenshot or model request
 from a capability. Without an action profile, keep these new operations
 unavailable. Run the [macOS checks](../../computer/qualification/macos/README.md#independent-passive-permission-checks)
 under the intended identity. A preflight for a separate executable
 does not establish AX invocation or permission for the installed helper.
+
+### Linux semantic producer
+
+[Source 30d2734d](https://github.com/wjhuang88/talos-plugins/commit/30d2734d42b42b16e38427b9fab2e83af6bfc35d)
+adds a local 0.2.0 producer for both musl targets with the existing
+schema 4, one helper, computer 1.0.0 ABI 1 and protocol 1.0. The
+[qualification instructions](../../computer/qualification/linux/actions/README.md)
+cover the private pipes, exact build, desktop prerequisites and limits.
+The [action profile](../../computer/actions/semantic.json) has seven
+capabilities. The six-operation legacy session remains independent.
+The [Windows host revision](https://github.com/wjhuang88/talos/commit/f70cf124e18247aae369eec963c55bba7fe02444)
+has no Linux action selector. Keep explicit host selection, approval,
+supervision, uncertainty and installed-client evidence with Talos.
+
+On 2026-12-31 (Asia/Shanghai), Arch Linux x86_64, Rust 1.99.0,
+Python 3.14.10 and locked `linux-actions` produced the following
+local build twice in separate target directories. The two helpers and
+two packages matched byte for byte. Both passive exchanges passed.
+The lock and the 59 reviewed crate records across five targets are
+unchanged. No desktop test executable or script is in the bundle.
+
+| x86_64-unknown-linux-musl local file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| talos-computer-0.2.0-x86_64-unknown-linux-musl.tbnd | 1,580,941 | `adcb71d233a109f49eb53bcede7610bf5f460a39c3cfb5103e34e9829e08ea1c` |
+| plugins/talos-computer/helper | 5,411,672 | `d86b64c4ab23fa1ba9f9309bc188857d7383dcfec388292cfb1d165d15687d61` |
+
+In a clean local clone the qualification launcher rebuilt the same
+helper digest for Xvfb and for niri 26.04 nested on Xvfb. Each isolated
+run had its own network, home, PID, accessibility registry and private
+buses. Only the disposable GTK 4.24.2 app and its guard were in scope.
+The system-bus login1 peer was simulated. No access to a real login,
+user profile, input device or host application was requested.
+AT-SPI 2.62.2 handled the real GTK operations. A button press and a
+Unicode whole-value replacement were independently confirmed once
+each. The 41 additional scenarios per desktop covered refusals, expiry,
+changes during revalidation, cancellation, loss of the result and
+independent reconciliation. No guard or protected field changed.
+When the private login peer withdrew authority after dispatch, one
+effect occurred, the helper reported indeterminate and terminated.
+Closing the result pipe also produced exactly one observed effect.
+
+An initial candidate at
+[978ac509](https://github.com/wjhuang88/talos-plugins/commit/978ac5091dfa5e2fff3f773307e9429556b09c32)
+failed technical review. A button could be renamed during the final
+login query. Both isolated backends reproduced the unexpected result.
+Discard that candidate. The correction compares the full eligible
+control list and frame after the query, bounds the final comparison
+to 250 ms and observes login1 session, seat and owner signals. The
+worker now drops the D-Bus subscriptions inside its runtime before
+shutdown. The delayed rename, duplicate label, read-only edit and
+dialog cases all returned stale target with zero independently observed
+effects. The lock and seat signal cases also refused with zero effects.
+
+In exploratory checks a masked GtkEntry reported ordinary TEXT (61).
+Even the numeric role alone is insufficient. Refuse single-line text,
+password controls and ambiguous controls. Allow only a writable
+multi-line view with visible editable defaults. No editable text or
+editable name is read. Require an active frame and one focused eligible
+control. The authorized application and the local accessibility service
+must be trusted to supply stable, truthful identities. Logind membership
+and lock hints are sampled. A change between samples can go undetected.
+
+Offline static verification compared every report to the exact build
+record using the [pinned Kit](../../.github/testkit-release.json) and
+[preview.5 CLI and Kit](computer-extraction.md#talos-v0120-preview5-on-2026-12-25).
+Each accepted the original and restored package and rejected all four
+wrong targets, removal, truncation, an extra byte and an altered payload.
+No downloaded helper ran. This qualifies a local producer. ARM64
+interaction, actual seat transitions, installed-client approval and
+recovery, visual operations and distribution remain open. Return to the
+matching 0.1.0 legacy selection only after resolving any pending effect.
 
 ### Linux observations on 2026-12-29
 
