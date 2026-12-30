@@ -1,0 +1,157 @@
+name: Publish qualified Computer 0.2.0 Windows x64 preview
+on: workflow_dispatch
+permissions: {}
+concurrency: computer-preview-0-2-0-windows
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wjhuang88/talos-plugins' && github.repository_id == '1492908369' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor == 'wjhuang88' && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify the original build, Windows qualification and three reviewed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 -IB {0}
+        run: |
+          import hashlib
+          import io
+          import json
+          import os
+          import subprocess
+          import zipfile
+
+          source = "bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf"
+          tag = "bundle-talos-computer-v0.2.0-windows"
+          release = "releases/503642017"
+          target = "x86_64-pc-windows-msvc"
+          bundle = "talos-computer-0.2.0-" + target + ".tbnd"
+          assets = {
+              bundle: (970475515, 337706, "804773f544883f2356ebb6a6a0f479887b6177900c1f9265a8e83b07e35eff63"),
+              "SHA256SUMS": (970476030, 115, "b88a00a63a8c6953dec6cbadcb36cf1b4e0755f932897c485a6aeaebcbb71af9"),
+              "provenance.json": (970476581, 9253, "2d34654e75bce875fbb0a9645d49b1ec121a519ac417a7a0f360285f838e233a"),
+          }
+
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+
+          def api(path, *args):
+              return subprocess.check_output(["gh", "api", "repos/wjhuang88/talos-plugins/" + path, *args],
+                                             timeout=60)
+
+          def get(path):
+              return json.loads(api(path))
+
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+
+          def inventory(items):
+              require(len(items) == len(assets) and {a["name"] for a in items} == set(assets),
+                      "Unexpected inventory")
+              for item in items:
+                  identifier, size, sha = assets[item["name"]]
+                  require(item["id"] == identifier and item["size"] == size and item["digest"] == "sha256:" + sha
+                          and item["uploader"]["id"] == 6157210 and item["state"] == "uploaded"
+                          and not item["label"], "Unexpected asset identity")
+
+          def validate(data, draft):
+              require(data["id"] == 503642017 and data["author"]["id"] == 6157210
+                      and data["draft"] is draft and data["prerelease"] is True
+                      and data["immutable"] is (not draft) and (data["published_at"] is None) == draft
+                      and data["tag_name"] == tag and data["target_commitish"] == source
+                      and data["name"] == "Talos Computer 0.2.0 (Windows x64 developer preview)"
+                      and digest(data["body"].encode()) == "cfa4fe71a2fc7c33274914ee330a245e3dba799553edd0071511cf11e05a65cf",
+                      "Unexpected release metadata")
+              inventory(data["assets"])
+
+          def check_run(identifier, workflow, event, count, expected):
+              path = "actions/runs/" + str(identifier)
+              run = get(path)
+              require(run["id"] == identifier and run["head_sha"] == source and run["head_branch"] == "main"
+                      and run["event"] == event and run["path"] == ".github/workflows/" + workflow + ".yml"
+                      and run["repository"]["id"] == run["head_repository"]["id"] == 1492908369
+                      and run["actor"]["id"] == run["triggering_actor"]["id"] == 6157210
+                      and run["run_attempt"] == 1 and run["status"] == "completed" and run["conclusion"] == "success",
+                      "Unexpected source run")
+              page = get(path + "/jobs?per_page=100")
+              jobs = page["jobs"]
+              require(page["total_count"] == len(jobs) == count and all(
+                  j["run_id"] == identifier and j["head_sha"] == source and j["run_attempt"] == 1
+                  and j["status"] == "completed" and j["conclusion"] == "success" for j in jobs),
+                  "Incomplete run")
+              require(expected.items() <= {j["id"]: j["name"] for j in jobs}.items(), "Missing reviewed job")
+
+          check_run(52545306405, "computer", "push", 11, {
+              162573358648: "helper (x86_64-pc-windows-msvc)", 162576923504: "sign",
+              162577399292: "inactive package (x86_64-pc-windows-msvc)",
+          })
+          check_run(52545306760, "language", "push", 9, {162582132886: "Language delivery"})
+          check_run(52545358866, "qualify-computer-actions", "workflow_dispatch", 1, {162573563307: "windows"})
+
+          validate(get(release), True)
+          inventory(get(release + "/assets?per_page=100"))
+          files = {}
+          for name, (identifier, size, sha) in assets.items():
+              raw = api("releases/assets/" + str(identifier), "-H", "Accept: application/octet-stream")
+              require(len(raw) == size and digest(raw) == sha, "Draft bytes differ")
+              files[name] = raw
+          require(files["SHA256SUMS"] == (digest(files[bundle]) + "  " + bundle + "\n").encode(), "Bad checksum")
+
+          # Only read known entries from the pinned archive in memory. Never run the helper.
+          proof = json.loads(files["provenance.json"])
+          build = proof["build"]
+          producer = build["producer"]
+          artifact = "actions/artifacts/18156090253"
+          info = get(artifact)
+          origin = info["workflow_run"]
+          require(info["id"] == build["artifact_id"] == 18156090253 and info["expired"] is False
+                  and info["name"] == "computer-actions-windows-1" and info["size_in_bytes"] == build["artifact_bytes"] == 339038
+                  and info["digest"] == "sha256:" + build["artifact_sha256"]
+                  and origin["repository_id"] == origin["head_repository_id"] == 1492908369
+                  and origin["head_sha"] == source and origin["head_branch"] == "main" and origin["id"] == 52545306405,
+                  "Unexpected Windows build")
+          raw = api(artifact + "/zip")
+          require(len(raw) == build["artifact_bytes"] and digest(raw) == build["artifact_sha256"], "Wrong archive")
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              receipt = target + ".json"
+              require(sorted(archive.namelist()) == [bundle, receipt] and archive.read(bundle) == files[bundle]
+                      and digest(archive.read(receipt)) == build["receipt_sha256"]
+                      and json.loads(archive.read(receipt)) == producer, "Original bytes or receipt differ")
+
+          native = proof["native_qualification"]["receipt"]
+          host = proof["installed_host"]
+          require(proof["tag"] == tag and proof["target"] == producer["target"] == target
+                  and proof["source"] == producer["source"] == native["source"] == host["producer_source"] == source
+                  and producer["feature"] == host["feature"] == "windows-actions"
+                  and producer["asset"] == bundle and producer["sha256"] == native["tbnd_sha256"] == digest(files[bundle])
+                  and producer["helper_sha256"] == native["helper_sha256"]
+                  and producer["device"] is False and producer["installed_host"] is False
+                  and native["job"] == 162573563307 and native["run"] == 52545358866
+                  and native["semantic"] == 13 and native["visual"] == 23 and native["guard"] == native["other"] == 0,
+                  "Windows evidence mismatch")
+          require(host["implementation"] == "f70cf124e18247aae369eec963c55bba7fe02444"
+                  and host["record_commit"] == "84a58e8ec137f357dcddcb5f2e97bb9327cb7ab4"
+                  and host["matches_release_digests"] is False and host["tbnd_sha256"] != producer["sha256"]
+                  and host["helper_sha256"] != producer["helper_sha256"]
+                  and host["passed"]["tui"] == 15 and host["passed"]["rust_sdk"] == 20,
+                  "Unexpected installed-client evidence")
+
+          # This is the only write. Inspect GitHub separately on any uncertainty. Never retry.
+          require(get("git/ref/heads/main")["object"]["sha"] == os.environ["GITHUB_SHA"], "Main changed")
+          require(get("git/matching-refs/tags/" + tag) == [], "Tag already exists")
+          inventory(get(release + "/assets?per_page=100"))
+          validate(get(release), True)
+          result = json.loads(api(release, "-X", "PATCH", "-F", "draft=false", "-f", "tag_name=" + tag,
+                                  "-f", "target_commitish=" + source, "-F", "prerelease=true", "-f", "make_latest=false"))
+          validate(result, False)
+          validate(get(release), False)
+          print(result["html_url"])
