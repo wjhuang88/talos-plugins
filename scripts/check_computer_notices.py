@@ -22,6 +22,8 @@ ACTION_FEATURES = {
     "x86_64-unknown-linux-musl": "linux-actions",
     "aarch64-unknown-linux-musl": "linux-actions",
     "x86_64-pc-windows-msvc": "windows-actions",
+    "aarch64-apple-darwin": "macos-actions",
+    "x86_64-apple-darwin": "macos-actions",
 }
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 PLATFORMS = {"windows-uia": "Windows", "macos-ax": "macOS", "atspi": "Linux"}

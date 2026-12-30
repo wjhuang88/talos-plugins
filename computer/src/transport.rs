@@ -101,6 +101,7 @@ pub(super) fn selected() -> bool {
     {
         Some("--session") => true,
         #[cfg(any(
+            all(target_os = "macos", feature = "macos-actions"),
             all(target_os = "windows", feature = "windows-actions"),
             all(target_os = "linux", feature = "linux-actions")
         ))]
@@ -108,6 +109,8 @@ pub(super) fn selected() -> bool {
             // Build profile label for the packager, never a source or trust check.
             #[cfg(target_os = "windows")]
             std::hint::black_box(b"talos-computer/windows-actions/0.2.0");
+            #[cfg(target_os = "macos")]
+            std::hint::black_box(b"talos-computer/macos-actions/0.2.0");
             #[cfg(target_os = "linux")]
             std::hint::black_box(b"talos-computer/linux-actions/0.2.0");
             true
@@ -128,10 +131,15 @@ pub(super) fn run() -> Result<()> {
         return Err(INVALID);
     }
     #[cfg(any(
+        all(target_os = "macos", feature = "macos-actions"),
         all(target_os = "windows", feature = "windows-actions"),
         all(target_os = "linux", feature = "linux-actions")
     ))]
     if mode == "--actions" && raw_pid.to_str() == Some(pid.to_string().as_str()) {
+        #[cfg(target_os = "macos")]
+        let mut backend =
+            talos_computer_helper::ActionSession::supervised(pid, || std::process::exit(1))?;
+        #[cfg(not(target_os = "macos"))]
         let mut backend = talos_computer_helper::ActionSession::with_images(pid)?;
         return serve(|bytes, deadline, flag| {
             let (metadata, attachment) = backend.exchange(bytes, deadline, flag)?;
