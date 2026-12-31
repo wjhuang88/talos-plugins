@@ -7,7 +7,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from check_computer_notices import ACTION_FEATURES, check, evidence, inventory, render, runtime_dependencies
+from check_computer_notices import (
+    ACTION_FEATURES, X11_ADDITIONS, check, evidence, inventory, notice_path,
+    render, runtime_dependencies, x11_inventory,
+)
 
 
 class NoticeTests(unittest.TestCase):
@@ -34,6 +37,33 @@ class NoticeTests(unittest.TestCase):
                 }
                 with self.assertRaisesRegex(ValueError, "action dependencies"):
                     inventory()
+
+    @patch("check_computer_notices.graph")
+    def test_x11_additions_preserve_the_linux_graph_on_both_cpus(self, graph):
+        original = {self.row[0]: self.row[1:]}
+        additions = {key: ("a" * 64, license_id, filename + ":" + "b" * 64)
+                     for key, (license_id, filename) in X11_ADDITIONS.items()}
+        current = original | additions
+        graph.side_effect = lambda target, feature, checksums: current if feature == "x11-visual" else original
+        rows = x11_inventory()
+        targets = {"x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"}
+        self.assertEqual({key for key, *_ in rows}, set(additions))
+        for record in rows.values():
+            self.assertEqual(set(record), targets)
+        extra = next(iter(additions))
+        for target in targets:
+            self.assertNotEqual(notice_path(target), notice_path(target, visual=True))
+            for bad in (additions, original, current | {"unknown": self.row[1:]},
+                        current | {extra: ("a" * 64, "other", "file")},
+                        current | {extra: ("c" * 64, *additions[extra][1:])}):
+                def changed(cpu, feature, checksums):
+                    if feature != "x11-visual":
+                        return original
+                    return bad if cpu == target else current
+
+                graph.side_effect = changed
+                with self.subTest(target=target, bad=bad), self.assertRaisesRegex(ValueError, "X11"):
+                    x11_inventory()
 
     @patch("check_computer_notices.cargo")
     def test_tree_collapses_only_plain_duplicate_markers(self, cargo):
