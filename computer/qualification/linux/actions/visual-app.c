@@ -12,7 +12,7 @@ static GtkWidget *editor, *neighbor;
 static GtkTextBuffer *buffer;
 static GtkAdjustment *adjustment;
 static guint clicks, guards, inserts, wheels, downs, ups, held;
-static gboolean ready, ignore_key, divert;
+static gboolean ready, ignore_key, divert, pictures;
 
 static void count(GtkWidget *widget, gpointer data) {
     (void)widget;
@@ -78,6 +78,12 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
         gtk_text_buffer_get_bounds(buffer, &a, &b);
         g_autofree char *value = gtk_text_buffer_get_text(buffer, &a, &b, TRUE);
         gboolean ok = !guards && !held && downs == ups && clicks <= 2 && wheels <= 1 && inserts <= 1;
+        if (pictures) {
+            gtk_text_buffer_get_iter_at_offset(buffer, &a, 1);
+            gtk_text_buffer_get_iter_at_offset(buffer, &b, 2);
+            ok = ok && gtk_text_buffer_get_char_count(buffer) == 4 &&
+                gtk_text_iter_get_paintable(&a) && gtk_text_iter_get_paintable(&b);
+        }
         guint text = !strcmp(value, "LR") ? 0 : !strcmp(value, "L中文🦀R") ? 1 :
                      !strcmp(value, "目标✓") ? 2 : 3;
         printf("READBACK %u %u %u %u %.0f %u %u %u\n", clicks, guards, inserts, wheels,
@@ -85,6 +91,21 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
         exit(ok && text < 3 ? 0 : 1);
     } else if (!strcmp(cmd, "home")) {
         cursor(0, 0);
+    } else if (!strcmp(cmd, "rich-hidden") || !strcmp(cmd, "rich-protected")) {
+        // GTK's accessible character count omits embedded images. Tag R
+        // at raw offset 3, well past the visible count of either 1 or 2.
+        GtkTextIter a, b;
+        gtk_text_buffer_get_iter_at_offset(buffer, &a, 1);
+        g_autoptr(GdkPaintable) blank = gdk_paintable_new_empty(8, 8);
+        gtk_text_buffer_insert_paintable(buffer, &a, blank);
+        gtk_text_buffer_insert_paintable(buffer, &a, blank);
+        gtk_text_buffer_get_iter_at_offset(buffer, &a, 3);
+        gtk_text_buffer_get_end_iter(buffer, &b);
+        gboolean hidden = g_str_has_suffix(cmd, "hidden");
+        GtkTextTag *tag = gtk_text_buffer_create_tag(buffer, NULL,
+            hidden ? "invisible" : "editable", hidden, NULL);
+        gtk_text_buffer_apply_tag(buffer, tag, &a, &b);
+        pictures = TRUE;
     } else if (!strcmp(cmd, "hidden") || !strcmp(cmd, "protected") ||
                !strcmp(cmd, "tail-hidden") || !strcmp(cmd, "tail-protected")) {
         gboolean hidden = g_str_has_suffix(cmd, "hidden");
