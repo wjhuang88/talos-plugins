@@ -177,6 +177,22 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(text.count("inputs.approve_local_buttons == true"), 2)
         self.assertNotIn("run-container.sh buttons", passive)
 
+    def test_manual_macos_jobs_select_one_declared_system_per_architecture(self):
+        workflow = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
+        mac = workflow.split("\n  macos:\n")[1]
+        self.assertIn("(inputs.platform == 'macos' || inputs.platform == 'macos-26') &&\n"
+                      "      inputs.approve_local_buttons == true", mac)
+        self.assertEqual(mac.count("          - baseline: "), 2)
+        for cpu, suffix in [(APPLE_SILICON, ""), (INTEL_MAC, "-intel")]:
+            self.assertIn(f"          - baseline: macos-15{suffix}\n"
+                          f"            comparison: macos-26{suffix}\n"
+                          f"            target: {cpu}\n", mac)
+        self.assertIn("inputs.platform == 'macos-26' && matrix.comparison || matrix.baseline", mac)
+        self.assertIn("inputs.platform == 'macos-26' && '26' || '15'", mac)
+        self.assertIn('test "${version%%.*}" = "$MACOS_MAJOR"', mac)
+        self.assertLess(mac.index("sw_vers -productVersion"), mac.index("qualify_computer_ax_actions.py"))
+        self.assertEqual(mac.count("--approve-local-buttons"), 1)
+
     def test_visual_readback_checks_mask_color_orientation_and_png_integrity(self):
         from qualify_computer_buttons import verify_mask
 
@@ -451,10 +467,24 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                 with patch.dict("os.environ", GITHUB_WORKFLOW_REF=workflow):
                     with self.assertRaises(ValueError):
                         ax.verify_hosted(target, source, visual=True)
-                    with patch.dict("os.environ", APPROVE_LOCAL_BUTTONS="true"):
+                    for major in ("15", "26"):
+                        with (self.subTest(cpu=cpu, version=major),
+                              patch.object(ax.platform, "mac_ver", return_value=(major + ".1", (), "")),
+                              patch.dict("os.environ", MACOS_MAJOR=major)):
+                            with self.assertRaises(ValueError):
+                                ax.verify_hosted(target, source, visual=True)
+                            with patch.dict("os.environ", APPROVE_LOCAL_BUTTONS="true"):
+                                ax.verify_hosted(target, source, visual=True)
+                                with self.assertRaises(ValueError):
+                                    ax.verify_hosted(target, source)
+                                for wrong in ("", "27", "15" if major == "26" else "26"):
+                                    with (patch.dict("os.environ", MACOS_MAJOR=wrong),
+                                          self.assertRaises(ValueError)):
+                                        ax.verify_hosted(target, source, visual=True)
+                    with (patch.dict("os.environ", APPROVE_LOCAL_BUTTONS="true", MACOS_MAJOR="27"),
+                          patch.object(ax.platform, "mac_ver", return_value=("27.1", (), "")),
+                          self.assertRaises(ValueError)):
                         ax.verify_hosted(target, source, visual=True)
-                        with self.assertRaises(ValueError):
-                            ax.verify_hosted(target, source)
                 with self.assertRaises(ValueError):
                     ax.verify_hosted(target, "c" * 40)
             for key in env:

@@ -1116,6 +1116,34 @@ The two lists can change between queries. Keep the first refusal even
 if the second is clear. Never interpret a matching window level as
 authority to ignore a layer.
 
+### Ninth isolated AppKit image run
+
+The [reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/234#issuecomment-8246041494)
+at tree `0436a5c483e455c5fd5723b8a77a5485525c6729` matched both locally
+built Mac helpers and TBNDs in the [manual run](https://github.com/wjhuang88/talos-plugins/actions/runs/52914534000)
+from `c7264927ed29353325fd2aae7d426954423006df`.
+[Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52914534000/job/163819720421)
+and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52914534000/job/163819720618)
+each passed three refusal controls at 1× on macOS 15.8.3, Swift 6.1.2.
+The fixture hashes were `9ac3fc210be8d793321dfab7310725170f8a35d4b6baf08d02a95bc65e9a57ff`
+and `f57482938f2d1bc98444416d77b5f4dfb5cf0d7aec1c7f98a881b1bf73980097`
+respectively. The first positive case stopped in preflight on each CPU.
+No positive image, input or lost-reply recovery was exercised.
+
+The first preceding intersection was at the standard Dock level with
+unit window alpha and display-sized bounds. A new list excluding desktop
+elements also contained a full overlap. This does not prove the same
+window was present in both samples or that the owner was Dock. Neither
+[partial visibility](https://developer.apple.com/documentation/appkit/nswindow/occlusionstate-swift.struct/visible)
+nor [on-screen status](https://developer.apple.com/documentation/screencapturekit/scwindow/isonscreen)
+can prove full visibility. Do not exclude this level or change the
+desktop to clear the refusal.
+
+Compare a separate [macOS 26 run](../../computer/qualification/macos/README.md#isolated-button-images)
+using the same two target triples, source and manual authorization rules.
+Record its local builds separately. Keep the original system available
+and preserve the macOS 15.0 minimum.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
