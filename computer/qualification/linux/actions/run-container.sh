@@ -14,24 +14,42 @@ test "$GITHUB_REF" = refs/heads/main
 test "$GITHUB_REF_PROTECTED" = true
 test "$GITHUB_SHA" = "$SOURCE"
 test "$(git rev-parse HEAD)" = "$SOURCE"
-test -z "$(git status --porcelain)"
+status=$(git status --porcelain)
+test -z "$status"
 test "$(uname -m)-unknown-linux-musl" = "$COMPUTER_TARGET"
 helper="$PWD/computer/target/$COMPUTER_TARGET/release/talos-computer-helper"
 receipt="target/semantic/$COMPUTER_TARGET.json"
 check_helper() {
+    local digest
     test -x "$helper" && test ! -L "$helper" || return 1
+    digest=$(sha256sum "$helper" | cut -d ' ' -f 1)
+    [[ $digest =~ ^[0-9a-f]{64}$ ]]
     jq -e --arg source "$SOURCE" --arg target "$COMPUTER_TARGET" \
       --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
-      --arg digest "$(sha256sum "$helper" | cut -d ' ' -f 1)" \
+      --arg digest "$digest" \
       '.feature == "linux-actions" and .source == $source and .target == $target and
        .run == $run and .attempt == $attempt and .helper_sha256 == $digest' "$receipt"
 }
 check_helper
 # Only a private helper and three protocol utilities are mounted.
-timeout -k 5 240 docker run --rm --pull=never --network none --read-only \
+scratch=$(mktemp -d)
+cleanup() {
+    local status=$? id
+    # The client may time out before --rm takes effect on the daemon.
+    if [[ $status != 0 && -f "$scratch/cid" ]]; then
+        id=$(<"$scratch/cid")
+        if [[ $id =~ ^[0-9a-f]{64}$ ]]; then
+            timeout -k 2 10 docker rm -f "$id" >/dev/null 2>&1 || true
+        fi
+    fi
+    rm -f -- "$scratch/cid"
+    rmdir -- "$scratch"
+}
+trap cleanup EXIT
+timeout -k 5 240 docker run --cidfile "$scratch/cid" --rm --pull=never --network none --read-only \
     --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 \
     --tmpfs /tmp:rw,nosuid,nodev,noexec,mode=1777 \
-    --tmpfs /run:rw,nosuid,nodev,noexec,mode=700,uid=65534,gid=65534 \
+    --tmpfs /run:rw,nosuid,nodev,noexec,mode=1777 \
     -v "$helper:/helper:ro" \
     -v "$PWD/scripts/check_computer_session.py:/scripts/check_computer_session.py:ro" \
     -v "$PWD/scripts/check_computer_notices.py:/scripts/check_computer_notices.py:ro" \

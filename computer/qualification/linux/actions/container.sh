@@ -4,6 +4,7 @@ set -euo pipefail
 test "$0" = /fixture/container.sh && test -x /actions-app && test -x /helper || exit 1
 test "$(id -u)" = 65534
 test ! -e /run/dbus
+umask 077
 test $# = 1 && [[ $1 == x11 || $1 == wayland ]] || exit 2
 dpkg-query -W libgtk-4-1 at-spi2-core xvfb sway
 sha256sum /helper /actions-app
@@ -17,7 +18,8 @@ done
 test -S /tmp/.X11-unix/X37
 exec dbus-run-session -- bash -euc '
 if [[ $1 == wayland ]]; then
-    printf "xwayland disable\ndefault_border none\n" > /tmp/sway.conf
+    # Keep focus on newly mapped children regardless of pointer location.
+    printf "xwayland disable\ndefault_border none\nfocus_follows_mouse no\nmouse_warping none\n" > /tmp/sway.conf
     WLR_BACKENDS=x11 WLR_RENDERER=pixman sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
     for _ in {1..200}; do
         test -S /tmp/runtime/wayland-1 && break

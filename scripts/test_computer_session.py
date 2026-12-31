@@ -3,8 +3,10 @@ from contextlib import nullcontext
 from io import BytesIO
 from itertools import product
 import json
+import shutil
 import struct
 import subprocess
+import sys
 import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -43,6 +45,80 @@ class SessionTests(unittest.TestCase):
         for token in ("--network none", "--read-only", "--cap-drop ALL", "no-new-privileges",
                       "GITHUB_WORKFLOW_REF", "GITHUB_WORKFLOW_SHA", ".helper_sha256 == $digest"):
             self.assertIn(token, launcher)
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("jq"), "requires the Linux launcher tools")
+    def test_linux_semantic_launcher_checks_before_and_after_the_container(self):
+        # A private PATH prevents a test fixture from ever invoking a real Docker client.
+        with TemporaryDirectory() as name:
+            base = Path(name)
+            launcher = Path("computer/qualification/linux/actions/run-container.sh")
+            (base / launcher.parent).mkdir(parents=True)
+            shutil.copyfile(WORKSPACE.parent / launcher, base / launcher)
+            for utility in ("dirname", "uname", "sha256sum", "cut", "jq", "mktemp", "timeout", "rm", "rmdir"):
+                (base / utility).symlink_to(shutil.which(utility))
+            source = "ab" * 20
+            target = subprocess.check_output(["uname", "-m"], text=True).strip() + "-unknown-linux-musl"
+            helper = base / "computer/target" / target / "release/talos-computer-helper"
+            helper.parent.mkdir(parents=True)
+            helper.write_bytes(b"dummy")
+            helper.chmod(0o700)
+            receipt = base / "target/semantic" / (target + ".json")
+            receipt.parent.mkdir(parents=True)
+            fields = dict(feature="linux-actions", source=source, target=target,
+                          run="31", attempt="2", helper_sha256=digest(helper))
+            env = dict(PATH=name, TMPDIR=name, RUNNER_ENVIRONMENT="github-hosted",
+                       GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY_ID="1492908369",
+                       GITHUB_ACTOR_ID="6157210", GITHUB_TRIGGERING_ACTOR="wjhuang88",
+                       GITHUB_WORKFLOW_REF=("wjhuang88/talos-plugins/.github/workflows/"
+                                            "qualify-computer-semantic.yml@refs/heads/main"),
+                       GITHUB_WORKFLOW_SHA=source, SOURCE=source, GITHUB_REF="refs/heads/main",
+                       GITHUB_REF_PROTECTED="true", GITHUB_SHA=source, COMPUTER_TARGET=target,
+                       GITHUB_RUN_ID="31", GITHUB_RUN_ATTEMPT="2", HELPER=str(helper))
+            git = base / "git"
+            git.write_text("""#!/bin/bash
+case $1 in
+    rev-parse) echo "$SOURCE" ;;
+    status) if [[ $MODE == error ]]; then exit 1; elif [[ $MODE == dirty ]]; then echo change; fi ;;
+    diff) exit 0 ;;
+    *) exit 1 ;;
+esac
+""")
+            docker = base / "docker"
+            docker.write_text("""#!/bin/bash
+echo "$@" >> calls
+[[ $1 == run && $2 == --cidfile ]] || exit 1
+printf '%064d' 1 > "$3"
+if [[ $MODE == timeout ]]; then exit 124; fi
+if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
+""")
+            git.chmod(0o700)
+            docker.chmod(0o700)
+
+            def launch(display="x11", mode="", data=fields, **override):
+                calls = base / "calls"
+                calls.write_text("")
+                receipt.write_text(json.dumps(data))
+                result = subprocess.run(["/bin/bash", launcher, display], cwd=base,
+                                        env=env | override | {"MODE": mode}, capture_output=True, timeout=10)
+                self.assertFalse(list(base.glob("tmp.*")))
+                return result.returncode, calls.read_text().splitlines()
+
+            for display in ("x11", "wayland"):
+                code, calls = launch(display)
+                self.assertEqual((code, len(calls)), (0, 1))
+                self.assertTrue(calls[0].endswith("desktop:local " + display))
+                self.assertEqual(calls[0].count(":ro "), 4)
+            for bad in ([{"mode": "error"}, {"mode": "dirty"}, {"display": "unknown"}]
+                        + [{key: "wrong"} for key in env if key.startswith(("GITHUB_", "RUNNER_"))]
+                        + [{"data": fields | {key: "wrong"}} for key in fields]):
+                with self.subTest(bad=bad):
+                    code, calls = launch(**bad)
+                    self.assertNotEqual(code, 0)
+                    self.assertEqual(calls, [])
+            code, calls = launch(mode="timeout")
+            self.assertEqual(code, 124)
+            self.assertEqual(calls[1:], ["rm -f " + "1".zfill(64)])
+            self.assertNotEqual(launch(mode="mutate")[0], 0)
 
     def test_ax_driver_rejects_hosted_desktops_and_other_platforms_before_build(self):
         import qualify_computer_ax_actions as ax
