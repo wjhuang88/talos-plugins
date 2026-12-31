@@ -24,7 +24,7 @@ def refused(client, xid, case, areas):
             require(line(guard) == "CHANGED", "guard failed to establish X11 state")
             client.call(request, error=True)
             client.stop(close=False)
-            guard.stdin.write(b"finish\\n")
+            guard.stdin.write(b"finish\n")
             guard.stdin.flush()
             require(line(guard) == "GUARD 0" and guard.wait(timeout=5) == 0
                     and not guard.stdout.read(1), "unintended guard event")
