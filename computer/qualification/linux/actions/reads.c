@@ -18,7 +18,8 @@ static void count(XPointer closure, XRecordInterceptData *data) {
         done = 1;
     } else if (data->category == XRecordFromClient && ready && !done &&
                data->data_len == sz_xGetImageReq / 4 && data->data[0] == X_GetImage) {
-        if (++reads > 2) exit(1);
+        // The extended seat test prepares four independent observations.
+        if (++reads > 4) exit(1);
     } else {
         exit(1);
     }

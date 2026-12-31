@@ -418,6 +418,38 @@ class SessionTests(unittest.TestCase):
             process.assert_not_called()
 
     @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_x11_counter_includes_first_connection_until_last_close(self):
+        from contextlib import contextmanager
+        import runpy
+
+        events = []
+
+        @contextmanager
+        def count(n):
+            events.append(("start", n))
+            yield
+            events.append("stop")
+
+        @contextmanager
+        def client(*_):
+            events.append("open")
+            yield Mock()
+            events.append("close")
+
+        folder = WORKSPACE / "qualification/linux/actions"
+        with (patch.dict(sys.modules, {k: Mock() for k in ("driver", "buttons", "full")}),
+              patch("subprocess.Popen") as process):
+            sys.modules["seat"] = SimpleNamespace(**runpy.run_path(str(folder / "seat.py")))
+            driver = runpy.run_path(str(folder / "seat_full.py"))
+            with patch.dict(driver["operation"].__globals__, {
+                    "application": Mock(return_value=nullcontext(object())), "client": client,
+                    "read_count": count, "observe": Mock(), "withdrawn": Mock(return_value=nullcontext()),
+                    "finish": Mock(side_effect=lambda *_: events.append("readback"))}):
+                driver["deny"]("x11", "hint")
+            self.assertEqual(events, [("start", 4)] + ["open"] * 5 + ["readback"] + ["close"] * 5 + ["stop"])
+            process.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
     def test_seat_guards_reject_another_boot_or_display_before_launch(self):
         import os
         import runpy

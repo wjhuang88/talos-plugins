@@ -63,12 +63,14 @@ def deny(platform, event):
     # Each pipe holds its own pending action. No call can target another
     # pipe's observation. Check the same pristine application at the end.
     with application(platform) as app, ExitStack() as stack:
+        if platform == "x11":
+            # XRecordFutureClients must include the retained connections.
+            # Cover all four preparations through teardown of every helper.
+            stack.enter_context(read_count(4))
         pending = []
         for name in OPERATIONS:
             conn = stack.enter_context(client(app, platform))
             pending.append((conn, operation(conn, name)))
-        if platform == "x11":
-            stack.enter_context(read_count(0))
         if event == "lock":
             locker = lock(app, platform)
         with nullcontext() if event == "lock" else withdrawn(event):

@@ -195,8 +195,9 @@ this driver on a workstation or on a login shared with other tasks.
 The positive cases check activation, scroll, eight pairs, whole-field
 replacement and insertion. The other controls cover an unregistered
 editor, an ignored or diverted key and a discarded receipt. Check
-both key counters and guard effects inside the application. Never
-replay a request.
+both key counters and guard effects inside the application. After a
+confirmed insertion the driver submits the consumed reference with a
+new request ID and requires refusal. Never retry an uncertain action.
 
 For each of the hint, hint-return, VT, VT-return and actual lock
 cases, prepare five independent helper sessions on a fresh application.
@@ -204,8 +205,12 @@ Leave one without an image. In each of the others, prepare one approved
 observation for a click, scroll, insertion or key. After withdrawal
 require exactly five `stale_target` errors, zero effects and the original
 application state. Each group must finish within the ten-second bound.
-On X11 count zero new GetImage requests from after preparation through
-readback. Do not infer a Wayland capture count from the wire. Require
+On X11 start the [future-client counter](https://www.x.org/releases/current/doc/recordproto/record.html)
+before opening any helper connection. Require exactly four GetImage
+requests in total, matching the four preparations. Keep the counter
+active through readback and helper teardown so an extra request on a
+retained connection fails the test. Do not infer a Wayland capture
+count from the wire. Require
 the terminal locker to remain live. The exit cases leave both pipes
 open and must be verified independently by the controller, using
 `/visual-app` as the child. No exit case may report a driver pass.
