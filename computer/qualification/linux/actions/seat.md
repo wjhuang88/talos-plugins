@@ -104,9 +104,11 @@ text is accepted. Each row requires a separate boot.
 
 Use a trusted controller built into the disposable guest. No component
 in the bundle or this driver has controller privileges. Use the presence
-of fresh empty markers under `/home/fixture` only. Never interpret their
-contents, follow links or accept a session, device or PID from the user
-process. Stop on errors, duplicate markers, timeout or missing evidence.
+of fresh, empty, single-link regular files owned by UID 1000 under
+`/home/fixture` only. Never interpret their contents, follow links or
+accept a session, device or PID from the user process. Check markers
+against the boot case. Stop on errors, duplicate markers, timeout or
+missing evidence.
 
 1. In the transition cases, honor only `vt2` and `vt1` in alternating
    order. Switch the virtual console of this guest to the fixed
@@ -118,8 +120,8 @@ process. Stop on errors, duplicate markers, timeout or missing evidence.
    counters zero. Each negative case must finish in less than ten
    seconds from before application launch through readback. The helper
    allows 30 seconds for an observation. Discard slow results rather than
-   crediting a possible expiry. X RECORD counts GetImage requests without subscribing
-   to image data. For locks, require i3lock's
+   crediting a possible expiry. X RECORD counts GetImage requests
+   without subscribing to image data. For locks, require i3lock's
    [sleep lock descriptor closure](https://github.com/i3/i3lock/blob/2.16/i3lock.c#L914-L916)
    or Swaylock's readiness byte, loss of GTK activation and a live
    locker through readback. Do not infer a lock from the hint. Require

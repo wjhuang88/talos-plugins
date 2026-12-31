@@ -1193,11 +1193,11 @@ actions without images.
 
 ### Diskless Linux login and lock checks
 
-Clean producer `c55a853acf35541680bcb9ce62371233dba7a442` used
+Clean producer `8ec4d15c69b6f4028a0f9edd5f49b9162e944618` used
 Rust 1.99.0 on Arch Linux x86_64, the locked `x11-visual` profile and
 the [five private guest cases](../../computer/qualification/linux/actions/seat.md).
 The locally built helpers and TBNDs matched across two builds and
-matched [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52902154238).
+matched [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52905182786).
 The two Test Kits and the CLI accepted the original and restored
 package and rejected all 24 negative controls offline.
 
@@ -1226,7 +1226,11 @@ targets. No model received images.
 | Independent locker | i3lock 2.16 in two guests, four stale refusals | Swaylock 1.8.6 in one guest, two stale refusals |
 | End the login after observation | Both processes exited and the scope disappeared | Same |
 
-In all 30 stale cases the application and guard counters stayed zero.
+All 30 stale cases finished within ten seconds from before application
+launch through final readback, well under the 30-second observation
+lifetime. The application and guard counters stayed zero. The guest
+controller checked 16 X11 and eight Wayland terminal switches in strict
+alternation. A separate check matched each fixed case and its counters.
 Each refused image request caused zero additional GetImage calls.
 Each invalidated pixel target had exactly one earlier permitted read.
 Denial had no reads. Each successful X11 click at 1× and 2× used one
