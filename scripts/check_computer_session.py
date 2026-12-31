@@ -6,7 +6,7 @@ import subprocess
 import threading
 import uuid
 
-from check_computer_notices import ACTION_FEATURES, TARGETS, WORKSPACE, notice_path
+from check_computer_notices import ACTION_FEATURES, TARGETS, VISUAL_FEATURES, WORKSPACE, notice_path
 from check_language_set import REPO
 
 CAPABILITIES = ["capabilities", "open_session", "list_windows", "observe_semantic",
@@ -63,7 +63,11 @@ SEMANTIC_ACTIONS = [*CAPABILITIES[:4], "invoke_element", *CAPABILITIES[4:]]
 ACTION_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click", "scroll", "type_text", "press_key"]
 
 
-def handshake(helper, *, actions=False, visual=False):
+BUTTON_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click"]
+
+
+def handshake(helper, *, actions=False, visual=False, buttons=False):
+    require(not buttons or (actions and not visual), "conflicting visual profiles")
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
@@ -92,9 +96,11 @@ def handshake(helper, *, actions=False, visual=False):
             expected = (SEMANTIC_ACTIONS,) if actions else (CAPABILITIES,)
             if actions and visual:
                 expected += (ACTION_CAPABILITIES,)
+            elif buttons:
+                expected += (BUTTON_CAPABILITIES,)
             require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")
             if actions:
-                print("Computer actions visual support:", caps["capabilities"] == ACTION_CAPABILITIES)
+                print("Computer actions visual support:", "observe" in caps["capabilities"])
             result = call(2, {"open_session": {}})
             identifier = result["session_opened"]
             value = uuid.UUID(identifier)
@@ -118,12 +124,13 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def record(target, helper, archive, tested, checksum, *, actions=False):
+def record(target, helper, archive, tested, checksum, *, actions=False, visual=False):
+    profiles = VISUAL_FEATURES if visual else ACTION_FEATURES if actions else TARGETS
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     require(source == os.environ.get("SOURCE", source), "wrong Computer source")
     require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO),
             "candidate requires a clean checkout")
-    return dict(source=source, target=target, feature=ACTION_FEATURES[target] if actions else TARGETS[target],
+    return dict(source=source, target=target, feature=profiles[target],
                 run=os.environ.get("GITHUB_RUN_ID"), attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),
                 rust=subprocess.check_output(["rustc", "--version"], cwd=WORKSPACE, text=True).strip(),
                 lock_sha256=digest(WORKSPACE / "Cargo.lock"),
@@ -137,9 +144,11 @@ def exchanges(actions):
     return {"--session": EXCHANGE, "--actions": EXCHANGE} if actions else EXCHANGE
 
 
-def candidate_report(directory, target, source, run, attempt, *, actions=False):
+def candidate_report(directory, target, source, run, attempt, *, actions=False, visual=False):
     """Validate the producer receipt and derive the exact expected static report."""
     require(not actions or target in ACTION_FEATURES, "expected an action target")
+    require(not visual or (actions and target in VISUAL_FEATURES), "expected a native visual target")
+    profiles = VISUAL_FEATURES if visual else ACTION_FEATURES if actions else TARGETS
     version = "0.2.0" if actions else "0.1.0"
     name = f"talos-computer-{version}-{target}.tbnd"
     archive = directory / name
@@ -150,7 +159,7 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False):
         require(not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= limit,
                 "expected bounded session files")
     data = decode(receipt.read_bytes())
-    expected = dict(source=source, target=target, feature=ACTION_FEATURES[target] if actions else TARGETS[target],
+    expected = dict(source=source, target=target, feature=profiles[target],
                     run=run, attempt=attempt,
                     rust=RUST,
                     lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=name,
@@ -173,11 +182,11 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False):
     return archive, data, report
 
 
-def inspect_candidate(kit, directory, target, source, run, attempt, *, actions=False):
+def inspect_candidate(kit, directory, target, source, run, attempt, *, actions=False, visual=False):
     """Check a runner's package with the pinned Kit. Never launch a downloaded helper."""
     from verify_language_bundles import require_output
 
-    archive, _, report = candidate_report(directory, target, source, run, attempt, actions=actions)
+    archive, _, report = candidate_report(directory, target, source, run, attempt, actions=actions, visual=visual)
     require_output([kit, "inspect-native", "--target", target, archive], report,
                    f"unexpected Computer Test Kit report for {target}")
     print(report, end="")
@@ -203,3 +212,13 @@ def inspect_actions(kit, directory):
     for target, path in paths.items():
         inspect_candidate(kit, path, target, os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"],
                           attempt, actions=True)
+
+
+def inspect_visual(kit, directory):
+    """Keep optional visual builds distinct from the default semantic set."""
+    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+    paths = {target: directory / f"computer-visual-{target}-{attempt}" for target in VISUAL_FEATURES}
+    require(set(directory.iterdir()) == set(paths.values()), "missing or extra visual packages")
+    for target, path in paths.items():
+        inspect_candidate(kit, path, target, os.environ["SOURCE"], os.environ["GITHUB_RUN_ID"],
+                          attempt, actions=True, visual=True)

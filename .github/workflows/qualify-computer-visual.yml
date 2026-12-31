@@ -1,0 +1,54 @@
+name: Qualify isolated Computer button images
+on:
+  workflow_dispatch:
+    inputs:
+      approve_local_buttons:
+        description: Approve only the listed local captures and clicks on new disposable button fixtures
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88' &&
+      inputs.approve_local_buttons == true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      APPROVE_LOCAL_BUTTONS: ${{ inputs.approve_local_buttons }}
+      SOURCE: ${{ github.sha }}
+      COMPUTER_TARGET: ${{ matrix.target }}
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Exercise only the new AppKit child with existing AX and Screen Recording grants
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          rustc -vV | grep -Fx "host: $COMPUTER_TARGET"
+          sw_vers
+          xcrun swiftc --version
+          python -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
+            --hosted-appkit --approve-local-buttons --output target/buttons
+          git diff --exit-code HEAD --

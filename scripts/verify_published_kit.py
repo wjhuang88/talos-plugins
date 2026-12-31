@@ -21,7 +21,9 @@ def download(directory, name, version, limit):
                    check=True, timeout=180)
 
 
-def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None, actions=None):
+def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None, actions=None, visual=None):
+    if visual is not None and actions is None:
+        raise ValueError("visual checks require --actions")
     if actions is not None and sessions is None:
         raise ValueError("action checks require --sessions")
     if sessions is not None and not computer:
@@ -69,6 +71,9 @@ def verify(pin, manual=None, *, computer=None, sessions=None, local_guests=None,
                 if actions is not None:
                     from check_computer_session import inspect_actions
                     inspect_actions(kit, actions)
+                if visual is not None:
+                    from check_computer_session import inspect_visual
+                    inspect_visual(kit, visual)
         elif local_guests is not None:
             subprocess.run([sys.executable, "-B", "scripts/test_local_languages.py",
                             directory / ASSET, local_guests], check=True, timeout=1500)
@@ -89,9 +94,10 @@ if __name__ == "__main__":
     mode.add_argument("--local-guests", type=Path, metavar="NEW_DIRECTORY")
     parser.add_argument("--sessions", type=Path)
     parser.add_argument("--actions", type=Path)
+    parser.add_argument("--visual", type=Path)
     args = parser.parse_args()
     try:
         print(verify(PIN, args.manual, computer=args.computer, sessions=args.sessions,
-                     local_guests=args.local_guests, actions=args.actions))
+                     local_guests=args.local_guests, actions=args.actions, visual=args.visual))
     except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
         sys.exit(f"Test Kit verification failed: {error}")

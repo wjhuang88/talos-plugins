@@ -86,8 +86,9 @@ def exercise(app_binary, helper, case):
     print(f"PASS {case} clicks={clicks} edits={edits} guard=0", flush=True)
 
 
-def verify_hosted(target, source):
+def verify_hosted(target, source, *, visual=False):
     """Require an explicit protected-main workflow and its own fresh host."""
+    workflow = "qualify-computer-visual" if visual else "qualify-computer-semantic"
     env = os.environ
     required = {
         "GITHUB_REPOSITORY": "wjhuang88/talos-plugins",
@@ -96,7 +97,7 @@ def verify_hosted(target, source):
         "GITHUB_REF": "refs/heads/main",
         "GITHUB_REF_PROTECTED": "true",
         "GITHUB_WORKFLOW_REF": ("wjhuang88/talos-plugins/.github/workflows/"
-                                "qualify-computer-semantic.yml@refs/heads/main"),
+                                f"{workflow}.yml@refs/heads/main"),
         "GITHUB_ACTOR_ID": "6157210",
         "GITHUB_TRIGGERING_ACTOR": "wjhuang88",
         "CI": "true", "GITHUB_ACTIONS": "true",
@@ -109,10 +110,12 @@ def verify_hosted(target, source):
             and all(env.get(key) == value for key, value in required.items())
             and all(re.fullmatch(r"[1-9][0-9]{0,19}", env.get(key, ""))
                     for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT")),
-            "expected the protected native semantic workflow")
+            "expected the protected native workflow")
+    if visual:
+        require(env.get("APPROVE_LOCAL_BUTTONS") == "true", "missing local image authorization")
 
 
-def qualify(output, *, hosted=False):
+def qualify(output, *, hosted=False, visual=False):
     targets = {"arm64": APPLE_SILICON, "x86_64": INTEL_MAC}
     machine = platform.machine()
     require(platform.system() == "Darwin" and machine in targets and os.getuid() != 0
@@ -120,7 +123,7 @@ def qualify(output, *, hosted=False):
             "requires a disposable macOS desktop")
     target = targets[machine]
     if hosted:
-        verify_hosted(target, os.environ.get("SOURCE", ""))
+        verify_hosted(target, os.environ.get("SOURCE", ""), visual=visual)
     if target == INTEL_MAC:
         translated = subprocess.run(["/usr/sbin/sysctl", "-in", "sysctl.proc_translated"],
                                     capture_output=True, check=True, timeout=5)
@@ -129,26 +132,33 @@ def qualify(output, *, hosted=False):
     require(os.environ.get("SOURCE", source) == source and not subprocess.check_output(
         ["git", "status", "--porcelain"], cwd=REPO), "expected an exact clean checkout")
     if hosted:
-        verify_hosted(target, source)
+        verify_hosted(target, source, visual=visual)
         print("Hosted AppKit fixture only. No installed-host or physical device receipt.", flush=True)
-    check_session(target, output, actions=True)
+    check_session(target, output, actions=True, visual=visual)
+    feature = "macos-visual" if visual else "macos-actions"
     helper = COMPUTER / "target" / target / "release/talos-computer-helper"
     record = decode((output / f"{target}.json").read_bytes())
-    require(record["source"] == source and record["feature"] == "macos-actions"
+    require(record["source"] == source and record["feature"] == feature
             and digest(helper) == record["helper_sha256"] and check(
                 output / record["asset"], target, helper, session=True, actions=True) == record["sha256"],
             "wrong source, profile or local package")
     with TemporaryDirectory() as directory:
         app = Path(directory) / "actions-app"
-        subprocess.run(["/usr/bin/swiftc", APP, "-o", app], check=True)
+        fixture_source = APP.with_name("visual-app.swift") if visual else APP
+        subprocess.run(["/usr/bin/swiftc", fixture_source, "-o", app], check=True)
         subprocess.run([app, "--check"], check=True, timeout=10)
         fixture = digest(app)
         print(f"Source {source} macOS {platform.mac_ver()[0]} {target} fixture {fixture}", flush=True)
-        for case in CASES:
+        if visual:
+            from qualify_computer_buttons import MAC_CASES, exercise_buttons
+        for case in MAC_CASES if visual else CASES:
             print(f"Checking {case}", flush=True)
             require(not helper.is_symlink() and digest(helper) == record["helper_sha256"]
                     and digest(app) == fixture, "modified local executable")
-            exercise(app, helper, case)
+            if visual:
+                exercise_buttons(app, helper, case)
+            else:
+                exercise(app, helper, case)
 
 
 if __name__ == "__main__":
@@ -157,5 +167,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True, help="new local candidate directory")
     parser.add_argument("--hosted-appkit", action="store_true",
                         help="use only the manual protected-main AppKit qualification job")
+    parser.add_argument("--approve-local-buttons", action="store_true",
+                        help="authorize the listed local observations and effects on the new two-button fixture")
     args = parser.parse_args()
-    qualify(args.output.resolve(), hosted=args.hosted_appkit)
+    qualify(args.output.resolve(), hosted=args.hosted_appkit, visual=args.approve_local_buttons)

@@ -934,3 +934,20 @@ occurred on Wayland.
 Both results require further work to bind a native source to a selected
 semantic window, protect private content and validate a separate input
 route. They add no capability or dependency to a distributed helper.
+
+## Separate macOS visual candidate
+
+Under C8, retain the [five existing candidates](#unpublished-native-packages-for-talos)
+and the seven-operation Unix contract with [Talos #1629](https://github.com/wjhuang88/talos/issues/1629).
+The [macOS 15+ button build](../../computer/qualification/macos/README.md#isolated-button-images)
+is a separate, unpublished 0.2.0 experiment. It adds only window observation
+and pixel-selected activation of eligible AX buttons. Both the helper
+and the packager distinguish this profile. The installed Unix host requires
+a separately reviewed change to accept the additional capabilities and
+authorize images. Retain the semantic build for those clients.
+
+Run the passive Mac builds and the pinned Kit before the separate opt-in
+desktop qualification. Keep per-CPU and per-operation evidence distinct.
+Scroll, typing, single keys, custom surfaces, transitions and disclosure
+to a model are outside this candidate. Real-device and installed-client
+checks remain open. No distribution or change to the download index.

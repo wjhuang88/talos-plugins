@@ -14,6 +14,7 @@ struct Mock {
     captures: Cell<u32>,
     capture_change: Cell<bool>,
     no_images: Cell<bool>,
+    subset: Cell<Option<Inputs>>,
     layout: Cell<u32>,
     layout_change: Cell<bool>,
     inputs: RefCell<Vec<String>>,
@@ -34,8 +35,8 @@ impl Provider for Mock {
     type State = u32;
     type Child = u32;
     type Layout = u32;
-    fn images_available(&self) -> bool {
-        !self.no_images.get()
+    fn visual_inputs(&self) -> Option<Inputs> {
+        (!self.no_images.get()).then(|| self.subset.get().unwrap_or(Inputs::ALL))
     }
     fn layout(&self, _: &u32, live: impl Fn() -> bool) -> Option<u32> {
         live().then(|| self.layout.get())
@@ -489,8 +490,16 @@ fn strict_original_bytes_and_legacy_separation() {
 }
 
 fn graphical() -> (Test, Window) {
+    graphical_subset(
+        Inputs::ALL,
+        &["observe", "click", "scroll", "type_text", "press_key"],
+    )
+}
+
+fn graphical_subset(inputs: Inputs, suffix: &[&str]) -> (Test, Window) {
     let mut app = Test::bind(44).unwrap();
     app.images = true;
+    app.inventory.bound().subset.set(Some(inputs));
     let caps = app
         .exchange(
             &request(json!({"capabilities":{}})),
@@ -499,7 +508,11 @@ fn graphical() -> (Test, Window) {
             true,
         )
         .unwrap();
-    assert!(caps.0.contains("\"observe\"") && caps.1.is_none());
+    let response: Value = serde_json::from_str(&caps.0).unwrap();
+    assert_eq!(&response["capabilities"].as_array().unwrap()[7..], suffix);
+    assert!(caps.1.is_none());
+    // A provider change cannot widen the negotiated set.
+    app.inventory.bound().subset.set(None);
     let open = send(&mut app, json!({"open_session":{}}));
     let list = send(
         &mut app,
@@ -631,6 +644,51 @@ fn missing_visual_support_preserves_semantics() {
     );
     assert_eq!(app.inventory.bound().probes.get(), 0);
     assert_eq!(app.inventory.bound().captures.get(), 0);
+}
+
+#[test]
+fn negotiated_subset_gates_each_gesture_before_any_provider_call() {
+    for (inputs, suffix) in [
+        (Inputs::default(), &["observe"][..]),
+        (
+            Inputs {
+                click: true,
+                ..Inputs::default()
+            },
+            &["observe", "click"],
+        ),
+        (
+            Inputs {
+                scroll: true,
+                press_key: true,
+                ..Inputs::default()
+            },
+            &["observe", "scroll", "press_key"],
+        ),
+    ] {
+        for op in ["click", "scroll", "type_text", "press_key"] {
+            let (mut app, window) = graphical_subset(inputs, suffix);
+            let id = shot(&mut app, window);
+            let target = json!({"pixel":{"observation":id,"x":1,"y":0}});
+            let request = match op {
+                "click" => json!({"click":{"target":target}}),
+                "scroll" => json!({"scroll":{"target":target,"horizontal":0,"vertical":-1}}),
+                "type_text" => json!({"type_text":{"observation":id,"text":"hello"}}),
+                _ => json!({"press_key":{"observation":id,"key":"right"}}),
+            };
+            let probes = mock(&app, window).probes.get();
+            let value = send(&mut app, request);
+            let provider = mock(&app, window);
+            if suffix.contains(&op) {
+                assert_eq!(value, json!({"completed":{}}));
+                assert_eq!(provider.inputs.borrow().len(), 1);
+            } else {
+                assert_eq!(value, "unsupported");
+                assert_eq!(provider.probes.get(), probes);
+                assert!(provider.inputs.borrow().is_empty() && app.ended);
+            }
+        }
+    }
 }
 
 #[test]

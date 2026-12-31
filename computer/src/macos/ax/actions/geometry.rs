@@ -46,6 +46,15 @@ impl Bounds {
         Some(Self(values.map(f64::to_bits)))
     }
 
+    #[cfg(feature = "macos-visual")]
+    pub(super) fn whole(self) -> Option<[i32; 4]> {
+        let values = self.0.map(f64::from_bits);
+        values
+            .iter()
+            .all(|v| v.fract() == 0.0)
+            .then(|| values.map(|v| v as i32))
+    }
+
     pub(super) fn center_in(self, parent: Self) -> Option<(f32, f32)> {
         let [x, y, w, h] = self.0.map(f64::from_bits);
         let [px, py, pw, ph] = parent.0.map(f64::from_bits);

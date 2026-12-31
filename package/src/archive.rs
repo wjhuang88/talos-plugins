@@ -165,32 +165,80 @@ fn native_notices(target: &str, bytes: &[u8]) -> Option<&'static [u8]> {
     Some(notices)
 }
 
+#[derive(PartialEq, Eq)]
+pub(super) enum ComputerProfile {
+    Legacy,
+    Actions,
+    Visual,
+}
+
+fn matches_profile(bytes: &[u8], target: &str, profile: &ComputerProfile) -> bool {
+    let has = |label: &[u8]| bytes.windows(label.len()).any(|part| part == label);
+    let markers = [
+        has(b"talos-computer/windows-actions/0.2.0"),
+        has(b"talos-computer/linux-actions/0.2.0"),
+        has(b"talos-computer/macos-actions/0.2.0"),
+        has(b"talos-computer/macos-visual/0.2.0"),
+    ];
+    match profile {
+        ComputerProfile::Legacy => markers == [false; 4],
+        ComputerProfile::Actions => {
+            let known = [
+                target == "x86_64-pc-windows-msvc",
+                target.ends_with("-linux-musl"),
+                target.ends_with("-apple-darwin"),
+                false,
+            ];
+            known.contains(&true) && markers == known
+        }
+        ComputerProfile::Visual => {
+            target.ends_with("-apple-darwin") && markers == [false, false, false, true]
+        }
+    }
+}
+
+#[test]
+fn keep_visual_candidates_out_of_semantic_and_legacy_profiles() {
+    use ComputerProfile::*;
+    let mac = "aarch64-apple-darwin";
+    let visual = b"talos-computer/macos-visual/0.2.0";
+    let actions = b"talos-computer/macos-actions/0.2.0";
+    let mixed = [visual.as_slice(), actions.as_slice()].concat();
+    for profile in [Legacy, Actions, Visual] {
+        assert_eq!(matches_profile(visual, mac, &profile), profile == Visual);
+        assert_eq!(matches_profile(actions, mac, &profile), profile == Actions);
+        assert_eq!(matches_profile(b"", mac, &profile), profile == Legacy);
+        assert!(!matches_profile(&mixed, mac, &profile));
+        assert!(!matches_profile(
+            visual,
+            "x86_64-unknown-linux-musl",
+            &profile
+        ));
+    }
+}
+
 /// Package the selected native build. This does not confer execution rights.
 pub(super) fn computer(
     target: &str,
     input: &Path,
     output: &Path,
-    actions: bool,
+    profile: ComputerProfile,
 ) -> Result<(), Box<dyn Error>> {
     write_archive(output, || {
         let bytes = super::read_input(input, 64)?;
         let notices = native_notices(target, &bytes)
             .ok_or("unsupported or mismatched native Computer target")?;
-        let has = |label: &[u8]| bytes.windows(label.len()).any(|part| part == label);
-        let windows = has(b"talos-computer/windows-actions/0.2.0");
-        let linux = has(b"talos-computer/linux-actions/0.2.0");
-        let macos = has(b"talos-computer/macos-actions/0.2.0");
-        if actions != (windows || linux || macos)
-            || macos && !target.ends_with("-apple-darwin")
-            || windows && target != "x86_64-pc-windows-msvc"
-            || linux && !target.ends_with("-linux-musl")
-        {
+        if !matches_profile(&bytes, target, &profile) {
             return Err("Computer build profile mismatch".into());
         }
         encode_native(
             target,
             &bytes,
-            if actions { "0.2.0" } else { "0.1.0" },
+            if profile == ComputerProfile::Legacy {
+                "0.1.0"
+            } else {
+                "0.2.0"
+            },
             "talos-computer",
             "computer",
             "1.0.0",

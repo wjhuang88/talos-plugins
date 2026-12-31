@@ -15,9 +15,11 @@ use std::{
 use uuid::Uuid;
 
 pub(crate) mod input;
+#[cfg(any(test, all(target_os = "macos", feature = "macos-visual")))]
+pub(crate) mod pixels;
 pub(crate) mod visual;
 use input::{Gesture, Key, Target};
-use visual::{Capture, Image};
+use visual::{Capture, Image, Inputs};
 
 const LIFETIME: Duration = Duration::from_secs(30);
 pub(crate) const MAX_CONTROLS: usize = 32;
@@ -99,6 +101,19 @@ impl Role {
         }
     }
 
+    fn unique_label(&self, labels: &mut HashSet<String>) -> bool {
+        let name = self.label().unwrap_or_default();
+        (matches!(self, Self::Edit)
+            || (!name.is_empty()
+                && name.len() <= MAX_LABEL
+                && name.trim() == name
+                && name.chars().any(label_character)
+                && name
+                    .chars()
+                    .all(|c| label_character(c) || " ._-+()".contains(c))))
+            && labels.insert(name.to_ascii_lowercase())
+    }
+
     fn describe(&self, element: Uuid) -> Value {
         match self {
             Self::Button(name) => json!({"element":element,"role":"button","name":name,
@@ -131,8 +146,10 @@ pub(crate) trait Provider: Desktop {
     fn state(&self, parent: &Self::Handle) -> Option<Self::State>;
     // Async adapters bound each exchange, including the last native dispatch.
     fn begin(&self, _deadline: Instant) {}
-    fn images_available(&self) -> bool {
-        false
+    // Passive negotiation. Some means the attachment path supports observe.
+    // Gestures must be selected individually, even on image-capable systems.
+    fn visual_inputs(&self) -> Option<Inputs> {
+        None
     }
     fn layout(&self, _: &Self::State, _: impl Fn() -> bool) -> Option<Self::Layout> {
         None
@@ -183,6 +200,7 @@ struct Session<D: Provider> {
     visual: Option<visual::Binding<D>>,
     attachment: Option<std::rc::Rc<()>>,
     images: bool,
+    inputs: Inputs,
     inventory: Inventory<D>,
     #[cfg(target_os = "macos")]
     on_logout: Option<fn() -> !>,
@@ -206,6 +224,7 @@ impl<D: Provider> Session<D> {
             visual: None,
             attachment: None,
             images: false,
+            inputs: Inputs::default(),
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
             #[cfg(target_os = "macos")]
             on_logout: None,
@@ -295,8 +314,12 @@ impl<D: Provider> Session<D> {
                     "set_value",
                     "close_session",
                 ];
-                if self.images && receive_images && self.inventory.bound().images_available() {
-                    caps.extend(["observe", "click", "scroll", "type_text", "press_key"]);
+                if self.images
+                    && receive_images
+                    && let Some(inputs) = self.inventory.bound().visual_inputs()
+                {
+                    self.inputs = inputs;
+                    inputs.advertise(&mut caps);
                 } else {
                     self.images = false;
                 }
@@ -398,20 +421,7 @@ impl<D: Provider> Session<D> {
         let mut controls = Vec::new();
         let mut descriptions = Vec::new();
         for child in eligible {
-            let name = child.role.label().unwrap_or_default();
-            if let Role::Button(_) = child.role {
-                check(
-                    !name.is_empty()
-                        && name.len() <= MAX_LABEL
-                        && name.trim() == name
-                        && name.chars().any(label_character)
-                        && name
-                            .chars()
-                            .all(|c| label_character(c) || " ._-+()".contains(c)),
-                )?;
-            }
-            // Multiple unnamed edits or duplicate button names cannot be selected safely.
-            check(labels.insert(name.to_ascii_lowercase()))?;
+            check(child.role.unique_label(&mut labels))?;
             let token = fresh()?;
             check(controls.iter().all(|(id, _)| *id != token))?;
             descriptions.push(child.role.describe(token));
@@ -506,6 +516,7 @@ impl ActionSession {
     pub fn supervised(pid: u32, on_logout: fn() -> !) -> Result<Self, &'static str> {
         let mut session = Self::new(pid)?;
         session.0.on_logout = Some(on_logout);
+        session.0.images = cfg!(feature = "macos-visual");
         Ok(session)
     }
 

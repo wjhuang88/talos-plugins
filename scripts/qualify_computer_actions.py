@@ -12,7 +12,7 @@ import threading
 import time
 import uuid
 
-from check_computer_session import (ACTION_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
+from check_computer_session import (ACTION_CAPABILITIES, BUTTON_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
                                     decode, digest, exchange, require)
 from check_language_set import REPO
 from test_computer_fixture import COMPUTER, WINDOWS, check_session, check
@@ -82,16 +82,17 @@ def exit_reason(child):
 
 
 class Session:
-    def __init__(self, child):
+    def __init__(self, child, *, buttons=False):
         self.child = child
         self.nonce = uuid.uuid4().hex
         self.count = 0
         ready = exchange(child, self.nonce, dict(type="hello", **HELLO))
         require(ready == dict(type="ready", session=self.nonce, **HELLO), "unexpected handshake")
         caps = self.call({"capabilities": {}})
-        require(caps in ({"capabilities": SEMANTIC_ACTIONS}, {"capabilities": ACTION_CAPABILITIES}),
+        expected = BUTTON_CAPABILITIES if buttons else ACTION_CAPABILITIES
+        require(caps == {"capabilities": expected} or (not buttons and caps == {"capabilities": SEMANTIC_ACTIONS}),
                 "unexpected capabilities")
-        self.images = caps["capabilities"] == ACTION_CAPABILITIES
+        self.images = caps["capabilities"] == expected
         self.observations = set()
         self.session = self.call({"open_session": {}})["session_opened"]
         windows = self.call({"list_windows": {"session": self.session}})["windows"]
@@ -121,7 +122,8 @@ class Session:
                 and 1 <= len(raw.encode()) <= 16384, f"unexpected reply at request {self.count}")
         response = decode(raw)
         if error:
-            require(response == "stale_target", "unexpected refusal")
+            reason = "stale_target" if error is True else error
+            require(response == reason, "unexpected refusal")
         return response
 
     def picture(self, dpi, color=b"\x00\x00\xff"):
