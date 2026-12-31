@@ -263,7 +263,7 @@ def exercise_visual(app_binary, helper, case):
         dpi = int(ready[3])
         expected = "0 0 0 0 0 0 0"
         with local_child(helper, "--actions", str(app.pid)) as child:
-            client = Session(child)
+            client = Session(child, require_visual=True)
 
             def effect(operation, event):
                 require(client.call(operation) == {"completed": {}} and line(app) == event,

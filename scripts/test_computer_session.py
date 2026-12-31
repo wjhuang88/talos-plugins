@@ -641,6 +641,30 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                 client.stop.assert_not_called()
                 client.picture.assert_called_once_with(96)
 
+    def test_visual_refuses_downgrade_before_open_or_semantic_effect(self):
+        import qualify_computer_actions as actions
+        profiles = json.loads((WORKSPACE / "actions/profiles.json").read_bytes())
+        for suffix in [[], *profiles["invalid_suffixes"]]:
+            seen = []
+
+            def pipe(child, nonce, data):
+                seen.append(data["type"])
+                if data["type"] == "hello":
+                    return dict(type="ready", session=nonce, **actions.HELLO)
+                operation = json.loads(data["payload"])["operation"]
+                self.assertEqual(operation, {"capabilities": {}})
+                return dict(type="result", session=nonce, id=1,
+                            payload=json.dumps(dict(capabilities=profiles["actions"] + suffix)))
+
+            app = SimpleNamespace(pid=12, stdin=BytesIO(), stdout=BytesIO(b"READY 12 2 96 True\n"))
+            with (self.subTest(suffix=suffix), patch("sys.stdout"),
+                  patch.object(actions, "local_child", side_effect=[nullcontext(app), nullcontext(object())]),
+                  patch.object(actions, "exchange", side_effect=pipe),
+                  self.assertRaisesRegex(ValueError, "unexpected capabilities")):
+                actions.exercise_visual("app", "helper", "success")
+            self.assertEqual(seen, ["hello", "request"])
+            self.assertEqual(app.stdin.getvalue(), b"")
+
     def test_occlusion_requires_cover_before_and_after_image_before_dispatch(self):
         from qualify_computer_actions import exercise_visual
         for receipt in (b"CHANGED check-cover\n", b"CHANGED cover\n", b"FAILED cover focus\n", b"\xff\n"):
