@@ -23,7 +23,7 @@ struct Surface {
 
 unsafe extern "C" {
     fn CGPreflightScreenCaptureAccess() -> bool;
-    fn talos_surface(surface: &mut Surface) -> bool;
+    fn talos_surface(surface: &mut Surface) -> i32;
     fn talos_prepare(surface: Surface) -> *mut c_void;
     fn talos_drop_filter(filter: *mut c_void);
     fn talos_pixels(
@@ -90,7 +90,7 @@ impl Surface {
 
     fn checked(mut self) -> Option<Self> {
         // SAFETY: Surface has the shared C layout, valid for this synchronous call.
-        unsafe { talos_surface(&mut self) }.then_some(self)
+        (unsafe { talos_surface(&mut self) } == 0).then_some(self)
     }
 
     fn relative(self, bounds: Bounds) -> Option<[u32; 4]> {
@@ -112,12 +112,13 @@ pub(crate) struct Layout {
     buttons: Buttons,
 }
 
-fn leaf(child: &Element) -> bool {
+fn leaf(child: &Element) -> Result<bool, AXError> {
     match child.attribute(kAXChildrenAttribute) {
-        Ok(value) => value
+        Ok(value) => Ok(value
             .downcast_into::<CFArray>()
-            .is_some_and(|array| array.is_empty()),
-        Err(code) => code == kAXErrorAttributeUnsupported,
+            .is_some_and(|array| array.is_empty())),
+        Err(code) if code == kAXErrorAttributeUnsupported => Ok(true),
+        Err(code) => Err(code),
     }
 }
 
@@ -136,7 +137,7 @@ impl Layout {
         let mut controls = Vec::new();
         let mut title_bottom = 0;
         for child in parent.elements(kAXChildrenAttribute, MAX_CONTROLS)? {
-            if !live() || child.pid()? != app.process.pid || !leaf(&child) {
+            if !live() || child.pid()? != app.process.pid || leaf(&child) != Ok(true) {
                 return None;
             }
             // A titled NSWindow can also expose its own noninteractive title.
@@ -275,6 +276,9 @@ impl Layout {
         })
     }
 }
+
+#[cfg(test)]
+mod probe;
 
 #[cfg(test)]
 mod tests {

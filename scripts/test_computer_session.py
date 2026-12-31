@@ -37,6 +37,46 @@ class SessionTests(unittest.TestCase):
         child.stderr.read.assert_not_called()
         child.stdout.read.assert_not_called()
 
+    def test_metadata_preflight_reports_fixed_categories_only(self):
+        from qualify_computer_ax_actions import STAGES, metadata_result
+        ready = b"TALOS_APPKIT_STAGE=ready\n"
+        metadata_result(0, b"test output\n" + ready)
+        for stage in STAGES - {"ready"}:
+            with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "stopped at " + stage):
+                metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
+        for status, out in [(1, ready), (0, b""), (0, ready * 2), (0, b"TALOS_APPKIT_STAGE=private"),
+                            (1, b"TALOS_APPKIT_STAGE=ready private"), (1, b"private")]:
+            with self.assertRaises(ValueError) as caught:
+                metadata_result(status, out)
+            self.assertNotIn("private", str(caught.exception))
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX private process group")
+    def test_metadata_probe_reaps_only_its_own_group_on_interrupt_and_timeout(self):
+        import signal
+        import qualify_computer_ax_actions as ax
+        for event in (None, signal.SIGINT, signal.SIGTERM, RuntimeError):
+            original = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+            child = Mock(pid=57, returncode=None)
+
+            def stalled(**_):
+                if event is RuntimeError:
+                    raise RuntimeError
+                signal.getsignal(event)(event, None)
+                raise subprocess.TimeoutExpired("probe", 1)
+
+            child.communicate.side_effect = stalled
+            expected = RuntimeError if event is RuntimeError else KeyboardInterrupt if event else ValueError
+            with (self.subTest(event=event), patch.object(ax.subprocess, "Popen",
+                  return_value=nullcontext(child)) as launch, patch.object(ax.os, "killpg") as kill,
+                  self.assertRaises(expected)):
+                if event == signal.SIGTERM:
+                    kill.side_effect = ProcessLookupError
+                ax.run_metadata_probe("fixture", "private", timeout=1 if event else 0)
+            self.assertTrue(launch.call_args.kwargs["start_new_session"])
+            kill.assert_called_once_with(57, signal.SIGKILL)
+            child.wait.assert_called_once_with(timeout=5)
+            self.assertEqual({sig: signal.getsignal(sig) for sig in original}, original)
+
     def test_visual_workflow_is_a_separate_manual_grant(self):
         text = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
         self.assertEqual(text.split("on:\n", 1)[1].splitlines()[0], "  workflow_dispatch:")

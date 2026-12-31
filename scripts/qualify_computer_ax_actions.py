@@ -1,11 +1,13 @@
 """Opt-in AppKit test of a fresh macOS source build in a disposable login."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import os
 from pathlib import Path
 import platform
 import re
+import signal
 import subprocess
+import time
 from tempfile import TemporaryDirectory
 from threading import Timer
 
@@ -115,6 +117,83 @@ def verify_hosted(target, source, *, visual=False):
         require(env.get("APPROVE_LOCAL_BUTTONS") == "true", "missing local image authorization")
 
 
+# Only the disposable test executable reports these categories. Never
+# copy a test transcript, application data or a native error into CI.
+STAGES = frozenset("""
+    access display mode metadata ambiguous geometry identity opacity sharing covered missing unknown
+    bind inventory window state active points children owner child-value child-error nonleaf title
+    title-bounds title-points role inspection eligibility button-points count layout unstable filter
+    decoration action parent containment hit changed ready
+""".split())
+
+
+def metadata_result(status, stdout):
+    lines = re.findall(rb"^TALOS_APPKIT_STAGE=([a-z-]+)$", stdout, re.MULTILINE)
+    stage = lines[0].decode("ascii") if len(lines) == 1 else None
+    require(stage in STAGES, "AppKit metadata probe failed without a recognized stage")
+    require(status == 0 and stage == "ready", f"AppKit metadata probe stopped at {stage}")
+
+
+def run_metadata_probe(binary, directory, *, timeout=40):
+    """Confine cancellation to the test and its own not-yet-ready children."""
+    cancelled = False
+
+    def cancel(*_):
+        nonlocal cancelled
+        cancelled = True
+
+    # Record interrupts even while Popen is returning the new group ID.
+    # Keep the handlers until the child has been reaped.
+    saved = {}
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            saved[sig] = signal.signal(sig, cancel)
+        name = "macos::ax::actions::screen::probe::isolated_appkit_metadata"
+        with subprocess.Popen([binary, "--ignored", "--exact", name, "--nocapture"],
+                              env={"TALOS_LOCAL_BUTTON_PROBE": "approved"}, cwd=directory,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              start_new_session=True) as child:
+            try:
+                end = time.monotonic() + timeout
+                while not cancelled:
+                    left = end - time.monotonic()
+                    if left <= 0:
+                        raise ValueError("AppKit metadata probe timed out")
+                    try:
+                        out, _ = child.communicate(timeout=min(left, 0.25))
+                        break
+                    except subprocess.TimeoutExpired:
+                        continue
+            finally:
+                if child.returncode is None:
+                    with suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+                    child.wait(timeout=5)
+    finally:
+        for sig, previous in saved.items():
+            signal.signal(sig, previous)
+    if cancelled:
+        raise KeyboardInterrupt
+    metadata_result(child.returncode, out)
+
+
+def metadata_probe(app, fixture, target):
+    """One fresh AppKit child. Check the actual native selectors without reading pixels."""
+    folder = app.parent / "probe"
+    require(app.name == "actions-app" and not folder.exists() and target in (APPLE_SILICON, INTEL_MAC),
+            "expected a fresh AppKit test directory")
+    subprocess.run(["cargo", "test", "--locked", "--lib", "--no-run", "--no-default-features",
+                    "--features", "macos-visual", "--target-dir", folder, "--target", target],
+                   cwd=COMPUTER, env=os.environ | {"MACOSX_DEPLOYMENT_TARGET": "15.0"},
+                   timeout=300, check=True)
+    binaries = [path for path in (folder / target / "debug/deps").glob("talos_computer_helper-*")
+                if re.fullmatch("talos_computer_helper-[0-9a-f]{16}", path.name)]
+    require(len(binaries) == 1 and binaries[0].is_file() and not binaries[0].is_symlink()
+            and not app.is_symlink() and digest(app) == fixture, "expected local AppKit test binaries")
+    run_metadata_probe(binaries[0], app.parent)
+    print("PASS AppKit metadata and filter only, clicks=0 guard=0", flush=True)
+
+
 def qualify(output, *, hosted=False, visual=False):
     targets = {"arm64": APPLE_SILICON, "x86_64": INTEL_MAC}
     machine = platform.machine()
@@ -156,6 +235,10 @@ def qualify(output, *, hosted=False, visual=False):
             require(not helper.is_symlink() and digest(helper) == record["helper_sha256"]
                     and digest(app) == fixture, "modified local executable")
             if visual:
+                if case == "click":
+                    metadata_probe(app, fixture, target)
+                    require(not app.is_symlink() and digest(app) == fixture and not helper.is_symlink()
+                            and digest(helper) == record["helper_sha256"], "changed during preflight")
                 exercise_buttons(app, helper, case)
             else:
                 exercise(app, helper, case)

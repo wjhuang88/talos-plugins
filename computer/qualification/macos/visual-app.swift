@@ -40,7 +40,10 @@ final class Marker: NSButton {
 
     override init() {
         super.init()
-        window.title = "Talos fixture"
+        // Use a standard window without an interactive title or proxy icon.
+        window.titleVisibility = .hidden
+        window.animationBehavior = .none
+        window.isOpaque = true
         window.backgroundColor = NSColor.red
         button.title = "Open"
         button.action = #selector(selectButton)
@@ -75,6 +78,8 @@ final class Marker: NSButton {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.announce() }
             return
         }
+        guard window.makeFirstResponder(button), window.firstResponder === button
+            else { exit(1) }
         window.displayIfNeeded()
         let h = Int(window.frame.height)
         let s = Int(window.backingScaleFactor)

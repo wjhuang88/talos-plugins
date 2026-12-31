@@ -1,0 +1,164 @@
+//! Opt-in metadata only. Start a new private AppKit child, never take a
+//! target PID. No pixels, actions, window names or native error reporting.
+use super::*;
+use crate::domain::session::native::Desktop;
+use std::{
+    io::{BufRead, BufReader, Write},
+    process::{Child as AppKitChild, Command, Stdio},
+};
+
+type Result<T> = std::result::Result<T, &'static str>;
+
+// Matches the private C selector. Only the test binary interprets failures.
+fn selection(surface: &mut Surface) -> Result<()> {
+    // SAFETY: the same checked AX geometry and synchronous call as Surface::checked.
+    Err(match unsafe { talos_surface(surface) } {
+        0 => return Ok(()),
+        1 => "access",
+        2 => "display",
+        3 => "mode",
+        4 => "metadata",
+        5 => "ambiguous",
+        6 => "geometry",
+        7 => "identity",
+        8 => "opacity",
+        9 => "sharing",
+        10 => "covered",
+        11 => "missing",
+        _ => "unknown",
+    })
+}
+
+fn inspect(pid: u32) -> Result<()> {
+    let mut app = Application::bind(pid).ok_or("bind")?;
+    let limit = Instant::now() + Duration::from_secs(10);
+    let live = || Instant::now() < limit;
+    let windows = app.windows(live).ok_or("inventory")?;
+    let [parent] = windows.as_slice() else {
+        return Err("window");
+    };
+    let state = app.state(parent).ok_or("state")?;
+    let current = || live() && app.state(parent).as_ref() == Some(&state) && live();
+    if !current() {
+        return Err("active");
+    }
+    if profile().is_none() {
+        return Err("access");
+    }
+    let mut surface = Surface::from_ax(app.process.pid, state.bounds).ok_or("points")?;
+    let mut buttons = 0;
+    for child in parent
+        .elements(kAXChildrenAttribute, MAX_CONTROLS)
+        .ok_or("children")?
+    {
+        if !current() || child.pid() != Some(app.process.pid) {
+            return Err("owner");
+        }
+        match leaf(&child) {
+            Ok(true) => {}
+            Ok(false) => return Err("nonleaf"),
+            Err(code) if code == kAXErrorNoValue => return Err("child-value"),
+            Err(_) => return Err("child-error"),
+        }
+        if child.matches(kAXRoleAttribute, kAXStaticTextRole) == Some(true) {
+            if parent.related(kAXTitleUIElementAttribute).as_ref() != Some(&child) {
+                return Err("title");
+            }
+            surface
+                .relative(child.bounds().ok_or("title-bounds")?)
+                .ok_or("title-points")?;
+            continue;
+        }
+        if child.matches(kAXRoleAttribute, kAXButtonRole) != Some(true) {
+            return Err("role");
+        }
+        if plain(child.attribute(kAXSubroleAttribute)) != Some(true) {
+            return Err("decoration");
+        }
+        if child.flag(kAXEnabledAttribute) != Some(true) || child.supports_press() != Some(true) {
+            return Err("action");
+        }
+        if child.related(kAXWindowAttribute).as_ref() != Some(parent)
+            || child.related(kAXParentAttribute).as_ref() != Some(parent)
+        {
+            return Err("parent");
+        }
+        let (x, y) = child
+            .bounds()
+            .and_then(|b| b.center_in(state.bounds))
+            .ok_or("containment")?;
+        if app.root.as_ref().and_then(|a| a.hit(x, y)).as_ref() != Some(&child) {
+            return Err("hit");
+        }
+        let item = app
+            .inspect(parent, &child, &state, current)
+            .ok_or("inspection")?
+            .ok_or("eligibility")?;
+        surface
+            .relative(item.handle.bounds)
+            .ok_or("button-points")?;
+        buttons += 1;
+    }
+    if buttons != 2 || !current() {
+        return Err("count");
+    }
+    selection(&mut surface)?;
+    let layout = app.layout(&state, current).ok_or("layout")?;
+    if !current() || layout.surface != surface || !app.current_layout(&state, &layout, current) {
+        return Err("unstable");
+    }
+    // SAFETY: borrow no addresses. Drop the one retained filter without
+    // configuring a stream or asking ScreenCaptureKit for an image.
+    let _filter = Filter(NonNull::new(unsafe { talos_prepare(surface) }).ok_or("filter")?);
+    if !current() || !app.current_layout(&state, &layout, current) {
+        return Err("changed");
+    }
+    Ok(())
+}
+
+// Reap our own child on an early return or failed assertion too. The
+// external launcher also bounds the entire process group, including READY.
+struct Fixture(AppKitChild);
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if !matches!(self.0.try_wait(), Ok(Some(_))) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
+#[test]
+#[ignore = "only the isolated, explicitly approved AppKit button fixture"]
+fn isolated_appkit_metadata() {
+    assert!(std::env::var("TALOS_LOCAL_BUTTON_PROBE").as_deref() == Ok("approved"));
+    let binary = std::env::current_dir().unwrap().join("actions-app");
+    assert!(binary.is_absolute() && binary.is_file() && !binary.is_symlink());
+    let mut fixture = Fixture(
+        Command::new(binary)
+            .arg("--isolated")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let child = &mut fixture.0;
+    // The disposable app terminates when its private pipe is closed.
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let ready = lines.next().unwrap().unwrap();
+    assert!(ready.starts_with(&format!("READY {} 400 ", child.id())));
+    assert!(child.try_wait().unwrap().is_none());
+    let result = inspect(child.id());
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"finish\n")
+        .unwrap();
+    assert!(lines.next().unwrap().unwrap() == "READBACK 0 0 0");
+    assert!(child.wait().unwrap().success() && lines.next().is_none());
+    println!("\nTALOS_APPKIT_STAGE={}", result.err().unwrap_or("ready"));
+    assert!(result.is_ok());
+}
