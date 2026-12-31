@@ -388,8 +388,9 @@ Routine CI never invokes the desktop.
 
 Each disposable native runner builds one local `linux-visual` package.
 The [launcher](run-container.sh) checks its helper digest against the
-receipt for the same commit, target, run and attempt before and after
-each container. Two new containers run the X11 and Sway suites above
+receipt for the same commit, target, run and attempt before each launch
+and again after a successful exit. Failure or timeout goes straight to
+cleanup. Two new containers run the X11 and Sway suites above
 with separate private buses, PID namespaces, simulated login1 and empty
 temporary filesystems. No host display, input device, credentials,
 network or writable source is mounted. The Sway lock cases use the
