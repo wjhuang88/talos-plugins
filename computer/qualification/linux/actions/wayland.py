@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 from check_computer_session import require
-from driver import HERE, Session, child, until
+from driver import HERE, Session, child, session as semantic_session, until
 
 
 def record(reader):
@@ -95,18 +95,30 @@ def exercise(compositor, stream):
         trap.listen(8)
         with window(stream) as (first, before):
             refusal(first, {})
-            with window(stream) as (second, after):
-                rows = compositor.inventory("Windows")
-                require(len(rows) == 2 and before != after
-                        and rows[0]["title"] == rows[1]["title"] and rows[0]["app_id"] == rows[1]["app_id"]
-                        and {r["id"]: r["pid"] for r in rows} == {before: first.pid, after: second.pid}
-                        and [r["id"] for r in rows if r["is_focused"]] == [after],
-                        "unexpected focus or identity")
-                for key, value in [("WAYLAND_DISPLAY", "wayland-1"), ("WAYLAND_SOCKET", "9"),
-                                   ("XDG_SESSION_TYPE", "wayland")]:
-                    print(f"Checking mixed environment with {key}", flush=True)
-                    refusal(second, {"DISPLAY": ":38", key: value})
-                require(not compositor.inventory("Casts"), "unexpected cast")
+            with semantic_session(first) as original:
+                original.select()
+                target = original.observe()[0]
+                with window(stream) as (second, after):
+                    rows = compositor.inventory("Windows")
+                    require(len(rows) == 2 and before != after
+                            and rows[0]["title"] == rows[1]["title"] and rows[0]["app_id"] == rows[1]["app_id"]
+                            and {r["id"]: r["pid"] for r in rows} == {before: first.pid, after: second.pid}
+                            and [r["id"] for r in rows if r["is_focused"]] == [after],
+                            "unexpected focus or identity")
+                    # The independent focus change is visible in the compositor
+                    # and both apps. An old target must never follow the focus.
+                    for app, active in ((first, 0), (second, 1)):
+                        app.stdin.write(b"status\n")
+                        app.stdin.flush()
+                        require(app.stdout.readline() == f"STATUS 0 0 0 {active}\n".encode(),
+                                "unconfirmed focus change")
+                    original.request("invoke_element", target, error="stale_target")
+                    original.stop(close=False)
+                    for key, value in [("WAYLAND_DISPLAY", "wayland-1"), ("WAYLAND_SOCKET", "9"),
+                                       ("XDG_SESSION_TYPE", "wayland")]:
+                        print(f"Checking mixed environment with {key}", flush=True)
+                        refusal(second, {"DISPLAY": ":38", key: value})
+                    require(not compositor.inventory("Casts"), "unexpected cast")
             remaining, = compositor.inventory("Windows")
             require(remaining["id"] == before and remaining["pid"] == first.pid, "lost window binding")
         require(not select.select([trap], [], [], 0)[0], "unexpected X11 connection")
@@ -124,4 +136,4 @@ if __name__ == "__main__":
         server = Compositor(int(sys.argv[1]))
         with server.request("EventStream") as events:
             exercise(server, events)
-    print("PASS two matching GTK identities, distinct windows, 4 refusals, 0 X connections, 0 effects")
+    print("PASS two matching GTK identities, distinct windows, 4 image refusals, 1 stale action, 0 X connections, 0 effects")
