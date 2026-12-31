@@ -160,7 +160,9 @@ def exercise(compositor):
                     require(len(rows) == 2 and before != after
                             and all(type(r["id"]) is int and type(r["pid"]) is int
                                     and type(r["is_focused"]) is bool for r in rows)
-                            and rows[0]["title"] == rows[1]["title"] and rows[0]["app_id"] == rows[1]["app_id"]
+                            and rows[0]["title"] == rows[1]["title"] == "Talos isolated actions"
+                            and type(rows[0]["app_id"]) is str and rows[0]["app_id"].strip()
+                            and rows[0]["app_id"] == rows[1]["app_id"]
                             and {r["id"]: r["pid"] for r in rows} == {before: first.pid, after: second.pid}
                             and [r["id"] for r in rows if r["is_focused"]] == [after],
                             "unexpected focus or identity")
