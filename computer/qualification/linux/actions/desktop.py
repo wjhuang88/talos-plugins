@@ -62,8 +62,29 @@ def connection(route, env, uid):
     return minimal | dict(XDG_RUNTIME_DIR=runtime, WAYLAND_DISPLAY=display, SWAYSOCK=ipc)
 
 
-def validate_login(env, uid):
+def properties(verb, who, keys):
+    return subprocess.check_output(
+        ["/usr/bin/loginctl", "--no-pager", verb, who, "--all", *["--property=" + k for k in keys]],
+        stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4, env={"LC_ALL": "C"}).splitlines()
+
+
+def only_login(uid, sid):
+    sessions = properties("show-user", str(uid), ("Sessions", "Linger", "Display"))
+    require(len(sessions) == 3 and b"Linger=no" in sessions and b"Display=" + sid.encode() in sessions,
+            "requires a dedicated graphical login")
+    values = next((v[9:].split() for v in sessions if v.startswith(b"Sessions=")), [])
+    # A per-user service manager is a separate class on newer systemd.
+    require(len(values) in (1, 2) and values.count(sid.encode()) == 1, "unexpected parallel login")
+    for value in values:
+        if value != sid.encode():
+            require(re.fullmatch(rb"[a-zA-Z0-9]{1,32}", value)
+                    and properties("show-session", value.decode(), ("Class",)) == [b"Class=manager"],
+                    "unexpected parallel login")
+
+
+def validate_login(env, uid, sid):
     # loginctl's "self" never falls back to another graphical session.
+    require(re.fullmatch("[a-zA-Z0-9]{1,32}", sid), "missing local login")
     route = env["XDG_SESSION_TYPE"]
     runtime = Path(f"/run/user/{uid}")
     meta = runtime.lstat()
@@ -78,14 +99,20 @@ def validate_login(env, uid):
         info = sock.lstat()
         require(stat.S_ISSOCK(info.st_mode) and info.st_uid == uid
                 and sock.resolve(strict=True) == sock, "unexpected local socket")
-    expected = dict(Class="user", User=str(uid), Type=route, Remote="no", Active="yes",
+    expected = dict(Id=sid, Name="talos-qa", Class="user", User=str(uid), Type=route, Remote="no", Active="yes",
                     State="active", LockedHint="no", Seat="seat0", Display=env.get("DISPLAY", ""))
-    output = subprocess.check_output(
-        ["/usr/bin/loginctl", "--no-pager", "show-session", "self", "--all",
-         *["--property=" + k for k in expected]], stdin=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL, timeout=4, env={"LC_ALL": "C"})
-    require(sorted(output.splitlines()) == sorted(f"{k}={v}".encode() for k, v in expected.items()),
+    only_login(uid, sid)
+    output = properties("show-session", "self", expected)
+    require(sorted(output) == sorted(f"{k}={v}".encode() for k, v in expected.items()),
             "inactive or unconfirmed graphical login")
+
+
+def claim_login(env, uid, sid):
+    validate_login(env, uid, sid)
+    # Remains until the disposable login ends, including on failure.
+    marker = Path(f"/run/user/{uid}") / f"talos-visual-{sid}.used"
+    with marker.open("xb"):
+        pass
 
 
 @contextmanager
@@ -103,14 +130,14 @@ def child(args, env, cwd, *, stderr=subprocess.DEVNULL):
             proc.wait(timeout=5)
 
 
-def suite(env, uid, app, helper, helper_digest):
+def suite(env, uid, sid, app, helper, helper_digest):
     route = env["XDG_SESSION_TYPE"]
     fixture = digest(app)
     print(f"Local {route} GTK fixture SHA-256 {fixture}", flush=True)
     scale = None
     for case in CASES:
         print(f"Checking {route} {case}", flush=True)
-        validate_login(env, uid)
+        validate_login(env, uid, sid)
         require(not app.is_symlink() and digest(app) == fixture, "changed GTK executable")
         gtk = env | dict(HOME=str(app.parent), XDG_RUNTIME_DIR=f"/run/user/{uid}", GDK_BACKEND=route,
                          GTK_A11Y="atspi", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local",
@@ -121,7 +148,7 @@ def suite(env, uid, app, helper, helper_digest):
                     and ready[4] in (("1", "2") if route == "x11" else ("1",))
                     and scale in (None, int(ready[4])) and target.poll() is None, "unexpected GTK window")
             scale = int(ready[4])
-            validate_login(env, uid)
+            validate_login(env, uid, sid)
             require(not helper.is_symlink() and digest(helper) == helper_digest and target.poll() is None,
                     "changed application or helper")
             with child([helper, "--actions", str(target.pid)], env, app.parent, stderr=subprocess.PIPE) as proc:
@@ -158,21 +185,22 @@ def qualify(route):
     require(uid == os.geteuid() and ROOT == Path.cwd() and ROOT / "computer" == COMPUTER
             and platform.machine() in ("x86_64", "aarch64"), "expected native checkout")
     env = connection(route, os.environ, uid)
+    sid = os.environ.get("XDG_SESSION_ID", "")
     source = os.environ.get("SOURCE", "")
     target = platform.machine() + "-unknown-linux-musl"
     output = ROOT / "target" / ("tested-linux-" + route)
     require(re.fullmatch("[a-f0-9]{40}", source)
             and subprocess.check_output(["git", "rev-parse", "HEAD"]).strip() == source.encode()
             and not subprocess.check_output(["git", "status", "--porcelain"])
-            and not output.parent.is_symlink() and not output.is_symlink() and not output.exists(),
-            "expected a clean pinned checkout and a new output directory")
-    validate_login(env, uid)
+            and not any(os.path.lexists(path) for path in (output.parent, COMPUTER / "target")),
+            "expected a fresh pinned checkout without build directories")
+    claim_login(env, uid, sid)
     check_session(target, output, actions=True, visual=True)
     helper, tested = verify(output, target, source)
     print(f"Source {source} Linux {target} {route}", flush=True)
     with TemporaryDirectory() as directory:
         app = compile_fixture(directory)
-        suite(env, uid, app, helper, tested)
+        suite(env, uid, sid, app, helper, tested)
 
 
 if __name__ == "__main__":

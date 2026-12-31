@@ -29,6 +29,8 @@ class SessionTests(unittest.TestCase):
             return SimpleNamespace(**runpy.run_path(str(folder / "desktop.py")))
 
     def test_desktop_needs_two_explicit_approvals_and_one_local_route(self):
+        import runpy
+
         with patch("subprocess.Popen") as launch:
             desktop = self.linux_desktop()
             for route in ("x11", "wayland"):
@@ -39,8 +41,50 @@ class SessionTests(unittest.TestCase):
                     with self.assertRaises(SystemExit):
                         desktop.selection(bad)
             self.assertEqual(len(set(desktop.CASES)), 23)
-            self.assertNotIn("lock", desktop.CASES)
+            cases = runpy.run_path(str(WORKSPACE / "qualification/linux/actions/full.py"))["CASES"]
+            self.assertEqual(desktop.CASES, tuple(case for case in cases if case != "lock"))
             launch.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_fresh_checkout_required_before_linux_desktop_handshake(self):
+        import os
+
+        desktop = self.linux_desktop()
+        source = "a" * 40
+        with (TemporaryDirectory() as td, patch.dict(os.environ, {"SOURCE": source}),
+              patch("os.getuid", return_value=1000), patch("os.geteuid", return_value=1000),
+              patch("subprocess.check_output", side_effect=[source.encode(), b""] * 4),
+              patch("platform.machine", return_value="x86_64")):
+            root = Path(td)
+            (root / "computer").mkdir()
+            with (patch.object(Path, "cwd", return_value=root),
+                  patch.dict(desktop.qualify.__globals__, ROOT=root, COMPUTER=root / "computer",
+                             connection=Mock(), claim_login=(claim := Mock()), check_session=(build := Mock()))):
+                for path in (root / "target", root / "computer/target"):
+                    path.mkdir()
+                    with self.assertRaisesRegex(ValueError, "fresh pinned checkout"):
+                        desktop.qualify("x11")
+                    path.rmdir()
+                    path.symlink_to(root / "missing")
+                    with self.assertRaisesRegex(ValueError, "fresh pinned checkout"):
+                        desktop.qualify("x11")
+                claim.assert_not_called()
+                build.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_linux_passive_child_never_receives_caller_environment(self):
+        import os
+        from check_computer_session import _passive_check
+
+        with (patch.dict(os.environ, {"HOME": "private", "DISPLAY": "private", "TOKEN": "private"}),
+              patch("subprocess.Popen", side_effect=RuntimeError("no launch")) as launch):
+            for route, allowed in [(None, set()), ("x11", {"DISPLAY", "XDG_SESSION_TYPE"}),
+                                   ("wayland", {"XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "SWAYSOCK"})]:
+                with self.assertRaisesRegex(RuntimeError, "no launch"):
+                    _passive_check("helper", True, bool(route), route, reject=True)
+                env = launch.call_args.kwargs["env"]
+                self.assertEqual(set(env), allowed)
+                self.assertNotIn("private", env.values())
 
     def test_desktop_only_forwards_a_local_bus_and_matching_display(self):
         desktop = self.linux_desktop()
@@ -77,28 +121,50 @@ class SessionTests(unittest.TestCase):
         env = dict(XDG_SESSION_TYPE="x11", DISPLAY=":37")
         directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=1000)
         socket = SimpleNamespace(st_mode=stat.S_IFSOCK | 0o700, st_uid=1000)
-        good = (b"Class=user\nUser=1000\nType=x11\nRemote=no\nActive=yes\nState=active\n"
+        good = (b"Id=c3\nName=talos-qa\nClass=user\nUser=1000\nType=x11\nRemote=no\nActive=yes\nState=active\n"
                 b"LockedHint=no\nSeat=seat0\nDisplay=:37\n")
         with (patch.object(Path, "resolve", autospec=True, side_effect=lambda path, **_: path),
-              patch.object(Path, "lstat") as ls, patch("subprocess.check_output", return_value=good) as show):
+              patch.object(Path, "lstat") as ls, patch("subprocess.check_output", return_value=good) as show,
+              patch.dict(desktop.validate_login.__globals__, only_login=Mock())):
             ls.side_effect = [directory, socket, socket]
-            desktop.validate_login(env, 1000)
+            desktop.validate_login(env, 1000, "c3")
             self.assertEqual(show.call_args.args[0][:4], ["/usr/bin/loginctl", "--no-pager", "show-session", "self"])
             self.assertEqual(show.call_args.kwargs["env"], {"LC_ALL": "C"})
             for bad in (b"", good + b"Active=yes\n", good.replace(b"Type=x11", b"Type=wayland"),
+                        good.replace(b"c3", b"c4"), good.replace(b"talos-qa", b"user"),
                         good.replace(b"Remote=no", b"Remote=yes"), good.replace(b"Active=yes", b"Active=no"),
                         good.replace(b"LockedHint=no", b"LockedHint=yes"), good.replace(b":37", b":38")):
                 ls.side_effect = [directory, socket, socket]
                 show.return_value = bad
                 with self.assertRaises(ValueError):
-                    desktop.validate_login(env, 1000)
+                    desktop.validate_login(env, 1000, "c3")
             show.reset_mock()
             for bad in (SimpleNamespace(st_mode=stat.S_IFLNK, st_uid=1000),
                         SimpleNamespace(st_mode=stat.S_IFSOCK, st_uid=0)):
                 ls.side_effect = [directory, socket, bad]
                 with self.assertRaises(ValueError):
-                    desktop.validate_login(env, 1000)
+                    desktop.validate_login(env, 1000, "c3")
             show.assert_not_called()
+
+    def test_desktop_rejects_shared_reused_or_lingering_login(self):
+        desktop = self.linux_desktop()
+        good = [b"Sessions=c3", b"Linger=no", b"Display=c3"]
+        manager = [b"Sessions=c3 1", *good[1:]]
+        with patch.dict(desktop.only_login.__globals__, properties=(get := Mock())):
+            for values in ([good], [manager, [b"Class=manager"]]):
+                get.side_effect = values
+                desktop.only_login(1000, "c3")
+            for bad in ([[]], [[*good, b""]], [[good[0], b"Linger=yes", good[2]]],
+                        [[*good[:2], b"Display=c5"]], [[b"Sessions=c3 c4 1", *good[1:]]],
+                        [manager, [b"Class=user"]], [[b"Sessions=c3 c3", *good[1:]]]):
+                get.side_effect = bad
+                with self.assertRaises(ValueError):
+                    desktop.only_login(1000, "c3")
+        with (TemporaryDirectory() as td, patch.dict(desktop.claim_login.__globals__,
+                                                    validate_login=Mock(), Path=Mock(return_value=Path(td)))):
+            desktop.claim_login({}, 1000, "c3")
+            with self.assertRaises(FileExistsError):
+                desktop.claim_login({}, 1000, "c3")
 
     def test_desktop_binds_new_child_and_stops_on_withdrawal_or_guard_effect(self):
         desktop = self.linux_desktop()
@@ -125,7 +191,7 @@ class SessionTests(unittest.TestCase):
                              validate_login=validate, exercise=exercise, Session=session,
                              digest=Mock(side_effect=["app", "app", "different" if failure == "changed" else "good"]))):
                 with self.assertRaises(ValueError) if failure != "none" else nullcontext():
-                    desktop.suite(env, 1000, app, binary, "good")
+                    desktop.suite(env, 1000, "c3", app, binary, "good")
                 self.assertEqual(send.call_args_list[0].args[0], [app, "--isolated"])
                 self.assertNotIn("OTHER", send.call_args_list[0].args[1])
                 if failure in ("guard", "none"):
