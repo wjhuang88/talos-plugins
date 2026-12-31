@@ -3,7 +3,8 @@
 Status: In progress
 
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) ·
-[Talos #1583](https://github.com/wjhuang88/talos/issues/1583) ·
+[Windows #1583](https://github.com/wjhuang88/talos/issues/1583) ·
+[Unix #1629](https://github.com/wjhuang88/talos/issues/1629) ·
 [Claim #211](https://github.com/wjhuang88/talos-plugins/pull/211) ·
 wjhuang88 / Codex
 
@@ -416,7 +417,8 @@ tests cover only their recorded applications, approvals and displays.
 ## C8 platform preflight
 
 This is the [#210](https://github.com/wjhuang88/talos-plugins/issues/210)
-producer matrix for [#1583](https://github.com/wjhuang88/talos/issues/1583).
+producer matrix for [Windows #1583](https://github.com/wjhuang88/talos/issues/1583)
+and [Unix #1629](https://github.com/wjhuang88/talos/issues/1629).
 A probe runs outside the bundle. No new operation is available in any
 [public 0.1.0 preview](../releases/index.md#contents). The legacy session
 can enumerate eligible windows, observe editable controls and replace an
@@ -431,8 +433,9 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 | aarch64-unknown-linux-musl | 49 X11 and 49 Wayland cases on a hosted worker | No new device check | Unsupported |
 
 The [five native receipts](#native-semantic-receipts-on-2026-12-31)
-cover disposable applications. The new candidates have no installed
-client or physical device acceptance.
+cover disposable applications. See [Talos I445](#unix-host-candidate-on-2026-12-31)
+for separate installed-client results on Linux x86_64. Physical device
+acceptance remains open.
 
 Do not infer authorization for a value, key, screenshot or model request
 from a capability. Without an action profile, keep these new operations
@@ -747,6 +750,37 @@ and [Windows](../../computer/actions/README.md#isolated-interactive-check).
 Real permission changes, lock, logout, seat changes, multi-display and
 200% DPI checks and model disclosure remain open. No image operation
 ran on these candidates. No publication or change to default selection.
+
+### Unix host candidate on 2026-12-31
+
+[Talos #1629](https://github.com/wjhuang88/talos/issues/1629#issuecomment-8239695364)
+reported [I445 installed-client results](https://github.com/wjhuang88/talos/blob/a63c5ec762722ad6c3266fa72cfab60aee329605/docs/iterations/I445-unix-computer-actions.md#host-verification)
+for [PR #1631](https://github.com/wjhuang88/talos/pull/1631) at
+`a63c5ec762722ad6c3266fa72cfab60aee329605`. The claim is
+[PR #1630](https://github.com/wjhuang88/talos/pull/1630). Retain
+[#1583](https://github.com/wjhuang88/talos/issues/1583) as the
+original Windows record under the existing plugin claim.
+
+We compared the [four Unix packages](#unpublished-native-packages-for-talos)
+with that receipt. All lengths and whole-file digests match. Both
+installed CLIs inspected all four as data. For execution Talos rebuilt
+`f2025b7961374c9bd2f7a883ad4247377199cdaf` locally on Linux x86_64.
+The helper and [native GTK app](#five-target-action-candidates) digests
+also match. The earlier #219 build is separate.
+
+The host team tested the installed TUI and an external Rust SDK client
+under GNU and musl on private X11 and nested Wayland. Each of the eight
+combinations invoked the button and replaced the value in separate tasks.
+All eight final counts were `READBACK 1 1 0`. The 56 negative cases
+returned `READBACK 0 0 0`. In eight further runs with a lost reply,
+declining recovery preserved the pending record. Reconciliation cleared
+it without replay. GTK can finish after an initial observation. Wait
+for independent app evidence and observe again without repeating the action.
+
+This candidate used simulated login1 and a loopback model. The receipt
+covers installed interaction on Linux x86_64 only. The read-only
+producer manifest records the producer's own checks. Keep host review,
+merge verification and any further client results with Talos.
 
 ### Linux observations on 2026-12-29
 
