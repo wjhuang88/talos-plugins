@@ -59,7 +59,7 @@ def message(reader, event):
 @contextmanager
 def events(server):
     with connect(server.path, server.pid) as sock, sock.makefile("rb") as reader:
-        body = b'["talos_scene_v1"]'
+        body = b'["talos_scene_v2"]'
         sock.sendall(struct.pack("=6sII", b"i3-ipc", len(body), 2) + body)
         require(message(reader, 2) == {"success": True}, "missing scene subscription")
         yield reader

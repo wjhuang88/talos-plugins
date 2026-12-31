@@ -24,7 +24,7 @@ struct Node {
     power: Option<bool>,
     scale: Option<f64>,
     transform: Option<String>,
-    talos_scene_v1: Option<u64>,
+    talos_scene_v2: Option<u64>,
     id: u64,
     pid: Option<u32>,
     shell: Option<String>,
@@ -69,7 +69,7 @@ impl Node {
             && self.pid.is_none()
             && self.shell.is_none()
             && self.foreign_toplevel_identifier.is_none()
-            && self.talos_scene_v1.is_none()
+            && self.talos_scene_v2.is_none()
     }
 
     fn scratch(&self) -> bool {
@@ -148,7 +148,7 @@ impl Window {
         }
         // GET_TREE by itself cannot prove that no non-focusing surface
         // obscures the target. The compositor must check both scenes.
-        let generation = node.talos_scene_v1?;
+        let generation = node.talos_scene_v2?;
         let handle = node.foreign_toplevel_identifier.as_ref()?;
         let Box2D {
             x,
@@ -219,7 +219,7 @@ pub(super) fn subscribe(socket: &UnixStream) -> Option<()> {
     let data = query(
         socket,
         2,
-        br#"["window","workspace","output","shutdown","mode","talos_scene_v1"]"#,
+        br#"["window","workspace","output","shutdown","mode","talos_scene_v2"]"#,
     )?;
     serde_json::from_slice::<Receipt>(&data)
         .ok()?
@@ -234,7 +234,7 @@ mod tests {
 
     fn surface() -> Value {
         let rect = json!({"x":0,"y":0,"width":300,"height":240});
-        json!({"id":12,"type":"floating_con","talos_scene_v1":2,"pid":141,"focused":true,"visible":true,"shell":"xdg_shell",
+        json!({"id":12,"type":"floating_con","talos_scene_v2":2,"pid":141,"focused":true,"visible":true,"shell":"xdg_shell",
                "foreign_toplevel_identifier":"Aa1","rect":rect,"window_rect":rect,"nodes":[],"floating_nodes":[]})
     }
 
@@ -267,7 +267,7 @@ mod tests {
     fn require_one_powered_untransformed_output_and_fresh_scene_proof() {
         let original = read(scene(surface())).unwrap();
         let mut newer = surface();
-        newer["talos_scene_v1"] = json!(3);
+        newer["talos_scene_v2"] = json!(3);
         assert!(read(scene(newer)).unwrap() != original);
         for (name, value) in [
             ("power", json!(false)),
@@ -294,7 +294,10 @@ mod tests {
             assert!(read(scene(bad)).is_none());
         }
         let mut unguarded = surface();
-        unguarded.as_object_mut().unwrap().remove("talos_scene_v1");
+        unguarded.as_object_mut().unwrap().remove("talos_scene_v2");
+        assert!(read(scene(unguarded.clone())).is_none());
+        // The first experimental revision lacked native lock events.
+        unguarded["talos_scene_v1"] = json!(2);
         assert!(read(scene(unguarded)).is_none());
     }
 
@@ -303,11 +306,11 @@ mod tests {
         let select = |v| read(scene(v));
         assert_eq!(select(surface()).unwrap().size(), (300, 240));
         for (field, bad) in [
-            ("talos_scene_v1", json!(null)),
-            ("talos_scene_v1", json!(0)),
-            ("talos_scene_v1", json!(u64::MAX)),
-            ("talos_scene_v1", json!(true)),
-            ("talos_scene_v1", json!("2")),
+            ("talos_scene_v2", json!(null)),
+            ("talos_scene_v2", json!(0)),
+            ("talos_scene_v2", json!(u64::MAX)),
+            ("talos_scene_v2", json!(true)),
+            ("talos_scene_v2", json!("2")),
             ("pid", json!(142)),
             ("focused", json!(false)),
             ("visible", json!(false)),

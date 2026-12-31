@@ -177,6 +177,6 @@ static bool exact_view(struct sway_container *c) {
 
 static void talos_describe_scene(struct sway_container *c, json_object *object) {
     if (exact_view(c)) {
-        json_object_object_add(object, "talos_scene_v1", json_object_new_int64(generation));
+        json_object_object_add(object, "talos_scene_v2", json_object_new_int64(generation));
     }
 }

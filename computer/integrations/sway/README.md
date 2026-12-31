@@ -12,8 +12,10 @@ qualifies the compositor separately.
 Use the [Sway 1.12 source](https://github.com/swaywm/sway/tree/88869399f421d9180dd8b6ed0b5a1f4a3585d252)
 and [wlroots 0.20.3](https://gitlab.freedesktop.org/wlroots/wlroots/-/tree/0.20.3).
 Install their normal build prerequisites including Meson, Ninja, pkg-config
-and system headers. Run as a non-root user with Python 3.14. Choose a
-fresh scratch directory outside the repository.
+and system headers. For the isolated test add the [Linux prerequisites](../../qualification/linux/actions/README.md#complete-local-actions),
+including `gtk4-layer-shell-0`, `wayland-scanner`, the staging session-lock
+protocol, GNU grep and sed. Run as a non-root user with Python 3.14. Use
+a fresh scratch directory outside the repository.
 
 ```sh
 work=$(mktemp -d)
@@ -22,16 +24,19 @@ python3 -B computer/integrations/sway/build.py "$work/sway.tar.gz" "$work/privat
 PATH="$work/private:$PATH" bash computer/qualification/linux/actions/verify.sh wayland --approve-local-actions sway
 ```
 
-[build.py](build.py) verifies the archive, MIT license and two input
+[build.py](build.py) verifies the archive, MIT license and three input
 files before patching a temporary source directory. The local build keeps
 Sway's original copyright and license in `private/LICENSE`. It registers
-surface lifetime observation during `server_init`, adds a positive integer
-`talos_scene_v1` to a proven view in `ipc-json.c` and preserves the default
-`unknown` string for the two newer libinput enums. There is no install
+surface and lock listeners in `server.c`, adds a positive integer
+`talos_scene_v2` to a proven view in `ipc-json.c` and exposes a
+[read-only subscription](talos-event.h) of the same name in
+`ipc-server.c`. It preserves the default `unknown` string for the two
+newer libinput enums. There is no install
 step. Keep the license with this separate test binary. The harness
 mounts it read-only at `/sway` in a private namespace. The normal executable
 check requires root ownership at `/usr/bin/sway` and no group or other write.
-A stock build has no proof and must fail observation.
+A stock build has no proof and must fail observation. Never qualify
+the experimental `talos_scene_v1` build. It lacks lock invalidation.
 
 ## Why the compositor participates
 
@@ -49,7 +54,12 @@ unit scale with no transform, one workspace plus an empty scratchpad,
 no lock, a native undecorated focused window entirely inside the output,
 and one matching buffer in both the visible and capture trees. Every map
 or unmap changes the counter even if the surface disappears before the
-next query. Losing tracking or exhausting the counter disables proof.
+next query. [A lock](https://github.com/swaywm/sway/blob/88869399f421d9180dd8b6ed0b5a1f4a3585d252/sway/lock.c#L257-L311)
+can hide the target before any lock surface exists. Invalidate on
+`new_lock` too. Losing tracking or exhausting the counter disables proof.
+Send subscribers only `{}` on these changes. The helper subscribes before
+reading the first tree, makes blocking queries before its last asynchronous
+login check and rejects any queued event, error or EOF after that check.
 The plugin compares that counter along with live peer, process, login,
 IPC events, toplevel identifier, output and geometry. The counter is
 local evidence from the already trusted compositor. It cannot authenticate

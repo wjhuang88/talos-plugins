@@ -76,7 +76,7 @@ class Sway:
                 windows.append(dict(id=node["id"], pid=node["pid"], title=node["name"],
                                     app_id=node["app_id"], is_focused=node["focused"],
                                     handle=node.get("foreign_toplevel_identifier"),
-                                    scene=node.get("talos_scene_v1"),
+                                    scene=node.get("talos_scene_v2"),
                                     rect=node.get("rect"), content=node.get("window_rect"),
                                     visible=node.get("visible")))
         return windows

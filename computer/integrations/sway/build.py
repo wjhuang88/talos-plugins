@@ -71,7 +71,7 @@ def build(archive, dest):
         first = 'if (strcmp(event_type, "workspace") == 0) {'
         change(source / "sway/ipc-server.c", EVENTS, before, '#include "talos-event.h"\n' + before,
                (release, release + "\n\tipc_client_list = NULL;"),
-               (first, 'if (strcmp(event_type, "talos_scene_v1") == 0) {\n'
+               (first, 'if (strcmp(event_type, "talos_scene_v2") == 0) {\n'
                        '\t\t\t\tclient->subscribed_events |= event_mask(TALOS_SCENE_EVENT);\n'
                        '\t\t\t} else ' + first))
         out = Path(tmp) / "out"
@@ -82,7 +82,7 @@ def build(archive, dest):
         (dest / "LICENSE").write_bytes(license_text)
         program = dest / "sway"
         shutil.copy(out / "sway/sway", program)
-        print(f"Sway {REVISION} with read-only talos_scene_v1")
+        print(f"Sway {REVISION} with read-only talos_scene_v2")
         for item in (archive, header, events, Path(__file__), program):
             print(hashlib.sha256(item.read_bytes()).hexdigest(), item.name)
 
