@@ -89,6 +89,12 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
         printf("READBACK %u %u %u %u %.0f %u %u %u\n", clicks, guards, inserts, wheels,
                gtk_adjustment_get_value(adjustment), downs, ups, text);
         exit(ok && text < 3 ? 0 : 1);
+    } else if (!strcmp(cmd, "status")) {
+        // Used only by the diskless login test. Keep the contents private.
+        if (clicks || guards || inserts || wheels || downs || ups || held)
+            exit(1);
+        printf("STATUS 0 0 0 %d\n", gtk_window_is_active(window));
+        return G_SOURCE_CONTINUE;
     } else if (!strcmp(cmd, "home")) {
         cursor(0, 0);
     } else if (!strcmp(cmd, "rich-hidden") || !strcmp(cmd, "rich-protected")) {

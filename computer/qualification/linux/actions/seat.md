@@ -141,3 +141,71 @@ missing evidence.
 These tests qualify specific private Linux sessions. A physical user
 login, a display-manager logout, another locker, a host-managed process
 tree and client approvals need their own evidence.
+
+## Complete visual actions
+
+Run the original five cases with the current local `linux-visual` helper
+first. Keep the original three-file digest list for those boots. For
+the following four additional boots use [seat_full.py](seat_full.py)
+only after separate approval of a disposable seat and its synthetic
+local images, gestures and edits. The new controls use the same
+[private login](#start-a-private-login-inside-the-guest) and
+[controller rules](#independent-controller-and-receipts). Never use
+this driver on a workstation or on a login shared with other tasks.
+
+1. Compile the [extended GTK target](visual-app.c) with the
+   [application-owned key controller](../../../integrations/gtk4/README.md).
+   Use the same source tree and compiler as for the original GTK target.
+
+   ```sh
+   cc -std=c17 -O2 -Wall -Wextra -Werror -I computer/integrations/gtk4 \
+     computer/qualification/linux/actions/visual-app.c computer/integrations/gtk4/talos-keys.c \
+     -o target/seat-visual $(pkg-config --cflags --libs gtk4)
+   sha256sum target/seat-visual
+   ```
+
+2. Stage the result as `/visual-app` and also copy `seat_full.py` and
+   `full.py` to `/fixture`. Append the visual application hash to
+   `/fixture/hash`. Only on Wayland, include the locally built
+   [dedicated Sway](../../../integrations/sway/README.md) with its license
+   in the guest. Use a root-owned `/usr/bin/sway` and append its hash as
+   the fifth line. Do not change the host compositor. The module
+   `login.py` is an import dependency only. Keep logind in charge.
+3. Use one undecorated 400 × 224 window, unit scale and one seat. In
+   the private Sway configuration disable Xwayland, borders, pointer
+   focus and pointer warping. Set new native windows floating and
+   centered with size 400 × 224. Check that Sway is a member of the
+   same graphical login. Pass the absolute
+   `/run/user/1000/sway-ipc.1000.PID.sock` for this child as `SWAYSOCK`
+   alongside its Wayland display name. For X11 omit both Wayland fields
+   and the Sway socket. Omit `XAUTHORITY` on both. Use the
+   [minimal helper environment](README.md#complete-local-actions).
+4. Match the sole `talos.test=seat-CASE` argument to the case below.
+   Start `python3 -Bu /fixture/seat_full.py --approve-isolated-seat --approve-local-actions CASE`
+   inside that guest only. Use a fresh boot for each row. Do not submit
+   any external PID or application path.
+
+| CASE | Required observations |
+| --- | --- |
+| `x11-full` | Six independent action cases and five withdrawals, then discard the locked X11 guest |
+| `wayland-full` | The same checks on the native Sway toplevel, ending with Swaylock |
+| `x11-full-exit` | Terminate the guest login after a valid image and before the pending key |
+| `wayland-full-exit` | The same termination check for the native Wayland application |
+
+The positive cases check activation, scroll, eight pairs, whole-field
+replacement and insertion. The other controls cover an unregistered
+editor, an ignored or diverted key and a discarded receipt. Check
+both key counters and guard effects inside the application. Never
+replay a request.
+
+For each of the hint, hint-return, VT, VT-return and actual lock
+cases, prepare five independent helper sessions on a fresh application.
+Leave one without an image. In each of the others, prepare one approved
+observation for a click, scroll, insertion or key. After withdrawal
+require exactly five `stale_target` errors, zero effects and the original
+application state. Each group must finish within the ten-second bound.
+On X11 count zero new GetImage requests from after preparation through
+readback. Do not infer a Wayland capture count from the wire. Require
+the terminal locker to remain live. The exit cases leave both pipes
+open and must be verified independently by the controller, using
+`/visual-app` as the child. No exit case may report a driver pass.

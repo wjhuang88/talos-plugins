@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from hashlib import sha256
 import os
 from pathlib import Path
+import re
 import select
 import stat
 import subprocess
@@ -33,9 +34,10 @@ def validate(platform):
         require(property_value(prop) == value, "unexpected login state")
 
 
-def guest(case):
-    require(case in ("x11", "wayland", "x11-buttons", "x11-exit", "wayland-exit"),
-            "unknown seat case")
+def guest(case, *, full=False):
+    cases = ("x11", "wayland", "x11-buttons", "x11-exit", "wayland-exit")
+    extended = ("x11-full", "wayland-full", "x11-full-exit", "wayland-full-exit")
+    require(case in (extended if full else cases), "unknown seat case")
     platform = case.split("-")[0]
     require(os.getuid() == os.geteuid() == 1000
             and __file__ == "/fixture/seat.py" and os.environ.get("HOME") == "/home/fixture"
@@ -58,13 +60,24 @@ def guest(case):
     expected = (":37", None) if platform == "x11" else (None, "wayland-1")
     require((os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")) == expected,
             "unexpected display")
-    paths = [Path(p) for p in ("/helper", "/actions-app", "/reads", "/fixture/hash")]
-    for path in [*paths, Path(__file__)]:
+    binaries = [Path(p) for p in ("/helper", "/actions-app", "/reads")]
+    inputs = [Path(__file__), Path("/fixture/hash")]
+    if full:
+        binaries.append(Path("/visual-app"))
+        inputs.extend([Path("/fixture/seat_full.py"), Path("/fixture/full.py")])
+        require("XAUTHORITY" not in os.environ, "unexpected display authority")
+        if platform == "wayland":
+            binaries.append(Path("/usr/bin/sway"))
+            require(re.fullmatch(r"/run/user/1000/sway-ipc\.1000\.[1-9][0-9]*\.sock",
+                                 os.environ.get("SWAYSOCK", "")), "wrong private Sway path")
+        else:
+            require("SWAYSOCK" not in os.environ, "mixed display")
+    for path in binaries + inputs:
         info = path.lstat()
         require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
                 "expected a root-owned test file")
-    require(paths[-1].read_text().splitlines() ==
-            [sha256(path.read_bytes()).hexdigest() for path in paths[:-1]], "wrong local build")
+    require(Path("/fixture/hash").read_text().splitlines() ==
+            [sha256(path.read_bytes()).hexdigest() for path in binaries], "wrong local build")
     validate(platform)
     return platform
 
