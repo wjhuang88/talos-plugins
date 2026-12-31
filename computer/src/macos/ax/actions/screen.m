@@ -14,9 +14,50 @@ static CGRect bounds(Surface s) {
     return CGRectMake(s.x, s.y, s.width, s.height);
 }
 
-static NSNumber *number(NSDictionary *entry, CFStringRef key) {
-    id n = entry[(__bridge NSString *)key];
-    return [n isKindOfClass:[NSNumber class]] ? n : nil;
+// CGWindowListCopyWindowInfo returns borrowed CF values in a retained
+// array. Do not send Objective-C messages to unvalidated metadata.
+static bool number(CFDictionaryRef entry, CFStringRef key, CFNumberType type, void *out) {
+    CFTypeRef value = CFDictionaryGetValue(entry, key);
+    return value && CFGetTypeID(value) == CFNumberGetTypeID() &&
+        (type == kCFNumberDoubleType || !CFNumberIsFloatType(value)) &&
+        CFNumberGetValue(value, type, out);
+}
+
+static CGWindowID select_window(CFArrayRef rows, Surface s) {
+    if (!rows || CFGetTypeID(rows) != CFArrayGetTypeID()) return 0;
+    CFIndex count = CFArrayGetCount(rows);
+    if (count < 1 || count > 1024) return 0;
+    CGRect target = bounds(s);
+    CGWindowID found = 0;
+    for (CFIndex i = 0; i < count; i++) {
+        CFDictionaryRef item = CFArrayGetValueAtIndex(rows, i);
+        if (!item || CFGetTypeID(item) != CFDictionaryGetTypeID()) return 0;
+        int32_t pid, layer;
+        CFDictionaryRef frame = CFDictionaryGetValue(item, kCGWindowBounds);
+        CGRect r;
+        if (!number(item, kCGWindowOwnerPID, kCFNumberSInt32Type, &pid) ||
+            !number(item, kCGWindowLayer, kCFNumberSInt32Type, &layer) ||
+            !frame || CFGetTypeID(frame) != CFDictionaryGetTypeID() ||
+            !CGRectMakeWithDictionaryRepresentation(frame, &r) ||
+            !isfinite(r.origin.x) || !isfinite(r.origin.y) ||
+            !isfinite(r.size.width) || !isfinite(r.size.height)) return 0;
+        if (pid == s.pid && layer == 0) {
+            double alpha;
+            int32_t sharing;
+            int64_t ident;
+            if (found || !CGRectEqualToRect(target, r) ||
+                !number(item, kCGWindowNumber, kCFNumberSInt64Type, &ident) ||
+                ident <= 0 || ident > UINT32_MAX ||
+                !number(item, kCGWindowAlpha, kCFNumberDoubleType, &alpha) || alpha != 1 ||
+                !number(item, kCGWindowSharingState, kCFNumberSInt32Type, &sharing) ||
+                (sharing != kCGWindowSharingReadOnly && sharing != kCGWindowSharingReadWrite))
+                return 0;
+            found = (CGWindowID)ident;
+        } else if (!found && CGRectIntersectsRect(target, r)) {
+            return 0;
+        }
+    }
+    return found;
 }
 
 // Do not use titles, application names, client-supplied IDs or private AX
@@ -38,32 +79,11 @@ bool talos_surface(Surface *s) {
         CGDisplayModeRelease(mode);
         if (!w || !h || pw % w || ph % h || pw / w != ph / h ||
             (pw / w != 1 && pw / w != 2)) return false;
-        NSArray *rows = CFBridgingRelease(CGWindowListCopyWindowInfo(
-            kCGWindowListOptionOnScreenOnly, kCGNullWindowID));
-        if (!rows || rows.count > 1024) return false;
-        CGWindowID found = 0;
-        for (NSDictionary *item in rows) {
-            if (![item isKindOfClass:[NSDictionary class]]) return false;
-            NSNumber *pid = number(item, kCGWindowOwnerPID);
-            NSNumber *layer = number(item, kCGWindowLayer);
-            NSDictionary *frame = item[(__bridge NSString *)kCGWindowBounds];
-            CGRect r;
-            if (!pid || !layer || ![frame isKindOfClass:[NSDictionary class]] ||
-                !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)frame, &r) ||
-                !isfinite(r.origin.x) || !isfinite(r.origin.y) ||
-                !isfinite(r.size.width) || !isfinite(r.size.height)) return false;
-            if (pid.intValue == s->pid && layer.intValue == 0) {
-                NSNumber *alpha = number(item, kCGWindowAlpha);
-                NSNumber *sharing = number(item, kCGWindowSharingState);
-                if (found) return false;
-                found = number(item, kCGWindowNumber).unsignedIntValue;
-                if (!found || alpha.doubleValue != 1 || !sharing ||
-                    sharing.intValue == kCGWindowSharingNone || !CGRectEqualToRect(target, r))
-                    return false;
-            } else if (!found && CGRectIntersectsRect(target, r)) {
-                return false;
-            }
-        }
+        CFArrayRef rows = CGWindowListCopyWindowInfo(
+            kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+        if (!rows) return false;
+        CGWindowID found = select_window(rows, *s);
+        CFRelease(rows);
         if (!found || !CGPreflightScreenCaptureAccess()) return false;
         s->window = found;
         s->display = displays[0];

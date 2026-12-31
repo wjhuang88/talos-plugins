@@ -951,3 +951,23 @@ desktop qualification. Keep per-CPU and per-operation evidence distinct.
 Scroll, typing, single keys, custom surfaces, transitions and disclosure
 to a model are outside this candidate. Real-device and installed-client
 checks remain open. No distribution or change to the download index.
+
+### First isolated AppKit image run
+
+The [native builds](https://github.com/wjhuang88/talos-plugins/actions/runs/52886616151)
+from `6646b7872c2620fe01b977edec33aed69da189b9` matched the
+[reviewed pair](https://github.com/wjhuang88/talos-plugins/pull/225#issuecomment-8241789634).
+The two Test Kits and CLI each accepted the original and restored package
+and rejected eight controls per target. In the separate
+[protected fixture run](https://github.com/wjhuang88/talos-plugins/actions/runs/52886671218)
+on both CPUs, withholding observation produced zero images, clicks and
+guard events. Request four in the new secure-field case then ended before
+the frame prefix on each CPU. The initial driver could not identify the
+exit category. This is a failed run. It establishes neither a refusal
+receipt nor the cause of termination.
+
+Screen the AX children before enumerating windows, use typed Core
+Foundation reads for [the window metadata](../../computer/src/macos/ax/actions/screen.m)
+and check [synthetic overlaps and invalid types](../../computer/qualification/macos/screen-test.m)
+without a display. Report only known termination categories on a broken
+pipe. Never replay the request or print the helper's error stream.

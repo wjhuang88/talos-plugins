@@ -186,6 +186,10 @@ jobs:
           cargo test --locked --features macos-ax --all-targets
           cargo test --locked --features macos-actions --all-targets
           MACOSX_DEPLOYMENT_TARGET=15.0 cargo test --locked --features macos-visual --all-targets
+          xcrun clang -mmacosx-version-min=15.0 -fobjc-arc -fblocks -Wall -Wextra -Werror -O2 \
+            qualification/macos/screen-test.m -framework Foundation -framework CoreGraphics \
+            -framework ScreenCaptureKit -o "$RUNNER_TEMP/screen-test"
+          "$RUNNER_TEMP/screen-test"
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done
