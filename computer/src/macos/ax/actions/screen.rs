@@ -1,5 +1,9 @@
 //! One window, one verified display and a short-lived ScreenCaptureKit filter.
-//! A pixel can select a regular AX button only. No Quartz event injection.
+//! Do not use WindowServer metadata alone as authority for an AX operation.
+mod delivery;
+mod keys;
+mod values;
+mod widget;
 use super::*;
 use crate::domain::session::actions::{
     input::Gesture,
@@ -7,6 +11,7 @@ use crate::domain::session::actions::{
     visual::{Capture, Inputs},
 };
 use std::{ffi::c_void, ptr::NonNull};
+use widget::Widget;
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -67,10 +72,7 @@ impl Drop for Filter {
 
 pub(super) fn profile() -> Option<Inputs> {
     // SAFETY: passive access check. No other screen API during negotiation.
-    unsafe { CGPreflightScreenCaptureAccess() }.then_some(Inputs {
-        click: true,
-        ..Inputs::default()
-    })
+    unsafe { CGPreflightScreenCaptureAccess() }.then_some(Inputs::ALL)
 }
 
 impl Surface {
@@ -108,8 +110,8 @@ impl Surface {
 pub(crate) struct Layout {
     surface: Surface,
     parent: Element,
-    controls: Vec<Control<Child>>,
-    buttons: Mask,
+    controls: Vec<Widget>,
+    mask: Mask,
 }
 
 fn leaf(child: &Element) -> Option<bool> {
@@ -142,7 +144,10 @@ impl Layout {
     ) -> Option<Self> {
         let live = || current() && app.active() && profile().is_some();
         live().then_some(())?;
-        let parent = app.root.as_ref()?.related(kAXFocusedWindowAttribute)?;
+        let parent = state.parent.clone();
+        if app.root.as_ref()?.related(kAXFocusedWindowAttribute)? != parent {
+            return None;
+        }
         // Reject private and unrecognized AX children before querying
         // WindowServer. The AX rectangle alone suffices for this pass.
         let geometry = Surface::from_ax(app.process.pid, state.bounds)?;
@@ -165,10 +170,10 @@ impl Layout {
                 title_bottom = y + h;
                 continue;
             }
-            if !child.matches(kAXRoleAttribute, kAXButtonRole)? {
+            if controls.iter().any(|w: &Widget| w.handle.element == child) {
                 return None;
             }
-            controls.push(app.inspect(&parent, &child, state, live)??);
+            controls.push(Widget::read(app, state, &child, live)?);
         }
         if controls.is_empty()
             || !(state.focused == parent
@@ -178,14 +183,15 @@ impl Layout {
             return None;
         }
         let surface = geometry.checked()?;
-        let buttons = Mask::new(
+        let mask = Mask::from_regions(
             (surface.width, surface.height),
             surface.scale,
-            &controls,
-            |child| {
-                let rect = surface.relative(child.bounds)?;
-                (rect[1] >= title_bottom).then_some(rect)
-            },
+            controls.iter().map(|w| {
+                let rect = surface
+                    .relative(w.handle.bounds)
+                    .filter(|r| r[1] >= title_bottom);
+                (w.region(), rect)
+            }),
         )?;
         if !live() || geometry.checked()? != surface || !current() {
             return None;
@@ -194,7 +200,7 @@ impl Layout {
             surface,
             parent,
             controls,
-            buttons,
+            mask,
         })
     }
 
@@ -207,7 +213,7 @@ impl Layout {
         current().then_some(())?;
         // SAFETY: only metadata crosses this call. No pointer to Rust is retained.
         let filter = Filter(NonNull::new(unsafe { talos_prepare(self.surface) })?);
-        let size = self.buttons.extent;
+        let size = self.mask.extent;
         let mut rgba = vec![0; (size.width * size.height * 4) as usize];
         // Preparing the filter can suspend. Revalidate every AX and window
         // binding again before the only call that can acquire pixels.
@@ -228,66 +234,7 @@ impl Layout {
             )
         };
         (ok && current()).then_some(())?;
-        self.buttons.capture(&rgba)
-    }
-
-    pub(super) fn click(
-        &self,
-        app: &Application,
-        state: &State,
-        gesture: Gesture<'_>,
-        current: impl Fn() -> bool,
-        live: impl Fn() -> bool,
-    ) -> WriteOutcome {
-        let Gesture::Click(x, y) = gesture else {
-            return WriteOutcome::Refused;
-        };
-        let Some(index) = self.buttons.target(x, y) else {
-            return WriteOutcome::Refused;
-        };
-        let button = &self.controls[index].handle.element;
-        let scale = self.surface.scale as f32;
-        let hit = || {
-            let x = self.surface.x as f32 + (x as f32 + 0.5) / scale;
-            let y = self.surface.y as f32 + (y as f32 + 0.5) / scale;
-            app.root.as_ref().and_then(|root| root.hit(x, y)).as_ref() == Some(button)
-        };
-        let start = Instant::now();
-        let fresh = || live() && start.elapsed() < Duration::from_millis(250);
-        if !fresh() || !app.current_layout(state, self, &current) || !fresh() || !hit() {
-            return WriteOutcome::Refused;
-        }
-        let before = std::cell::Cell::new(true);
-        button.press(|| {
-            let initial = before.replace(false);
-            permit_press(
-                || {
-                    live()
-                        && (!initial
-                            || (fresh()
-                                && hit()
-                                && app
-                                    .inspect(&self.parent, button, state, fresh)
-                                    .flatten()
-                                    .as_ref()
-                                    == Some(&self.controls[index])
-                                && fresh()
-                                && leaf(button) == Some(true)
-                                && fresh()))
-                },
-                &current,
-                || self.surface.checked() == Some(self.surface),
-                || {
-                    app.root
-                        .as_ref()
-                        .and_then(|root| root.flag(kAXFrontmostAttribute))
-                        == Some(true)
-                        && app.active()
-                        && profile().is_some()
-                },
-                || live() && (!initial || fresh()),
-            )
-        })
+        self.mask.capture(&rgba)
     }
 }
 

@@ -1,5 +1,5 @@
 //! Targeted AX operations for one standard foreground window. Only the
-//! separate screen adapter may acquire pixels. No synthesized input.
+//! visual adapter may acquire pixels or send directed key pairs.
 use super::{Element, trusted};
 use crate::{
     WriteOutcome,
@@ -26,6 +26,7 @@ use geometry::Bounds;
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct State {
+    parent: Element,
     bounds: Bounds,
     focused: Element,
 }
@@ -164,7 +165,11 @@ impl Application {
         {
             return None;
         }
-        Some(State { bounds, focused })
+        Some(State {
+            parent: parent.clone(),
+            bounds,
+            focused,
+        })
     }
 
     fn inspect(
@@ -285,7 +290,7 @@ impl Provider for Application {
         current: impl Fn() -> bool,
         live: impl Fn() -> bool,
     ) -> WriteOutcome {
-        saved.click(self, state, gesture, current, live)
+        saved.deliver(self, state, gesture, current, live)
     }
 
     fn state(&self, parent: &Element) -> Option<State> {

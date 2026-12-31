@@ -1,5 +1,6 @@
 //! The same rectangles govern disclosure and targeted activation. Copy only
 //! opaque interiors from a window-only source into a zeroed RGB image.
+pub(crate) mod scroll;
 use super::{
     MAX_CONTROLS, Role,
     visual::{Capture, Extent, MAX_PNG},
@@ -27,12 +28,11 @@ impl Rect {
     }
 }
 
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(test)]
 use super::Control;
 
 pub(crate) enum Region<'a> {
     Control(&'a Role),
-    #[cfg(any(test, target_os = "linux"))]
     Scrollbar,
 }
 
@@ -44,7 +44,7 @@ pub(crate) struct Mask {
 
 impl Mask {
     /// Logical window units, integral scale, no scaling of the image.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(test)]
     pub(crate) fn new<T>(
         size: (u32, u32),
         scale: u32,
@@ -88,7 +88,6 @@ impl Mask {
                     role.unique_label(&mut labels).then_some(())?;
                     matches!(role, Role::Button(_))
                 }
-                #[cfg(any(test, target_os = "linux"))]
                 Region::Scrollbar => true,
             };
             let [x, y, w, h] = bounds?;
