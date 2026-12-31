@@ -714,6 +714,30 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                 client.stop.assert_not_called()
                 client.picture.assert_called_once_with(96)
 
+    def test_action_fixture_checks_exact_session_and_window_receipts(self):
+        import qualify_computer_actions as actions
+        session = "10000000-0000-4000-8000-00000000000a"
+        window = "20000000-0000-4000-8000-00000000000b"
+        item = dict(session=session, window=window)
+        self.assertEqual(actions.opened(dict(session_opened=session)), session)
+        self.assertEqual(actions.single_window(dict(windows=[item]), session), item)
+        for token in ("abc", None, 1, [window], session.upper(), window.replace("-", ""),
+                      window.replace("4000", "1000"), window.replace("8000", "0000")):
+            with self.subTest(token=token):
+                with self.assertRaises(ValueError):
+                    actions.opened(dict(session_opened=token))
+                with self.assertRaises(ValueError):
+                    actions.single_window(dict(windows=[dict(item, window=token)]), session)
+        for bad in (None, [], {}, dict(session_opened=session, extra=0)):
+            with self.assertRaises(ValueError):
+                actions.opened(bad)
+        for bad in (None, [], {}, dict(windows=[item], extra=1), dict(windows={}), dict(windows=[]),
+                    dict(windows=[item, item]), dict(windows=[dict(session=session)]),
+                    dict(windows=[dict(item, window=session)]), dict(windows=[dict(item, extra=1)]),
+                    dict(windows=[dict(item, session=window)])):
+            with self.assertRaises(ValueError):
+                actions.single_window(bad, session)
+
     def test_visual_refuses_downgrade_before_open_or_semantic_effect(self):
         import qualify_computer_actions as actions
         profiles = json.loads((WORKSPACE / "actions/profiles.json").read_bytes())
