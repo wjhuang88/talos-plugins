@@ -194,6 +194,37 @@ class SessionTests(unittest.TestCase):
                         ".setActivationPolicy(.regular)"):
             self.assertNotIn(changed, fixture)
 
+    def test_appkit_bitmap_conversion_stays_between_live_checks(self):
+        source = (WORKSPACE / "src/macos/ax/actions/screen.m").read_text()
+        draw, capture = source.split("static bool draw_rgba(", 1)[1].split("bool talos_pixels(", 1)
+        self.assertNotIn("SCScreenshotManager", draw)
+        self.assertNotIn("talos_surface(", draw)
+        self.assertEqual(source.count("CGContextDrawImage("), 1)
+        self.assertEqual(capture.count("captureImageWithFilter:"), 1)
+        self.assertEqual(capture.count("draw_rgba("), 1)
+        cursor = 0
+        for term in ("!current(s) || !authorized(context)", "captureImageWithFilter:",
+                     "!retained || !current(s)", "draw_rgba(image, w, h, rgba, length) && current(s)"):
+            cursor = capture.index(term, cursor) + len(term)
+
+    def test_visual_app_requires_one_stable_window_after_launch(self):
+        fixture = (WORKSPACE / "qualification/macos/visual-app.swift").read_text()
+        run = fixture.split("func run()", 1)[1]
+        self.assertLess(run.index("NSApp.delegate = self"), run.index("NSApp.run()"))
+        launch, ready = fixture.split("func applicationDidFinishLaunching", 1)[1].split("func announce()", 1)
+        self.assertEqual(fixture.count("makeKeyAndOrderFront("), 1)
+        self.assertEqual(fixture.count("NSApp.activate("), 1)
+        self.assertIn("window.makeKeyAndOrderFront(nil)", launch)
+        self.assertIn("NSApp.activate(", launch)
+        self.assertEqual(fixture.count('event("READY'), 1)
+        prior, after = ready.split('event("READY', 1)
+        for term in ("DispatchTime.now() < deadline", "NSApp.isRunning", "window.occlusionState.contains(.visible)",
+                     "guard sample == nil else { exit(1) }", "window.windowNumber, window.frame, window.backingScaleFactor",
+                     "sample == nil || sample == current", "remaining -= 1", "announced = true"):
+            self.assertIn(term, prior)
+        self.assertIn("guard announced else { exit(1) }", after)
+        self.assertNotIn("announce()", after)
+
     def test_manual_macos_jobs_select_one_declared_system_per_architecture(self):
         workflow = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
         mac = workflow.split("\n  macos:\n")[1]

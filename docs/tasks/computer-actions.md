@@ -1172,6 +1172,30 @@ before creating the window. Keep the standard foreground window,
 normal level, AX checks and unfiltered overlap refusal. Do not infer
 the identity of the obstruction or change system presentation settings.
 
+### Eleventh isolated AppKit image run
+
+At `bb9ac48097b5520de7d06cc932c63e8cd6c30e86` both macOS 15.8.3
+jobs used Swift 6.1.2, Apple clang 17.0.0 and SDK 15.5. They rebuilt
+the [reviewed helpers and packages](https://github.com/wjhuang88/talos-plugins/pull/236#issuecomment-8246856079)
+locally with Rust 1.99.0. Each matched the corresponding digests.
+The accessory fixture passed the three refusal controls at 1× with
+zero delivered images, clicks or guard effects.
+
+| Native job | Fixture SHA-256 | First containing layer |
+| --- | --- | --- |
+| [Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52919574727/job/163836188338) | `b7851d078f0b2b38e91fac7c781b6bba77874e32b76324674e9e8d89c6a68a81` | `above-saver` |
+| [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52919574727/job/163836188560) | `e54e975745f324e2ee0f91e81cfa3fe0ec7135d0030449932be827f82cb5b7fa` | `dock-level` |
+
+In both cases the first overlap had unit window alpha and display-sized
+bounds. Excluding desktop elements still left a full overlap. Neither
+job reached the positive cases. The different layer categories cannot
+identify an owner or establish that the activation change affected it.
+
+The test window could report readiness on its first active event loop
+turn. Require the [fixture's launch and stability checks](../../computer/qualification/macos/README.md#isolated-button-images)
+before any command. A ready window still requires independent AX and
+unfiltered overlap checks. Do not retry a refused operation.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
