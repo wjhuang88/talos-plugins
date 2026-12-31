@@ -9,7 +9,7 @@ test -z "$status"
 mode=${1:-}
 if [[ $# == 2 && $mode == x11 && $2 == --approve-local-buttons ]]; then
     mode=buttons
-elif [[ $# == 2 && $mode == wayland && $2 == --check-visual-refusal ]]; then
+elif [[ $mode == wayland && ( $# == 2 || ( $# == 3 && $3 == sway ) ) && $2 == --check-visual-refusal ]]; then
     mode=refusal
 elif [[ $# != 1 || ( $mode != x11 && $mode != wayland ) ]]; then
     exit 2
@@ -28,11 +28,16 @@ env -i "$work/actions-app" --check
 sha256sum "$work/actions-app"
 extra=()
 if [[ $mode == refusal ]]; then
-    cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/registry.c \
+    cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/registry.c \
         -o "$work/registry" $(pkg-config --cflags --libs wayland-client)
     env -i "$work/registry" --check
     sha256sum "$work/registry"
     extra+=(--ro-bind "$work/registry" /registry)
+    if [[ $# == 3 ]]; then
+        sway=$(command -v sway)
+        test -x "$sway"
+        extra+=(--ro-bind "$sway" /sway)
+    fi
 elif [[ $mode == buttons ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/guard.c \
         -o "$work/guard" -lX11

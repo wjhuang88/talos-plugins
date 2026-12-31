@@ -154,7 +154,7 @@ jobs:
           cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/reads.c \
             -o "$RUNNER_TEMP/reads" -lXtst -lX11
           env -i "$RUNNER_TEMP/reads" --check
-          cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/registry.c \
+          cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/registry.c \
             -o "$RUNNER_TEMP/registry" $(pkg-config --cflags --libs wayland-client)
           env -i "$RUNNER_TEMP/registry" --check
       - name: Distinguish window sources and input devices on a private test bus

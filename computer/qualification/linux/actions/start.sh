@@ -21,7 +21,14 @@ exec dbus-run-session -- bash -euc '
 if [[ $1 == buttons ]]; then
     exec python3 -Bu /fixture/buttons.py
 elif [[ $1 == wayland || $1 == refusal ]]; then
-    niri --config /dev/null >/tmp/niri.log 2>&1 &
+    if [[ $1 == refusal && -x /sway ]]; then
+        printf "xwayland disable\ndefault_border none\nfocus_follows_mouse no\nmouse_warping none\n" > /tmp/sway.conf
+        WLR_BACKENDS=x11 WLR_RENDERER=pixman /sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
+        kind=sway
+    else
+        niri --config /dev/null >/tmp/niri.log 2>&1 &
+        kind=niri
+    fi
     compositor=$!
     for _ in {1..200}; do
         test -S /tmp/runtime/wayland-1 && break
@@ -33,7 +40,7 @@ elif [[ $1 == wayland || $1 == refusal ]]; then
     if [[ $1 == refusal ]]; then
         export XDG_SESSION_TYPE=wayland
         /registry --isolated-registry "$compositor"
-        exec python3 -Bu /fixture/wayland.py "$compositor"
+        exec python3 -Bu /fixture/wayland.py "$kind" "$compositor"
     fi
 fi
 exec python3 -Bu /fixture/driver.py
