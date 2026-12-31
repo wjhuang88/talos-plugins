@@ -23,7 +23,7 @@ struct Surface {
 
 unsafe extern "C" {
     fn CGPreflightScreenCaptureAccess() -> bool;
-    fn talos_surface(surface: &mut Surface) -> bool;
+    fn talos_surface(surface: &mut Surface) -> i32;
     fn talos_prepare(surface: Surface) -> *mut c_void;
     fn talos_drop_filter(filter: *mut c_void);
     fn talos_pixels(
@@ -90,7 +90,7 @@ impl Surface {
 
     fn checked(mut self) -> Option<Self> {
         // SAFETY: Surface has the shared C layout, valid for this synchronous call.
-        unsafe { talos_surface(&mut self) }.then_some(self)
+        (unsafe { talos_surface(&mut self) } == 0).then_some(self)
     }
 
     fn relative(self, bounds: Bounds) -> Option<[u32; 4]> {
@@ -275,6 +275,9 @@ impl Layout {
         })
     }
 }
+
+#[cfg(test)]
+mod probe;
 
 #[cfg(test)]
 mod tests {

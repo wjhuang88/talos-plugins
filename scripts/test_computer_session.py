@@ -37,6 +37,19 @@ class SessionTests(unittest.TestCase):
         child.stderr.read.assert_not_called()
         child.stdout.read.assert_not_called()
 
+    def test_metadata_preflight_reports_fixed_categories_only(self):
+        from qualify_computer_ax_actions import STAGES, metadata_result
+        ready = b"TALOS_APPKIT_STAGE=ready\n"
+        metadata_result(0, b"test output\n" + ready)
+        for stage in STAGES - {"ready"}:
+            with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "stopped at " + stage):
+                metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
+        for status, out in [(1, ready), (0, b""), (0, ready * 2), (0, b"TALOS_APPKIT_STAGE=private"),
+                            (1, b"TALOS_APPKIT_STAGE=ready private"), (1, b"private")]:
+            with self.assertRaises(ValueError) as caught:
+                metadata_result(status, out)
+            self.assertNotIn("private", str(caught.exception))
+
     def test_visual_workflow_is_a_separate_manual_grant(self):
         text = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
         self.assertEqual(text.split("on:\n", 1)[1].splitlines()[0], "  workflow_dispatch:")

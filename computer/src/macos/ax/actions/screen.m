@@ -23,15 +23,22 @@ static bool number(CFDictionaryRef entry, CFStringRef key, CFNumberType type, vo
         CFNumberGetValue(value, type, out);
 }
 
-static CGWindowID select_window(CFArrayRef rows, Surface s) {
-    if (!rows || CFGetTypeID(rows) != CFArrayGetTypeID()) return 0;
+// Only the separate qualification build interprets rejection categories.
+// The helper treats every nonzero result as failure. Never export window data.
+enum TalosSelection {
+    TalosSelected = 0, TalosAccess, TalosDisplay, TalosMode, TalosMetadata, TalosAmbiguous,
+    TalosGeometry, TalosIdentity, TalosOpacity, TalosSharing, TalosCovered, TalosMissing
+};
+
+static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID *result) {
+    if (!rows || CFGetTypeID(rows) != CFArrayGetTypeID()) return TalosMetadata;
     CFIndex count = CFArrayGetCount(rows);
-    if (count < 1 || count > 1024) return 0;
+    if (count < 1 || count > 1024) return TalosMetadata;
     CGRect target = bounds(s);
     CGWindowID found = 0;
     for (CFIndex i = 0; i < count; i++) {
         CFDictionaryRef item = CFArrayGetValueAtIndex(rows, i);
-        if (!item || CFGetTypeID(item) != CFDictionaryGetTypeID()) return 0;
+        if (!item || CFGetTypeID(item) != CFDictionaryGetTypeID()) return TalosMetadata;
         int32_t pid, layer;
         CFDictionaryRef frame = CFDictionaryGetValue(item, kCGWindowBounds);
         CGRect r;
@@ -40,61 +47,67 @@ static CGWindowID select_window(CFArrayRef rows, Surface s) {
             !frame || CFGetTypeID(frame) != CFDictionaryGetTypeID() ||
             !CGRectMakeWithDictionaryRepresentation(frame, &r) ||
             !isfinite(r.origin.x) || !isfinite(r.origin.y) ||
-            !isfinite(r.size.width) || !isfinite(r.size.height)) return 0;
+            !isfinite(r.size.width) || !isfinite(r.size.height)) return TalosMetadata;
         if (pid == s.pid && layer == 0) {
             double alpha;
             int32_t sharing;
             int64_t ident;
-            if (found || !CGRectEqualToRect(target, r) ||
-                !number(item, kCGWindowNumber, kCFNumberSInt64Type, &ident) ||
-                ident <= 0 || ident > UINT32_MAX ||
-                !number(item, kCGWindowAlpha, kCFNumberDoubleType, &alpha) || alpha != 1 ||
-                !number(item, kCGWindowSharingState, kCFNumberSInt32Type, &sharing) ||
+            if (found) return TalosAmbiguous;
+            if (!CGRectEqualToRect(target, r)) return TalosGeometry;
+            if (!number(item, kCGWindowNumber, kCFNumberSInt64Type, &ident) ||
+                ident <= 0 || ident > UINT32_MAX) return TalosIdentity;
+            if (!number(item, kCGWindowAlpha, kCFNumberDoubleType, &alpha) || alpha != 1)
+                return TalosOpacity;
+            if (!number(item, kCGWindowSharingState, kCFNumberSInt32Type, &sharing) ||
                 (sharing != kCGWindowSharingReadOnly && sharing != kCGWindowSharingReadWrite))
-                return 0;
+                return TalosSharing;
             found = (CGWindowID)ident;
         } else if (!found && CGRectIntersectsRect(target, r)) {
-            return 0;
+            return TalosCovered;
         }
     }
-    return found;
+    if (!found) return TalosMissing;
+    *result = found;
+    return TalosSelected;
 }
 
 // Do not use titles, application names, client-supplied IDs or private AX
 // attributes. Reject overlaps *above* the target, ambiguous ownership and
 // placement across displays. Read metadata only after local authorization.
-bool talos_surface(Surface *s) {
+int32_t talos_surface(Surface *s) {
     @autoreleasepool {
-        if (!CGPreflightScreenCaptureAccess()) return false;
+        if (!CGPreflightScreenCaptureAccess()) return TalosAccess;
         CGRect target = bounds(*s);
         uint32_t count = 0;
         CGDirectDisplayID displays[2];
         if (CGGetDisplaysWithRect(target, 2, displays, &count) != kCGErrorSuccess ||
             count != 1 || !CGRectContainsRect(CGDisplayBounds(displays[0]), target) ||
-            CGDisplayIsInMirrorSet(displays[0])) return false;
+            CGDisplayIsInMirrorSet(displays[0])) return TalosDisplay;
         CGDisplayModeRef mode = CGDisplayCopyDisplayMode(displays[0]);
-        if (!mode) return false;
+        if (!mode) return TalosMode;
         size_t w = CGDisplayModeGetWidth(mode), h = CGDisplayModeGetHeight(mode);
         size_t pw = CGDisplayModeGetPixelWidth(mode), ph = CGDisplayModeGetPixelHeight(mode);
         CGDisplayModeRelease(mode);
         if (!w || !h || pw % w || ph % h || pw / w != ph / h ||
-            (pw / w != 1 && pw / w != 2)) return false;
+            (pw / w != 1 && pw / w != 2)) return TalosMode;
         CFArrayRef rows = CGWindowListCopyWindowInfo(
             kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
-        if (!rows) return false;
-        CGWindowID found = select_window(rows, *s);
+        if (!rows) return TalosMetadata;
+        CGWindowID found = 0;
+        enum TalosSelection status = select_window(rows, *s, &found);
         CFRelease(rows);
-        if (!found || !CGPreflightScreenCaptureAccess()) return false;
+        if (status != TalosSelected) return status;
+        if (!CGPreflightScreenCaptureAccess()) return TalosAccess;
         s->window = found;
         s->display = displays[0];
         s->scale = (uint32_t)(pw / w);
-        return true;
+        return TalosSelected;
     }
 }
 
 static bool current(Surface s) {
     Surface checked = s;
-    return talos_surface(&checked) && s.window == checked.window &&
+    return talos_surface(&checked) == TalosSelected && s.window == checked.window &&
         s.display == checked.display && s.scale == checked.scale;
 }
 

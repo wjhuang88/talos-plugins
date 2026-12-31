@@ -986,6 +986,23 @@ and check [synthetic overlaps and invalid types](../../computer/qualification/ma
 without a display. Report only known termination categories on a broken
 pipe. Never replay the request or print the helper's error stream.
 
+### Second isolated AppKit image run
+
+The [passive main builds](https://github.com/wjhuang88/talos-plugins/actions/runs/52890129970)
+at `091e3e7e9693f4c8e9f912af6f984def0b0f44c6` matched the
+[reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/226#issuecomment-8242348206).
+In the [protected run](https://github.com/wjhuang88/talos-plugins/actions/runs/52890141799)
+on both macOS 15.8.3 workers at 1×, withheld observation, a secure
+field and a covering panel each produced zero returned images, clicks
+and guard events. The first positive observe returned `stale_target`
+on each CPU. Neither reached the click. Those refusals alone do not
+establish that the helper can distinguish a safe window.
+
+Use a standard window with a hidden title, no opening animation and
+an explicit first responder. The [opt-in preflight](../../computer/qualification/macos/README.md#isolated-button-images)
+checks a fresh private child and reports only a fixed failure category.
+Keep the rejection criteria and the wire errors unchanged.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)

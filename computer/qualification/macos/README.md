@@ -210,6 +210,14 @@ python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
   --approve-local-buttons --output target/tested-mac-buttons
 ```
 
+With explicit button approval the driver runs a separate
+[metadata preflight](../../src/macos/ax/actions/screen/probe.rs) before
+the first positive case. This ignored test starts another fresh AppKit
+child from the private build directory and checks AX, window selection
+and creation of a window filter. It never asks for pixels or input.
+Only a fixed stage name and the fixture's zero counts can reach the
+report. Failure stops the test. The helper has no diagnostic command.
+
 The driver supplies only `--actions PID` and an empty environment. The legacy
 entry still has six operations. Without recording permission the optional
 profile has seven. With access it appends `observe` then `click`. Capability

@@ -1,9 +1,14 @@
 // Test the exact selector on synthetic metadata without querying a display.
 #import "../../src/macos/ax/actions/screen.m"
 
-static CGWindowID selected(NSArray *rows) {
+static enum TalosSelection selection(NSArray *rows, CGWindowID *found) {
     Surface s = {.pid = 23, .x = -40, .y = 100, .width = 400, .height = 232};
-    return select_window((__bridge CFArrayRef)rows, s);
+    return select_window((__bridge CFArrayRef)rows, s, found);
+}
+
+static CGWindowID selected(NSArray *rows) {
+    CGWindowID found = 0;
+    return selection(rows, &found) == TalosSelected ? found : 0;
 }
 
 int main(void) {
@@ -24,7 +29,12 @@ int main(void) {
         if (selected(@[target]) != 8 || selected(@[target, peer]) != 8 ||
             selected(@[peer, target]) || selected(@[target, target]) ||
             selected(@[peer]) || selected(@[NSNull.null]) || selected(@[])) return 1;
+        CGWindowID found = 0;
+        if (selection(@[peer, target], &found) != TalosCovered ||
+            selection(@[target, target], &found) != TalosAmbiguous ||
+            selection(@[], &found) != TalosMetadata || found != 0) return 1;
         peer[frame] = CFBridgingRelease(CGRectCreateDictionaryRepresentation(CGRectMake(400, 100, 20, 20)));
+        if (selection(@[peer], &found) != TalosMissing || found != 0) return 1;
         NSMutableDictionary *shared = target.mutableCopy;
         shared[sharing] = @2;
         if (selected(@[peer, shared]) != 8) return 1;
