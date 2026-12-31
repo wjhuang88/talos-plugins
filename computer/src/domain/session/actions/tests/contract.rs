@@ -138,3 +138,57 @@ fn visual_provider_cannot_upgrade_a_semantic_negotiation() {
         assert_eq!(app.inventory.bound().captures.get(), 0);
     }
 }
+
+#[test]
+fn image_metadata_alone_cannot_grant_a_gesture() {
+    for case in 0..3 {
+        for op in ["click", "scroll", "type_text", "press_key"] {
+            let (mut app, window) = graphical();
+            let (receipt, mut attachment) = picture(&mut app, window);
+            let id = &receipt["observed"]["observation"];
+            let target = json!({"pixel":{"observation":id,"x":1,"y":0}});
+            let operation = match op {
+                "click" => json!({"click":{"target":target}}),
+                "scroll" => json!({"scroll":{"target":target,"horizontal":1,"vertical":0}}),
+                "type_text" => json!({"type_text":{"observation":id,"text":"x"}}),
+                _ => json!({"press_key":{"observation":id,"key":"tab"}}),
+            };
+            match case {
+                0 => drop(attachment.take().unwrap()),
+                1 => {
+                    let mut expired = attachment.take().unwrap();
+                    expired.handoff = Instant::now();
+                    assert!(expired.into_live_png().is_none());
+                }
+                _ => {} // Still held by the caller when trying the gesture.
+            }
+            let before = mock(&app, window).probes.get();
+            assert_eq!(send(&mut app, operation), "stale_target");
+            assert!(app.ended && app.visual.is_none());
+            assert_eq!(mock(&app, window).probes.get(), before);
+            assert!(mock(&app, window).inputs.borrow().is_empty());
+            assert!(attachment.and_then(Image::into_live_png).is_none());
+        }
+    }
+}
+
+#[test]
+fn semantic_reads_and_effects_share_the_reference_budget() {
+    let (mut app, window) = listed();
+    let end = Instant::now() + Duration::from_secs(55);
+    let live = AtomicBool::new(false);
+    let metadata = app
+        .execute(&request(json!({"observe_semantic":window})), end, &live)
+        .unwrap();
+    let view: Value = serde_json::from_str(&metadata).unwrap();
+    let limit = app.observation.as_ref().unwrap().expires;
+    assert!(limit < end);
+    assert_eq!(mock(&app, window).deadline.get(), Some(limit));
+    let next = Instant::now() + Duration::from_secs(3);
+    app.observation.as_mut().unwrap().expires = next;
+    let output = app
+        .execute(&request(invoke(&view["semantic_observed"])), end, &live)
+        .unwrap();
+    assert_eq!(output, r#"{"completed":{}}"#);
+    assert_eq!(mock(&app, window).deadline.get(), Some(next));
+}

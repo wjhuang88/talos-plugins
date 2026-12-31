@@ -4,7 +4,10 @@ use super::{
     ExecutionControl, Failure, Instant, LIFETIME, ObservationRef, Provider, STALE, Session, Value,
     Window, check, fresh, json,
 };
-use std::rc::{Rc, Weak};
+use std::{
+    cell::Cell,
+    rc::{Rc, Weak},
+};
 
 /// None at negotiation means semantic only. Even an empty set here
 /// supports observe. Never obtain new grants by probing during dispatch.
@@ -109,7 +112,7 @@ impl Capture {
 pub struct Image {
     bytes: Vec<u8>,
     expires: Instant,
-    owner: Weak<()>,
+    owner: Weak<Cell<bool>>,
     pub(super) handoff: Instant,
 }
 
@@ -117,8 +120,12 @@ impl Image {
     /// Move the PNG once before another exchange or session drop. Consume
     /// within the request deadline. The caller owns subsequent revocation.
     pub fn into_live_png(self) -> Option<(Vec<u8>, Instant)> {
-        self.owner.upgrade()?;
-        (Instant::now() < self.expires.min(self.handoff)).then_some((self.bytes, self.expires))
+        let received = self.owner.upgrade()?;
+        if Instant::now() >= self.expires.min(self.handoff) {
+            return None;
+        }
+        received.set(true);
+        Some((self.bytes, self.expires))
     }
 }
 
@@ -128,6 +135,13 @@ pub(super) struct Binding<D: Provider> {
     pub(super) state: D::State,
     pub(super) layout: D::Layout,
     pub(super) extent: Extent,
+    received: Rc<Cell<bool>>,
+}
+
+impl<D: Provider> Binding<D> {
+    pub(super) fn received(&self) -> bool {
+        self.received.get()
+    }
 }
 
 impl<D: Provider> Session<D> {
@@ -158,7 +172,10 @@ impl<D: Provider> Session<D> {
             window,
             observation: fresh()?,
         };
+        let received = Rc::new(Cell::new(false));
+        let owner = Rc::downgrade(&received);
         self.visual = Some(Binding {
+            received,
             reference,
             expires,
             state,
@@ -169,9 +186,6 @@ impl<D: Provider> Session<D> {
             "observation":reference, "width":extent.width, "height":extent.height,
             "scale_milli":extent.scale_milli, "png_bytes":png.len(), "elements":[]
         }});
-        let token = Rc::new(());
-        let owner = Rc::downgrade(&token);
-        self.attachment = Some(token);
         Ok((
             result,
             Image {

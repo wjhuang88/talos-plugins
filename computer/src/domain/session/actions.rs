@@ -212,7 +212,6 @@ struct Session<D: Provider> {
     // Drop controls before the inventory releases COM.
     observation: Option<Snapshot<D>>,
     visual: Option<visual::Binding<D>>,
-    attachment: Option<std::rc::Rc<()>>,
     images: bool,
     inputs: Inputs,
     inventory: Inventory<D>,
@@ -236,7 +235,6 @@ impl<D: Provider> Session<D> {
         Ok(Self {
             observation: None,
             visual: None,
-            attachment: None,
             images: false,
             inputs: Inputs::default(),
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
@@ -266,9 +264,10 @@ impl<D: Provider> Session<D> {
         cancelled: &AtomicBool,
         receive_images: bool,
     ) -> Result<(String, Option<Image>), &'static str> {
-        // Retire any previously returned, unconsumed attachment even if the
-        // next exchange is invalid, refused or cancelled before dispatch.
-        self.attachment = None;
+        // A caller that kept only the metadata cannot act on unseen pixels.
+        // Release both the unclaimed attachment and its authority even if this
+        // request is invalid or cancelled before dispatch.
+        self.visual.take_if(|view| !view.received());
         if self.ended {
             return Err("session ended");
         }
@@ -423,6 +422,7 @@ impl<D: Provider> Session<D> {
         check(self.id == Some(window.session) && self.listed == Some(window))?;
         let (app, parent, end) = self.inventory.resolve(window).ok_or(STALE)?;
         let expires = end.min(Instant::now() + LIFETIME);
+        app.begin(control.deadline.min(expires));
         let state = app.state(parent).ok_or(STALE)?;
         let live = || !control.stopped() && Instant::now() < expires;
         let eligible = app.controls(parent, live).ok_or(STALE)?;
@@ -473,6 +473,7 @@ impl<D: Provider> Session<D> {
             (Role::Button(_), Intent::Invoke) | (Role::Edit, Intent::Replace(_))
         ))?;
         let (app, parent, _) = self.inventory.resolve(window).ok_or(STALE)?;
+        app.begin(control.deadline.min(snapshot.expires));
         let live = || !control.stopped() && Instant::now() < snapshot.expires;
         let current = || live() && app.state(parent).as_ref() == Some(&snapshot.state) && live();
         check(current())?;
