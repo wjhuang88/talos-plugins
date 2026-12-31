@@ -1237,6 +1237,8 @@ native builders passed the [padded bitmap tests](../../computer/qualification/ma
 with and without diagnostic markers and the Swift fixture checks.
 These tests cover conversion and startup logic only.
 
+Follow the [Apple Silicon handoff in Chinese](../computer-macos-handoff.md)
+for the pinned checkout, operator approvals, case counts and device receipt.
 For the next [isolated button check](../../computer/qualification/macos/README.md#isolated-button-images),
 use a clean local checkout at the source above on a disposable,
 unlocked Apple Silicon console with one unobstructed display,
