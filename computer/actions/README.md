@@ -1,5 +1,8 @@
 # Native action sessions
 
+Check the [cross-platform contract and current host limits](compatibility.md)
+before choosing a build or adding a provider.
+
 Use [Linux AT-SPI](../qualification/linux/actions/README.md) or
 [macOS AX](../qualification/macos/README.md#isolated-semantic-actions)
 for the unpublished seven-operation producers. They use the

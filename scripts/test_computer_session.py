@@ -22,6 +22,16 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_producer_profiles_match_cross_platform_examples(self):
+        import check_computer_session as check
+        profiles = check.decode((WORKSPACE / "actions/profiles.json").read_bytes())
+        self.assertEqual(check.CAPABILITIES, profiles["session"])
+        self.assertEqual(check.SEMANTIC_ACTIONS, profiles["actions"])
+        self.assertEqual(check.BUTTON_CAPABILITIES, profiles["actions"] + profiles["visual_suffixes"][1])
+        self.assertEqual(check.ACTION_CAPABILITIES, profiles["actions"] + profiles["visual_suffixes"][-1])
+        for suffix in profiles["invalid_suffixes"]:
+            self.assertNotIn(suffix, profiles["visual_suffixes"])
+
     def test_unexpected_exit_discloses_only_known_categories(self):
         import signal
         from qualify_computer_actions import exit_reason

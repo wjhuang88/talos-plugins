@@ -69,6 +69,14 @@ BUTTON_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click"]
 def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
     require(not x11 or buttons, "expected the X11 button profile")
     require(not buttons or (actions and not visual), "conflicting visual profiles")
+    _passive_check(helper, actions, visual, buttons, x11, reject=False)
+    if actions:
+        # A separate connection exercises a typed failure. Never inventory or
+        # touch any application window, even on a graphical build.
+        _passive_check(helper, actions, visual, buttons, x11, reject=True)
+
+
+def _passive_check(helper, actions, visual, buttons, x11, *, reject):
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
@@ -87,12 +95,12 @@ def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
             ready = exchange(child, nonce, dict(type="hello", **hello))
             require(ready == dict(type="ready", session=nonce, **hello), "unexpected Computer ready")
 
-            def call(number, operation):
+            def call(number, operation, kind="result"):
                 request = dict(version="talos.computer.executor/v1", operation=operation)
                 reply = exchange(child, nonce, dict(type="request", id=number, timeout_ms=5000,
                                                     payload=json.dumps(request)))
                 payload = reply.pop("payload", None)
-                require(reply == dict(type="result", session=nonce, id=number)
+                require(reply == dict(type=kind, session=nonce, id=number)
                         and isinstance(payload, str) and 1 <= len(payload.encode()) <= 16384,
                         "unexpected Computer result frame")
                 return decode(payload)
@@ -106,15 +114,20 @@ def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
             elif buttons:
                 expected += (BUTTON_CAPABILITIES,)
             require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")
-            if actions:
+            if actions and not reject:
                 print("Computer actions visual support:", "observe" in caps["capabilities"])
             result = call(2, {"open_session": {}})
             identifier = result["session_opened"]
             value = uuid.UUID(identifier)
             require(value.version == 4 and str(value) == identifier and len(result) == 1,
                     "invalid Computer session identity")
-            require(call(3, {"close_session": {"session": identifier}}) == {"completed": {}},
-                    "Computer close failed")
+            if reject:
+                other = str(uuid.UUID(int=value.int ^ 1))
+                require(call(3, {"close_session": {"session": other}}, kind="error") == "stale_target",
+                        "Computer accepted unrelated session or lost typed refusal")
+            else:
+                require(call(3, {"close_session": {"session": identifier}}) == {"completed": {}},
+                        "Computer close failed")
             stopped = exchange(child, nonce, dict(type="stop"))
             require(stopped == dict(type="stopped", session=nonce), "Computer stop failed")
             child.stdin.close()

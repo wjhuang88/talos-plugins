@@ -1,6 +1,8 @@
 use super::*;
 use std::cell::{Cell, RefCell};
 
+mod contract;
+
 #[derive(Default)]
 struct Mock {
     probes: Cell<usize>,
@@ -577,7 +579,17 @@ fn graphical_subset(inputs: Inputs, suffix: &[&str]) -> (Test, Window) {
         )
         .unwrap();
     let response: Value = serde_json::from_str(&caps.0).unwrap();
-    assert_eq!(&response["capabilities"].as_array().unwrap()[7..], suffix);
+    let mut expected = vec![
+        "capabilities",
+        "open_session",
+        "list_windows",
+        "observe_semantic",
+        "invoke_element",
+        "set_value",
+        "close_session",
+    ];
+    expected.extend_from_slice(suffix);
+    assert_eq!(response, json!({"capabilities":expected}));
     assert!(caps.1.is_none());
     // A provider change cannot widen the negotiated set.
     app.inventory.bound().subset.set(None);
@@ -741,51 +753,6 @@ fn missing_visual_support_preserves_semantics() {
     );
     assert_eq!(app.inventory.bound().probes.get(), 0);
     assert_eq!(app.inventory.bound().captures.get(), 0);
-}
-
-#[test]
-fn negotiated_subset_gates_each_gesture_before_any_provider_call() {
-    for (inputs, suffix) in [
-        (Inputs::default(), &["observe"][..]),
-        (
-            Inputs {
-                click: true,
-                ..Inputs::default()
-            },
-            &["observe", "click"],
-        ),
-        (
-            Inputs {
-                scroll: true,
-                press_key: true,
-                ..Inputs::default()
-            },
-            &["observe", "scroll", "press_key"],
-        ),
-    ] {
-        for op in ["click", "scroll", "type_text", "press_key"] {
-            let (mut app, window) = graphical_subset(inputs, suffix);
-            let id = shot(&mut app, window);
-            let target = json!({"pixel":{"observation":id,"x":1,"y":0}});
-            let request = match op {
-                "click" => json!({"click":{"target":target}}),
-                "scroll" => json!({"scroll":{"target":target,"horizontal":0,"vertical":-1}}),
-                "type_text" => json!({"type_text":{"observation":id,"text":"hello"}}),
-                _ => json!({"press_key":{"observation":id,"key":"right"}}),
-            };
-            let probes = mock(&app, window).probes.get();
-            let value = send(&mut app, request);
-            let provider = mock(&app, window);
-            if suffix.contains(&op) {
-                assert_eq!(value, json!({"completed":{}}));
-                assert_eq!(provider.inputs.borrow().len(), 1);
-            } else {
-                assert_eq!(value, "unsupported");
-                assert_eq!(provider.probes.get(), probes);
-                assert!(provider.inputs.borrow().is_empty() && app.ended);
-            }
-        }
-    }
 }
 
 #[test]
