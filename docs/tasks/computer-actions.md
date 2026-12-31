@@ -1043,6 +1043,22 @@ flush a fixed marker before each group of checks. Allow only known
 markers and exit categories into the failure report. Never credit a
 partial result, print the input or error stream or retry the operation.
 
+### Fifth isolated AppKit image run
+
+At `21a8506569e2411f007a9e280822a00acc02f151` the
+[protected test](https://github.com/wjhuang88/talos-plugins/actions/runs/52902163008)
+reproduced both [reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/230#issuecomment-8244198942).
+The Apple Silicon and Intel workers on macOS 15.8.3 at 1× passed the
+three negative checks with zero images, clicks and guard events. Both
+preflight processes terminated with `SIGABRT` during `selection`,
+after the AX checks and before the filter and positive case. This
+localizes a failure to the native selector. It does not establish a
+particular system call or qualify observation or input.
+
+Use [test-only native stages](../../computer/qualification/macos/README.md#isolated-button-images)
+to separate the display, mode, window list and content filter checks.
+Keep the eligibility rules and the release protocol unchanged.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)

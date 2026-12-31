@@ -14,8 +14,36 @@ type Result<T> = std::result::Result<T, &'static str>;
 // exporting stderr, a stack trace, native metadata or any fixture data.
 fn entering(name: &'static str) {
     let mut output = std::io::stdout().lock();
-    writeln!(output, "\nTALOS_APPKIT_ENTER={name}").unwrap();
-    output.flush().unwrap();
+    let _ = writeln!(output, "\nTALOS_APPKIT_ENTER={name}");
+    let _ = output.flush();
+}
+
+// The instrumented Objective-C object is compiled separately for this
+// test. The C side can pass an integer only. No native strings or data.
+#[unsafe(no_mangle)]
+extern "C" fn talos_metadata_stage(stage: i32) {
+    let step = match stage {
+        1 => "pool",
+        2 => "preflight",
+        3 => "displays",
+        4 => "display-bounds",
+        5 => "mirror",
+        6 => "mode-copy",
+        7 => "mode-size",
+        8 => "mode-pixels",
+        9 => "mode-release",
+        10 => "window-list",
+        11 => "window-rows",
+        12 => "window-release",
+        13 => "access-again",
+        14 => "pool-end",
+        15 => "shareable",
+        16 => "shareable-rows",
+        17 => "window-filter",
+        18 => "filter-geometry",
+        _ => "unknown",
+    };
+    entering(step);
 }
 
 // Matches the private C selector. Only the test binary interprets failures.

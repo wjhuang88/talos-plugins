@@ -52,6 +52,20 @@ class SessionTests(unittest.TestCase):
                 metadata_result(status, out)
             self.assertNotIn("private", str(caught.exception))
 
+    def test_appkit_native_markers_are_fixed_and_test_only(self):
+        import re
+        from qualify_computer_ax_actions import PROBE_STEPS
+        actions = WORKSPACE / "src/macos/ax/actions"
+        source = (actions / "screen.m").read_text()
+        probe = (actions / "screen/probe.rs").read_text()
+        stages = re.findall(r"TALOS_STAGE\(([0-9]+)\);", source)
+        mapping = re.findall(r'([0-9]+) => "([a-z-]+)",', probe.split("// Matches the private C selector.")[0])
+        self.assertTrue(stages)
+        self.assertEqual(sorted(stages), sorted(key for key, _ in mapping))
+        self.assertEqual(len(set(stages)), len(stages))
+        self.assertTrue({value for _, value in mapping} <= PROBE_STEPS)
+        self.assertIn("#else\n#define TALOS_STAGE(n) ((void)0)\n#endif", source)
+
     def test_metadata_progress_cannot_approve_or_reveal_a_free_form_stage(self):
         import signal
         from qualify_computer_ax_actions import PROBE_STEPS, metadata_result

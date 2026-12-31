@@ -130,6 +130,9 @@ STAGES = frozenset("""
 PROBE_STEPS = frozenset("""
     launch bind inventory state children leaf role action parent bounds hit inspection selection
     layout recheck filter changed release finish readback
+    pool preflight displays display-bounds mirror mode-copy mode-size mode-pixels mode-release
+    window-list window-rows window-release access-again pool-end shareable shareable-rows
+    window-filter filter-geometry
 """.split())
 
 
@@ -202,7 +205,8 @@ def metadata_probe(app, fixture, target):
             "expected a fresh AppKit test directory")
     subprocess.run(["cargo", "test", "--locked", "--lib", "--no-run", "--no-default-features",
                     "--features", "macos-visual", "--target-dir", folder, "--target", target],
-                   cwd=COMPUTER, env=os.environ | {"MACOSX_DEPLOYMENT_TARGET": "15.0"},
+                   cwd=COMPUTER, env=os.environ | {"MACOSX_DEPLOYMENT_TARGET": "15.0",
+                                                    "TALOS_APPKIT_METADATA": "test"},
                    timeout=300, check=True)
     binaries = [path for path in (folder / target / "debug/deps").glob("talos_computer_helper-*")
                 if re.fullmatch("talos_computer_helper-[0-9a-f]{16}", path.name)]
