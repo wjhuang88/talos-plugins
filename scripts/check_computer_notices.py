@@ -26,6 +26,8 @@ ACTION_FEATURES = {
     "x86_64-apple-darwin": "macos-actions",
 }
 VISUAL_FEATURES = {
+    "x86_64-unknown-linux-musl": "x11-visual",
+    "aarch64-unknown-linux-musl": "x11-visual",
     "aarch64-apple-darwin": "macos-visual",
     "x86_64-apple-darwin": "macos-visual",
 }
@@ -33,7 +35,14 @@ REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 PLATFORMS = {"windows-uia": "Windows", "macos-ax": "macOS", "atspi": "Linux"}
 
 
-def notice_path(target):
+X11_ADDITIONS = {"gethostname v1.1.0": ("Apache-2.0", "LICENSE"),
+                 "x11rb v0.14.0": ("MIT OR Apache-2.0", "LICENSE-MIT"),
+                 "x11rb-protocol v0.14.0": ("MIT OR Apache-2.0", "LICENSE-MIT")}
+
+
+def notice_path(target, *, visual=False):
+    if visual and VISUAL_FEATURES[target] == "x11-visual":
+        return INVENTORY.with_name("COMPUTER-X11-NOTICES.txt")
     return INVENTORY.with_name(f"COMPUTER-{PLATFORMS[TARGETS[target]].upper()}-NOTICES.txt")
 
 
@@ -120,11 +129,55 @@ def inventory():
         entries = graph(target, feature, checksums)
         if target in ACTION_FEATURES and graph(target, ACTION_FEATURES[target], checksums) != entries:
             raise ValueError(f"{target} action dependencies require a separate notice review")
-        if target in VISUAL_FEATURES and graph(target, VISUAL_FEATURES[target], checksums) != entries:
+        if VISUAL_FEATURES.get(target) == "macos-visual" and graph(target, VISUAL_FEATURES[target], checksums) != entries:
             raise ValueError(f"{target} visual dependencies require a separate notice review")
         for key, details in entries.items():
             rows.setdefault((key, *details), []).append(target)
     return rows
+
+
+def x11_inventory():
+    lock = tomllib.loads((WORKSPACE / "Cargo.lock").read_text())
+    checksums = {f"{p['name']} v{p['version']}": p["checksum"]
+                 for p in lock["package"] if p.get("source") == REGISTRY}
+    rows = {}
+    for target, feature in VISUAL_FEATURES.items():
+        if feature != "x11-visual":
+            continue
+        original = graph(target, "atspi", checksums)
+        current = graph(target, feature, checksums)
+        if not original.items() <= current.items() or current.keys() - original.keys() != X11_ADDITIONS.keys():
+            raise ValueError("review X11 dependencies separately")
+        for key, (expected, _) in X11_ADDITIONS.items():
+            if current[key][1] != expected:
+                raise ValueError(f"review X11 license for {key}")
+            rows.setdefault((key, *current[key]), []).append(target)
+    if len(rows) != len(X11_ADDITIONS):
+        raise ValueError("inconsistent X11 dependency evidence")
+    return rows
+
+
+def x11_notices(rows):
+    target = "x86_64-unknown-linux-musl"
+    base = notice_path(target).read_text(encoding="utf-8")
+    header, separator, body = base.partition("========================================")
+    packages = [line.strip() for line in header.splitlines() if line.startswith("  ")]
+    if not packages or not body:
+        raise ValueError("missing Linux notices")
+    header = header.split("  " + packages[0], 1)[0].replace("--features atspi", "--features x11-visual")
+    header += "".join(f"  {name}\n" for name in sorted(packages + list(X11_ADDITIONS)))
+    metadata = json.loads(cargo("metadata", "--locked", "--no-default-features", "--features",
+                                "x11-visual", "--filter-platform", target, "--format-version", "1"))
+    dirs = {f"{p['name']} v{p['version']}": Path(p["manifest_path"]).parent for p in metadata["packages"]}
+    parts = [header + "\n" + separator + body.rstrip()]
+    for key, _, _, files in sorted(rows):
+        filename = X11_ADDITIONS[key][1]
+        content = (dirs[key] / filename).read_bytes()
+        if f"{filename}:{hashlib.sha256(content).hexdigest()}" not in files.split(","):
+            raise ValueError("changed X11 notice")
+        text = "\n".join(line.rstrip() for line in content.decode().splitlines()).strip()
+        parts.append(f"{separator}\n{key} ({filename})\n\n{text}")
+    return "\n\n".join(parts) + "\n"
 
 
 def render(rows):
@@ -216,7 +269,11 @@ def main():
         path = notice_path(next(target for target, value in TARGETS.items() if value == feature))
         if path.read_bytes() != desktop_notices(rows, feature).encode():
             raise ValueError(f"review the packaged notices in {path.name}")
-    print(f"Matched {len(rows)} crate records across {len(TARGETS)} targets")
+    extras = x11_inventory()
+    check(extras, INVENTORY.with_name("COMPUTER-X11-INVENTORY.tsv").read_text(encoding="utf-8"), args.strict)
+    if notice_path("x86_64-unknown-linux-musl", visual=True).read_bytes() != x11_notices(extras).encode():
+        raise ValueError("review X11 package notices")
+    print(f"Matched {len(rows)} native and {len(extras)} optional X11 crate records across {len(TARGETS)} targets")
 
 
 if __name__ == "__main__":

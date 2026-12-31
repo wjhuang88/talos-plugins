@@ -136,7 +136,7 @@ def record(target, helper, archive, tested, checksum, *, actions=False, visual=F
                 lock_sha256=digest(WORKSPACE / "Cargo.lock"),
                 helper_sha256=tested, helper_bytes=helper.stat().st_size,
                 asset=archive.name, bytes=archive.stat().st_size, sha256=checksum,
-                notices_sha256=digest(notice_path(target)), exchange=exchanges(actions),
+                notices_sha256=digest(notice_path(target, visual=visual)), exchange=exchanges(actions),
                 device=False, installed_host=False)
 
 
@@ -164,7 +164,7 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False, 
                     rust=RUST,
                     lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=name,
                     bytes=archive.stat().st_size, sha256=digest(archive),
-                    notices_sha256=digest(notice_path(target)), exchange=exchanges(actions),
+                    notices_sha256=digest(notice_path(target, visual=visual)), exchange=exchanges(actions),
                     device=False, installed_host=False)
     require(type(data) is dict and set(data) == set(expected) | {"helper_sha256", "helper_bytes"}
             and all(type(data[k]) is type(v) and data[k] == v for k, v in expected.items()),
@@ -177,7 +177,7 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False, 
     report = (f"static-only publisher=unverified talos-computer {version} {target} sha256:{expected['sha256']}\n"
               f"component talos-computer computer 1.0.0 ABI 1 plugins/talos-computer/helper{suffix} "
               f"{size} sha256:{tested}\n")
-    for entry, path in [("license", REPO / "LICENSE"), ("third-party-notices.txt", notice_path(target))]:
+    for entry, path in [("license", REPO / "LICENSE"), ("third-party-notices.txt", notice_path(target, visual=visual))]:
         report += f"asset assets/{entry} {path.stat().st_size} sha256:{digest(path)}\n"
     return archive, data, report
 

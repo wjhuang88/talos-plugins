@@ -685,7 +685,7 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
     def test_desktop_handoff_requires_fresh_identical_build_and_package(self):
         profiles = [(target, False, False) for target in (WINDOWS, APPLE_SILICON, INTEL_MAC)]
         profiles.extend((target, True, False) for target in ACTION_FEATURES)
-        profiles.extend((target, True, True) for target in (APPLE_SILICON, INTEL_MAC))
+        profiles.extend((target, True, True) for target in ACTION_FEATURES if target != WINDOWS)
         for (platform, actions, expected_visual), mismatch in product(profiles, ("helper", "archive", None)):
             with (self.subTest(platform=platform, mismatch=mismatch), TemporaryDirectory() as temp,
                   patch("test_computer_fixture.build") as build,
@@ -803,7 +803,7 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
         data = dict(source="a" * 40, target=platform, feature=profile, run="9", attempt="1",
                     lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=archive.name,
                     bytes=4, sha256=digest(archive), helper_sha256="b" * 64,
-                    helper_bytes=8, rust=RUST, notices_sha256=digest(notice_path(platform)),
+                    helper_bytes=8, rust=RUST, notices_sha256=digest(notice_path(platform, visual=visual)),
                     exchange={"--actions": EXCHANGE, "--session": EXCHANGE}, device=False, installed_host=False)
         args = (root, platform, data["source"], "9", "1")
         receipt.write_text(json.dumps(data))
