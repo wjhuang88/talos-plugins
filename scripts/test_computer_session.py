@@ -22,6 +22,21 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_unexpected_exit_discloses_only_known_categories(self):
+        import signal
+        from qualify_computer_actions import exit_reason
+        child = Mock()
+        with patch("os.name", "posix"):
+            for code, label in [(-signal.SIGABRT, "SIGABRT"), (-signal.SIGSEGV, "SIGSEGV"),
+                                (-signal.SIGINT, "other signal"), (252, "other exit"), (1, "session error")]:
+                child.wait.return_value = code
+                self.assertEqual(exit_reason(child), label)
+        with patch("os.name", "nt"):
+            child.wait.return_value = -1073741819
+            self.assertEqual(exit_reason(child), "access violation")
+        child.stderr.read.assert_not_called()
+        child.stdout.read.assert_not_called()
+
     def test_visual_workflow_is_a_separate_manual_grant(self):
         text = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
         self.assertEqual(text.split("on:\n", 1)[1].splitlines()[0], "  workflow_dispatch:")

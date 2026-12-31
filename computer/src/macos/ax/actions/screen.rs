@@ -74,9 +74,9 @@ pub(super) fn profile() -> Option<Inputs> {
 }
 
 impl Surface {
-    fn new(pid: i32, bounds: Bounds) -> Option<Self> {
+    fn from_ax(pid: i32, bounds: Bounds) -> Option<Self> {
         let [x, y, w, h] = bounds.whole()?;
-        let mut surface = Self {
+        Some(Self {
             pid,
             x,
             y,
@@ -85,9 +85,12 @@ impl Surface {
             window: 0,
             display: 0,
             scale: 0,
-        };
+        })
+    }
+
+    fn checked(mut self) -> Option<Self> {
         // SAFETY: Surface has the shared C layout, valid for this synchronous call.
-        unsafe { talos_surface(&mut surface) }.then_some(surface)
+        unsafe { talos_surface(&mut self) }.then_some(self)
     }
 
     fn relative(self, bounds: Bounds) -> Option<[u32; 4]> {
@@ -127,7 +130,9 @@ impl Layout {
         let live = || current() && app.active() && profile().is_some();
         live().then_some(())?;
         let parent = app.root.as_ref()?.related(kAXFocusedWindowAttribute)?;
-        let surface = Surface::new(app.process.pid, state.bounds)?;
+        // Reject private and unrecognized AX children before querying
+        // WindowServer. The AX rectangle alone suffices for this pass.
+        let geometry = Surface::from_ax(app.process.pid, state.bounds)?;
         let mut controls = Vec::new();
         let mut title_bottom = 0;
         for child in parent.elements(kAXChildrenAttribute, MAX_CONTROLS)? {
@@ -137,7 +142,7 @@ impl Layout {
             // A titled NSWindow can also expose its own noninteractive title.
             // Never read the text or disclose any part of that strip.
             if child.matches(kAXRoleAttribute, kAXStaticTextRole)? {
-                let [_, y, _, h] = surface.relative(child.bounds()?)?;
+                let [_, y, _, h] = geometry.relative(child.bounds()?)?;
                 if title_bottom != 0
                     || parent.related(kAXTitleUIElementAttribute)? != child
                     || y + h > 48
@@ -152,6 +157,14 @@ impl Layout {
             }
             controls.push(app.inspect(&parent, &child, state, live)??);
         }
+        if controls.is_empty()
+            || !(state.focused == parent
+                || controls.iter().any(|c| c.handle.element == state.focused))
+            || !live()
+        {
+            return None;
+        }
+        let surface = geometry.checked()?;
         let buttons = Buttons::new(
             (surface.width, surface.height),
             surface.scale,
@@ -161,11 +174,7 @@ impl Layout {
                 (rect[1] >= title_bottom).then_some(rect)
             },
         )?;
-        if !(state.focused == parent || controls.iter().any(|c| c.handle.element == state.focused))
-            || !live()
-            || Surface::new(app.process.pid, state.bounds)? != surface
-            || !current()
-        {
+        if !live() || geometry.checked()? != surface || !current() {
             return None;
         }
         Some(Self {
@@ -252,7 +261,7 @@ impl Layout {
                                 && fresh()))
                 },
                 &current,
-                || Surface::new(app.process.pid, state.bounds) == Some(self.surface),
+                || self.surface.checked() == Some(self.surface),
                 || {
                     app.root
                         .as_ref()

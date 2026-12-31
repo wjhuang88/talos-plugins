@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import signal
 import subprocess
 from tempfile import TemporaryDirectory
 import threading
@@ -75,6 +76,11 @@ def exit_reason(child):
         code = child.wait(timeout=1)
     except subprocess.TimeoutExpired:
         return "still running"
+    if os.name == "posix" and -signal.NSIG < code < 0:
+        for name in ("SIGABRT", "SIGSEGV", "SIGBUS", "SIGTRAP", "SIGKILL", "SIGILL", "SIGTERM", "SIGSYS"):
+            if getattr(signal, name, None) == -code:
+                return name
+        return "other signal"
     return {0: "normal exit", 1: "session error", 101: "panic", 0xc0000005: "access violation",
             0xc00000fd: "stack overflow", 0xc0000374: "heap corruption",
             0xc0000409: "fast fail", 0x80000003: "breakpoint",
