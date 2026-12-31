@@ -134,8 +134,9 @@ PROBE_STEPS = frozenset("""
 
 
 def metadata_result(status, stdout):
-    lines = re.findall(rb"^TALOS_APPKIT_STAGE=([a-z-]+)$", stdout, re.MULTILINE)
-    stage = lines[0].decode("ascii") if len(lines) == 1 else None
+    lines = [line for line in stdout.split(b"\n") if line.startswith(b"TALOS_APPKIT_STAGE=")]
+    match = re.fullmatch(rb"TALOS_APPKIT_STAGE=([a-z-]+)", lines[0]) if len(lines) == 1 else None
+    stage = match[1].decode("ascii") if match else None
     if stage not in STAGES:
         markers = re.findall(rb"^TALOS_APPKIT_ENTER=([a-z-]+)$", stdout, re.MULTILINE)
         last = markers[-1].decode("ascii") if markers else None

@@ -45,7 +45,9 @@ class SessionTests(unittest.TestCase):
             with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "stopped at " + stage):
                 metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
         for status, out in [(1, ready), (0, b""), (0, ready * 2), (0, b"TALOS_APPKIT_STAGE=private"),
-                            (1, b"TALOS_APPKIT_STAGE=ready private"), (1, b"private")]:
+                            (1, b"TALOS_APPKIT_STAGE=ready private"), (1, b"private"),
+                            (0, ready + b"TALOS_APPKIT_STAGE=ready private"),
+                            (0, b"TALOS_APPKIT_STAGE=\xff\n" + ready)]:
             with self.assertRaises(ValueError) as caught:
                 metadata_result(status, out)
             self.assertNotIn("private", str(caught.exception))
