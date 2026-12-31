@@ -354,6 +354,102 @@ class SessionTests(unittest.TestCase):
                 self.assertEqual(module.mock_calls, [])
 
     @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_extended_seat_requires_both_grants_and_a_dedicated_boot(self):
+        import runpy
+
+        folder = WORKSPACE / "qualification/linux/actions"
+        path = folder / "seat_full.py"
+        modules = {name: Mock() for name in ("driver", "buttons", "full")}
+        with (patch.dict(sys.modules, modules), patch("subprocess.Popen") as process):
+            seat = SimpleNamespace(**runpy.run_path(str(folder / "seat.py")))
+            sys.modules["seat"] = seat
+            grants = ["--approve-isolated-seat", "--approve-local-actions"]
+            for args in ([], grants, ["x11-full"], [grants[0], "x11-full"], [grants[1], "x11-full"],
+                         [*grants, "x11-full", "42"], [*reversed(grants), "x11-full"]):
+                with patch.object(sys, "argv", [str(path), *args]), self.assertRaises(SystemExit) as error:
+                    runpy.run_path(str(path), run_name="__main__")
+                self.assertEqual(error.exception.code, 2)
+            for case in ("x11-full", "x11-full-exit", "wayland-full", "wayland-full-exit"):
+                with (patch.object(sys, "argv", [str(path), *grants, case]),
+                      self.assertRaisesRegex(ValueError, "isolated guest launcher")):
+                    runpy.run_path(str(path), run_name="__main__")
+                with self.assertRaisesRegex(ValueError, "unknown seat case"):
+                    seat.guest(case)
+            for case in ("x11", "wayland", "x11-buttons", "x11-exit", "wayland-exit", "unknown"):
+                with self.assertRaisesRegex(ValueError, "unknown seat case"):
+                    seat.guest(case, full=True)
+            process.assert_not_called()
+            for module in modules.values():
+                self.assertEqual(module.mock_calls, [])
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_visual_seat_denial_uses_one_binding_per_session(self):
+        import runpy
+
+        folder = WORKSPACE / "qualification/linux/actions"
+        modules = {name: Mock() for name in ("driver", "buttons", "full")}
+        with (patch.dict(sys.modules, modules), patch("subprocess.Popen") as process):
+            sys.modules["seat"] = SimpleNamespace(**runpy.run_path(str(folder / "seat.py")))
+            driver = runpy.run_path(str(folder / "seat_full.py"))
+            operations = ("observe", "click", "scroll", "type_text", "press_key")
+            self.assertEqual(driver["OPERATIONS"], operations)
+            app = object()
+            sessions = [Mock(window={"window": n}) for n in range(5)]
+            clients = Mock(side_effect=[nullcontext(s) for s in sessions])
+            withdraw = Mock(return_value=nullcontext())
+            observe = Mock(side_effect=[1, 2, 3, 4])
+            finish = Mock()
+            with patch.dict(driver["operation"].__globals__, {
+                    "application": Mock(return_value=nullcontext(app)), "client": clients,
+                    "withdrawn": withdraw, "observe": observe, "finish": finish}):
+                driver["deny"]("wayland", "seat-back")
+                with self.assertRaisesRegex(ValueError, "unknown gesture"):
+                    driver["operation"](sessions[0], "wrong")
+            withdraw.assert_called_once_with("seat-back")
+            self.assertEqual([c.args[0] for c in observe.call_args_list], sessions[1:])
+            for s, command in zip(sessions, (
+                    {"observe": sessions[0].window},
+                    {"click": {"target": {"pixel": dict(observation=1, x=200, y=28)}}},
+                    {"scroll": dict(target={"pixel": dict(observation=2, x=200, y=120)}, horizontal=2, vertical=0)},
+                    {"type_text": dict(observation=3, text="中文🦀")},
+                    {"press_key": dict(observation=4, key="enter")}), strict=True):
+                self.assertEqual(s.mock_calls, [call.call(command, error="stale_target"), call.stop(close=False)])
+            finish.assert_called_once_with(app, "0 0 0 0 5 0 0 0")
+            process.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_x11_counter_includes_first_connection_until_last_close(self):
+        from contextlib import contextmanager
+        import runpy
+
+        events = []
+
+        @contextmanager
+        def count(n):
+            events.append(("start", n))
+            yield
+            events.append("stop")
+
+        @contextmanager
+        def client(*_):
+            events.append("open")
+            yield Mock()
+            events.append("close")
+
+        folder = WORKSPACE / "qualification/linux/actions"
+        with (patch.dict(sys.modules, {k: Mock() for k in ("driver", "buttons", "full")}),
+              patch("subprocess.Popen") as process):
+            sys.modules["seat"] = SimpleNamespace(**runpy.run_path(str(folder / "seat.py")))
+            driver = runpy.run_path(str(folder / "seat_full.py"))
+            with patch.dict(driver["operation"].__globals__, {
+                    "application": Mock(return_value=nullcontext(object())), "client": client,
+                    "read_count": count, "observe": Mock(), "withdrawn": Mock(return_value=nullcontext()),
+                    "finish": Mock(side_effect=lambda *_: events.append("readback"))}):
+                driver["deny"]("x11", "hint")
+            self.assertEqual(events, [("start", 4)] + ["open"] * 5 + ["readback"] + ["close"] * 5 + ["stop"])
+            process.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
     def test_seat_guards_reject_another_boot_or_display_before_launch(self):
         import os
         import runpy
@@ -386,6 +482,25 @@ class SessionTests(unittest.TestCase):
                                                                     "/sys/class/block": []}[str(p)])),
                       self.assertRaisesRegex(ValueError, reason)):
                     guest("x11")
+            for platform, change, reason in [
+                ("x11", {"SWAYSOCK": "/run/user/1000/sway-ipc.1000.3.sock"}, "mixed display"),
+                ("x11", {"XAUTHORITY": ""}, "display authority"),
+                ("wayland", {}, "private Sway"),
+                ("wayland", {"SWAYSOCK": "/tmp/sway-ipc.1000.3.sock"}, "private Sway"),
+                ("wayland", {"SWAYSOCK": "/run/user/1000/sway-ipc.1001.3.sock"}, "private Sway"),
+            ]:
+                case = platform + "-full"
+                files["/proc/cmdline"] = "talos.test=seat-" + case
+                base = env | dict(GDK_BACKEND=platform, XDG_SESSION_TYPE=platform)
+                if platform == "wayland":
+                    del base["DISPLAY"]
+                    base["WAYLAND_DISPLAY"] = "wayland-1"
+                with (self.subTest(case=case, change=change), patch.dict(os.environ, base | change, clear=True),
+                      patch.object(Path, "read_text", lambda p: files[str(p)]),
+                      patch.object(Path, "iterdir", lambda p: iter({"/sys/class/net": [Path("lo")],
+                                                                    "/sys/class/block": []}[str(p)])),
+                      self.assertRaisesRegex(ValueError, reason)):
+                    guest(case, full=True)
             child.assert_not_called()
             for module in modules.values():
                 self.assertEqual(module.mock_calls, [])

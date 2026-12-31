@@ -135,10 +135,74 @@ and Ubuntu GTK 4.24.1 reproduced the 25 X11 and 30 + 24 Sway checks.
 The nine capture fences all reported zero late images. Both suites used
 a private test login service.
 
-Real logins, application-specific effects, macOS permissions and
-Windows device checks remain open for this revision. No distribution,
-external model transfer or installed-host acceptance is inferred here.
-The remaining sections record earlier milestones at their stated SHAs.
+### Visual actions across Linux login changes
+
+On 2026-12-31 UTC a clean build at
+[`96824668`](https://github.com/wjhuang88/talos-plugins/commit/96824668f98d4b6c97d59828852d31c53f686ab1)
+reproduced the x86_64 helper and package above, byte for byte with
+[main at ec7acd3a](https://github.com/wjhuang88/talos-plugins/pull/240#issuecomment-8259542091).
+The [guest procedure](../../computer/qualification/linux/actions/seat.md)
+and [four additional cases](../../computer/qualification/linux/actions/seat.md#complete-visual-actions)
+used nine separate diskless QEMU 11.2.0 KVM boots. The only targets
+were new GTK fixtures. There was no network outside the guest, host
+desktop, forwarded input, shared directory or persistent disk.
+
+| Local test input | SHA-256 |
+| --- | --- |
+| Initial GTK application | `05ef9c45bd63a7c7d0f1fe9dd36cbe765c3f603cb561f3e45a109c02e45ed561` |
+| Extended GTK application | `881cba5bcf502a4f94670a705b3c7c1eaca7a255d75617293051dd30c3aa9065` |
+| X RECORD counter | `3d1ca3736d746bfc228a84c3bdba299bf833db19dcae0f0785c58ba8f8a4a396` |
+| Sway with the private visibility check | `eb6276b57f1d2ff110c4a732638e7d6cd8184c0d983668b66923b4567981c92a` |
+
+Linux 7.3.11-arch1-2, PAM and systemd 263 registered the local
+graphical user on seat0 and tty1 with the guest's real logind. GTK
+4.24.2 and AT-SPI 2.62.2 used Xvfb 26.1.0 or a native Wayland toplevel
+on nested Sway 1.12 with `talos_scene_v2`, Pixman and Xwayland disabled.
+The helper had only the approved session bus and route variables.
+The controller switched VTs in a fixed order and checked login exits.
+The driver checked the active VT and the corresponding logind state.
+
+| Check | X11 | Wayland |
+| --- | ---: | ---: |
+| Withdrawal refusals in the [five original cases](#diskless-linux-login-and-lock-checks) | 20 | 10 |
+| Extended application cases with independent readback | 6 | 6 |
+| Withdrawal refusals in the four additional cases | 25 | 25 |
+| Logins terminated with an unused reference | 2 | 2 |
+
+On each backend the six cases together exercised semantic activation, pixel
+activation, scroll, all eight registered key pairs, replacement and
+insertion. The other cases covered an unregistered editor, ignored or
+diverted delivery and a discarded receipt. There were no guard or
+duplicate effects. No uncertain action was retried. The refusal of a
+confirmed insertion's consumed reference under a new request ID and the
+unregistered key check are separate from the withdrawal counts.
+
+Each of five extended withdrawal groups held independent observe, click,
+scroll, insert and key requests. These covered setting the lock hint,
+setting then clearing it, switching VTs, returning before use, and a
+live locker. All 80 withdrawal probes across the nine boots returned
+`stale_target` with zero effects within the ten-second test bounds.
+The lockers (i3lock 2.16 and Swaylock 1.8.6) reported ready and GTK
+lost activation while `LockedHint` still read `no`. The driver never
+targeted the locker or attempted to unlock it. Each locked guest was
+discarded.
+
+Review caught a blind spot in the first X11 measurement.
+[X RECORD](https://www.x.org/releases/current/doc/recordproto/record.html)
+only includes new connections with `FutureClients`. Exclude the early
+measurements. In each final extended X11 withdrawal group the observer ran before
+the first helper connection through application readback and the last
+helper exit. It saw exactly four GetImage requests, all accounted for
+by the four preparatory observations. No Wayland read count is inferred.
+
+For each termination, the controller held both pidfds while the pipes
+were open. Within ten seconds of ending only that test login, both
+processes exited, the session and its cgroup disappeared and logind
+remained active. Physical logins, ARM64 system transitions, other
+lockers, installed-client supervision, macOS permissions and Windows
+device checks remain separate. No distribution or external model
+transfer took place. The following milestones retain their original
+scope and source revisions.
 
 ## Delivery sequence
 
