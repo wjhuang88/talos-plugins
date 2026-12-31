@@ -34,13 +34,22 @@ elif [[ $1 == wayland || $1 == refusal || $1 == source || $1 == sway || $1 == st
         if [[ $1 == source || $1 == sway || $1 == stock ]]; then
             printf "for_window [app_id=\".*\"] floating enable, resize set width 400 px height 224 px, move position center\n" >> /tmp/sway.conf
         fi
-        WLR_BACKENDS=x11 WLR_RENDERER=pixman /sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
+        if [[ $1 == sway ]]; then
+            # Private compositor only. Keep one fixed line per capture request.
+            # The helper receives neither this flag nor any diagnostic pipe.
+            WAYLAND_DEBUG=server WLR_BACKENDS=x11 WLR_RENDERER=pixman /sway -c /tmp/sway.conf \
+              >/dev/null 2> >(LC_ALL=C grep --line-buffered -oE "ext_image_copy_capture_frame_v1[@#][0-9]+[.]capture[(][)]" \
+                            | sed -u "s/.*[.]//" > /tmp/captures) &
+        else
+            WLR_BACKENDS=x11 WLR_RENDERER=pixman /sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
+        fi
         kind=sway
     else
         niri --config /dev/null >/tmp/niri.log 2>&1 &
         kind=niri
     fi
     compositor=$!
+    if [[ $1 == sway ]]; then export FIXTURE_SERVER=$compositor; fi
     for _ in {1..200}; do
         test -S /tmp/runtime/wayland-1 && break
         sleep 0.05

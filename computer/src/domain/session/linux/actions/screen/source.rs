@@ -52,13 +52,12 @@ impl Source {
             Self::Wayland(s) => s.current(end),
         }
     }
-    // A layer-shell surface need not generate an IPC event. After the
-    // last potentially slow widget or login query, ask the compositor
-    // again, leaving only a short final sampling window.
-    pub(super) fn final_scene(&self, end: Instant) -> bool {
+    // Only before the last async login1 barrier. A later Sway transition
+    // will invalidate the subscribed socket without another blocking read.
+    pub(super) fn before_disclosure(&self, end: Instant) -> bool {
         match self {
             Self::X11(_, s) => s.quiet(),
-            Self::Wayland(s) => s.final_scene(end),
+            Self::Wayland(s) => s.current(end),
         }
     }
 

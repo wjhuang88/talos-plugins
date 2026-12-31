@@ -10,6 +10,7 @@ from driver import HERE, MODE, child, until
 from qualify_computer_actions import Session, change, line
 from qualify_computer_buttons import drive, observe
 from wayland import Sway
+from sway_race import captures, race
 
 AREAS = [(4, 4, 396, 108), (4, 116, 396, 220)]
 
@@ -51,7 +52,7 @@ def obscure(server, app, client, key, case):
     return 0
 
 
-def run(server, env, case):
+def run(server, env, case, login):
     require(not server.windows(), "expected empty private compositor")
     MODE.write_text("normal")
     with child(["/actions-app", "--isolated-buttons"]) as app:
@@ -64,6 +65,8 @@ def run(server, env, case):
                 client.call({"observe": client.window}, error=True)
                 client.stop(close=False)
                 count = 0
+            elif case.startswith(("capture-", "write-", "handoff-")):
+                count = race(server, app, client, login, case, AREAS)
             elif case.startswith(("popup-", "layer-")):
                 count = obscure(server, app, client, key, case)
             elif case == "lock":
@@ -112,12 +115,16 @@ if __name__ == "__main__":
                                           "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
         env["SWAYSOCK"] = str(server.path)
         if sys.argv[2] == "stock":
-            run(server, env, "stock")
+            run(server, env, "stock", login)
             raise SystemExit(0)
-        for case in ("layer-before", "layer-after", "layer-return",
-                     "popup-before", "popup-after", "popup-return", "deny", "click", "margin", "stale", "relist", "duplicate", "rename",
+        require(captures() == 0, "unexpected initial capture")
+        run(server, env, "click", login)
+        until(lambda: captures() == 1)
+        for case in ("capture-lock", "write-lock", "handoff-lock", "capture-popup", "write-popup",
+                     "handoff-popup", "layer-before", "layer-after", "layer-return",
+                     "popup-before", "popup-after", "popup-return", "deny", "margin", "stale", "relist", "duplicate", "rename",
                      "disable", "focus", "secure-before", "secure", "lock", "overlap", "return", "lost"):
             print("Checking", case)
-            run(server, env, case)
+            run(server, env, case, login)
         from full import suite
         suite(server)

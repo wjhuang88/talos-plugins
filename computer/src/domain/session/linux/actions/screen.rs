@@ -90,9 +90,9 @@ impl Layout {
             && current()
     }
 
-    // Run this async barrier *after* any synchronous round trip to X.
-    // On this current-thread runtime the lock stream cannot advance
-    // while the X server is stalled.
+    // The current-thread runtime cannot receive lock signals during a
+    // synchronous X11 or Sway query. Keep the async login1 barrier last.
+    // Then inspect event sockets without waiting for any further reply.
     async fn interactive(bus: &DesktopBus, app: &Application) -> bool {
         bus.login.interactive(&bus.system).await && bus.watch.unchanged() && app.process.live()
     }
@@ -105,11 +105,12 @@ impl Layout {
             .deadline
             .get()
             .min(Instant::now() + Duration::from_millis(250));
-        run(runtime, last, async {
-            Self::interactive(bus, app).await.then_some(())
-        })
-        .is_some()
-            && self.screen.final_scene(last)
+        self.screen.before_disclosure(last)
+            && run(runtime, last, async {
+                Self::interactive(bus, app).await.then_some(())
+            })
+            .is_some()
+            && self.screen.quiet()
             && bus.watch.unchanged()
             && app.process.live()
             && Instant::now() < last
@@ -209,7 +210,6 @@ impl Layout {
             }
             let index = delivery.index(&target).await?;
             if !fresh()
-                || !self.screen.final_scene(last)
                 || !bus.watch.unchanged()
                 || !app.process.live()
                 || !self.screen.quiet()

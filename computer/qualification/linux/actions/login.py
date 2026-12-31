@@ -36,13 +36,17 @@ def prop(bus, sender, path, interface, key):
         while MODE.read_text() == "hold":
             GLib.usleep(10000)
     if key == "LockedHint" and mode == "pause":
-        # Only the Xvfb launched by this private, PID-isolated fixture.
+        # Only the Xvfb or Sway launched inside this private PID namespace.
         # A pidfd prevents resumption or suspension of a recycled PID.
         import signal
         pid = int(os.environ["FIXTURE_SERVER"])
         server = os.pidfd_open(pid)
-        if (pid <= 1 or os.environ.get("DISPLAY") != ":37" or not Path("/reads").is_file()
-                or os.readlink(f"/proc/{pid}/exe") not in ("/usr/bin/Xvfb", "/usr/lib/xorg/Xvfb")):
+        binary = os.readlink(f"/proc/{pid}/exe")
+        x11 = (os.environ.get("DISPLAY") == ":37" and Path("/reads").is_file()
+               and binary in ("/usr/bin/Xvfb", "/usr/lib/xorg/Xvfb"))
+        wayland = (os.environ.get("WAYLAND_DISPLAY") == "wayland-1" and "DISPLAY" not in os.environ
+                   and Path("/layer").is_file() and binary == "/sway")
+        if pid <= 1 or not (x11 or wayland):
             raise SystemExit(2)
         MODE.write_text("paused")
         signal.pidfd_send_signal(server, signal.SIGSTOP)
@@ -58,7 +62,7 @@ def prop(bus, sender, path, interface, key):
             bus.emit_signal(None, SESSION, SERVICE + ".Session", "Lock", None)
             bus.flush_sync(None)
             print("LOCKED", flush=True)
-            GLib.timeout_add(40, resume)
+            GLib.timeout_add(15 if wayland else 40, resume)
             return False
 
         GLib.timeout_add(20, lock)

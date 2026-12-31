@@ -219,7 +219,7 @@ pub(super) fn subscribe(socket: &UnixStream) -> Option<()> {
     let data = query(
         socket,
         2,
-        br#"["window","workspace","output","shutdown","mode"]"#,
+        br#"["window","workspace","output","shutdown","mode","talos_scene_v1"]"#,
     )?;
     serde_json::from_slice::<Receipt>(&data)
         .ok()?

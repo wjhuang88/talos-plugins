@@ -12,6 +12,7 @@ REVISION = "88869399f421d9180dd8b6ed0b5a1f4a3585d252"
 ARCHIVE = "ce99acaba09282e565313699636f767a62c4d6aa772c036b3dd26762be8e0676"
 LICENSE = "bd35722bff46327f5eded1d211207277bbe043d2a22048b282c42ef801593b8b"
 IPC = "9745a98ebc60fa828516e40e2ba38d2e5d0df0387be3a91953b10fb16f4f84a8"
+EVENTS = "2af7f2449cf42474ab17678133fe5425fb80f5ed749234ae0022b3761a4a4d9c"
 SERVER = "3b7d2c5a6c85a000e3f953fef6b4886b1341c7e8189cf74098d53382b2edd318"
 
 
@@ -22,10 +23,8 @@ def verified(path, expected):
     return data
 
 
-def change(path, digest, key, replacement):
+def change(path, digest, key, replacement, *extra):
     text = verified(path, digest).decode()
-    if text.count(key) != 1:
-        raise SystemExit("Sway source drift")
     if digest == IPC:
         # libinput 1.33 adds two values after the 1.12 release. Preserve
         # Sway's "unknown" default for these read-only input descriptions.
@@ -34,7 +33,11 @@ def change(path, digest, key, replacement):
             if text.count(switch) != 1:
                 raise SystemExit("Unexpected libinput selector")
             text = text.replace(switch, switch + "\n\t\tdefault: break;")
-    path.write_text(text.replace(key, replacement))
+    for name, value in ((key, replacement), *extra):
+        if text.count(name) != 1:
+            raise SystemExit("Sway source drift")
+        text = text.replace(name, value)
+    path.write_text(text)
 
 
 def build(archive, dest):
@@ -57,6 +60,16 @@ def build(archive, dest):
         change(source / "sway/server.c", SERVER, hook,
                "\textern void talos_watch(struct wlr_compositor *);\n"
                "\ttalos_watch(server->compositor);\n" + hook)
+        events = header.with_name("talos-event.h")
+        shutil.copyfile(events, source / "sway/talos-event.h")
+        before = "void ipc_event_workspace("
+        release = "list_free(ipc_client_list);"
+        first = 'if (strcmp(event_type, "workspace") == 0) {'
+        change(source / "sway/ipc-server.c", EVENTS, before, '#include "talos-event.h"\n' + before,
+               (release, release + "\n\tipc_client_list = NULL;"),
+               (first, 'if (strcmp(event_type, "talos_scene_v1") == 0) {\n'
+                       '\t\t\t\tclient->subscribed_events |= event_mask(TALOS_SCENE_EVENT);\n'
+                       '\t\t\t} else ' + first))
         out = Path(tmp) / "out"
         subprocess.run(["meson", "setup", "--wrap-mode=nofallback", "-Dswaynag=false",
                         "-Dswaybar=false", "-Dman-pages=disabled", out, source], check=True)
@@ -66,7 +79,7 @@ def build(archive, dest):
         program = dest / "sway"
         shutil.copy(out / "sway/sway", program)
         print(f"Sway {REVISION} with read-only talos_scene_v1")
-        for item in (archive, header, Path(__file__), program):
+        for item in (archive, header, events, Path(__file__), program):
             print(hashlib.sha256(item.read_bytes()).hexdigest(), item.name)
 
 

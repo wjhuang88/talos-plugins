@@ -8,6 +8,7 @@
 
 // The toplevel inventory does not contain layer-shell surfaces or popups.
 // Record map and unmap transitions even between two equal inventories.
+extern void talos_scene_changed(void);
 static uint64_t generation;
 static struct wl_list tracked;
 static struct wl_listener created;
@@ -23,6 +24,7 @@ static void transition(struct wl_listener *listener, void *data) {
     (void)data;
     if (generation) {
         generation = generation == INT64_MAX ? 0 : generation + 1;
+        talos_scene_changed();
     }
 }
 
@@ -44,6 +46,7 @@ static void track_surface(struct wl_listener *listener, void *data) {
     struct tracked_surface *t = calloc(1, sizeof(*t));
     if (!t) {
         generation = 0;
+        talos_scene_changed();
         return;
     }
     t->surface = surface;
