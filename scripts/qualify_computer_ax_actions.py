@@ -1,12 +1,13 @@
 """Opt-in AppKit test of a fresh macOS source build in a disposable login."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import os
 from pathlib import Path
 import platform
 import re
 import signal
 import subprocess
+import time
 from tempfile import TemporaryDirectory
 from threading import Timer
 
@@ -133,6 +134,49 @@ def metadata_result(status, stdout):
     require(status == 0 and stage == "ready", f"AppKit metadata probe stopped at {stage}")
 
 
+def run_metadata_probe(binary, directory, *, timeout=40):
+    """Confine cancellation to the test and its own not-yet-ready children."""
+    cancelled = False
+
+    def cancel(*_):
+        nonlocal cancelled
+        cancelled = True
+
+    # Record interrupts even while Popen is returning the new group ID.
+    # Keep the handlers until the child has been reaped.
+    saved = {}
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            saved[sig] = signal.signal(sig, cancel)
+        name = "macos::ax::actions::screen::probe::isolated_appkit_metadata"
+        with subprocess.Popen([binary, "--ignored", "--exact", name, "--nocapture"],
+                              env={"TALOS_LOCAL_BUTTON_PROBE": "approved"}, cwd=directory,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              start_new_session=True) as child:
+            try:
+                end = time.monotonic() + timeout
+                while not cancelled:
+                    left = end - time.monotonic()
+                    if left <= 0:
+                        raise ValueError("AppKit metadata probe timed out")
+                    try:
+                        out, _ = child.communicate(timeout=min(left, 0.25))
+                        break
+                    except subprocess.TimeoutExpired:
+                        continue
+            finally:
+                if child.returncode is None:
+                    with suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+                    child.wait(timeout=5)
+    finally:
+        for sig, previous in saved.items():
+            signal.signal(sig, previous)
+    if cancelled:
+        raise KeyboardInterrupt
+    metadata_result(child.returncode, out)
+
+
 def metadata_probe(app, fixture, target):
     """One fresh AppKit child. Check the actual native selectors without reading pixels."""
     folder = app.parent / "probe"
@@ -146,18 +190,7 @@ def metadata_probe(app, fixture, target):
                 if re.fullmatch("talos_computer_helper-[0-9a-f]{16}", path.name)]
     require(len(binaries) == 1 and binaries[0].is_file() and not binaries[0].is_symlink()
             and not app.is_symlink() and digest(app) == fixture, "expected local AppKit test binaries")
-    name = "macos::ax::actions::screen::probe::isolated_appkit_metadata"
-    with subprocess.Popen([binaries[0], "--ignored", "--exact", name, "--nocapture"],
-                          env={"TALOS_LOCAL_BUTTON_PROBE": "approved"}, cwd=app.parent,
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          start_new_session=True) as child:
-        try:
-            out, _ = child.communicate(timeout=40)
-        except subprocess.TimeoutExpired:
-            os.killpg(child.pid, signal.SIGKILL)
-            child.wait(timeout=5)
-            raise ValueError("AppKit metadata probe timed out") from None
-    metadata_result(child.returncode, out)
+    run_metadata_probe(binaries[0], app.parent)
     print("PASS AppKit metadata and filter only, clicks=0 guard=0", flush=True)
 
 

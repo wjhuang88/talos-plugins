@@ -4,7 +4,7 @@ use super::*;
 use crate::domain::session::native::Desktop;
 use std::{
     io::{BufRead, BufReader, Write},
-    process::{Command, Stdio},
+    process::{Child as AppKitChild, Command, Stdio},
 };
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -39,8 +39,11 @@ fn inspect(pid: u32) -> Result<()> {
     };
     let state = app.state(parent).ok_or("state")?;
     let current = || live() && app.state(parent).as_ref() == Some(&state) && live();
-    if !current() || profile().is_none() {
+    if !current() {
         return Err("active");
+    }
+    if profile().is_none() {
+        return Err("access");
     }
     let mut surface = Surface::from_ax(app.process.pid, state.bounds).ok_or("points")?;
     let mut buttons = 0;
@@ -51,12 +54,11 @@ fn inspect(pid: u32) -> Result<()> {
         if !current() || child.pid() != Some(app.process.pid) {
             return Err("owner");
         }
-        if !leaf(&child) {
-            return Err(match child.attribute(kAXChildrenAttribute) {
-                Err(code) if code == kAXErrorNoValue => "child-value",
-                Err(_) => "child-error",
-                Ok(_) => "nonleaf",
-            });
+        match leaf(&child) {
+            Ok(true) => {}
+            Ok(false) => return Err("nonleaf"),
+            Err(code) if code == kAXErrorNoValue => return Err("child-value"),
+            Err(_) => return Err("child-error"),
         }
         if child.matches(kAXRoleAttribute, kAXStaticTextRole) == Some(true) {
             if parent.related(kAXTitleUIElementAttribute).as_ref() != Some(&child) {
@@ -114,19 +116,35 @@ fn inspect(pid: u32) -> Result<()> {
     Ok(())
 }
 
+// Reap our own child on an early return or failed assertion too. The
+// external launcher also bounds the entire process group, including READY.
+struct Fixture(AppKitChild);
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if !matches!(self.0.try_wait(), Ok(Some(_))) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
 #[test]
 #[ignore = "only the isolated, explicitly approved AppKit button fixture"]
 fn isolated_appkit_metadata() {
     assert!(std::env::var("TALOS_LOCAL_BUTTON_PROBE").as_deref() == Ok("approved"));
     let binary = std::env::current_dir().unwrap().join("actions-app");
     assert!(binary.is_absolute() && binary.is_file() && !binary.is_symlink());
-    let mut child = Command::new(binary)
-        .arg("--isolated")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut fixture = Fixture(
+        Command::new(binary)
+            .arg("--isolated")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let child = &mut fixture.0;
     // The disposable app terminates when its private pipe is closed.
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let ready = lines.next().unwrap().unwrap();
