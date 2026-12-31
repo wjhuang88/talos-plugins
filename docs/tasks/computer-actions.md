@@ -685,7 +685,7 @@ original and restored package and rejected the eight invalid cases.
 | talos-computer-0.2.0-x86_64-unknown-linux-musl.tbnd | 1,580,401 | `f9020b4816ee2b42c85356d1d1ce25f1d53e532bf74370232b92ecb2dc7c36ea` |
 | plugins/talos-computer/helper | 5,411,616 | `f73023e88084d1b2a49450e8ec2cd31054fb7a21cb596f675c9e24814041c107` |
 
-The [native GTK application](../../computer/qualification/linux/actions/README.md#native-target-for-an-installed-host)
+The [native GTK application](../../computer/qualification/linux/actions/README.md#semantic-target-for-an-installed-host)
 compiled with GCC 16.2.1, SHA-256
 `a8280e50535ce5cfd93bd9ee3a0f4ccfb2f60aba5c9168fa9c5fe3731ef74a59`.
 On 2026-12-31 (Asia/Shanghai) the two isolated launchers each passed
@@ -855,7 +855,7 @@ device and select the actual local digest. Keep the public Windows
 
 Talos owns installed acceptance with explicit SDK and TUI selection,
 separate approvals and recovery. Use the action fixtures for
-[Linux](../../computer/qualification/linux/actions/README.md#native-target-for-an-installed-host),
+[Linux](../../computer/qualification/linux/actions/README.md#semantic-target-for-an-installed-host),
 [macOS](../../computer/qualification/macos/README.md#isolated-semantic-actions)
 and [Windows](../../computer/actions/README.md#isolated-interactive-check).
 Real permission changes, lock, logout, seat changes, multi-display and

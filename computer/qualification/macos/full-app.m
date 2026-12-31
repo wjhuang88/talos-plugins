@@ -19,11 +19,11 @@ static int content(NSString *value) {
     return -1;
 }
 
-@interface Marker : TalosPairButton
+@interface TalosTestMarker : TalosPairButton
 @property(nonatomic) BOOL neighbor;
 @end
 
-@implementation Marker
+@implementation TalosTestMarker
 - (void)drawRect:(NSRect)dirty {
     (void)dirty;
     [(self.neighbor ? NSColor.greenColor : NSColor.blueColor) setFill];
@@ -53,11 +53,11 @@ static int content(NSString *value) {
 
 // A single numeric scrollbar. The visible thumb location is derived from
 // the same bounded value the application reads back on exit.
-@interface Bar : NSView
+@interface TalosTestBar : NSView
 @property(nonatomic) NSInteger position;
 @end
 
-@implementation Bar
+@implementation TalosTestBar
 - (BOOL)isAccessibilityElement { return YES; }
 - (BOOL)isAccessibilityEnabled { return YES; }
 - (NSString *)accessibilityRole { return NSAccessibilityScrollBarRole; }
@@ -101,9 +101,9 @@ static int content(NSString *value) {
 }
 @end
 
-@interface Editor : NSTextField
+@interface TalosTestEditor : NSTextField
 @end
-@implementation Editor
+@implementation TalosTestEditor
 - (void)setAccessibilityValue:(id)value {
     if (![value isKindOfClass:NSString.class] || !self.isEditable || self.currentEditor) {
         ++guards;
@@ -131,14 +131,14 @@ static int content(NSString *value) {
 }
 @end
 
-@interface Fixture : NSObject <NSApplicationDelegate>
+@interface TalosTestFixture : NSObject <NSApplicationDelegate>
 @end
 
-@implementation Fixture {
+@implementation TalosTestFixture {
     NSWindow *_window;
-    Marker *_button, *_neighbor;
-    Editor *_field;
-    Bar *_bar;
+    TalosTestMarker *_button, *_neighbor;
+    TalosTestEditor *_field;
+    TalosTestBar *_bar;
     NSRect _frame;
     NSInteger _number;
     CGFloat _scale;
@@ -225,21 +225,21 @@ static int content(NSString *value) {
     _window.animationBehavior = NSWindowAnimationBehaviorNone;
     _window.opaque = YES;
     _window.backgroundColor = NSColor.redColor;
-    _button = [[Marker alloc] initWithFrame:NSMakeRect(24, 126, 136, 48)];
-    _neighbor = [[Marker alloc] initWithFrame:NSMakeRect(220, 126, 136, 48)];
+    _button = [[TalosTestMarker alloc] initWithFrame:NSMakeRect(24, 126, 136, 48)];
+    _neighbor = [[TalosTestMarker alloc] initWithFrame:NSMakeRect(220, 126, 136, 48)];
     _neighbor.neighbor = YES;
     _neighbor.accessibilityIdentifier = nil;
     _button.title = @"Open";
     _neighbor.title = @"Other";
-    for (Marker *item in @[_button, _neighbor]) {
+    for (TalosTestMarker *item in @[_button, _neighbor]) {
         item.bordered = NO;
         item.target = self;
         item.action = @selector(clicked:);
         [_window.contentView addSubview:item];
     }
-    _bar = [[Bar alloc] initWithFrame:NSMakeRect(24, 78, 352, 32)];
+    _bar = [[TalosTestBar alloc] initWithFrame:NSMakeRect(24, 78, 352, 32)];
     _bar.position = 5;
-    _field = [[Editor alloc] initWithFrame:NSMakeRect(24, 24, 352, 32)];
+    _field = [[TalosTestEditor alloc] initWithFrame:NSMakeRect(24, 24, 352, 32)];
     _field.stringValue = @"LR";
     _field.editable = YES;
     _field.bezeled = NO;
@@ -291,7 +291,7 @@ int main(int argc, char **argv) {
         alarm(65);
         NSApplication *app = NSApplication.sharedApplication;
         if (![app setActivationPolicy:NSApplicationActivationPolicyAccessory]) return 1;
-        __attribute__((objc_precise_lifetime)) Fixture *scene = [Fixture new];
+        __attribute__((objc_precise_lifetime)) TalosTestFixture *scene = [TalosTestFixture new];
         app.delegate = scene;
         [app run];
     }

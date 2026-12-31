@@ -221,7 +221,7 @@ image-aware Unix host remain untested.
 
 Use the same disposable setup, plus Wayland client development headers,
 niri 26.04 or Sway 1.12. The second command uses Sway from PATH. Both
-build the optional X11 helper locally and start a fresh Wayland desktop.
+build the shared `linux-visual` helper locally and start a fresh Wayland desktop.
 Do not run the Python driver separately.
 
 ```sh
