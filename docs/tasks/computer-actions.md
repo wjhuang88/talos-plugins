@@ -18,8 +18,8 @@ the public protocol, supported versions, approvals, model disclosure,
 execution loop, recovery and acceptance of the installed TUI and SDK.
 
 The [native Windows run](#windows-x64-isolated-result-at-96-dpi) and
-[installed TUI and SDK](#installed-windows-clients) qualify the same
-0.2.0 source in isolated applications. See the
+[installed TUI and SDK](#installed-windows-clients) qualify the original
+0.2.0 preview source in isolated applications. See the
 [Windows distribution record](../releases/computer-0.2.0-windows.md),
 [remaining device checks](#next-windows-operator-checks) and
 [five-target matrix](#c8-platform-preflight). All published 0.1.0 files
@@ -424,11 +424,15 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 
 | Host target | Semantic invocation | Window image | Directed input |
 | --- | --- | --- | --- |
-| x86_64-pc-windows-msvc | 13 private cases and installed TUI and SDK checks | Mask and overlap at 96 DPI, installed visual app at 144 DPI | Click, scroll, Right, insertion, stop and refusal in the isolated app. [Installed results](#installed-windows-clients) include recovery. |
-| aarch64-apple-darwin | [AX semantic candidate](#five-target-action-candidates), device pending | Prior 2× standalone capture only | Unsupported |
-| x86_64-apple-darwin | AX semantic candidate, secondary, device pending | No physical check | Unsupported |
-| x86_64-unknown-linux-musl | [Local GTK actions on X11 and Wayland](#linux-semantic-producer) | [X11 and Wayland qualification only](#linux-display-qualification-on-2026-12-31) | Unsupported |
-| aarch64-unknown-linux-musl | Local build profile, no interactive evidence | No new device check | Unsupported |
+| x86_64-pc-windows-msvc | 13 UIA cases on the new candidate | Earlier preview only, 96 and 144 DPI | Earlier [installed results](#installed-windows-clients) cover click, scroll, Right, insertion, stop, refusal and recovery. |
+| aarch64-apple-darwin | 13 AX cases in the hosted AppKit child | Prior 2× standalone capture only | Unsupported |
+| x86_64-apple-darwin | 13 AX cases in the hosted AppKit child, secondary | No physical check | Unsupported |
+| x86_64-unknown-linux-musl | 49 X11 and 49 Wayland cases locally and on a hosted worker | [X11 and Wayland probes only](#linux-display-qualification-on-2026-12-31) | Unsupported |
+| aarch64-unknown-linux-musl | 49 X11 and 49 Wayland cases on a hosted worker | No new device check | Unsupported |
+
+The [five native receipts](#native-semantic-receipts-on-2026-12-31)
+cover disposable applications. The new candidates have no installed
+client or physical device acceptance.
 
 Do not infer authorization for a value, key, screenshot or model request
 from a capability. Without an action profile, keep these new operations
@@ -502,10 +506,10 @@ record using the [pinned Kit](../../.github/testkit-release.json) and
 [preview.5 CLI and Kit](computer-extraction.md#talos-v0120-preview5-on-2026-12-25).
 Each accepted the original and restored package and rejected all four
 wrong targets, removal, truncation, an extra byte and an altered payload.
-No downloaded helper ran. This qualifies a local producer. ARM64
-interaction, actual seat transitions, installed-client approval and
-recovery, visual operations and distribution remain open. Return to the
-matching 0.1.0 legacy selection only after resolving any pending effect.
+No downloaded helper ran. At #219 only x86_64 had exercised the
+application. See the [later ARM64 run](#native-semantic-receipts-on-2026-12-31)
+for the superseding source. Return to the matching 0.1.0 legacy selection
+only after resolving any pending effect.
 
 [PR #219](https://github.com/wjhuang88/talos-plugins/pull/219) merged as
 `0fea3fd340deeb5b03c8b487fb64145a5c85a4ce`. [Main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/52797094782)
@@ -659,6 +663,90 @@ two complete Wayland runs passed 49 each. The native GTK executable
 had SHA-256 `f00a6f520b9c6b8848c3b4c3e10e0f1f1a5060463519d051a656d133a885d560`.
 No timing or focus check was relaxed in the helper. The cause of the
 initial timeout remains unconfirmed.
+
+### Native semantic receipts on 2026-12-31
+
+Use the [#221 packages and helper digests](#unpublished-native-packages-for-talos)
+from `f2025b7961374c9bd2f7a883ad4247377199cdaf` for integration.
+[PR #222](https://github.com/wjhuang88/talos-plugins/pull/222) added
+qualification at `9caa15181b65a8d9f12a6081dcf25d254ff75890`.
+Technical, security and API reviews accepted `605b14b7` after the
+launcher began checking Git failures and cleaning up timed-out containers.
+The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/52868603073)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52871240405)
+builds kept the same production inputs. For each target the TBND and
+helper matched across all four batches from #221 and #222. The three
+offline readers passed 30 positive and 120 negative checks per batch.
+
+The first command ran at `f2025b79` and the second at `9caa1518`.
+Record the resolved commit on any new run.
+
+```sh
+gh workflow run qualify-computer-actions.yml --ref main -f visual=false
+gh workflow run qualify-computer-semantic.yml --ref main -f platform=both
+```
+
+The [four native jobs](https://github.com/wjhuang88/talos-plugins/actions/runs/52871274488)
+and [Windows UIA](https://github.com/wjhuang88/talos-plugins/actions/runs/52866546668/job/163661164784)
+passed on attempt 1. Each worker built its own matching helper and
+package. Together they ran 235 semantic cases without capture.
+
+| Native target and job | Worker image revision | Passed | Test application SHA-256 |
+| --- | --- | --- | --- |
+| [x86_64-unknown-linux-musl](https://github.com/wjhuang88/talos-plugins/actions/runs/52871274488/job/163677068416) | 20261129.29.1 | 49 X11, 49 Wayland | `f00a6f520b9c6b8848c3b4c3e10e0f1f1a5060463519d051a656d133a885d560` |
+| [aarch64-unknown-linux-musl](https://github.com/wjhuang88/talos-plugins/actions/runs/52871274488/job/163677068731) | 20261213.212.1 | 49 X11, 49 Wayland | `3ebbcf753ba116db9c66af2e7eb9ef0b4d07bc7ff51868e29150e7de6d71f715` |
+| [aarch64-apple-darwin](https://github.com/wjhuang88/talos-plugins/actions/runs/52871274488/job/163677068914) | 20261215.0602.1 | 13 AX | `215c0000ab456abdc1a555e9e7249dac557c9db41da2c270e92de40c50dec485` |
+| [x86_64-apple-darwin](https://github.com/wjhuang88/talos-plugins/actions/runs/52871274488/job/163677068989) | 20261215.0925.1 | 13 AX | `02f7b137c1cbf57a8d7a2243b479274c6a8d88b38eaac7a823736a7a6bf4251c` |
+
+Both Ubuntu 24.04 workers used Ubuntu 26.04 containers with GTK 4.22.4,
+AT-SPI 2.60.4, Xvfb 21.1.22 and nested Sway 1.11. Each display ran
+seven native C and 42 PyGObject cases. The native success case counted
+one invocation, one Unicode edit and zero guard events. The six native
+refusals had no effects. The helper received only the reviewed
+`DBUS_SESSION_BUS_ADDRESS`. GTK and AT-SPI were real. Login1 was
+simulated. The local Sway timeout above remains in the record.
+
+Both Macs ran the foreground AppKit child on macOS 15.8.3 (24H241),
+Swift 6.1.2. The helper used an empty environment and existing AX trust.
+Each success counted one invocation and one replacement. Discarding
+each reply separately left exactly one corresponding effect. All other
+cases had no effects. Guard counts stayed zero. Intel remains secondary.
+
+On local Arch x86_64, five additional cases on each of Xvfb and nested
+niri mirrored the [Talos `Act` and `Replace` scopes](https://github.com/wjhuang88/talos/blob/d7895c1e35dcec6c7a5b7dea924fb09ca6c3e5dc/crates/talos-tools/src/computer_host/local/actions.rs#L367-L375)
+using direct helper calls.
+The native app counted clicks, edits and guard events in that order.
+Decline and stale duplicate gave 0/0/0, invoke alone 1/0/0 and replace
+alone 0/1/0. A lost replacement reply gave 0/1/0 after a read-only
+follow-up without replay. Both passive profiles passed in an empty
+environment. Six invalid or unavailable bus configurations refused
+inventory. Six invalid invocations failed before the greeting completed.
+
+The local read-only directory `bundles/computer-0.2.0/f2025b796137/`
+contains the commands, isolated app sources, wire samples, per-target
+receipts, inspection reports and counters. Verify the following SHA-256
+values, then check all 27 entries with `sha256sum -c SHA256SUMS`.
+
+| Local file | SHA-256 |
+| --- | --- |
+| `SHA256SUMS` | `43379dcea60692c020a6213f19f50a27a535e4f265eb08fd9d05d3e07dc80bca` |
+| `manifest.json` | `8c4a2066b5e7f5b810e2d4408ed4bd19f30e7548ad2cafe7c361e11f35f97809` |
+| `observations.json` | `f3d34fc5430f3fca80d0a7cb329ac2508378d861f9f9a6f55279c965c9ab9f6c` |
+
+`source-local/` holds the x86_64 Linux build. Use the four packages
+in `ci-static-only/` only as data. Run the Unix snippets in `BUILD.md`
+in a single POSIX shell or Bash. Build from the pinned source on each
+device and select the actual local digest. Keep the public Windows
+0.2.0 preview distinct from this same-version candidate.
+
+Talos owns installed acceptance with explicit SDK and TUI selection,
+separate approvals and recovery. Use the action fixtures for
+[Linux](../../computer/qualification/linux/actions/README.md#native-target-for-an-installed-host),
+[macOS](../../computer/qualification/macos/README.md#isolated-semantic-actions)
+and [Windows](../../computer/actions/README.md#isolated-interactive-check).
+Real permission changes, lock, logout, seat changes, multi-display and
+200% DPI checks and model disclosure remain open. No image operation
+ran on these candidates. No publication or change to default selection.
 
 ### Linux observations on 2026-12-29
 

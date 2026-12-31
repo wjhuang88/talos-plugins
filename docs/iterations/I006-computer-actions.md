@@ -26,8 +26,7 @@ hold their own evidence. Do not close the assignment on a simulated run.
 
 The [Windows preview](../releases/computer-0.2.0-windows.md) and
 [installed Windows clients](../tasks/computer-actions.md#installed-windows-clients)
-cover the first task. Continue C8 with the
-[Linux semantic producer](../tasks/computer-actions.md#linux-semantic-producer),
-[macOS semantic actions and five native builds](../tasks/computer-actions.md#five-target-action-candidates)
-and independent host integration. Keep real login transitions, missing
-devices and operation-specific visual evidence open.
+cover the first task. The [five native candidates](../tasks/computer-actions.md#unpublished-native-packages-for-talos)
+passed [isolated semantic checks](../tasks/computer-actions.md#native-semantic-receipts-on-2026-12-31).
+Continue C8 with independent installed-host acceptance. Keep real
+login transitions, permissions and per-operation visual checks open.
