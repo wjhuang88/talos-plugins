@@ -33,10 +33,15 @@ exercised both clients on isolated Linux x86_64. Keep host acceptance
 by target, real login transitions, permissions and per-operation
 visual checks separate.
 
-The separate [macOS](../tasks/computer-actions.md#separate-macos-visual-candidate)
-and [X11](../tasks/computer-actions.md#isolated-x11-button-results)
-button profiles exercise a partial extension under C8.
+The [four local button candidates](../tasks/computer-actions.md#unix-button-handoff-for-talos)
+at `31cb3fff4b8f` add a separate C8 experiment. Both Linux CPUs
+passed 35 [private X11 cases](../tasks/computer-actions.md#hosted-mixed-display-tests)
+each. On x86_64, [five virtual logins](../tasks/computer-actions.md#diskless-linux-login-and-lock-checks)
+covered lock, terminal changes and session termination.
 [Wayland](../tasks/computer-actions.md#wayland-identity-and-image-refusal)
-keeps the seven semantic actions. Preserve the previous handoff.
-Keep native builds, approved interaction, installed clients and any
-future publication independently verifiable.
+retains seven operations without images.
+
+On both Mac targets the [macOS 15 and 26 checks](../tasks/computer-actions.md#appkit-visibility-after-launch)
+stopped before positive capture. The next Mac check needs a separate
+unobstructed test console. Keep the earlier semantic packages for I445.
+The button profiles have no installed image client or publication.
