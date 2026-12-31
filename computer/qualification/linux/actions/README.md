@@ -4,10 +4,13 @@
 the native implementation. [Talos #1583](https://github.com/wjhuang88/talos/issues/1583)
 introduced the action protocol on Windows. The Linux producer uses the
 same [semantic exchange](../../../actions/semantic.json) and version.
-Linux action selection and application consent need a matching host.
+The [matching visual host](https://github.com/wjhuang88/talos/issues/1650)
+selects X11 or Wayland explicitly. Both use one `linux-visual` file per
+CPU and the [complete ordered capability set](../../../actions/compatibility.md).
+See [complete local actions](#complete-local-actions) for the new tests.
 Existing Linux 0.1.0 packages and their session contract stay unchanged.
 
-## Build and inspect
+## Build and inspect the semantic package
 
 Use a fresh checkout, Rust 1.99.0 and Python 3.14. Run at the project
 root with a Linux GNU-hosted toolchain on x86_64 or aarch64 targeting
@@ -157,7 +160,7 @@ xdotool for initial focus of the single visible window of its own child.
 
 ## Isolated X11 button images
 
-The separate `x11-visual` build is for local qualification only. Keep the
+The separate `linux-visual` build is for local qualification only. Keep the
 seven-operation build and the [installed Unix host](../../../../docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31)
 together. The two packages have the same target, ID and version. Keep
 different output directories and verify the whole-package digest. The
@@ -172,9 +175,9 @@ button actions in separate disposable sessions.
 
 ```sh
 target="$(uname -m)-unknown-linux-musl"
-cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features x11-visual --all-targets
-python3 -B scripts/test_computer_fixture.py "$target" --visual --output target/x11-buttons
-path="target/x11-buttons/talos-computer-0.2.0-$target.tbnd"
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features linux-visual --all-targets
+python3 -B scripts/test_computer_fixture.py "$target" --visual --output target/linux-visual
+path="target/linux-visual/talos-computer-0.2.0-$target.tbnd"
 talos bundle inspect-native --target "$target" "$path"
 talos-plugin-testkit inspect-native --target "$target" "$path"
 bash computer/qualification/linux/actions/verify.sh x11 --approve-local-buttons
@@ -182,13 +185,13 @@ bash computer/qualification/linux/actions/verify.sh x11 --approve-local-buttons
 
 The launcher compiles [the application](actions-app.c) and runs it with
 `--isolated-buttons`. It grants the local helper only the session D-Bus
-address and `DISPLAY=:N` on an isolated server. No X authority file,
+address, `XDG_SESSION_TYPE=x11` and `DISPLAY=:N` on an isolated server. No X authority file,
 inherited home, Wayland socket, input device or network is needed.
 Do not change the access policy of an existing X server. Without a
-canonical local display, with either Wayland variable or with an
-explicit session type other than `x11`, `--actions PID`
-keeps the seven semantic operations. With the explicit X11 environment
-it appends `observe` and `click`. `--session PID` always has six.
+canonical local display, with either Wayland variable or `SWAYSOCK`, or
+without the explicit X11 session type, the X11 route is unavailable.
+Require all twelve operations even in this smaller exercise. A visual
+caller must refuse a semantic-only offer. `--session PID` always has six.
 The profile alone establishes no window or session eligibility.
 
 The login and display checks require a trusted X11 session. The server
@@ -246,7 +249,7 @@ each of three conflicting environment settings. An image request must
 return `unsupported` without an attachment. A private listening socket
 must see no connection to the supplied X11 address. Both applications
 must finish with `READBACK 0 0 0`. The conflicting settings are negative
-tests only. A Wayland host supplies the approved D-Bus address alone.
+tests only. An image-free Wayland host supplies the approved D-Bus address alone.
 The helper never needs compositor IPC for semantic actions.
 
 ## Private Sway window source
@@ -292,8 +295,84 @@ No image is written to a file, printed or sent to a model.
 
 The [build](source/build.sh) generates client bindings only in private
 scratch storage. `--check` on that client runs synthetic ID and pixel
-controls without a display. No generated code or Wayland library enters
-a TBND. Neither a compositor ID nor this private sample proves that
+controls without a display. No part of this C client enters a TBND.
+The visual helper uses its own locked Rust Wayland client. Neither a
+compositor ID nor this private sample proves that
 an ordinary desktop has no obscuring layer, popup, changed content or
 lock. The checks are separate samples. No installed host has granted
-this path. Keep the helper at seven operations on Wayland.
+this test path.
+
+## Complete local actions
+
+Use one [visual build](#isolated-x11-button-images) per CPU with the
+[isolated prerequisites](#isolated-execution) above. For Wayland also
+install the [private source prerequisites](#private-sway-window-source),
+`gtk4-layer-shell-0` development files, GNU grep and sed. Test **stock**
+Sway first. The following driver starts a new compositor on a new Xvfb
+and checks that observing a window fails without the compositor proof.
+
+```sh
+bash computer/qualification/linux/actions/verify.sh wayland --check-stock-sway sway
+```
+
+On approval for local synthetic images and gestures only, run each
+command separately. First [build the pinned Sway with its read-only
+scene check](../../../integrations/sway/README.md) for the second command.
+Keep `work` from those instructions. Do not replace the system compositor.
+
+```sh
+bash computer/qualification/linux/actions/verify.sh x11 --approve-local-actions
+PATH="$work/private:$PATH" bash computer/qualification/linux/actions/verify.sh wayland --approve-local-actions sway
+```
+
+The [launcher](verify.sh) rebuilds locally in the checkout. It enters a
+private PID, network and mount namespace with no inherited display,
+input devices or login manager. The helper sees the approved session
+D-Bus address and only the following display variables.
+
+| Route | Required display environment | Exclude |
+| --- | --- | --- |
+| X11 | `XDG_SESSION_TYPE=x11`, `DISPLAY=:N` | `XAUTHORITY`, `WAYLAND_DISPLAY`, `WAYLAND_SOCKET`, `SWAYSOCK` |
+| Wayland | `XDG_SESSION_TYPE=wayland`, `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY=wayland-N`, `SWAYSOCK=$XDG_RUNTIME_DIR/sway-ipc.UID.PID.sock` | `DISPLAY`, `XAUTHORITY`, `WAYLAND_SOCKET` |
+
+For Wayland use two distinct user-owned sockets directly under a canonical
+private runtime directory with mode 0700. Verify that both peers belong
+to the same trusted, active Sway process in the same graphical login.
+Require a single active display, a native undecorated window and a
+matching `talos_scene_v2` subscription, tree and toplevel ID. Reject stock
+Sway, the older experimental scene field, niri, XWayland and any mixed
+environment for this route. The helper never requests a full output.
+
+The [complete fixture](visual-app.c) uses a 400 × 224 window with a
+protected neighbor. Check two activations, a scrollbar advancing from 5
+to 7, eight individually observed pairs, and a final literal replacement.
+In a new process insert `中文🦀` between `L` and `R` without replacing either.
+The app checks the exact contents internally. Its event counters and the
+[driver](full.py) check both halves and the token of each key. Missing
+or rejected handling after dispatch ends the session. No retry is allowed.
+Without the [optional key integration](../../../integrations/gtk4/README.md)
+the unmodified editor still accepts eligible direct insertion and the
+scrollbar accepts an in-range step. Reject key delivery there. GTK reports
+zero as its minimum increment, so use one accessible unit in that case.
+Only button and scrollbar interiors enter the PNG. Editors remain black.
+
+Use only a trusted non-private plain `GtkTextView` without embedded
+images, child anchors or styling. GTK's
+[visible character count](https://github.com/GNOME/gtk/blob/2938ffc815387baf7c7894dfe6e345fa35761eaf/gtk/gtkaccessibletext.c#L215-L229)
+omits [hidden characters and pictures](https://github.com/GNOME/gtk/blob/2938ffc815387baf7c7894dfe6e345fa35761eaf/gtk/gtktextbuffer.c#L2283-L2297).
+Check the two sides of the caret and reject a nonempty character
+rectangle at the reported end. Compare [Orca's window coordinates](https://github.com/GNOME/orca/blob/f3567314eccf87c71e48da926f19855027433db6/src/orca/ax_text.py#L1060-L1079).
+Before whole-field replacement also check for explicit attributes at
+every offset including the endpoint, capped at 16,384 characters within
+the same 250 ms final sample. Any timeout refuses the write. These checks
+cannot establish that arbitrary rich text or private input is safe.
+Never fetch the editor contents to classify it.
+
+The [Sway tests](sway_race.py) cover loss of authority before capture,
+dispatch and image delivery. Check a delayed login1 signal, a transient
+popup and a native compositor lock with no mapped lock surface. Only the
+[private test client](scene-check.c) may acquire and release its own lock
+on a preconnected socket of the nested `/sway`. The isolated compositor
+trace keeps only capture and fence tokens. Wait for the fence even when
+expecting zero captures. Record zero late images, unintended clicks and
+guard effects. Preserve real login, device, TUI and SDK tests separately.

@@ -24,6 +24,13 @@ hold their own evidence. Do not close the assignment on a simulated run.
 
 ## Platform handoff
 
+For all new visual work use [one ordered contract](../tasks/computer-actions.md#one-visual-interface)
+and [Talos COMPUTER-010](https://github.com/wjhuang88/talos/issues/1650).
+One Windows, two Mac and two Linux musl candidates cover the four
+explicit routes. The Linux file for each CPU supports both X11 and a
+dedicated Sway. Refuse partial visual offers. Keep the old files and
+receipts below tied to their original source and clients.
+
 The [Windows preview](../releases/computer-0.2.0-windows.md) and
 [installed Windows clients](../tasks/computer-actions.md#installed-windows-clients)
 cover the first task. The [five native candidates](../tasks/computer-actions.md#unpublished-native-packages-for-talos)
