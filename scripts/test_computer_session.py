@@ -20,6 +20,30 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_semantic_workflow_exercises_only_matching_manual_source_builds(self):
+        workflow = WORKSPACE.parent / ".github/workflows/qualify-computer-semantic.yml"
+        text = workflow.read_text()
+        self.assertEqual(text.split("on:\n", 1)[1].splitlines()[0], "  workflow_dispatch:")
+        self.assertIn("permissions:\n  contents: read", text)
+        for gate in ("github.event_name == 'workflow_dispatch'", "github.ref_protected",
+                     "github.ref == 'refs/heads/main'", "github.repository_id == '1492908369'",
+                     "github.actor_id == '6157210'", "github.triggering_actor == 'wjhuang88'",
+                     "persist-credentials: false", 'test "$RUNNER_ENVIRONMENT" = github-hosted'):
+            self.assertEqual(text.count(gate), 2, gate)
+        for target in ACTION_FEATURES.keys() - {WINDOWS}:
+            self.assertEqual(text.count("target: " + target), 1)
+        for forbidden in ("-artifact@", "pull_request", "--visual", "--session", "sudo", "secrets."):
+            self.assertNotIn(forbidden, text)
+        self.assertIn("--isolated-macos-desktop", text)
+        self.assertIn("--hosted-appkit", text)
+        self.assertIn("scripts/test_computer_fixture.py", text)
+        self.assertIn("run-container.sh x11", text)
+        self.assertIn("run-container.sh wayland", text)
+        launcher = (WORKSPACE / "qualification/linux/actions/run-container.sh").read_text()
+        for token in ("--network none", "--read-only", "--cap-drop ALL", "no-new-privileges",
+                      "GITHUB_WORKFLOW_REF", "GITHUB_WORKFLOW_SHA", ".helper_sha256 == $digest"):
+            self.assertIn(token, launcher)
+
     def test_ax_driver_rejects_hosted_desktops_and_other_platforms_before_build(self):
         import qualify_computer_ax_actions as ax
         with patch.object(ax, "check_session") as build:
@@ -33,6 +57,38 @@ class SessionTests(unittest.TestCase):
                       patch.dict("os.environ", env, clear=True), self.assertRaises(ValueError)):
                     ax.qualify(Path("unused"))
             build.assert_not_called()
+
+    def test_ax_hosted_identity_must_match_the_manual_job(self):
+        import qualify_computer_ax_actions as ax
+        source = "ab" * 20
+        env = dict(
+            CI="true", GITHUB_ACTIONS="true", GITHUB_REPOSITORY_ID="1492908369",
+            GITHUB_REPOSITORY="wjhuang88/talos-plugins", GITHUB_ACTOR_ID="6157210",
+            GITHUB_TRIGGERING_ACTOR="wjhuang88", GITHUB_EVENT_NAME="workflow_dispatch",
+            GITHUB_REF="refs/heads/main", GITHUB_REF_PROTECTED="true",
+            GITHUB_WORKFLOW_REF=("wjhuang88/talos-plugins/.github/workflows/"
+                                 "qualify-computer-semantic.yml@refs/heads/main"),
+            GITHUB_SHA=source, GITHUB_WORKFLOW_SHA=source, SOURCE=source, GITHUB_RUN_ID="44",
+            GITHUB_RUN_ATTEMPT="1", RUNNER_OS="macOS", RUNNER_ENVIRONMENT="github-hosted")
+        for cpu, target in [("ARM64", APPLE_SILICON), ("X64", INTEL_MAC)]:
+            env.update(RUNNER_ARCH=cpu, COMPUTER_TARGET=target)
+            with patch.dict("os.environ", env, clear=True):
+                ax.verify_hosted(target, source)
+                with self.assertRaises(ValueError):
+                    ax.verify_hosted(target, "c" * 40)
+            for key in env:
+                for wrong in ["", "unexpected"]:
+                    with (self.subTest(cpu=cpu, key=key, wrong=wrong),
+                          patch.dict("os.environ", env | {key: wrong}, clear=True),
+                          self.assertRaises(ValueError)):
+                        ax.verify_hosted(target, source)
+        with (patch.object(ax.platform, "system", return_value="Darwin"),
+              patch.object(ax.platform, "machine", return_value="arm64"),
+              patch.object(ax.os, "getuid", create=True, return_value=501),
+              patch.dict("os.environ", {}, clear=True),
+              patch.object(ax, "check_session") as build, self.assertRaises(ValueError)):
+            ax.qualify(Path("unused"), hosted=True)
+        build.assert_not_called()
 
     def test_ax_readback_requires_exact_counts_and_clean_exit(self):
         import qualify_computer_ax_actions as ax

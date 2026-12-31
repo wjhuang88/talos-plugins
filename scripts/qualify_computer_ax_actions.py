@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 from threading import Timer
@@ -85,13 +86,41 @@ def exercise(app_binary, helper, case):
     print(f"PASS {case} clicks={clicks} edits={edits} guard=0", flush=True)
 
 
-def qualify(output):
+def verify_hosted(target, source):
+    """Require an explicit protected-main workflow and its own fresh host."""
+    env = os.environ
+    required = {
+        "GITHUB_REPOSITORY": "wjhuang88/talos-plugins",
+        "GITHUB_REPOSITORY_ID": "1492908369",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_REF_PROTECTED": "true",
+        "GITHUB_WORKFLOW_REF": ("wjhuang88/talos-plugins/.github/workflows/"
+                                "qualify-computer-semantic.yml@refs/heads/main"),
+        "GITHUB_ACTOR_ID": "6157210",
+        "GITHUB_TRIGGERING_ACTOR": "wjhuang88",
+        "CI": "true", "GITHUB_ACTIONS": "true",
+        "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "macOS",
+        "RUNNER_ARCH": "ARM64" if target == APPLE_SILICON else "X64",
+        "COMPUTER_TARGET": target, "GITHUB_SHA": source, "GITHUB_WORKFLOW_SHA": source,
+        "SOURCE": source,
+    }
+    require(target in (APPLE_SILICON, INTEL_MAC) and re.fullmatch(r"[0-9a-f]{40}", source)
+            and all(env.get(key) == value for key, value in required.items())
+            and all(re.fullmatch(r"[1-9][0-9]{0,19}", env.get(key, ""))
+                    for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT")),
+            "expected the protected native semantic workflow")
+
+
+def qualify(output, *, hosted=False):
     targets = {"arm64": APPLE_SILICON, "x86_64": INTEL_MAC}
     machine = platform.machine()
     require(platform.system() == "Darwin" and machine in targets and os.getuid() != 0
-            and not os.environ.get("CI") and not os.environ.get("GITHUB_ACTIONS"),
-            "requires a disposable local macOS desktop")
+            and (hosted or not (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))),
+            "requires a disposable macOS desktop")
     target = targets[machine]
+    if hosted:
+        verify_hosted(target, os.environ.get("SOURCE", ""))
     if target == INTEL_MAC:
         translated = subprocess.run(["/usr/sbin/sysctl", "-in", "sysctl.proc_translated"],
                                     capture_output=True, check=True, timeout=5)
@@ -99,6 +128,9 @@ def qualify(output):
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     require(os.environ.get("SOURCE", source) == source and not subprocess.check_output(
         ["git", "status", "--porcelain"], cwd=REPO), "expected an exact clean checkout")
+    if hosted:
+        verify_hosted(target, source)
+        print("Hosted AppKit fixture only. No installed-host or physical device receipt.", flush=True)
     check_session(target, output, actions=True)
     helper = COMPUTER / "target" / target / "release/talos-computer-helper"
     record = decode((output / f"{target}.json").read_bytes())
@@ -123,4 +155,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--isolated-macos-desktop", action="store_true", required=True)
     parser.add_argument("--output", type=Path, required=True, help="new local candidate directory")
-    qualify(parser.parse_args().output.resolve())
+    parser.add_argument("--hosted-appkit", action="store_true",
+                        help="use only the manual protected-main AppKit qualification job")
+    args = parser.parse_args()
+    qualify(args.output.resolve(), hosted=args.hosted_appkit)
