@@ -113,13 +113,28 @@ pub(crate) struct Layout {
 }
 
 fn leaf(child: &Element) -> Result<bool, AXError> {
-    match child.attribute(kAXChildrenAttribute) {
-        Ok(value) => Ok(value
-            .downcast_into::<CFArray>()
-            .is_some_and(|array| array.is_empty())),
-        Err(code) if code == kAXErrorAttributeUnsupported => Ok(true),
-        Err(code) => Err(code),
+    no_children(|name| child.attribute(name))
+}
+
+// AXChildren is required on a container. A leaf may have no value for
+// this attribute. Contradictory visible children must also veto capture.
+// Neither a failed message nor a malformed response means "no children".
+fn no_children(mut read: impl FnMut(&str) -> Result<CFType, AXError>) -> Result<bool, AXError> {
+    for key in [kAXChildrenAttribute, kAXVisibleChildrenAttribute] {
+        match read(key) {
+            Ok(value) => {
+                if !value
+                    .downcast_into::<CFArray>()
+                    .is_some_and(|array| array.is_empty())
+                {
+                    return Ok(false);
+                }
+            }
+            Err(code) if code == kAXErrorNoValue || code == kAXErrorAttributeUnsupported => {}
+            Err(code) => return Err(code),
+        }
     }
+    Ok(true)
 }
 
 impl Layout {
@@ -259,6 +274,8 @@ impl Layout {
                                     .flatten()
                                     .as_ref()
                                     == Some(&self.controls[index])
+                                && fresh()
+                                && leaf(button) == Ok(true)
                                 && fresh()))
                 },
                 &current,
@@ -284,6 +301,54 @@ mod probe;
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn require_two_consistent_child_checks_for_an_ax_leaf() {
+        let absent = [
+            Err(kAXErrorNoValue),
+            Err(kAXErrorAttributeUnsupported),
+            Ok(CFArray::from_CFTypes(&[] as &[CFType]).as_CFType()),
+        ];
+        let denied = [
+            Err(kAXErrorCannotComplete),
+            Err(kAXErrorInvalidUIElement),
+            Err(kAXErrorNotImplemented),
+            Err(kAXErrorSuccess), // a null result on success
+            Ok(CFBoolean::false_value().as_CFType()),
+            Ok(CFArray::from_CFTypes(&[CFString::new("child")]).as_CFType()),
+        ];
+        for first in &absent {
+            for second in &absent {
+                let mut keys = Vec::new();
+                assert_eq!(
+                    no_children(|key| {
+                        keys.push(key.to_owned());
+                        if key == kAXChildrenAttribute {
+                            first.clone()
+                        } else {
+                            second.clone()
+                        }
+                    }),
+                    Ok(true)
+                );
+                assert_eq!(keys, [kAXChildrenAttribute, kAXVisibleChildrenAttribute]);
+            }
+            for invalid in &denied {
+                for name in [kAXChildrenAttribute, kAXVisibleChildrenAttribute] {
+                    assert_ne!(
+                        no_children(|key| {
+                            if key == name {
+                                invalid.clone()
+                            } else {
+                                first.clone()
+                            }
+                        }),
+                        Ok(true)
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn final_probe_can_withdraw_focus_surface_authority_or_time() {

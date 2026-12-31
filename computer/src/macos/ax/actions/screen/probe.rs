@@ -57,7 +57,6 @@ fn inspect(pid: u32) -> Result<()> {
         match leaf(&child) {
             Ok(true) => {}
             Ok(false) => return Err("nonleaf"),
-            Err(code) if code == kAXErrorNoValue => return Err("child-value"),
             Err(_) => return Err("child-error"),
         }
         if child.matches(kAXRoleAttribute, kAXStaticTextRole) == Some(true) {

@@ -121,7 +121,7 @@ def verify_hosted(target, source, *, visual=False):
 # copy a test transcript, application data or a native error into CI.
 STAGES = frozenset("""
     access display mode metadata ambiguous geometry identity opacity sharing covered missing unknown
-    bind inventory window state active points children owner child-value child-error nonleaf title
+    bind inventory window state active points children owner child-error nonleaf title
     title-bounds title-points role inspection eligibility button-points count layout unstable filter
     decoration action parent containment hit changed ready
 """.split())

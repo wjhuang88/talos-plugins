@@ -228,7 +228,13 @@ package for the [semantic handoff](../../../docs/tasks/computer-actions.md#unpub
 Require one foreground standard window on one non-mirrored display. Match
 integral AX points with one visible opaque layer-zero window owned by the
 selected process. Reject overlaps in front, unknown roles and text fields.
-Require one or more distinct standard AX buttons. The desktop-independent
+Require one or more distinct standard AX buttons. A leaf must have no
+[children](https://developer.apple.com/documentation/applicationservices/kaxchildrenattribute)
+and no [visible children](https://developer.apple.com/documentation/applicationservices/kaxvisiblechildrenattribute).
+For each list allow an empty array, an unsupported attribute or an
+[explicit absence of a value](https://developer.apple.com/documentation/applicationservices/1462085-axuielementcopyattributevalue).
+Refuse a wrong type, a nonempty list or a failed message. Repeat the
+leaf check on the selected button before pressing. The desktop-independent
 filter selects that exact window without child windows, shadows or cursor.
 Recheck authorization immediately before the single capture. At 1× or 2×
 the image uses the original window extent. Only opaque button interiors,
