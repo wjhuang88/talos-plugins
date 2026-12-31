@@ -3,6 +3,7 @@ No cast request, portal selection, pointer or keyboard commands.
 """
 from contextlib import contextmanager
 import json
+import math
 import os
 from pathlib import Path
 import select
@@ -21,7 +22,12 @@ def decode(data):
         require(len(data) == len(items), "duplicate field")
         return data
 
-    return json.loads(data.decode(), object_pairs_hook=fields)
+    def number(raw):
+        value = float(raw)
+        require(math.isfinite(value), "invalid compositor number")
+        return value
+
+    return json.loads(data.decode(), object_pairs_hook=fields, parse_float=number, parse_constant=number)
 
 
 def record(reader):
@@ -63,7 +69,8 @@ class Sway:
             if node.get("pid") is not None:
                 require(node["shell"] == "xdg_shell", "unexpected surface type")
                 windows.append(dict(id=node["id"], pid=node["pid"], title=node["name"],
-                                    app_id=node["app_id"], is_focused=node["focused"]))
+                                    app_id=node["app_id"], is_focused=node["focused"],
+                                    handle=node.get("foreign_toplevel_identifier")))
         return windows
 
     def opened(self, pid):
@@ -151,10 +158,16 @@ def exercise(compositor):
                 with window(compositor) as (second, after):
                     rows = compositor.windows()
                     require(len(rows) == 2 and before != after
+                            and all(type(r["id"]) is int and type(r["pid"]) is int
+                                    and type(r["is_focused"]) is bool for r in rows)
                             and rows[0]["title"] == rows[1]["title"] and rows[0]["app_id"] == rows[1]["app_id"]
                             and {r["id"]: r["pid"] for r in rows} == {before: first.pid, after: second.pid}
                             and [r["id"] for r in rows if r["is_focused"]] == [after],
                             "unexpected focus or identity")
+                    if isinstance(compositor, Sway):
+                        handles = {r["id"]: r["handle"] for r in rows}
+                        require(all(type(h) is str and 1 <= len(h) <= 256 for h in handles.values())
+                                and handles[before] != handles[after], "missing separate toplevel identifiers")
                     # The independent focus change is visible in the compositor
                     # and both apps. An old target must never follow the focus.
                     for app, active in ((first, 0), (second, 1)):
@@ -172,6 +185,8 @@ def exercise(compositor):
                             "unexpected focus transfer")
             remaining, = compositor.windows()
             require(remaining["id"] == before and remaining["pid"] == first.pid, "lost window binding")
+            if isinstance(compositor, Sway):
+                require(remaining["handle"] == handles[before], "changed toplevel identifier")
         require(not select.select([trap], [], [], 0)[0], "unexpected X11 connection")
     require(not compositor.windows(), "unexpected end state")
 
@@ -192,4 +207,5 @@ if __name__ == "__main__":
                 exercise(server)
         else:
             exercise(Sway(int(sys.argv[2])))
-    print("PASS two matching GTK identities, distinct windows, 4 image refusals, 1 stale action, 0 X connections, 0 effects")
+    print("PASS matching GTK titles and app IDs, distinct windows, 4 image refusals,"
+          " 1 stale action, 0 X connections to test socket, 0 effects")

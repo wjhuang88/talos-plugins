@@ -76,7 +76,10 @@ int main(int argc, char **argv) {
         getenv("WAYLAND_DEBUG")) return 2;
     char *end;
     long expected = strtol(argv[2], &end, 10);
-    if (*end || expected <= 1 || expected > INT32_MAX) return 2;
+    char canonical[16];
+    if (*end || expected <= 1 || expected > INT32_MAX ||
+        snprintf(canonical, sizeof(canonical), "%ld", expected) <= 0 || strcmp(canonical, argv[2]))
+        return 2;
     alarm(4);
     wl_log_set_handler_client(quiet);
     struct wl_display *client = wl_display_connect(NULL);
@@ -84,14 +87,18 @@ int main(int argc, char **argv) {
     struct ucred peer;
     socklen_t length = sizeof(peer);
     if (getsockopt(wl_display_get_fd(client), SOL_SOCKET, SO_PEERCRED, &peer, &length) ||
-        length != sizeof(peer) || peer.pid != expected || peer.uid != getuid()) return 77;
+        length != sizeof(peer) || peer.pid != expected || peer.uid != getuid()) {
+        wl_display_disconnect(client);
+        return 77;
+    }
     struct sample sample = {0};
     const struct wl_registry_listener listener = {announced, removed};
     struct wl_registry *registry = wl_display_get_registry(client);
-    if (!registry || wl_registry_add_listener(registry, &listener, &sample) ||
-        wl_display_roundtrip(client) < 0 || sample.invalid) return 77;
-    wl_registry_destroy(registry);
+    bool valid = registry && !wl_registry_add_listener(registry, &listener, &sample) &&
+                 wl_display_roundtrip(client) >= 0 && !sample.invalid;
+    if (registry) wl_registry_destroy(registry);
     wl_display_disconnect(client);
+    if (!valid) return 77;
     printf("registry list=%u window_source=%u copy=%u bound=0\n",
            sample.version[0], sample.version[1], sample.version[2]);
     return 0;
