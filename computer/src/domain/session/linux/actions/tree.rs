@@ -68,7 +68,7 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) fn bounds(&self) -> Option<[u32; 4]> {
         let (x, y, w, h) = self.rect;
         Some([
@@ -79,7 +79,7 @@ impl Node {
         ])
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) fn size(&self) -> Option<(u32, u32)> {
         let [_, _, w, h] = self.bounds()?;
         Some((w, h))
@@ -216,7 +216,7 @@ impl DesktopBus {
         self.project(window, live, false).await
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) async fn buttons(
         &self,
         window: &Node,
@@ -225,7 +225,7 @@ impl DesktopBus {
         self.project(window, live, true).await
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) async fn hit(&self, target: &Child, x: i32, y: i32) -> Option<()> {
         let panel = self.interface(&target.panel.path, COMPONENT).await?;
         let (owner, path): (OwnedUniqueName, Path) = panel

@@ -467,7 +467,7 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             receipt.parent.mkdir(parents=True)
             approved = dict(GITHUB_WORKFLOW_REF=env["GITHUB_WORKFLOW_REF"].replace("semantic", "visual"),
                             APPROVE_LOCAL_BUTTONS="true", display="buttons",
-                            data=fields | {"feature": "x11-visual"})
+                            data=fields | {"feature": "linux-visual"})
             code, calls = launch(**approved)
             self.assertEqual((code, len(calls)), (0, 1))
             self.assertTrue(calls[0].endswith("desktop:local buttons"))

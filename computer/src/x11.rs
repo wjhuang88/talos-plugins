@@ -3,7 +3,7 @@ mod bounded_stream;
 mod connection;
 mod focused;
 type CaptureConnection = x11rb::rust_connection::RustConnection<bounded_stream::BoundedStream>;
-#[cfg(feature = "x11-visual")]
+#[cfg(feature = "linux-visual")]
 pub(crate) mod buttons;
 mod target;
 pub use target::{

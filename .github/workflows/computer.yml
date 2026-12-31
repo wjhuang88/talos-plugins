@@ -136,7 +136,7 @@ jobs:
           cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo test --locked --target "$TARGET" --features linux-actions --all-targets
-          cargo test --locked --target "$TARGET" --features x11-visual --all-targets
+          cargo test --locked --target "$TARGET" --features linux-visual --all-targets
       - name: Compile the native GTK target and check counters without a display
         if: runner.os == 'Linux'
         run: |

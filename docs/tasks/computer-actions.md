@@ -1262,7 +1262,7 @@ send images, live identifiers or pipe data. No repeat of the
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
 for the two Linux musl targets. It keeps the existing semantic packages,
 the legacy session and the Wayland contract intact. Its distinct package
-profile carries [three additional runtime dependency records](../../package/COMPUTER-X11-INVENTORY.tsv).
+profile carries [three additional runtime dependency records](https://github.com/wjhuang88/talos-plugins/blob/4e7ba0bf002ad891b4e0e164079a8e84175920b6/package/COMPUTER-X11-INVENTORY.tsv).
 Only the private display tests authorize button images and individual
 AT-SPI actions. The manual workflow selects a platform explicitly.
 Do not install this build with I445 or publish it.

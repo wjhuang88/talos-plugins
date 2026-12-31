@@ -161,7 +161,7 @@ impl Watch {
 }
 
 impl Login {
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) async fn display(&self, bus: &Connection) -> Option<u16> {
         if self.kind != "x11" {
             return None;

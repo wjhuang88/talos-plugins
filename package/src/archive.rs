@@ -179,7 +179,7 @@ fn matches_profile(bytes: &[u8], target: &str, profile: &ComputerProfile) -> boo
         has(b"talos-computer/linux-actions/0.2.0"),
         has(b"talos-computer/macos-actions/0.2.0"),
         has(b"talos-computer/macos-visual/0.2.0"),
-        has(b"talos-computer/x11-visual/0.2.0"),
+        has(b"talos-computer/linux-visual/0.2.0"),
     ];
     match profile {
         ComputerProfile::Legacy => markers == [false; 5],
@@ -208,12 +208,12 @@ fn keep_visual_candidates_out_of_semantic_and_legacy_profiles() {
     let actions = b"talos-computer/macos-actions/0.2.0";
     let mixed = [visual.as_slice(), actions.as_slice()].concat();
     for profile in [Legacy, Actions, Visual] {
-        let x11 = b"talos-computer/x11-visual/0.2.0";
+        let linux = b"talos-computer/linux-visual/0.2.0";
         assert_eq!(
-            matches_profile(x11, "aarch64-unknown-linux-musl", &profile),
+            matches_profile(linux, "aarch64-unknown-linux-musl", &profile),
             profile == Visual
         );
-        assert!(!matches_profile(x11, mac, &profile));
+        assert!(!matches_profile(linux, mac, &profile));
         assert_eq!(matches_profile(visual, mac, &profile), profile == Visual);
         assert_eq!(matches_profile(actions, mac, &profile), profile == Actions);
         assert_eq!(matches_profile(b"", mac, &profile), profile == Legacy);
@@ -242,7 +242,7 @@ pub(super) fn computer(
         }
         let notices: &[u8] =
             if profile == ComputerProfile::Visual && target.ends_with("-linux-musl") {
-                include_bytes!("../COMPUTER-X11-NOTICES.txt")
+                include_bytes!("../COMPUTER-LINUX-VISUAL-NOTICES.txt")
             } else {
                 notices
             };

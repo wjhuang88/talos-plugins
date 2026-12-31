@@ -12,7 +12,7 @@ case "$1" in
     buttons|refusal)
         test "${APPROVE_LOCAL_BUTTONS:-}" = true
         workflow=visual
-        profile=x11-visual
+        profile=linux-visual
         folder=buttons
         ;;
     *) exit 2 ;;

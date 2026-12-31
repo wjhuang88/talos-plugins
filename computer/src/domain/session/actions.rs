@@ -18,7 +18,7 @@ pub(crate) mod input;
 #[cfg(any(
     test,
     all(target_os = "macos", feature = "macos-visual"),
-    all(target_os = "linux", feature = "x11-visual")
+    all(target_os = "linux", feature = "linux-visual")
 ))]
 pub(crate) mod pixels;
 pub(crate) mod visual;

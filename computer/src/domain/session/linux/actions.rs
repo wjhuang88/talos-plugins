@@ -1,7 +1,7 @@
 //! Semantic actions on a single authorized AT-SPI connection. Do not open
 //! a bus, probe a window or start a runtime for negotiation alone.
 mod authority;
-#[cfg(feature = "x11-visual")]
+#[cfg(feature = "linux-visual")]
 mod screen;
 mod tree;
 use super::{
@@ -11,7 +11,7 @@ use super::{
     },
     connect,
 };
-#[cfg(feature = "x11-visual")]
+#[cfg(feature = "linux-visual")]
 use crate::domain::session::actions::{
     input::Gesture,
     visual::{Capture, Inputs},
@@ -129,22 +129,22 @@ impl Desktop for Application {
 impl Provider for Application {
     type State = Node;
     type Child = Child;
-    #[cfg(not(feature = "x11-visual"))]
+    #[cfg(not(feature = "linux-visual"))]
     type Layout = ();
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     type Layout = screen::Layout;
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn visual_inputs(&self) -> Option<Inputs> {
         screen::profile()
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn layout(&self, window: &Node, current: impl Fn() -> bool) -> Option<Self::Layout> {
         screen::Layout::new(self, window, current)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn current_layout(
         &self,
         window: &Node,
@@ -154,7 +154,7 @@ impl Provider for Application {
         saved.current(self, window, current)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn capture(
         &self,
         window: &Node,
@@ -165,12 +165,12 @@ impl Provider for Application {
         saved.capture(self, window, current, cancelled)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn disclose(&self, saved: &Self::Layout) -> bool {
         saved.disclose(self)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn deliver(
         &self,
         window: &Node,
