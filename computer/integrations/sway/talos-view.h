@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_scene.h>
+#include <wlr/types/wlr_session_lock_v1.h>
 #include "sway/tree/root.h"
 
 // The toplevel inventory does not contain layer-shell surfaces or popups.
@@ -11,7 +12,7 @@
 extern void talos_scene_changed(void);
 static uint64_t generation;
 static struct wl_list tracked;
-static struct wl_listener created;
+static struct wl_listener created, locking, manager_destroy;
 
 struct tracked_surface {
     struct wl_list link;
@@ -26,6 +27,23 @@ static void transition(struct wl_listener *listener, void *data) {
         generation = generation == INT64_MAX ? 0 : generation + 1;
         talos_scene_changed();
     }
+}
+
+// Sway can cover every output and acknowledge a lock without mapping
+// a single lock surface or notifying logind. Invalidate independently.
+static void lost_manager(struct wl_listener *listener, void *data) {
+    transition(listener, data);
+    generation = 0;
+    wl_list_remove(&locking.link);
+    wl_list_remove(&manager_destroy.link);
+}
+
+void talos_watch_lock(struct wlr_session_lock_manager_v1 *manager);
+void talos_watch_lock(struct wlr_session_lock_manager_v1 *manager) {
+    locking.notify = transition;
+    manager_destroy.notify = lost_manager;
+    wl_signal_add(&manager->events.new_lock, &locking);
+    wl_signal_add(&manager->events.destroy, &manager_destroy);
 }
 
 static void forget_surface(struct wl_listener *listener, void *data) {

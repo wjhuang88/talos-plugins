@@ -1,8 +1,10 @@
-"""Only the read-only Sway and private login1 peers of verify.sh."""
+"""Only the disposable, nested Sway and private login1 of verify.sh."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+import os
 from pathlib import Path
 import struct
+import subprocess
 
 from check_computer_session import require
 from driver import MODE, until
@@ -11,10 +13,41 @@ from qualify_computer_buttons import observe
 from wayland import connect, decode
 
 
-def captures():
+def trace():
     data = Path("/tmp/captures").read_bytes()
-    require(data == b"capture()\n" * data.count(b"\n"), "unrecognized capture trace")
-    return data.count(b"\n")
+    lines = data.splitlines(keepends=True)
+    require(set(lines) <= {b"capture()\n", b"destroy()\n"}, "unrecognized capture trace")
+    return lines.count(b"capture()\n"), lines.count(b"destroy()\n")
+
+
+@contextmanager
+def lock_client(server, fence=False):
+    require(__file__ == "/fixture/sway_race.py" and str(server.pid) == os.environ["FIXTURE_SERVER"]
+            and os.readlink(f"/proc/{server.pid}/exe") == "/sway", "not the nested test compositor")
+    with connect("/tmp/runtime/wayland-1", server.pid) as display:
+        fd = display.fileno()
+        with subprocess.Popen(["/scene-check", "--fence" if fence else "--isolated"],
+                              env=dict(FIXTURE_SERVER=str(server.pid), WAYLAND_SOCKET=str(fd)),
+                              pass_fds=(fd,), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+            if not fence:
+                require(line(child) == "LOCKED", "missing compositor lock")
+            try:
+                yield
+            finally:
+                if not fence:
+                    child.stdin.write(b"1")
+                    child.stdin.flush()
+                require(child.wait(timeout=3) == 0, "scene client failed")
+
+
+def captures(server):
+    # Wait for the next fence on the same filtered stream even for zero
+    # captures. A lagging trace reader cannot turn a late read into a pass.
+    _, previous = trace()
+    with lock_client(server, fence=True):
+        pass
+    until(lambda: trace()[1] == previous + 1)
+    return trace()[0]
 
 
 def message(reader, event):
@@ -32,9 +65,10 @@ def events(server):
         yield reader
 
 
-def late_popup(server, app, client, request, checkpoint):
-    # Map AND remove the popup during the last asynchronous lock query.
-    # The observation must be refused even when the final tree looks clear.
+def late_change(server, app, client, request, checkpoint, effect):
+    # Invalidate during the last asynchronous login query. In one case
+    # a popup also disappears before the reply. In the other Sway locks
+    # without mapping any surface, while the private login stays active.
     marker = Path("/tmp/queried")
     marker.unlink(missing_ok=True)
     with events(server) as reader, ThreadPoolExecutor(max_workers=1) as worker:
@@ -42,6 +76,12 @@ def late_popup(server, app, client, request, checkpoint):
         response = worker.submit(client.call, request, error=True)
         try:
             until(marker.exists)
+            if effect == "native":
+                with lock_client(server):
+                    require(message(reader, 0x80000016) == {}, "missing native lock invalidation")
+                    MODE.write_text("normal")
+                    response.result(timeout=5)
+                return
             for op in ("popup", "dismiss"):
                 change(app, op)
                 require(message(reader, 0x80000016) == {}, "missing scene invalidation")
@@ -52,11 +92,11 @@ def late_popup(server, app, client, request, checkpoint):
 
 def race(server, app, client, login, case, areas):
     stage, effect = case.split("-")
-    start = captures()
+    start = captures(server)
     count = {"capture": 0, "write": 1, "handoff": 1}[stage]
     if stage == "write":
         ref = observe(client, 400, 224, 1, areas)
-        until(lambda: captures() == start + 1)
+        require(captures(server) == start + 1, "wrong initial capture count")
         request = {"click": {"target": {"pixel": dict(observation=ref, x=200, y=56)}}}
     else:
         request = {"observe": client.window}
@@ -68,8 +108,8 @@ def race(server, app, client, login, case, areas):
         require(line(login) == "LOCKED" and line(login) == "RESUMED" and MODE.read_text() == "locked",
                 "missing late lock")
     else:
-        late_popup(server, app, client, request, checkpoint + 1)
+        late_change(server, app, client, request, checkpoint + 1, effect)
     client.stop(close=False)
-    until(lambda: captures() == start + count)
+    require(captures(server) == start + count, "unexpected capture before revocation")
     print(f"PASS barrier {case} captures={count} late_images=0", flush=True)
     return 0

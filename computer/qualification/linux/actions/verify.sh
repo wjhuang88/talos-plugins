@@ -33,7 +33,7 @@ esac
 # Build the standalone host target locally. Only mount the executable in
 # the private desktop. The helper has no GTK build or runtime dependency.
 work=$(mktemp -d)
-trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry" "$work/source" "$work/visual-app" "$work/layer"; rmdir -- "$work"' EXIT
+trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry" "$work/source" "$work/visual-app" "$work/layer" "$work/scene-check" "$work/ext-session-lock."{h,c}; rmdir -- "$work"' EXIT
 cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
     -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
 env -i "$work/actions-app" --check
@@ -50,7 +50,13 @@ if [[ $mode == sway ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/layer.c \
         -o "$work/layer" $(pkg-config --cflags --libs gtk4-layer-shell-0 gtk4)
     sha256sum "$work/layer"
-    extra+=(--ro-bind "$work/layer" /layer)
+    xml="$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/ext-session-lock/ext-session-lock-v1.xml"
+    wayland-scanner client-header "$xml" "$work/ext-session-lock.h"
+    wayland-scanner private-code "$xml" "$work/ext-session-lock.c"
+    cc -std=c17 -O2 -Wall -Wextra -Werror -I"$work" computer/qualification/linux/actions/scene-check.c \
+        "$work/ext-session-lock.c" -o "$work/scene-check" $(pkg-config --cflags --libs wayland-client)
+    sha256sum "$work/scene-check"
+    extra+=(--ro-bind "$work/layer" /layer --ro-bind "$work/scene-check" /scene-check)
 fi
 if [[ $mode == refusal || $mode == source || $mode == sway || $mode == stock ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/registry.c \

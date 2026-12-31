@@ -117,10 +117,11 @@ if __name__ == "__main__":
         if sys.argv[2] == "stock":
             run(server, env, "stock", login)
             raise SystemExit(0)
-        require(captures() == 0, "unexpected initial capture")
+        require(captures(server) == 0, "unexpected initial capture")
         run(server, env, "click", login)
-        until(lambda: captures() == 1)
-        for case in ("capture-lock", "write-lock", "handoff-lock", "capture-popup", "write-popup",
+        require(captures(server) == 1, "wrong positive capture count")
+        for case in ("handoff-native", "capture-native", "write-native",
+                     "capture-lock", "write-lock", "handoff-lock", "capture-popup", "write-popup",
                      "handoff-popup", "layer-before", "layer-after", "layer-return",
                      "popup-before", "popup-after", "popup-return", "deny", "margin", "stale", "relist", "duplicate", "rename",
                      "disable", "focus", "secure-before", "secure", "lock", "overlap", "return", "lost"):

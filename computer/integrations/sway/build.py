@@ -57,9 +57,13 @@ def build(archive, dest):
         change(source / "sway/ipc-json.c", IPC, start,
                '#include "talos-view.h"\n\n' + start + "\n\ttalos_describe_scene(c, object);")
         hook = "\tif (!wlr_subcompositor_create(server->wl_display)) {"
+        after_lock_init = "\tif (!sway_ext_workspace_init()) {"
         change(source / "sway/server.c", SERVER, hook,
                "\textern void talos_watch(struct wlr_compositor *);\n"
-               "\ttalos_watch(server->compositor);\n" + hook)
+               "\ttalos_watch(server->compositor);\n" + hook,
+               (after_lock_init,
+                "\textern void talos_watch_lock(struct wlr_session_lock_manager_v1 *);\n"
+                "\ttalos_watch_lock(server->session_lock.manager);\n" + after_lock_init))
         events = header.with_name("talos-event.h")
         shutil.copyfile(events, source / "sway/talos-event.h")
         before = "void ipc_event_workspace("
