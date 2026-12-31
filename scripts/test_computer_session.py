@@ -22,6 +22,122 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def linux_desktop(self):
+        import runpy
+        folder = WORKSPACE / "qualification/linux/actions"
+        with patch.dict(sys.modules, {"full": SimpleNamespace(**runpy.run_path(str(folder / "full.py")))}):
+            return SimpleNamespace(**runpy.run_path(str(folder / "desktop.py")))
+
+    def test_desktop_needs_two_explicit_approvals_and_one_local_route(self):
+        with patch("subprocess.Popen") as launch:
+            desktop = self.linux_desktop()
+            for route in ("x11", "wayland"):
+                args = ["--isolated-linux-desktop", route, "--approve-local-images", "--approve-local-actions"]
+                self.assertEqual(desktop.selection(args), route)
+                for bad in ([], args[:-1], args[1:], args[:2] + args[3:], args + ["42"],
+                            [args[0], "auto", *args[2:]], args + ["--helper", "file"]):
+                    with self.assertRaises(SystemExit):
+                        desktop.selection(bad)
+            self.assertEqual(len(set(desktop.CASES)), 23)
+            self.assertNotIn("lock", desktop.CASES)
+            launch.assert_not_called()
+
+    def test_desktop_only_forwards_a_local_bus_and_matching_display(self):
+        desktop = self.linux_desktop()
+        base = dict(DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus",
+                    XDG_RUNTIME_DIR="/run/user/1000", HOME="private", OTHER="ignored")
+        x11 = base | dict(XDG_SESSION_TYPE="x11", DISPLAY=":37")
+        wayland = base | dict(XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-1",
+                              SWAYSOCK="/run/user/1000/sway-ipc.1000.123.sock")
+        wrong = [dict(DBUS_SESSION_BUS_ADDRESS=value) for value in
+                 ("unix:path=/tmp/bus", "tcp:host=example", "unix:path=/run/user/1000/bus;other")]
+        wrong.extend({k: ""} for k in ("CI", "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT",
+                                        "SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT", "WAYLAND_SOCKET",
+                                        "AT_SPI_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "XAUTHORITY"))
+        common = {"DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_TYPE"}
+        for route, env, fields, conflicts in (
+            ("x11", x11, {"DISPLAY"}, [{"WAYLAND_DISPLAY": ""}, {"SWAYSOCK": ""}, {"DISPLAY": ":00"},
+                                      {"DISPLAY": ":65536"}, {"DISPLAY": "localhost:0"}, {"DISPLAY": ":0.0"}]),
+            ("wayland", wayland, {"XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "SWAYSOCK"},
+             [{"DISPLAY": ""}, {"WAYLAND_DISPLAY": "wayland-01"}, {"WAYLAND_DISPLAY": "/tmp/wayland-1"},
+              {"SWAYSOCK": "/run/user/1000/sway-ipc.1000.1.sock"},
+              {"SWAYSOCK": "/run/user/1000/sway-ipc.1001.123.sock"}]),
+        ):
+            self.assertEqual(desktop.connection(route, env, 1000), {k: env[k] for k in common | fields})
+            for mismatch in wrong + conflicts + [{"XDG_SESSION_TYPE": "tty"}, {"XDG_RUNTIME_DIR": "/tmp/r"}]:
+                with self.subTest(mismatch=mismatch), self.assertRaises(ValueError):
+                    desktop.connection(route, env | mismatch, 1000)
+            for uid in (0, 1001):
+                with self.assertRaises(ValueError):
+                    desktop.connection(route, env, uid)
+
+    def test_desktop_checks_self_and_rejects_mixed_login_and_socket_state(self):
+        import stat
+        desktop = self.linux_desktop()
+        env = dict(XDG_SESSION_TYPE="x11", DISPLAY=":37")
+        directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=1000)
+        socket = SimpleNamespace(st_mode=stat.S_IFSOCK | 0o700, st_uid=1000)
+        good = (b"Class=user\nUser=1000\nType=x11\nRemote=no\nActive=yes\nState=active\n"
+                b"LockedHint=no\nSeat=seat0\nDisplay=:37\n")
+        with (patch.object(Path, "resolve", autospec=True, side_effect=lambda path, **_: path),
+              patch.object(Path, "lstat") as ls, patch("subprocess.check_output", return_value=good) as show):
+            ls.side_effect = [directory, socket, socket]
+            desktop.validate_login(env, 1000)
+            self.assertEqual(show.call_args.args[0][:4], ["/usr/bin/loginctl", "--no-pager", "show-session", "self"])
+            self.assertEqual(show.call_args.kwargs["env"], {"LC_ALL": "C"})
+            for bad in (b"", good + b"Active=yes\n", good.replace(b"Type=x11", b"Type=wayland"),
+                        good.replace(b"Remote=no", b"Remote=yes"), good.replace(b"Active=yes", b"Active=no"),
+                        good.replace(b"LockedHint=no", b"LockedHint=yes"), good.replace(b":37", b":38")):
+                ls.side_effect = [directory, socket, socket]
+                show.return_value = bad
+                with self.assertRaises(ValueError):
+                    desktop.validate_login(env, 1000)
+            show.reset_mock()
+            for bad in (SimpleNamespace(st_mode=stat.S_IFLNK, st_uid=1000),
+                        SimpleNamespace(st_mode=stat.S_IFSOCK, st_uid=0)):
+                ls.side_effect = [directory, socket, bad]
+                with self.assertRaises(ValueError):
+                    desktop.validate_login(env, 1000)
+            show.assert_not_called()
+
+    def test_desktop_binds_new_child_and_stops_on_withdrawal_or_guard_effect(self):
+        desktop = self.linux_desktop()
+        for failure in ("login", "changed", "pid", "guard", "early", "none"):
+            target, helper = Mock(pid=4321), Mock()
+            target.poll.return_value = None
+            target.wait.return_value = 0
+            target.stdout.read.return_value = b""
+            target.stdin = BytesIO()
+            env = dict(XDG_SESSION_TYPE="x11", DISPLAY=":37")
+            app, binary = Path("local-gtk"), Path("helper")
+            send = Mock(side_effect=[nullcontext(target), nullcontext(helper)])
+            reads = ["READY 123 400 224 1" if failure == "pid" else "READY 4321 400 224 1",
+                     "READBACK bad" if failure == "guard" else "READBACK expected"]
+            validate = Mock(side_effect=[None, ValueError("login") if failure == "login" else None])
+            exercise = Mock(return_value="expected")
+            session = Mock()
+            session.return_value.observations = set()
+            if failure == "early":
+                target.poll.return_value = 1
+            with (self.subTest(failure=failure), patch("sys.stdout"),
+                  patch.object(Path, "is_symlink", return_value=False),
+                  patch.dict(desktop.suite.__globals__, CASES=("insert",), child=send, line=Mock(side_effect=reads),
+                             validate_login=validate, exercise=exercise, Session=session,
+                             digest=Mock(side_effect=["app", "app", "different" if failure == "changed" else "good"]))):
+                with self.assertRaises(ValueError) if failure != "none" else nullcontext():
+                    desktop.suite(env, 1000, app, binary, "good")
+                self.assertEqual(send.call_args_list[0].args[0], [app, "--isolated"])
+                self.assertNotIn("OTHER", send.call_args_list[0].args[1])
+                if failure in ("guard", "none"):
+                    self.assertEqual(send.call_count, 2)
+                    self.assertEqual(send.call_args.args, ([binary, "--actions", "4321"], env, app.parent))
+                    session.assert_called_once_with(helper, require_visual=True)
+                    exercise.assert_called_once_with(target, session.return_value, "insert", 1)
+                else:
+                    self.assertEqual(send.call_count, 1)
+                    session.assert_not_called()
+                    exercise.assert_not_called()
+
     def test_producer_profiles_match_cross_platform_examples(self):
         import check_computer_session as check
         profiles = check.decode((WORKSPACE / "actions/profiles.json").read_bytes())
