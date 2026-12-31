@@ -221,6 +221,14 @@ interruption but cannot qualify a check. Require a single complete
 success record and a clean exit. Failure stops the test. The helper has
 no diagnostic command.
 
+The test driver requests a separate debug build with
+`TALOS_APPKIT_METADATA=test` in a new target directory. Only its test
+executable implements the [fixed integer markers](../../src/macos/ax/actions/screen/probe.rs)
+for the native display queries, window selection and filter setup.
+Release builds reject that setting. Ordinary CI links this extra test
+without executing it. Native stage markers provide no data about
+individual windows and cannot authorize a pixel read.
+
 The driver supplies only `--actions PID` and an empty environment. The legacy
 entry still has six operations. Without recording permission the optional
 profile has seven. With access it appends `observe` then `click`. Capability

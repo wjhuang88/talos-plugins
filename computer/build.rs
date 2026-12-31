@@ -23,6 +23,12 @@ fn main() {
     };
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let object = out.join("screen.o");
+    println!("cargo::rerun-if-env-changed=TALOS_APPKIT_METADATA");
+    let probe = env::var_os("TALOS_APPKIT_METADATA").is_some();
+    if probe {
+        assert_eq!(env::var("PROFILE").as_deref(), Ok("debug"));
+        assert_eq!(env::var("TALOS_APPKIT_METADATA").as_deref(), Ok("test"));
+    }
     assert!(
         Command::new("/usr/bin/xcrun")
             .args([
@@ -38,10 +44,9 @@ fn main() {
                 "-Wextra",
                 "-Werror",
                 "-O2",
-                "-c",
-                file,
-                "-o"
             ])
+            .args(probe.then_some("-DTALOS_APPKIT_METADATA"))
+            .args(["-c", file, "-o"])
             .arg(&object)
             .status()
             .unwrap()

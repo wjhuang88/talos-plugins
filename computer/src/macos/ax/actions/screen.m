@@ -4,6 +4,16 @@
 #import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
+// Only the opt-in metadata test defines this function. An instrumented
+// build cannot link as a standalone helper. No data or callback crosses
+// the production boundary.
+#ifdef TALOS_APPKIT_METADATA
+extern void talos_metadata_stage(int32_t stage);
+#define TALOS_STAGE(n) talos_metadata_stage(n)
+#else
+#define TALOS_STAGE(n) ((void)0)
+#endif
+
 // Matches Surface in screen.rs. The caller supplies a checked AX rectangle.
 typedef struct {
     int32_t pid, x, y;
@@ -75,32 +85,47 @@ static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID 
 // attributes. Reject overlaps *above* the target, ambiguous ownership and
 // placement across displays. Read metadata only after local authorization.
 int32_t talos_surface(Surface *s) {
+    TALOS_STAGE(1);
     @autoreleasepool {
+        TALOS_STAGE(2);
         if (!CGPreflightScreenCaptureAccess()) return TalosAccess;
         CGRect target = bounds(*s);
         uint32_t count = 0;
         CGDirectDisplayID displays[2];
+        TALOS_STAGE(3);
         if (CGGetDisplaysWithRect(target, 2, displays, &count) != kCGErrorSuccess ||
-            count != 1 || !CGRectContainsRect(CGDisplayBounds(displays[0]), target) ||
-            CGDisplayIsInMirrorSet(displays[0])) return TalosDisplay;
+            count != 1) return TalosDisplay;
+        TALOS_STAGE(4);
+        if (!CGRectContainsRect(CGDisplayBounds(displays[0]), target)) return TalosDisplay;
+        TALOS_STAGE(5);
+        if (CGDisplayIsInMirrorSet(displays[0])) return TalosDisplay;
+        TALOS_STAGE(6);
         CGDisplayModeRef mode = CGDisplayCopyDisplayMode(displays[0]);
         if (!mode) return TalosMode;
+        TALOS_STAGE(7);
         size_t w = CGDisplayModeGetWidth(mode), h = CGDisplayModeGetHeight(mode);
+        TALOS_STAGE(8);
         size_t pw = CGDisplayModeGetPixelWidth(mode), ph = CGDisplayModeGetPixelHeight(mode);
+        TALOS_STAGE(9);
         CGDisplayModeRelease(mode);
         if (!w || !h || pw % w || ph % h || pw / w != ph / h ||
             (pw / w != 1 && pw / w != 2)) return TalosMode;
+        TALOS_STAGE(10);
         CFArrayRef rows = CGWindowListCopyWindowInfo(
             kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
         if (!rows) return TalosMetadata;
         CGWindowID found = 0;
+        TALOS_STAGE(11);
         enum TalosSelection status = select_window(rows, *s, &found);
+        TALOS_STAGE(12);
         CFRelease(rows);
         if (status != TalosSelected) return status;
+        TALOS_STAGE(13);
         if (!CGPreflightScreenCaptureAccess()) return TalosAccess;
         s->window = found;
         s->display = displays[0];
         s->scale = (uint32_t)(pw / w);
+        TALOS_STAGE(14);
         return TalosSelected;
     }
 }
@@ -116,6 +141,7 @@ static bool current(Surface s) {
 void *talos_prepare(Surface s) {
     @autoreleasepool {
         if (!current(s)) return NULL;
+        TALOS_STAGE(15);
         dispatch_semaphore_t done = dispatch_semaphore_create(0);
         __block SCShareableContent *items = nil;
         [SCShareableContent getShareableContentExcludingDesktopWindows:YES
@@ -125,6 +151,7 @@ void *talos_prepare(Surface s) {
             }];
         if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) ||
             !items || items.windows.count > 1024) return NULL;
+        TALOS_STAGE(16);
         SCWindow *window = nil;
         for (SCWindow *w in items.windows) {
             if (w.windowID != s.window) continue;
@@ -133,7 +160,9 @@ void *talos_prepare(Surface s) {
             window = w;
         }
         if (!window || !current(s)) return NULL;
+        TALOS_STAGE(17);
         SCContentFilter *filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:window];
+        TALOS_STAGE(18);
         if (!filter || filter.pointPixelScale != s.scale ||
             !CGSizeEqualToSize(filter.contentRect.size, bounds(s).size)) return NULL;
         return (__bridge_retained void *)filter;
