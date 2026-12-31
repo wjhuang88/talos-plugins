@@ -18,12 +18,18 @@ pub(crate) mod input;
 #[cfg(any(
     test,
     all(target_os = "macos", feature = "macos-visual"),
-    all(target_os = "linux", feature = "x11-visual")
+    all(target_os = "linux", feature = "linux-visual")
 ))]
 pub(crate) mod pixels;
+#[cfg(any(
+    test,
+    all(target_os = "macos", feature = "macos-visual"),
+    all(target_os = "linux", feature = "linux-visual")
+))]
+pub(crate) mod receipt;
 pub(crate) mod visual;
 use input::{Gesture, Key, Target};
-use visual::{Capture, Image, Inputs};
+use visual::{Capture, Image};
 
 const LIFETIME: Duration = Duration::from_secs(30);
 pub(crate) const MAX_CONTROLS: usize = 32;
@@ -150,10 +156,10 @@ pub(crate) trait Provider: Desktop {
     fn state(&self, parent: &Self::Handle) -> Option<Self::State>;
     // Async adapters bound each exchange, including the last native dispatch.
     fn begin(&self, _deadline: Instant) {}
-    // Passive negotiation. Some means the attachment path supports observe.
-    // Gestures must be selected individually, even on image-capable systems.
-    fn visual_inputs(&self) -> Option<Inputs> {
-        None
+    // Passive negotiation. The provider can only offer the complete
+    // visual contract. This does not authorize any native operation.
+    fn supports_visual(&self) -> bool {
+        false
     }
     fn layout(&self, _: &Self::State, _: impl Fn() -> bool) -> Option<Self::Layout> {
         None
@@ -212,9 +218,7 @@ struct Session<D: Provider> {
     // Drop controls before the inventory releases COM.
     observation: Option<Snapshot<D>>,
     visual: Option<visual::Binding<D>>,
-    attachment: Option<std::rc::Rc<()>>,
     images: bool,
-    inputs: Inputs,
     inventory: Inventory<D>,
     #[cfg(target_os = "macos")]
     on_logout: Option<fn() -> !>,
@@ -236,9 +240,7 @@ impl<D: Provider> Session<D> {
         Ok(Self {
             observation: None,
             visual: None,
-            attachment: None,
             images: false,
-            inputs: Inputs::default(),
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
             #[cfg(target_os = "macos")]
             on_logout: None,
@@ -266,9 +268,10 @@ impl<D: Provider> Session<D> {
         cancelled: &AtomicBool,
         receive_images: bool,
     ) -> Result<(String, Option<Image>), &'static str> {
-        // Retire any previously returned, unconsumed attachment even if the
-        // next exchange is invalid, refused or cancelled before dispatch.
-        self.attachment = None;
+        // A caller that kept only the metadata cannot act on unseen pixels.
+        // Release both the unclaimed attachment and its authority even if this
+        // request is invalid or cancelled before dispatch.
+        self.visual.take_if(|view| !view.received());
         if self.ended {
             return Err("session ended");
         }
@@ -328,12 +331,8 @@ impl<D: Provider> Session<D> {
                     "set_value",
                     "close_session",
                 ];
-                if self.images
-                    && receive_images
-                    && let Some(inputs) = self.inventory.bound().visual_inputs()
-                {
-                    self.inputs = inputs;
-                    inputs.advertise(&mut caps);
+                if self.images && receive_images && self.inventory.bound().supports_visual() {
+                    caps.extend(visual::SUFFIX);
                 } else {
                     self.images = false;
                 }
@@ -423,6 +422,7 @@ impl<D: Provider> Session<D> {
         check(self.id == Some(window.session) && self.listed == Some(window))?;
         let (app, parent, end) = self.inventory.resolve(window).ok_or(STALE)?;
         let expires = end.min(Instant::now() + LIFETIME);
+        app.begin(control.deadline.min(expires));
         let state = app.state(parent).ok_or(STALE)?;
         let live = || !control.stopped() && Instant::now() < expires;
         let eligible = app.controls(parent, live).ok_or(STALE)?;
@@ -473,6 +473,7 @@ impl<D: Provider> Session<D> {
             (Role::Button(_), Intent::Invoke) | (Role::Edit, Intent::Replace(_))
         ))?;
         let (app, parent, _) = self.inventory.resolve(window).ok_or(STALE)?;
+        app.begin(control.deadline.min(snapshot.expires));
         let live = || !control.stopped() && Instant::now() < snapshot.expires;
         let current = || live() && app.state(parent).as_ref() == Some(&snapshot.state) && live();
         check(current())?;

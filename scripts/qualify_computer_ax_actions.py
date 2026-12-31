@@ -251,7 +251,10 @@ def metadata_probe(app, fixture, target):
     print("PASS AppKit metadata and filter only, clicks=0 guard=0", flush=True)
 
 
-def qualify(output, *, hosted=False, visual=False):
+def qualify(output, *, hosted=False, visual=False, full=False):
+    require(not full or (visual and not hosted and "CI" not in os.environ
+                         and "GITHUB_ACTIONS" not in os.environ),
+            "full actions require both approvals in a disposable local login")
     targets = {"arm64": APPLE_SILICON, "x86_64": INTEL_MAC}
     machine = platform.machine()
     require(platform.system() == "Darwin" and machine in targets and os.getuid() != 0
@@ -300,6 +303,9 @@ def qualify(output, *, hosted=False, visual=False):
                 exercise_buttons(app, helper, case)
             else:
                 exercise(app, helper, case)
+        if full:
+            from qualify_computer_appkit import suite
+            suite(app.parent, helper, record["helper_sha256"])
 
 
 if __name__ == "__main__":
@@ -310,5 +316,8 @@ if __name__ == "__main__":
                         help="use only the manual protected-main AppKit qualification job")
     parser.add_argument("--approve-local-buttons", action="store_true",
                         help="authorize the listed local observations and effects on the new two-button fixture")
+    parser.add_argument("--approve-local-actions", action="store_true",
+                        help="also authorize the local full fixture including process-directed key pairs")
     args = parser.parse_args()
-    qualify(args.output.resolve(), hosted=args.hosted_appkit, visual=args.approve_local_buttons)
+    qualify(args.output.resolve(), hosted=args.hosted_appkit, visual=args.approve_local_buttons,
+            full=args.approve_local_actions)

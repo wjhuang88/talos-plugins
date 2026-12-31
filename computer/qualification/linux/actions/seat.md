@@ -84,7 +84,8 @@ Use a private `dbus-run-session`, `LANG=C.UTF-8`, `GTK_A11Y=atspi`,
   socket. Only the GTK side and locker need `WAYLAND_DISPLAY=wayland-1`.
   Remove `DISPLAY` before running the driver.
 * The helper receives just the private session bus address for semantic
-  requests. Only X11 image checks also pass `DISPLAY=:37`. No login
+  requests. Only X11 image checks also pass `DISPLAY=:37` and
+  `XDG_SESSION_TYPE=x11`. No login
   override, Wayland socket or keyboard input goes to the helper.
 
 Inside that guest service only, the entry point is

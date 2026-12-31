@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tomllib
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = ROOT / "computer"
@@ -26,8 +27,8 @@ ACTION_FEATURES = {
     "x86_64-apple-darwin": "macos-actions",
 }
 VISUAL_FEATURES = {
-    "x86_64-unknown-linux-musl": "x11-visual",
-    "aarch64-unknown-linux-musl": "x11-visual",
+    "x86_64-unknown-linux-musl": "linux-visual",
+    "aarch64-unknown-linux-musl": "linux-visual",
     "aarch64-apple-darwin": "macos-visual",
     "x86_64-apple-darwin": "macos-visual",
 }
@@ -35,14 +36,31 @@ REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 PLATFORMS = {"windows-uia": "Windows", "macos-ax": "macOS", "atspi": "Linux"}
 
 
-X11_ADDITIONS = {"gethostname v1.1.0": ("Apache-2.0", "LICENSE"),
-                 "x11rb v0.14.0": ("MIT OR Apache-2.0", "LICENSE-MIT"),
-                 "x11rb-protocol v0.14.0": ("MIT OR Apache-2.0", "LICENSE-MIT")}
+VISUAL_ADDITIONS = {
+    "downcast-rs v1.2.1": ("MIT/Apache-2.0", "LICENSE-MIT"),
+    "gethostname v1.1.0": ("Apache-2.0", "LICENSE"),
+    "smallvec v1.16.7": ("MIT OR Apache-2.0", "LICENSE-MIT"),
+    "wayland-backend v0.3.17": ("MIT", "LICENSE.txt"),
+    "wayland-client v0.31.15": ("MIT", "LICENSE.txt"),
+    "wayland-protocols v0.32.13": ("MIT", "LICENSE.txt"),
+    "wayland-sys v0.31.11": ("MIT", "LICENSE.txt"),
+    "x11rb v0.14.0": ("MIT OR Apache-2.0", "LICENSE-MIT"),
+    "x11rb-protocol v0.14.0": ("MIT OR Apache-2.0", "LICENSE-MIT"),
+}
+
+# The generated bindings also carry the upstream protocol authors' notices.
+VISUAL_XML = {
+    "wayland-client v0.31.15": ["wayland.xml"],
+    "wayland-protocols v0.32.13": [
+        f"protocols/staging/{name}/{name}-v1.xml" for name in
+        ("ext-foreign-toplevel-list", "ext-image-capture-source", "ext-image-copy-capture")
+    ],
+}
 
 
 def notice_path(target, *, visual=False):
-    if visual and VISUAL_FEATURES[target] == "x11-visual":
-        return INVENTORY.with_name("COMPUTER-X11-NOTICES.txt")
+    if visual and VISUAL_FEATURES[target] == "linux-visual":
+        return INVENTORY.with_name("COMPUTER-LINUX-VISUAL-NOTICES.txt")
     return INVENTORY.with_name(f"COMPUTER-{PLATFORMS[TARGETS[target]].upper()}-NOTICES.txt")
 
 
@@ -136,47 +154,53 @@ def inventory():
     return rows
 
 
-def x11_inventory():
+def visual_inventory():
     lock = tomllib.loads((WORKSPACE / "Cargo.lock").read_text())
     checksums = {f"{p['name']} v{p['version']}": p["checksum"]
                  for p in lock["package"] if p.get("source") == REGISTRY}
     rows = {}
     for target, feature in VISUAL_FEATURES.items():
-        if feature != "x11-visual":
+        if feature != "linux-visual":
             continue
         original = graph(target, "atspi", checksums)
         current = graph(target, feature, checksums)
-        if not original.items() <= current.items() or current.keys() - original.keys() != X11_ADDITIONS.keys():
-            raise ValueError("review X11 dependencies separately")
-        for key, (expected, _) in X11_ADDITIONS.items():
+        if not original.items() <= current.items() or current.keys() - original.keys() != VISUAL_ADDITIONS.keys():
+            raise ValueError("review Linux visual dependencies separately")
+        for key, (expected, _) in VISUAL_ADDITIONS.items():
             if current[key][1] != expected:
-                raise ValueError(f"review X11 license for {key}")
+                raise ValueError(f"review Linux visual license for {key}")
             rows.setdefault((key, *current[key]), []).append(target)
-    if len(rows) != len(X11_ADDITIONS):
-        raise ValueError("inconsistent X11 dependency evidence")
+    if len(rows) != len(VISUAL_ADDITIONS):
+        raise ValueError("inconsistent Linux visual dependency evidence")
     return rows
 
 
-def x11_notices(rows):
+def visual_notices(rows):
     target = "x86_64-unknown-linux-musl"
     base = notice_path(target).read_text(encoding="utf-8")
     header, separator, body = base.partition("========================================")
     packages = [line.strip() for line in header.splitlines() if line.startswith("  ")]
     if not packages or not body:
         raise ValueError("missing Linux notices")
-    header = header.split("  " + packages[0], 1)[0].replace("--features atspi", "--features x11-visual")
-    header += "".join(f"  {name}\n" for name in sorted(packages + list(X11_ADDITIONS)))
+    header = header.split("  " + packages[0], 1)[0].replace("--features atspi", "--features linux-visual")
+    header += "".join(f"  {name}\n" for name in sorted(packages + list(VISUAL_ADDITIONS)))
     metadata = json.loads(cargo("metadata", "--locked", "--no-default-features", "--features",
-                                "x11-visual", "--filter-platform", target, "--format-version", "1"))
+                                "linux-visual", "--filter-platform", target, "--format-version", "1"))
     dirs = {f"{p['name']} v{p['version']}": Path(p["manifest_path"]).parent for p in metadata["packages"]}
     parts = [header + "\n" + separator + body.rstrip()]
     for key, _, _, files in sorted(rows):
-        filename = X11_ADDITIONS[key][1]
+        filename = VISUAL_ADDITIONS[key][1]
         content = (dirs[key] / filename).read_bytes()
         if f"{filename}:{hashlib.sha256(content).hexdigest()}" not in files.split(","):
-            raise ValueError("changed X11 notice")
+            raise ValueError("changed Linux visual notice")
         text = "\n".join(line.rstrip() for line in content.decode().splitlines()).strip()
         parts.append(f"{separator}\n{key} ({filename})\n\n{text}")
+        for xml in VISUAL_XML.get(key, []):
+            notice = ElementTree.parse(dirs[key] / xml).findtext("copyright")
+            if not notice or "Copyright" not in notice or "Permission" not in notice:
+                raise ValueError(f"missing protocol notice in {xml}")
+            lines = "\n".join(line.strip() for line in notice.strip().splitlines())
+            parts.append(f"{separator}\n{key} ({xml})\n\n{lines}")
     return "\n\n".join(parts) + "\n"
 
 
@@ -269,11 +293,11 @@ def main():
         path = notice_path(next(target for target, value in TARGETS.items() if value == feature))
         if path.read_bytes() != desktop_notices(rows, feature).encode():
             raise ValueError(f"review the packaged notices in {path.name}")
-    extras = x11_inventory()
-    check(extras, INVENTORY.with_name("COMPUTER-X11-INVENTORY.tsv").read_text(encoding="utf-8"), args.strict)
-    if notice_path("x86_64-unknown-linux-musl", visual=True).read_bytes() != x11_notices(extras).encode():
-        raise ValueError("review X11 package notices")
-    print(f"Matched {len(rows)} native and {len(extras)} optional X11 crate records across {len(TARGETS)} targets")
+    extras = visual_inventory()
+    check(extras, INVENTORY.with_name("COMPUTER-LINUX-VISUAL-INVENTORY.tsv").read_text(encoding="utf-8"), args.strict)
+    if notice_path("x86_64-unknown-linux-musl", visual=True).read_bytes() != visual_notices(extras).encode():
+        raise ValueError("review Linux visual package notices")
+    print(f"Matched {len(rows)} native and {len(extras)} optional Linux visual crate records across {len(TARGETS)} targets")
 
 
 if __name__ == "__main__":

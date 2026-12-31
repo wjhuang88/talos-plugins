@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 
-from check_computer_session import (ACTION_CAPABILITIES, BUTTON_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
+from check_computer_session import (ACTION_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
                                     decode, digest, exchange, require)
 from check_language_set import REPO
 from test_computer_fixture import COMPUTER, WINDOWS, check_session, check
@@ -87,23 +87,46 @@ def exit_reason(child):
             0xe06d7363: "native exception"}.get(code & 0xffffffff, "other exit")
 
 
+def canonical_v4(token):
+    if type(token) is not str or len(token) != 36:
+        return False
+    try:
+        value = uuid.UUID(token)
+    except ValueError:
+        return False
+    return value.version == 4 and str(value) == token
+
+
+def opened(result):
+    require(type(result) is dict and set(result) == {"session_opened"}
+            and canonical_v4(result["session_opened"]), "invalid session receipt")
+    return result["session_opened"]
+
+
+def single_window(result, session):
+    require(type(result) is dict and set(result) == {"windows"} and type(result["windows"]) is list
+            and len(result["windows"]) == 1, "no unique eligible window")
+    window = result["windows"][0]
+    require(type(window) is dict and set(window) == {"session", "window"}
+            and window["session"] == session and canonical_v4(window["window"])
+            and window["window"] != session, "invalid window receipt")
+    return window
+
+
 class Session:
-    def __init__(self, child, *, buttons=False):
+    def __init__(self, child, *, require_visual=False):
         self.child = child
         self.nonce = uuid.uuid4().hex
         self.count = 0
         ready = exchange(child, self.nonce, dict(type="hello", **HELLO))
         require(ready == dict(type="ready", session=self.nonce, **HELLO), "unexpected handshake")
         caps = self.call({"capabilities": {}})
-        expected = BUTTON_CAPABILITIES if buttons else ACTION_CAPABILITIES
-        require(caps == {"capabilities": expected} or (not buttons and caps == {"capabilities": SEMANTIC_ACTIONS}),
+        require(caps == {"capabilities": ACTION_CAPABILITIES} or (not require_visual and caps == {"capabilities": SEMANTIC_ACTIONS}),
                 "unexpected capabilities")
-        self.images = caps["capabilities"] == expected
+        self.images = caps["capabilities"] == ACTION_CAPABILITIES
         self.observations = set()
-        self.session = self.call({"open_session": {}})["session_opened"]
-        windows = self.call({"list_windows": {"session": self.session}})["windows"]
-        require(len(windows) == 1 and windows[0]["session"] == self.session, "no unique eligible window")
-        self.window = windows[0]
+        self.session = opened(self.call({"open_session": {}}))
+        self.window = single_window(self.call({"list_windows": {"session": self.session}}), self.session)
 
     def call(self, operation, *, error=False):
         self.count += 1
@@ -174,14 +197,14 @@ class Session:
         view = value["semantic_observed"]
         obs = view["observation"]
         require(set(view) == {"elements", "observation"} and obs["window"] == self.window
-                and set(obs) == {"window", "observation"} and uuid.UUID(obs["observation"]).version == 4,
+                and set(obs) == {"window", "observation"} and canonical_v4(obs["observation"]),
                 "unbound observation")
         children = view["elements"]
         require(len(children) == 3, "unexpected eligible control count")
         refs = {}
         for child in children:
             token = child.pop("element")
-            require(uuid.UUID(token).version == 4, "invalid element token")
+            require(canonical_v4(token), "invalid element token")
             label = child.get("name")
             if label == "":
                 require(child == dict(role="edit", name="", state="enabled", actions=["set_value"]), "edit content or wrong action")
@@ -264,7 +287,7 @@ def exercise_visual(app_binary, helper, case):
         dpi = int(ready[3])
         expected = "0 0 0 0 0 0 0"
         with local_child(helper, "--actions", str(app.pid)) as child:
-            client = Session(child)
+            client = Session(child, require_visual=True)
 
             def effect(operation, event):
                 require(client.call(operation) == {"completed": {}} and line(app) == event,
@@ -273,7 +296,21 @@ def exercise_visual(app_binary, helper, case):
             def point(obs):
                 return {"pixel": dict(observation=obs, x=81, y=140)}
 
-            if case in {"success", "lost"}:
+            if case in {"ignore-wheel", "ignore-edit"}:
+                if case == "ignore-wheel":
+                    button, _ = client.observe()
+                    effect({"invoke_element": button}, "INVOKED 1")
+                    expected = "1 0 0 0 0 0 0"
+                else:
+                    change(app, "edit")
+                change(app, case)
+                obs = client.picture(dpi)
+                operation = ({"scroll": dict(target=point(obs), horizontal=0, vertical=-1)}
+                             if case == "ignore-wheel" else {"type_text": dict(observation=obs, text="中文✓")})
+                client.call(operation, error="indeterminate")
+                require(line(app) == "IGNORED 1" and child.wait(timeout=5) == 1
+                        and not child.stdout.read(1), "unconfirmed action did not end the helper")
+            elif case in {"success", "lost"}:
                 button, _ = client.observe()
                 effect({"invoke_element": button}, "INVOKED 1")
                 client.observe("已选择")
@@ -371,7 +408,7 @@ def qualify(output, *, visual=False, second_monitor=False):
             print(f"Source {source} Windows {platform.version()} visual fixture {digest(binary)}", flush=True)
             cases = ["success", "stop", "occlusion", "cover", "disabled-overlay", "stale", "semantic", "outside", "button",
                      "move", "resize", "child", "disable", "replace", "change-focus", "guard", "dialog",
-                     "selection", "password", "repaint", "lost", "exit", "expires"]
+                     "selection", "password", "repaint", "lost", "exit", "expires", "ignore-wheel", "ignore-edit"]
             if second_monitor:
                 cases.append("other-monitor")
             for case in cases:

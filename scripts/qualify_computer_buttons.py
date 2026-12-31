@@ -1,4 +1,4 @@
-"""Independent, in-memory checks for the two-button Unix fixtures."""
+"""Independent in-memory checks for the masked Unix fixtures."""
 import struct
 import time
 import uuid
@@ -49,8 +49,13 @@ def verify_mask(png, width, height, areas):
             require(0 <= left < right <= width and 0 <= top < bottom <= height, "invalid fixture geometry")
             if top <= y < bottom:
                 row[1+3*left:1+3*right] = bytes(3*(right-left))
-        require(not any(row), "unexpected pixels outside approved button interiors")
-    for (left, top, right, bottom), channel in zip(areas, (2, 1), strict=True):
+        require(not any(row), "unexpected pixels outside approved interiors")
+    require(len(areas) in (2, 3), "unexpected regions")
+    if len(areas) == 3:
+        left, top, right, bottom = areas[2]
+        values = set(data[y*stride + 1 + 3*x] for y in range(top, bottom) for x in range(left, right))
+        require(max(values)-min(values) >= 16, "missing scrollbar")
+    for (left, top, right, bottom), channel in zip(areas[:2], (2, 1), strict=True):
         offset = ((top+bottom)//2)*stride + 1 + 3*(left + (right-left)//4)
         color = data[offset:offset+3]
         require(color[channel] > 160 and max(v for i, v in enumerate(color) if i != channel) < 100,
@@ -107,7 +112,7 @@ def drive(client, app, case, width, height, scale, areas):
     elif case == "relist":
         client.call({"list_windows": {"session": client.session}})
     elif case == "unsupported":
-        client.call({"scroll": {"target": target, "horizontal": 0, "vertical": 1}}, error="unsupported")
+        client.call({"scroll": {"target": target, "horizontal": 0, "vertical": 1}}, error="stale_target")
         client.stop(close=False)
         return 0
     elif case != "margin":
@@ -129,7 +134,7 @@ def exercise_buttons(binary, helper, case):
         # NSView has a bottom-left origin. AX and the RGB buffer start at the top left.
         areas = [tuple(n*scale for n in (x+4, h-y-44, x+132, h-y-4)) for x, y in [(24, 120), (220, 24)]]
         with process(helper, "--actions", str(app.pid)) as child:
-            client = Session(child, buttons=True)
+            client = Session(child, require_visual=True)
             count = drive(client, app, case, 400*scale, h*scale, scale, areas)
         finish(app, count, 0)
     print(f"PASS buttons {case} scale={scale} images={len(client.observations)} clicks={count} guard=0", flush=True)

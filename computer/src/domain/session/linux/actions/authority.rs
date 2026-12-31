@@ -161,7 +161,7 @@ impl Watch {
 }
 
 impl Login {
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) async fn display(&self, bus: &Connection) -> Option<u16> {
         if self.kind != "x11" {
             return None;
@@ -176,6 +176,11 @@ impl Login {
         .await?;
         let name: String = session.get_property("Display").await.ok()?;
         (name == format!(":{requested}")).then_some(requested)
+    }
+
+    #[cfg(feature = "linux-visual")]
+    pub(super) fn wayland(&self) -> bool {
+        self.kind == "wayland"
     }
 
     // Repeat the lock and activity checks before the final control comparison.

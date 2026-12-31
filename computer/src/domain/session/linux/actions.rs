@@ -1,7 +1,7 @@
 //! Semantic actions on a single authorized AT-SPI connection. Do not open
 //! a bus, probe a window or start a runtime for negotiation alone.
 mod authority;
-#[cfg(feature = "x11-visual")]
+#[cfg(feature = "linux-visual")]
 mod screen;
 mod tree;
 use super::{
@@ -11,11 +11,8 @@ use super::{
     },
     connect,
 };
-#[cfg(feature = "x11-visual")]
-use crate::domain::session::actions::{
-    input::Gesture,
-    visual::{Capture, Inputs},
-};
+#[cfg(feature = "linux-visual")]
+use crate::domain::session::actions::{input::Gesture, visual::Capture};
 use crate::{WriteOutcome, atspi::inventory::registered_owner};
 use authority::{Login, Process, Watch};
 use std::{cell::Cell, time::Instant};
@@ -129,22 +126,22 @@ impl Desktop for Application {
 impl Provider for Application {
     type State = Node;
     type Child = Child;
-    #[cfg(not(feature = "x11-visual"))]
+    #[cfg(not(feature = "linux-visual"))]
     type Layout = ();
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     type Layout = screen::Layout;
 
-    #[cfg(feature = "x11-visual")]
-    fn visual_inputs(&self) -> Option<Inputs> {
+    #[cfg(feature = "linux-visual")]
+    fn supports_visual(&self) -> bool {
         screen::profile()
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn layout(&self, window: &Node, current: impl Fn() -> bool) -> Option<Self::Layout> {
         screen::Layout::new(self, window, current)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn current_layout(
         &self,
         window: &Node,
@@ -154,7 +151,7 @@ impl Provider for Application {
         saved.current(self, window, current)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn capture(
         &self,
         window: &Node,
@@ -165,12 +162,12 @@ impl Provider for Application {
         saved.capture(self, window, current, cancelled)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn disclose(&self, saved: &Self::Layout) -> bool {
         saved.disclose(self)
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     fn deliver(
         &self,
         window: &Node,
@@ -179,7 +176,7 @@ impl Provider for Application {
         current: impl Fn() -> bool,
         live: impl Fn() -> bool,
     ) -> WriteOutcome {
-        saved.click(self, window, gesture, current, live)
+        saved.deliver(self, window, gesture, current, live)
     }
 
     fn begin(&self, deadline: Instant) {
@@ -243,9 +240,16 @@ impl Provider for Application {
             // Keep the final sample close to dispatch even when a provider
             // stalls. Any intervening login1 signal also retires the binding.
             let sample = Instant::now();
-            if bus.controls(parent, &live).await? != checked
+            let last = end.min(sample + std::time::Duration::from_millis(250));
+            let fresh = || live() && Instant::now() < last;
+            if matches!(intent, Intent::Replace(_)) {
+                timeout_at(last.into(), bus.replaceable(&selected.handle.node, fresh))
+                    .await
+                    .ok()??;
+            }
+            if bus.controls(parent, &fresh).await? != checked
                 || bus.frame().await? != *parent
-                || sample.elapsed() > std::time::Duration::from_millis(250)
+                || !fresh()
                 || !bus.watch.unchanged()
                 || !self.process.live()
                 || !live()

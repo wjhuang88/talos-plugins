@@ -5,6 +5,7 @@ Status: In progress
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) ·
 [Windows #1583](https://github.com/wjhuang88/talos/issues/1583) ·
 [Unix #1629](https://github.com/wjhuang88/talos/issues/1629) ·
+[Visual selection #1650](https://github.com/wjhuang88/talos/issues/1650) ·
 [Claim #211](https://github.com/wjhuang88/talos-plugins/pull/211) ·
 wjhuang88 / Codex
 
@@ -25,6 +26,110 @@ The [native Windows run](#windows-x64-isolated-result-at-96-dpi) and
 [remaining device checks](#next-windows-operator-checks) and
 [five-target matrix](#c8-platform-preflight). All published 0.1.0 files
 remain unchanged.
+
+## One visual interface
+
+Use the [current contract](../../computer/actions/compatibility.md) for
+I006 / C8. [Talos COMPUTER-010](https://github.com/wjhuang88/talos/issues/1650)
+owns the [SDK and TUI selection](https://github.com/wjhuang88/talos/pull/1652)
+on Windows, macOS, X11 and Wayland. The approved process entry remains
+`--actions PID`, `talos-computer` 0.2.0, schema 4, protocol 1,
+`computer` 1.0.0 ABI 1 and `talos.computer.executor/v1`. Every selected
+visual route must return exactly the same twelve ordered operations
+in [profiles.json](../../computer/actions/profiles.json). Compare the
+complete array before opening. Deny partial offers, including the
+previous nine-operation experiment. Retain `--session` and the separate
+image-free action package for their own clients. Never downgrade in
+flight. None of these new builds is a public release.
+
+| Native target | Clean local build at the repository root | Application and permission boundary |
+| --- | --- | --- |
+| `x86_64-pc-windows-msvc` | `python -B scripts/test_computer_fixture.py x86_64-pc-windows-msvc --actions --output target/win-full` | [Windows](../../computer/actions/README.md#windows-images-and-directed-input) UIA and WGC, same unlocked desktop and integrity, qualified canvas and Edit |
+| `aarch64-apple-darwin`, `x86_64-apple-darwin` | `python3 -B scripts/test_computer_fixture.py "$target" --visual --output target/mac-full` | [macOS 15+](../../computer/qualification/macos/README.md#complete-local-actions) AX, Screen Recording and event-post access separately, empty helper environment. Intel remains secondary |
+| `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `python3 -B scripts/test_computer_fixture.py "$target" --visual --output target/linux-full` | [GTK 4](../../computer/qualification/linux/actions/README.md#complete-local-actions) AT-SPI, same local login, explicit X11 or [dedicated Sway](../../computer/integrations/sway/README.md) |
+
+Set `target` to the exact native triple and use a new output directory
+per row. Each Linux CPU has **one** `linux-visual` file. X11 uses
+XComposite. The Wayland path verifies the two compositor peers and
+captures a specific native toplevel. Stock Sway cannot identify all
+covering surfaces. Sway 1.12 with the separate `talos_scene_v2` check is
+required. The helper has no authority to install or configure it.
+GTK and AppKit keys require the qualified application's explicit
+cooperation. Keep all images local and temporary. Validate independent
+effects and a protected neighbor. See the [platform and design comparison](../../computer/actions/compatibility.md#comparison-and-provenance).
+
+### Local full-profile verification
+
+At [735de732](https://github.com/wjhuang88/talos-plugins/commit/735de732c6afc00615058db3714d36c316b15ffc)
+on Arch Linux x86_64, Rust 1.99.0, Python 3.14, GTK 4.24.2,
+the Linux visual build above from a new clean clone reproduced both the
+helper and TBND. The [pinned Kit](../../.github/testkit-release.json)
+0.12.0-preview.2 accepted the exact package with `inspect-native`.
+The claim is static inspection with unverified publisher.
+
+| Object | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `x86_64-unknown-linux-musl` TBND | 1931366 | `29b6c76989e0ab9e5bd795eeaa137952c7ff165e9f7621ac1eaf9b17cd9a4501` |
+| `plugins/talos-computer/helper` | 6850552 | `93160a074482642bdab4a857cf26dad1c4cff279780a7e788e51fdb3ee91dcdd` |
+
+The 26 sample requests and the complete capability list round-tripped
+via the [Talos core types](https://github.com/wjhuang88/talos/blob/1e7aa00662f6527100ad77dafa01bd1da7d97f43/crates/talos-core/src/computer.rs).
+Locked package tests and four Linux musl feature selections passed.
+Clippy checked the Linux visual build, both MSVC profiles and the three
+Apple Silicon profiles. The five Computer Python test files and CI
+routing tests passed with the Windows-only file-sharing test skipped
+locally. `python3 -B scripts/check_computer_notices.py --strict` matched
+59 native and nine optional visual dependency records across all five
+targets. The Wayland client and protocols are locked in the
+[Computer workspace](../../computer/Cargo.lock) with
+[their inventory](../../package/COMPUTER-LINUX-VISUAL-INVENTORY.tsv).
+The private compositor, GTK and AppKit sample integrations are outside
+the packages.
+
+Use [verify.sh](../../computer/qualification/linux/actions/verify.sh) with
+the [documented setup](../../computer/qualification/linux/actions/README.md#complete-local-actions).
+All display checks below used private unprivileged Bubblewrap namespaces,
+synthetic apps, an actual accessibility bus and a simulated login1.
+Only the local fixture and helper had authority for these operations.
+
+| Arguments | Independent observations |
+| --- | --- |
+| `x11 --approve-local-buttons` and `x11 --approve-local-actions` | 35 button and 25 extended cases, including 1× and 2×. No guard effects |
+| `wayland --approve-local-actions sway` with the local scene extension | 30 button and withdrawal cases and 24 extended cases at 1×. Nine barrier diagnostics are part of those 30. No late image, unintended click or guard effect |
+| `wayland --check-stock-sway sway` | Plain Sway refused the image, zero click and guard effects |
+| `wayland --check-visual-refusal` on niri and with `sway` appended | Each refused four image requests and one stale write with no X11 connection or effect |
+| `wayland --approve-local-buttons sway` | Ten independent source checks. Only the selected source was read, no helper launched |
+| `x11` and `wayland` | Each separate `linux-actions` compatibility run completed the original suite and 41 additional cases. Local helper SHA-256 `df56bf65aa1625dbe329e6b726887781b178880bce2c1c0fb91baec17ea854ab` |
+
+Independent reviews identified the following corrections. Keep the
+counterexamples in the regression suites.
+
+* Require a delivered image and single-use binding, check cancellation
+  again after native queries, and reject a changed Windows hit even
+  after the last edit selection check. A sent message alone cannot prove
+  a handled wheel, edit or key. Require a target-specific change.
+* Recheck Mac disclosure after window queries and require both halves
+  of the same tagged key on the retained responder. Keep the original
+  [18 button cases](../computer-macos-handoff.md) separate from the 13
+  new AppKit cases. Preserve the [containing-layer refusal](#appkit-visibility-after-launch)
+  before any pixel acquisition.
+* A non-focusing overlay was absent from the Sway tree. Check the
+  display and capture scenes and invalidate even transient popups.
+  A blocking IPC query can delay login signals. Query before the final
+  asynchronous login check and finish with a nonblocking event check.
+  A native compositor lock can precede the first surface. The test
+  exercises all three barriers with each form of revocation.
+* GTK's visible character count can omit a hidden suffix and pictures.
+  The original caret-only check and then the count-only scan both
+  accepted bad replacements. The fixed cases reject the write and
+  preserve both pictures and protected text. Limit use to known
+  non-private plain editors. Refuse a malformed session or window
+  reference before the fixture can issue any native operation.
+
+Real logins, application-specific effects, macOS permissions and
+Windows device checks remain open for this revision. No distribution,
+external model transfer or installed-host acceptance is inferred here.
+The remaining sections record earlier milestones at their stated SHAs.
 
 ## Delivery sequence
 
@@ -123,7 +228,7 @@ Never retry installation, rollback or an application action.
 
 ## C6 and C7 Windows handoff
 
-Use the [action profile and desktop procedure](../../computer/actions/README.md#approved-images-and-directed-input)
+Use the [action profile and desktop procedure](../../computer/actions/README.md#windows-images-and-directed-input)
 with [the visual test vectors](../../computer/actions/visual.json).
 [Talos I436](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185481805)
 owns [the host boundary](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8185513061).
@@ -580,7 +685,7 @@ original and restored package and rejected the eight invalid cases.
 | talos-computer-0.2.0-x86_64-unknown-linux-musl.tbnd | 1,580,401 | `f9020b4816ee2b42c85356d1d1ce25f1d53e532bf74370232b92ecb2dc7c36ea` |
 | plugins/talos-computer/helper | 5,411,616 | `f73023e88084d1b2a49450e8ec2cd31054fb7a21cb596f675c9e24814041c107` |
 
-The [native GTK application](../../computer/qualification/linux/actions/README.md#native-target-for-an-installed-host)
+The [native GTK application](../../computer/qualification/linux/actions/README.md#semantic-target-for-an-installed-host)
 compiled with GCC 16.2.1, SHA-256
 `a8280e50535ce5cfd93bd9ee3a0f4ccfb2f60aba5c9168fa9c5fe3731ef74a59`.
 On 2026-12-31 (Asia/Shanghai) the two isolated launchers each passed
@@ -750,7 +855,7 @@ device and select the actual local digest. Keep the public Windows
 
 Talos owns installed acceptance with explicit SDK and TUI selection,
 separate approvals and recovery. Use the action fixtures for
-[Linux](../../computer/qualification/linux/actions/README.md#native-target-for-an-installed-host),
+[Linux](../../computer/qualification/linux/actions/README.md#semantic-target-for-an-installed-host),
 [macOS](../../computer/qualification/macos/README.md#isolated-semantic-actions)
 and [Windows](../../computer/actions/README.md#isolated-interactive-check).
 Real permission changes, lock, logout, seat changes, multi-display and
@@ -1262,7 +1367,7 @@ send images, live identifiers or pipe data. No repeat of the
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
 for the two Linux musl targets. It keeps the existing semantic packages,
 the legacy session and the Wayland contract intact. Its distinct package
-profile carries [three additional runtime dependency records](../../package/COMPUTER-X11-INVENTORY.tsv).
+profile carries [three additional runtime dependency records](https://github.com/wjhuang88/talos-plugins/blob/4e7ba0bf002ad891b4e0e164079a8e84175920b6/package/COMPUTER-X11-INVENTORY.tsv).
 Only the private display tests authorize button images and individual
 AT-SPI actions. The manual workflow selects a platform explicitly.
 Do not install this build with I445 or publish it.
@@ -1507,7 +1612,7 @@ security and API reviews covered the changes. In private staging,
 frames, paths and permissions to use the files. The unmodified set
 passed before and after the checks.
 
-The [private pipe](../../computer/actions/README.md#optional-unix-button-sample)
+The [private pipe](https://github.com/wjhuang88/talos-plugins/blob/4e7ba0bf002ad891b4e0e164079a8e84175920b6/computer/actions/README.md#optional-unix-button-sample)
 uses `--actions PID`, protocol 1 and `computer` 1.0.0 ABI 1.
 Keep the original six operations on `--session`. The seven semantic
 operations precede `observe` and `click` where available. Require

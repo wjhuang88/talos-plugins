@@ -243,7 +243,9 @@ authorizes pixels. The helper uses the original, unfiltered list.
 
 The driver supplies only `--actions PID` and an empty environment. The legacy
 entry still has six operations. Without recording permission the optional
-profile has seven. With access it appends `observe` then `click`. Capability
+profile offers only the semantic operations. A client selecting visuals
+must require the [complete twelve operations](../../actions/compatibility.md)
+before opening, even for this button exercise. Capability
 negotiation starts no window lookup or image stream. The regular
 `macos-actions` profile always stays at seven. Never substitute the test
 package for the [semantic handoff](../../../docs/tasks/computer-actions.md#unpublished-native-packages-for-talos).
@@ -274,7 +276,9 @@ and output boundaries. It does not exercise ScreenCaptureKit or AX.
 
 Require one foreground standard window on one non-mirrored display. Match
 integral AX points with one visible opaque layer-zero window owned by the
-selected process. Reject overlaps in front, unknown roles and text fields.
+selected process. Reject overlaps in front and unknown roles. The
+button fixture has no eligible editor or scrollbar. The extended
+fixture below qualifies each separately.
 Require one or more distinct standard AX buttons. A leaf must have no
 [children](https://developer.apple.com/documentation/applicationservices/kaxchildrenattribute)
 and no [visible children](https://developer.apple.com/documentation/applicationservices/kaxvisiblechildrenattribute).
@@ -293,10 +297,53 @@ and invokes its AXPress once. No events are posted to the desktop.
 The [test cases](../../../scripts/qualify_computer_buttons.py) check denied
 capture, secure and covered windows, two asymmetric markers, zero pixels
 outside the approved mask, margins, a single click, replay, focus, layout
-and ownership of references, disabled or renamed controls, an unadvertised
-scroll and a discarded receipt. Only independent application counters can
+and ownership of references, disabled or renamed controls, a scroll on
+a button instead of a scrollbar and a discarded receipt. Only independent application counters can
 resolve the last case. Keep the guard count at zero. A provider can repaint
 between samples without changing its AX identity or label. Use only a
 qualified application with a faithful AX tree. Do not infer atomic checks,
 support for arbitrary surfaces, real permission transitions or installed
 host acceptance from this exercise.
+
+## Complete local actions
+
+Use the same clean native checkout, permissions and isolated console
+as for [button images](#isolated-button-images). Confirm event-post
+access separately. A refusal or an intervening layer ends the attempt.
+Do not change the filter, ignore the covering window or grant consent
+on the operator's behalf. Never run this command in CI or on a normal
+desktop. Only run it after approval of both local test applications,
+their synthetic images, text changes and process-directed gestures.
+
+```sh
+python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
+  --approve-local-buttons --approve-local-actions --output target/tested-mac-full
+```
+
+Record the 18 original button cases, including the metadata and filter
+preflight before the first positive capture, separately from the 13
+[additional cases](../../../scripts/qualify_computer_appkit.py). The
+same local helper must complete the first suite before starting the
+[second AppKit application](full-app.m). Native CI only compiles this
+second fixture and runs its `--check` self-test without starting AppKit.
+
+* Activate `Open` once via AX and once at the observed pixel. Expect
+  two invocations and no neighbor events. Move the numeric scrollbar
+  from 5 to 7 with one request. Reject wrong axes or a changed range.
+  The bar exposes `AXValueIncrement` through the public AppKit attribute
+  interface. Compare Chromium's [AX attribute implementation](https://github.com/chromium/chromium/blob/52eed0718d0e7b89ef1bf39ef342c52e0e6779a3/ui/accessibility/platform/ax_platform_node_cocoa.mm#L1948-L2002).
+* Confirm each of the eight unmodified key pairs with the focused
+  [opted-in button](../../integrations/appkit/README.md). Verify both
+  event counters, order and target. Reject a plain button or loss of
+  focus. A wrong key receipt or an ignored release is indeterminate.
+* Replace the literal using the semantic edit. In another session insert
+  `中文🦀` into `LR` at the sole collapsed range. Check the new count and
+  caret in UTF-16 units and the exact value independently in the app.
+  Refuse a selected range, moved caret, masked pixel and stale observation.
+  Never read the editor contents from the helper.
+* Check that ignored scrolls terminate, and reconcile a discarded key
+  reply by the application counters alone. Never repeat the input.
+
+This run does not exercise a Talos installation, model, real permission
+withdrawal or login transitions. Keep a separate record for each CPU
+and OS. Intel remains a [secondary target](../../../docs/decisions/022-computer-intel-mac.md).

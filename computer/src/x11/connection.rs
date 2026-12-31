@@ -48,7 +48,7 @@ pub(super) fn open(
     Ok(connection)
 }
 
-pub(super) fn timed<T>(
+pub(crate) fn timed<T>(
     interrupt: &UnixStream,
     deadline: Instant,
     revoked: &AtomicBool,
@@ -83,7 +83,7 @@ pub(super) fn timed<T>(
         };
         watchdog
             .join()
-            .map_err(|_| io::Error::other("X11 watchdog panicked"))??;
+            .map_err(|_| io::Error::other("display watchdog panicked"))??;
         if revoked.load(Ordering::Acquire) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }

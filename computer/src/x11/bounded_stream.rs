@@ -25,7 +25,7 @@ impl BoundedStream {
         }
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) fn between_packets(&self) -> bool {
         self.offset.get() == 0 && self.remaining.get() == 0
     }
@@ -91,7 +91,7 @@ mod tests {
     use super::*;
     use std::{io::Write, os::unix::net::UnixStream};
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     #[test]
     fn a_complete_header_does_not_imply_a_complete_packet() {
         let (client, mut server) = UnixStream::pair().unwrap();
@@ -116,10 +116,10 @@ mod tests {
         let mut data = [0; 32];
         let mut fds = Vec::new();
         server.write_all(&[1, 0, 0, 0]).unwrap();
-        #[cfg(feature = "x11-visual")]
+        #[cfg(feature = "linux-visual")]
         assert!(stream.between_packets());
         assert_eq!(stream.read(&mut data, &mut fds).unwrap(), 4);
-        #[cfg(feature = "x11-visual")]
+        #[cfg(feature = "linux-visual")]
         assert!(!stream.between_packets());
         server.write_all(&2u32.to_ne_bytes()).unwrap();
         assert_eq!(

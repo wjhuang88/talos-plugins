@@ -256,7 +256,7 @@ impl Graphics {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Region {
     left: usize,
     top: usize,
@@ -399,6 +399,14 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
         return None;
     }
     let area = region(hwnd, state, size)?;
+    // A monitor, DWM frame or cloak transition can change the crop even
+    // without a size change. Never use an old offset on a new frame.
+    let bound = || {
+        current()
+            && item.Size().ok() == Some(size)
+            && region(hwnd, state, size) == Some(area)
+            && current()
+    };
     let extent = Extent {
         width: area.width as u32,
         height: area.height as u32,
@@ -411,7 +419,7 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
     session.0.SetIncludeSecondaryWindows(false).ok()?;
     if session.0.IsCursorCaptureEnabled().ok()?
         || session.0.IncludeSecondaryWindows().ok()?
-        || !current()
+        || !bound()
     {
         return None;
     }
@@ -430,19 +438,19 @@ pub(super) fn one(state: State, layout: &Layout, current: impl Fn() -> bool) -> 
             Err(_) => return None,
         }
     };
-    if frame.0.ContentSize().ok()? != size || item.Size().ok()? != size || !current() {
+    if frame.0.ContentSize().ok()? != size || !bound() {
         return None;
     }
     let mut pixels = graphics.pixels(&frame, size, area)?;
     drop(frame);
     drop(session);
     drop(pool);
-    if !current() {
+    if !bound() {
         return None;
     }
     layout.redact(state, &mut pixels)?;
     let png = encode(extent, &pixels)?;
-    current().then_some(Capture { extent, png })
+    bound().then_some(Capture { extent, png })
 }
 
 #[cfg(test)]

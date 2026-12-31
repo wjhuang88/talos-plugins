@@ -112,11 +112,11 @@ pub(super) fn selected() -> bool {
             #[cfg(all(target_os = "macos", not(feature = "macos-visual")))]
             std::hint::black_box(b"talos-computer/macos-actions/0.2.0");
             #[cfg(all(target_os = "macos", feature = "macos-visual"))]
-            std::hint::black_box(b"talos-computer/macos-visual/0.2.0");
-            #[cfg(all(target_os = "linux", not(feature = "x11-visual")))]
+            std::hint::black_box(b"talos-computer/macos-actions-visual/0.2.0");
+            #[cfg(all(target_os = "linux", not(feature = "linux-visual")))]
             std::hint::black_box(b"talos-computer/linux-actions/0.2.0");
-            #[cfg(all(target_os = "linux", feature = "x11-visual"))]
-            std::hint::black_box(b"talos-computer/x11-visual/0.2.0");
+            #[cfg(all(target_os = "linux", feature = "linux-visual"))]
+            std::hint::black_box(b"talos-computer/linux-visual/0.2.0");
             true
         }
         _ => false,

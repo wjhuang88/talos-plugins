@@ -1,5 +1,12 @@
 # Computer helper
 
+For current development see the [unified native action interface](actions/compatibility.md)
+and the [five-target candidate](../docs/tasks/computer-actions.md#one-visual-interface).
+Windows, macOS, X11 and the dedicated Wayland configuration require one
+ordered twelve-operation offer. Run only locally built helpers on a
+separate, explicitly authorized test desktop. Keep the published files
+and older client selections separate.
+
 The [Windows x64 0.2.0 developer preview](../docs/releases/computer-0.2.0-windows.md)
 adds an opt-in action profile. Use the public download for static checks.
 The I436 TUI and SDK require a [trusted local build](actions/README.md#build-and-check-without-accessing-a-desktop).

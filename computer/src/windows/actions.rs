@@ -231,8 +231,8 @@ impl Provider for Application {
     type Child = Child;
     type Layout = surface::Layout;
 
-    fn visual_inputs(&self) -> Option<crate::domain::session::actions::visual::Inputs> {
-        capture::supported().then_some(crate::domain::session::actions::visual::Inputs::ALL)
+    fn supports_visual(&self) -> bool {
+        capture::supported()
     }
 
     fn layout(&self, state: &State, live: impl Fn() -> bool) -> Option<Self::Layout> {
@@ -327,16 +327,25 @@ impl Provider for Application {
         selected: &Control<Child>,
         intent: Intent<'_>,
         live: impl Fn() -> bool,
-        _permitted: impl Fn() -> bool,
-        _checked: &[Control<Self::Child>],
+        permitted: impl Fn() -> bool,
+        checked: &[Control<Self::Child>],
     ) -> WriteOutcome {
         let Some(client) = self.client.as_ref() else {
             return WriteOutcome::Refused;
         };
         let element = &selected.handle.retained;
         let allowed = || live() && self.process.authorized() && live();
+        // Fetching either UIA pattern can suspend while a sibling changes.
+        // Recheck the entire ordered projection, then the retained element.
         let current = || {
             allowed()
+                && self.controls(parent, &permitted).is_some_and(|now| {
+                    now.len() == checked.len()
+                        && now.iter().zip(checked).all(|(a, b)| {
+                            permitted() && a.role == b.role && self.same(&a.handle, &b.handle)
+                        })
+                })
+                && allowed()
                 && inspect(&client.api, self.pid, parent, element)
                     .ok()
                     .flatten()

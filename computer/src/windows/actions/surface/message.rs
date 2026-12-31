@@ -151,9 +151,12 @@ pub(super) fn dispatch(
             (wheel, None)
         }
         Gesture::Insert(s) => {
-            let Kind::Edit(Some(_)) = target.kind else {
+            let Kind::Edit(Some(position)) = target.kind else {
                 return WriteOutcome::Refused;
             };
+            if super::insertion_end(position, s).is_none() {
+                return WriteOutcome::Refused;
+            }
             text = s.encode_utf16().chain([0]).collect::<Vec<_>>();
             (Message(EM_REPLACESEL, 1, text.as_ptr() as isize), None)
         }

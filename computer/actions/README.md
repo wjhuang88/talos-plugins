@@ -1,5 +1,13 @@
 # Native action sessions
 
+All five visual targets now use the [same twelve operations](compatibility.md).
+Select `windows-actions`, `macos-visual` or `linux-visual`. The same Linux
+file supports X11 and [a dedicated Sway](../integrations/sway/README.md).
+The host must explicitly select the route and verify the whole offer
+before opening a visual session. Use [the fixtures](profiles.json) when
+checking a new provider. Keep each unpublished package in its own
+directory, identified by target, source, feature and whole-file digest.
+
 Use [Linux AT-SPI](../qualification/linux/actions/README.md) or
 [macOS AX](../qualification/macos/README.md#isolated-semantic-actions)
 for the unpublished seven-operation producers. They use the
@@ -8,9 +16,9 @@ application and helper in the same isolated local login. On all new
 action builds `set_value` requires a nonempty string without NUL. The
 legacy profile and historical binaries are unchanged.
 
-## Optional Unix button sample
+## Unix button exercise
 
-[Six synthetic exchanges](buttons.json) describe the experimental
+[Six synthetic exchanges](buttons.json) describe the synthetic
 [X11](../qualification/linux/actions/README.md#isolated-x11-button-images)
 and [macOS](../qualification/macos/README.md#isolated-button-images)
 profiles. The [replay test](../src/domain/session/actions/tests.rs)
@@ -21,23 +29,23 @@ private pipe. The JSON file contains only payloads. Real callers must
 use the negotiated operations, returned dimensions, byte count and
 fresh IDs. Never reuse a sample ID, position or length.
 
-Only an image-aware channel with separate local approval may request
-`observe`. Only a separate action approval permits `click`. The button
-profiles append these two operations in order to the seven semantic
-ones. A click activates the matched AX or AT-SPI button without moving
-the pointer. There is no scroll, insertion or key operation here.
-Wayland stays at seven. Keep the seven-operation packages for the
-[installed Unix clients](../../docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31).
+This exercise uses one click from the complete [visual contract](compatibility.md).
+Require fresh local observation and action approvals. A click activates
+the matched AX or AT-SPI button without moving the pointer.
+For the extended exercise see [Linux](../qualification/linux/actions/README.md#complete-local-actions)
+and [macOS](../qualification/macos/README.md#complete-local-actions).
+Both need explicit application support for keys. Keep the separate
+seven-operation packages for [earlier installed Unix clients](../../docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31).
 No image disclosure to a model or distribution is approved.
 
-## Windows action session
+## Published Windows action session
 
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) tracks the
 [Windows x64 0.2.0 preview](../../docs/releases/computer-0.2.0-windows.md).
 [Talos #1583](https://github.com/wjhuang88/talos/issues/1583#issuecomment-8213741587)
 completed the [installed client checks](../../docs/tasks/computer-actions.md#installed-windows-clients).
-Use the release download for static comparison. For TUI or SDK execution,
-use a trusted local build at [the producer commit](https://github.com/wjhuang88/talos-plugins/tree/bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf)
+Use the release download for static comparison. For TUI or SDK execution
+of that preview use a trusted local build at [the producer commit](https://github.com/wjhuang88/talos-plugins/tree/bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf)
 and [I436](../../docs/releases/computer-0.2.0-windows.md#isolated-execution-and-rollback).
 The legacy installation path accepts 0.1.0 only. Do not replace an
 installed helper or use action receipts on a legacy connection.
@@ -137,7 +145,7 @@ effect until reconciled. No automatic retries or focus changes.
   reconcile even if a late completion arrives. Never reuse a channel
   after an error or downgrade an in-flight request.
 
-## Approved images and directed input
+## Windows images and directed input
 
 The [visual sample](visual.json) exercises twelve **synthetic** payloads.
 The two pixels and mock destinations test framing and references. Use
@@ -148,11 +156,12 @@ The helper checks Windows Graphics Capture support and the
 `IncludeSecondaryWindows` property without creating a target. If
 available, the visual profile appends `observe`, `click`, `scroll`,
 `type_text` and `press_key` in that order. Otherwise it preserves the
-seven semantic operations. Do not infer a grant from a capability.
+seven semantic operations. A visual client must stop at that point.
+Do not infer a grant from a capability.
 
 Require separate local capture and model disclosure decisions and a
-compatible model for a chat observation. On denial keep using eligible
-semantic controls without sending `observe`. Limit this first profile to
+compatible model for a chat observation. On denial never send `observe`.
+Any separate image-free selection needs its own authorization. Limit this profile to
 known, isolated apps with synthetic contents. A custom surface can draw
 anything. Treat every label and pixel as untrusted. Never persist a
 capture in a file, JSON, terminal transcript, audit or ordinary history.
@@ -198,7 +207,11 @@ capture in a file, JSON, terminal transcript, audit or ordinary history.
 Use this profile only with a qualified application that changes its
 canvas UIA name with every change of destination or effect. Observe the
 same nonempty name of at most 128 UTF-8 bytes through delivery. It stays
-private. An arbitrary repaint without a corresponding change cannot be
+private. On the current unpublished candidate require a different
+nonempty marker on that same target after a click, wheel or key pair.
+Require unchanged siblings. For insertion check the collapsed caret
+after the exact UTF-16 advance. A successful message with no matching
+change is indeterminate. An arbitrary repaint without a corresponding change cannot be
 detected by this check. Never recapture pixels to test freshness on an
 input grant. The Windows last-input tick must remain stable through
 observation and delivery. A local confirmation on the same interactive
@@ -257,7 +270,8 @@ and insertion. Require exactly one each and zero wrong or guard events.
 Check blue, yellow and green in successive frames. Under an overlapping
 magenta window the target must stay blue and the covered click must
 fail. Also exercise focus, disabled overlay, dialog, expiry, process
-exit, stale references and lost scroll reply. Discard pixels in memory.
+exit, stale references, ignored wheel and edit messages and a lost scroll
+reply. Discard pixels in memory.
 
 Record actual DPI separately at 96, 144 and 192 DPI. Use a new output
 directory each time. Add `--second-monitor` to require a real cross-screen

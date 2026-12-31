@@ -22,6 +22,9 @@ const PANEL: u32 = 39;
 const PASSWORD: u32 = 40;
 const BUTTON: u32 = 43;
 const TEXT: u32 = 61;
+const SCROLL_BAR: u32 = 48;
+const HORIZONTAL: u64 = 1 << 14;
+const VERTICAL: u64 = 1 << 29;
 const APPLICATION: u32 = 75;
 const ACTIVE: u64 = 1 << 1;
 const EDITABLE: u64 = 1 << 7;
@@ -68,7 +71,7 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) fn bounds(&self) -> Option<[u32; 4]> {
         let (x, y, w, h) = self.rect;
         Some([
@@ -79,11 +82,16 @@ impl Node {
         ])
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) fn size(&self) -> Option<(u32, u32)> {
         let [_, _, w, h] = self.bounds()?;
         Some((w, h))
     }
+    #[cfg(feature = "linux-visual")]
+    pub(super) fn focused(&self) -> bool {
+        self.bits & FOCUSED != 0
+    }
+
     fn eligible(&self, required: u64) -> bool {
         let required = SENSITIVE | SHOWING | VISIBLE | required;
         self.bits & required == required && self.bits & UNSAFE == 0
@@ -93,8 +101,20 @@ impl Node {
 #[derive(PartialEq, Eq)]
 pub(crate) struct Child {
     pub(super) node: Node,
-    panel: Node,
+    pub(super) panel: Node,
     label: Option<Path>,
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) enum Kind {
+    Control(Role),
+    Scrollbar { horizontal: bool },
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) struct Item {
+    pub(super) kind: Kind,
+    pub(super) handle: Child,
 }
 
 async fn role(proxy: &Proxy<'_>) -> Option<u32> {
@@ -106,7 +126,66 @@ async fn gtk(proxy: &Proxy<'_>) -> Option<()> {
     (attributes.get("toolkit")? == "GTK").then_some(())
 }
 
+// GetDefaultAttributes describes the widget, not the runs in its buffer.
+// GTK InsertText itself checks only the widget's editable flag. Never let
+// that write through an invisible or read-only tag. Restrict this adapter
+// to writable, plain text on both sides of the caret. An empty editor
+// must prove the same defaults at offset 0. A whole-field replacement
+// must also check positions outside the caret's immediate neighborhood.
+async fn plain_editor(text: &Proxy<'_>) -> Option<()> {
+    let count: i32 = text.get_property("CharacterCount").await.ok()?;
+    let at: i32 = text.get_property("CaretOffset").await.ok()?;
+    if !(0..=count).contains(&at) {
+        return None;
+    }
+    for offset in [Some(at), (at > 0).then_some(at - 1)].into_iter().flatten() {
+        let (attrs, start, end): (HashMap<String, String>, i32, i32) =
+            text.call("GetAttributeRun", &(offset, true)).await.ok()?;
+        if (start, end) != (0, count)
+            || attrs.get("invisible")? != "false"
+            || attrs.get("editable")? != "true"
+        {
+            return None;
+        }
+    }
+    // GtkTextBuffer.get_text() skips paintables. GetCharacterExtents
+    // uses the buffer iterator instead. In a qualified plain GtkTextView
+    // the offset just past the last character must be the empty end
+    // rectangle. Reject a live glyph or embedded object there. Never ask
+    // for text. This cannot certify arbitrary rich or private editors.
+    let end: Bounds = text
+        .call("GetCharacterExtents", &(count, 1u32))
+        .await
+        .ok()?;
+    (end.2 == 0 && end.3 == 0).then_some(())
+}
+
 impl DesktopBus {
+    // In GTK an untagged offset can report a default run covering the
+    // entire buffer even when a different character has a protected tag.
+    // GetAttributeRun(false) returns an empty map and zero bounds for
+    // unstyled text. Count can omit invisible characters, so probe the
+    // endpoint too. The first hidden character cannot follow that offset
+    // in a plain text-only buffer. No text, name or selection is fetched.
+    pub(super) async fn replaceable(&self, node: &Node, live: impl Fn() -> bool) -> Option<()> {
+        let text = self.interface(&node.path, "org.a11y.atspi.Text").await?;
+        let position = || async {
+            let count: i32 = text.get_property("CharacterCount").await.ok()?;
+            let at: i32 = text.get_property("CaretOffset").await.ok()?;
+            ((0..=16384).contains(&count) && (0..=count).contains(&at)).then_some((count, at))
+        };
+        let before = position().await?;
+        for offset in 0..=before.0 {
+            live().then_some(())?;
+            let (attrs, start, end): (HashMap<String, String>, i32, i32) =
+                text.call("GetAttributeRun", &(offset, false)).await.ok()?;
+            if !attrs.is_empty() || (start, end) != (0, 0) {
+                return None;
+            }
+        }
+        (live() && position().await? == before && live()).then_some(())
+    }
+
     async fn object<'a>(&'a self, path: &'a str) -> Option<Proxy<'a>> {
         accessible(&self.atspi, self.owner.as_str(), path)
             .await
@@ -213,19 +292,31 @@ impl DesktopBus {
         window: &Node,
         live: &impl Fn() -> bool,
     ) -> Option<Vec<Control<Child>>> {
-        self.project(window, live, false).await
+        self.project(window, live, false)
+            .await?
+            .into_iter()
+            .map(|item| {
+                let Kind::Control(role) = item.kind else {
+                    return None;
+                };
+                Some(Control {
+                    role,
+                    handle: item.handle,
+                })
+            })
+            .collect()
     }
 
-    #[cfg(feature = "x11-visual")]
-    pub(super) async fn buttons(
+    #[cfg(feature = "linux-visual")]
+    pub(super) async fn visual(
         &self,
         window: &Node,
         live: &impl Fn() -> bool,
-    ) -> Option<Vec<Control<Child>>> {
+    ) -> Option<Vec<Item>> {
         self.project(window, live, true).await
     }
 
-    #[cfg(feature = "x11-visual")]
+    #[cfg(feature = "linux-visual")]
     pub(super) async fn hit(&self, target: &Child, x: i32, y: i32) -> Option<()> {
         let panel = self.interface(&target.panel.path, COMPONENT).await?;
         let (owner, path): (OwnedUniqueName, Path) = panel
@@ -240,8 +331,8 @@ impl DesktopBus {
         &self,
         window: &Node,
         live: &impl Fn() -> bool,
-        buttons_only: bool,
-    ) -> Option<Vec<Control<Child>>> {
+        visual: bool,
+    ) -> Option<Vec<Item>> {
         let frame = self.object(window.path.as_str()).await?;
         let panel = self.node(self.only_child(&frame).await?).await?;
         if panel.role != PANEL || !panel.eligible(0) || !inside(panel.rect, window.rect) {
@@ -255,14 +346,6 @@ impl DesktopBus {
         for index in 0..count {
             live().then_some(())?;
             let node = self.node(self.child(&container, index).await?).await?;
-            if buttons_only
-                && (node.role != BUTTON
-                    || !node.eligible(FOCUSABLE)
-                    || !inside(node.rect, panel.rect)
-                    || node.bits & EDITABLE != 0)
-            {
-                return None;
-            }
             if !seen.insert(node.path.clone()) {
                 return None;
             }
@@ -271,20 +354,45 @@ impl DesktopBus {
                 return None;
             }
             focused |= focus;
-            if !node.eligible(FOCUSABLE) || !inside(node.rect, panel.rect) {
-                if focus {
+            let bar = visual && node.role == SCROLL_BAR;
+            if !node.eligible(if bar { 0 } else { FOCUSABLE }) || !inside(node.rect, panel.rect) {
+                if visual || focus {
                     return None;
                 }
                 continue;
             }
             let object = self.object(node.path.as_str()).await?;
-            let (role, label) = match node.role {
+            let (kind, label) = match node.role {
                 BUTTON if node.bits & EDITABLE == 0 => {
                     let (role, label) = self.button(&node, &object).await?;
                     if !seen.insert(label.clone()) {
                         return None;
                     }
-                    (role, Some(label))
+                    (Kind::Control(role), Some(label))
+                }
+                SCROLL_BAR if bar && node.bits & (EDITABLE | FOCUSABLE | FOCUSED) == 0 => {
+                    let horizontal = match node.bits & (HORIZONTAL | VERTICAL) {
+                        HORIZONTAL => true,
+                        VERTICAL => false,
+                        _ => return None,
+                    };
+                    // GTK 4 exposes exactly one range under the scrollbar.
+                    let path = self.only_child(&object).await?;
+                    let slider = self.node(path.clone()).await?;
+                    if slider.role != PANEL
+                        || !slider.eligible(0)
+                        || slider.rect != node.rect
+                        || slider.bits & (EDITABLE | FOCUSED | FOCUSABLE | HORIZONTAL | VERTICAL)
+                            != node.bits & (HORIZONTAL | VERTICAL)
+                        || !seen.insert(path.clone())
+                        || child_count(&self.object(path.as_str()).await?, 0)
+                            .await
+                            .ok()?
+                            != 0
+                    {
+                        return None;
+                    }
+                    (Kind::Scrollbar { horizontal }, Some(path))
                 }
                 // GtkEntry with visibility=false can report ordinary TEXT.
                 // Restrict writes to editable multi-line views with an explicit
@@ -296,6 +404,7 @@ impl DesktopBus {
                     if attrs.get("invisible")? != "false" || attrs.get("editable")? != "true" {
                         return None;
                     }
+                    plain_editor(&text).await?;
                     if child_count(&object, 0).await.ok()? != 0 {
                         return None;
                     }
@@ -303,14 +412,14 @@ impl DesktopBus {
                     if !interfaces.iter().any(|s| s == EDIT) {
                         return None;
                     }
-                    (Role::Edit, None)
+                    (Kind::Control(Role::Edit), None)
                 }
                 PASSWORD if focus => return None,
-                _ if !focus => continue,
+                _ if !visual && !focus => continue,
                 _ => return None,
             };
-            controls.push(Control {
-                role,
+            controls.push(Item {
+                kind,
                 handle: Child {
                     node,
                     panel: panel.clone(),

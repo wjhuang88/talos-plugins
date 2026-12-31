@@ -22,6 +22,15 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_producer_profiles_match_cross_platform_examples(self):
+        import check_computer_session as check
+        profiles = check.decode((WORKSPACE / "actions/profiles.json").read_bytes())
+        self.assertEqual(check.CAPABILITIES, profiles["session"])
+        self.assertEqual(check.SEMANTIC_ACTIONS, profiles["actions"])
+        self.assertEqual(check.ACTION_CAPABILITIES, profiles["visual"])
+        for suffix in profiles["invalid_suffixes"]:
+            self.assertNotEqual(profiles["actions"] + suffix, profiles["visual"])
+
     def test_unexpected_exit_discloses_only_known_categories(self):
         import signal
         from qualify_computer_actions import exit_reason
@@ -457,7 +466,7 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             receipt.parent.mkdir(parents=True)
             approved = dict(GITHUB_WORKFLOW_REF=env["GITHUB_WORKFLOW_REF"].replace("semantic", "visual"),
                             APPROVE_LOCAL_BUTTONS="true", display="buttons",
-                            data=fields | {"feature": "x11-visual"})
+                            data=fields | {"feature": "linux-visual"})
             code, calls = launch(**approved)
             self.assertEqual((code, len(calls)), (0, 1))
             self.assertTrue(calls[0].endswith("desktop:local buttons"))
@@ -478,6 +487,79 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             self.assertEqual(code, 124)
             self.assertEqual(calls[1:], ["rm -f " + "1".zfill(64)])
             self.assertNotEqual(launch(mode="mutate")[0], 0)
+
+    def test_full_appkit_requires_both_local_approvals(self):
+        import qualify_computer_ax_actions as ax
+        for visual, hosted, env in [(False, False, {}), (True, True, {}), (True, False, {"CI": ""}),
+                                    (True, False, {"GITHUB_ACTIONS": "true"})]:
+            with (self.subTest(visual=visual, hosted=hosted, env=env),
+                  patch.dict("os.environ", env, clear=True),
+                  patch.object(ax, "check_session") as build,
+                  self.assertRaisesRegex(ValueError, "both approvals")):
+                ax.qualify(Path("unused"), hosted=hosted, visual=visual, full=True)
+            build.assert_not_called()
+
+    def test_appkit_key_receipts_and_readback_are_independent(self):
+        import qualify_computer_appkit as mac
+        for output, good in [
+            (b"DOWN tab 1\nUP tab 1\n", True),
+            (b"DOWN tab 1\n", False),
+            (b"DOWN tab 1\nUP tab 2\n", False),
+            (b"DOWN tab 1\nUP left 1\n", False),
+            (b"UP tab 1\nDOWN tab 1\n", False),
+        ]:
+            with (self.subTest(output=output),
+                  nullcontext() if good else self.assertRaises(ValueError)):
+                mac.pair(SimpleNamespace(stdout=BytesIO(output)), "tab", 1)
+        for row, status, good in [(mac.PAIR, 0, True), (mac.ZERO, 0, False), (mac.PAIR, 1, False),
+                                  ("0 1 0 0 5 1 1 0", 0, False), (mac.PAIR + "\nextra", 0, False)]:
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(f"READBACK {row}\n".encode()),
+                                  wait=Mock(return_value=status))
+            with (self.subTest(row=row, status=status),
+                  nullcontext() if good else self.assertRaises(ValueError)):
+                mac.finish(app, mac.PAIR)
+
+    def test_appkit_ambiguous_actions_stop_without_another_request(self):
+        import qualify_computer_appkit as mac
+        for case in ("ignore-scroll", "wrong-key", "ignore-up", "lost"):
+            app = Mock()
+            app.stdout = BytesIO(b"DOWN enter 1\nUP enter 1\n")
+            client = Mock()
+            client.child.wait.return_value = 1
+            client.child.stdout = BytesIO()
+            with (self.subTest(case=case), patch.object(mac, "change"),
+                  patch.object(mac, "observe", return_value="observation")):
+                result = mac.exercise(app, client, case, 232, 2)
+                client.stop.assert_not_called()
+                if case == "lost":
+                    client.discard.assert_called_once_with({"press_key": dict(observation="observation", key="enter")})
+                    client.child.kill.assert_called_once()
+                    client.call.assert_not_called()
+                else:
+                    client.discard.assert_not_called()
+                    client.call.assert_called_once()
+                    self.assertEqual(client.call.call_args.kwargs, {"error": "indeterminate"})
+                self.assertEqual(result, "0 0 0 1 5 0 0 0" if case == "ignore-scroll" else mac.PAIR)
+
+    def test_full_appkit_covers_all_eight_pairs_on_fresh_images(self):
+        import qualify_computer_appkit as mac
+        app = Mock()
+        app.stdout = BytesIO(b"INVOKED 1\nINVOKED 2\n" + b"".join(
+            f"DOWN {key} {i}\nUP {key} {i}\n".encode() for i, key in enumerate(mac.KEYS, 1)))
+        client = Mock()
+        client.call.return_value = {"completed": {}}
+        client.observe.return_value = ("button", "edit")
+        with patch.object(mac, "observe", side_effect=range(10)) as observe:
+            self.assertEqual(mac.exercise(app, client, "all", 232, 2), "2 0 1 1 7 8 8 2")
+            self.assertEqual(observe.call_count, 10)
+            self.assertEqual(observe.call_args.args, (client, 800, 464, 2,
+                [(56, 124, 312, 204), (448, 124, 704, 204), (56, 252, 744, 300)]))
+        commands = [c.args[0] for c in client.call.call_args_list]
+        self.assertEqual([c["press_key"] for c in commands if "press_key" in c],
+                         [dict(observation=i, key=k) for i, k in enumerate(mac.KEYS, 2)])
+        self.assertEqual(commands[1], {"click": {"target": {"pixel": dict(observation=0, x=184, y=164)}}})
+        self.assertEqual(commands[-1], {"set_value": dict(target="edit", value="目标✓")})
+        client.stop.assert_called_once_with()
 
     def test_ax_driver_rejects_hosted_desktops_and_other_platforms_before_build(self):
         import qualify_computer_ax_actions as ax
@@ -604,6 +686,81 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             self.assertEqual(str(err.exception), "fixture cover failed at geometry" if reason == "geometry"
                              else "visual application state or counters differ")
             self.assertEqual(app.stdin.getvalue(), b"finish\n")
+
+    def test_ignored_messages_require_one_send_and_terminal_uncertainty(self):
+        from qualify_computer_actions import exercise_visual
+        for edit, status, ignored in product((True, False), (0, 1), (1, 2)):
+            case = "ignore-edit" if edit else "ignore-wheel"
+            before = b"CHANGED edit" if edit else b"INVOKED 1"
+            replies = (b"READY 12 2 96 True\n" + before + f"\nCHANGED {case}\nIGNORED {ignored}\n"
+                       f"FINAL {int(not edit)} 0 0 0 0 0 0 0 0 True\n".encode())
+            app = SimpleNamespace(pid=12, stdin=BytesIO(), stdout=BytesIO(replies), stderr=BytesIO(),
+                                  wait=Mock(return_value=0))
+            proc = SimpleNamespace(wait=Mock(return_value=status), stdout=BytesIO())
+            client = Mock(observations={"one"})
+            client.observe.return_value = ("button", None)
+            client.picture.return_value = "one"
+            client.call.return_value = {"completed": {}}
+            with (self.subTest(case=case, status=status, ignored=ignored),
+                  patch("qualify_computer_actions.local_child", side_effect=[nullcontext(app), nullcontext(proc)]),
+                  patch("qualify_computer_actions.Session", return_value=client), patch("sys.stdout")):
+                if status == 1 and ignored == 1:
+                    exercise_visual("app", "helper", case)
+                else:
+                    with self.assertRaisesRegex(ValueError, "unconfirmed"):
+                        exercise_visual("app", "helper", case)
+                self.assertEqual(client.call.call_count, 1 if edit else 2)
+                self.assertEqual(client.call.call_args.kwargs, {"error": "indeterminate"})
+                client.stop.assert_not_called()
+                client.picture.assert_called_once_with(96)
+
+    def test_action_fixture_checks_exact_session_and_window_receipts(self):
+        import qualify_computer_actions as actions
+        session = "10000000-0000-4000-8000-00000000000a"
+        window = "20000000-0000-4000-8000-00000000000b"
+        item = dict(session=session, window=window)
+        self.assertEqual(actions.opened(dict(session_opened=session)), session)
+        self.assertEqual(actions.single_window(dict(windows=[item]), session), item)
+        for token in ("abc", None, 1, [window], session.upper(), window.replace("-", ""),
+                      window.replace("4000", "1000"), window.replace("8000", "0000")):
+            with self.subTest(token=token):
+                with self.assertRaises(ValueError):
+                    actions.opened(dict(session_opened=token))
+                with self.assertRaises(ValueError):
+                    actions.single_window(dict(windows=[dict(item, window=token)]), session)
+        for bad in (None, [], {}, dict(session_opened=session, extra=0)):
+            with self.assertRaises(ValueError):
+                actions.opened(bad)
+        for bad in (None, [], {}, dict(windows=[item], extra=1), dict(windows={}), dict(windows=[]),
+                    dict(windows=[item, item]), dict(windows=[dict(session=session)]),
+                    dict(windows=[dict(item, window=session)]), dict(windows=[dict(item, extra=1)]),
+                    dict(windows=[dict(item, session=window)])):
+            with self.assertRaises(ValueError):
+                actions.single_window(bad, session)
+
+    def test_visual_refuses_downgrade_before_open_or_semantic_effect(self):
+        import qualify_computer_actions as actions
+        profiles = json.loads((WORKSPACE / "actions/profiles.json").read_bytes())
+        for suffix in [[], *profiles["invalid_suffixes"]]:
+            seen = []
+
+            def pipe(child, nonce, data):
+                seen.append(data["type"])
+                if data["type"] == "hello":
+                    return dict(type="ready", session=nonce, **actions.HELLO)
+                operation = json.loads(data["payload"])["operation"]
+                self.assertEqual(operation, {"capabilities": {}})
+                return dict(type="result", session=nonce, id=1,
+                            payload=json.dumps(dict(capabilities=profiles["actions"] + suffix)))
+
+            app = SimpleNamespace(pid=12, stdin=BytesIO(), stdout=BytesIO(b"READY 12 2 96 True\n"))
+            with (self.subTest(suffix=suffix), patch("sys.stdout"),
+                  patch.object(actions, "local_child", side_effect=[nullcontext(app), nullcontext(object())]),
+                  patch.object(actions, "exchange", side_effect=pipe),
+                  self.assertRaisesRegex(ValueError, "unexpected capabilities")):
+                actions.exercise_visual("app", "helper", "success")
+            self.assertEqual(seen, ["hello", "request"])
+            self.assertEqual(app.stdin.getvalue(), b"")
 
     def test_occlusion_requires_cover_before_and_after_image_before_dispatch(self):
         from qualify_computer_actions import exercise_visual
@@ -1027,11 +1184,12 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                     self.assertEqual((output / f"talos-computer-{version}-{platform}.tbnd").read_bytes(), b"package")
                 calls = [call(root / "helper.exe")]
                 if actions:
-                    x11 = expected_visual and platform.endswith("-linux-musl")
-                    calls.append(call(root / "helper.exe", actions=True, visual=platform == WINDOWS,
-                                      buttons=expected_visual and not x11))
-                    if x11:
-                        calls.append(call(root / "helper.exe", actions=True, buttons=True, x11=True))
+                    linux = expected_visual and platform.endswith("-linux-musl")
+                    calls.append(call(root / "helper.exe", actions=True,
+                                      visual=platform == WINDOWS or (expected_visual and not linux)))
+                    if linux:
+                        for display in ("x11", "wayland"):
+                            calls.append(call(root / "helper.exe", actions=True, visual=True, display=display))
                 self.assertEqual(handshake.call_args_list, calls)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)

@@ -1,7 +1,8 @@
 //! The same rectangles govern disclosure and targeted activation. Copy only
 //! opaque interiors from a window-only source into a zeroed RGB image.
+pub(crate) mod scroll;
 use super::{
-    Control, MAX_CONTROLS, Role,
+    MAX_CONTROLS, Role,
     visual::{Capture, Extent, MAX_PNG},
 };
 use std::collections::HashSet;
@@ -27,19 +28,42 @@ impl Rect {
     }
 }
 
-#[derive(PartialEq, Eq)]
-pub(crate) struct Buttons {
-    pub(crate) extent: Extent,
-    visible: Vec<Rect>,
+#[cfg(test)]
+use super::Control;
+
+pub(crate) enum Region<'a> {
+    Control(&'a Role),
+    Scrollbar,
 }
 
-impl Buttons {
+#[derive(PartialEq, Eq)]
+pub(crate) struct Mask {
+    pub(crate) extent: Extent,
+    visible: Vec<(usize, Rect)>,
+}
+
+impl Mask {
     /// Logical window units, integral scale, no scaling of the image.
+    #[cfg(test)]
     pub(crate) fn new<T>(
         size: (u32, u32),
         scale: u32,
         controls: &[Control<T>],
         bounds: impl Fn(&T) -> Option<[u32; 4]>,
+    ) -> Option<Self> {
+        Self::from_regions(
+            size,
+            scale,
+            controls
+                .iter()
+                .map(|c| (Region::Control(&c.role), bounds(&c.handle))),
+        )
+    }
+
+    pub(crate) fn from_regions<'a>(
+        size: (u32, u32),
+        scale: u32,
+        controls: impl ExactSizeIterator<Item = (Region<'a>, Option<[u32; 4]>)>,
     ) -> Option<Self> {
         let extent = Extent {
             width: size.0.checked_mul(scale)?,
@@ -55,11 +79,18 @@ impl Buttons {
         }
         let mut labels = HashSet::new();
         let mut visible = Vec::new();
-        for control in controls {
-            if !matches!(control.role, Role::Button(_)) || !control.role.unique_label(&mut labels) {
-                return None;
-            }
-            let [x, y, w, h] = bounds(&control.handle)?;
+        let mut reserved = Vec::new();
+        for (index, (region, bounds)) in controls.enumerate() {
+            // Even a completely masked editor must have unique identity
+            // and disjoint geometry. It can never be selected by a pixel.
+            let show = match region {
+                Region::Control(role) => {
+                    role.unique_label(&mut labels).then_some(())?;
+                    matches!(role, Role::Button(_))
+                }
+                Region::Scrollbar => true,
+            };
+            let [x, y, w, h] = bounds?;
             let right = x.checked_add(w)?;
             let bottom = y.checked_add(h)?;
             if w <= 8 || h <= 8 || right > size.0 || bottom > size.1 {
@@ -71,12 +102,18 @@ impl Buttons {
                 right,
                 bottom,
             };
-            if visible.iter().any(|&other| rect.overlaps(other)) {
+            if reserved.iter().any(|&other| rect.overlaps(other)) {
                 return None;
             }
-            visible.push(rect);
+            reserved.push(rect);
+            if show {
+                visible.push((index, rect));
+            }
         }
-        for rect in &mut visible {
+        if visible.is_empty() {
+            return None;
+        }
+        for (_, rect) in &mut visible {
             rect.left = (rect.left + 4) * scale;
             rect.top = (rect.top + 4) * scale;
             rect.right = (rect.right - 4) * scale;
@@ -86,7 +123,9 @@ impl Buttons {
     }
 
     pub(crate) fn target(&self, x: u32, y: u32) -> Option<usize> {
-        self.visible.iter().position(|r| r.contains(x, y))
+        self.visible
+            .iter()
+            .find_map(|(i, r)| r.contains(x, y).then_some(*i))
     }
 
     pub(crate) fn capture(&self, rgba: &[u8]) -> Option<Capture> {
@@ -99,7 +138,7 @@ impl Buttons {
         let stride = w * 3 + 1;
         // A zero filter byte per row. Never copy the title, chrome or margins.
         let mut rgb = vec![0; stride * h];
-        for r in &self.visible {
+        for (_, r) in &self.visible {
             let mut lo = [u8::MAX; 3];
             let mut hi = [0u8; 3];
             for y in r.top as usize..r.bottom as usize {
@@ -190,7 +229,7 @@ mod tests {
     #[test]
     fn hit_and_mask_share_inset_half_open_pixel_bounds() {
         let row = [button("A", [0, 0, 10, 10]), button("B", [10, 0, 10, 10])];
-        let surface = Buttons::new((20, 10), 2, &row, |r| Some(*r)).unwrap();
+        let surface = Mask::new((20, 10), 2, &row, |r| Some(*r)).unwrap();
         let mut pixels = [255; 40 * 20 * 4];
         assert!(surface.capture(&pixels).is_none());
         for x in [8, 28] {
@@ -227,6 +266,35 @@ mod tests {
     }
 
     #[test]
+    fn editor_is_black_unselectable_and_still_reserves_its_bounds() {
+        let edit = (Region::Control(&Role::Edit), Some([0, 0, 10, 10]));
+        let bar = (Region::Scrollbar, Some([10, 0, 10, 10]));
+        let m = Mask::from_regions((20, 10), 1, [edit, bar].into_iter()).unwrap();
+        assert_eq!(m.target(4, 4), None);
+        assert_eq!(m.target(14, 4), Some(1));
+        let mut rgba = [255; 20 * 10 * 4];
+        rgba[(20 * 4 + 14) * 4] = 32;
+        let png = m.capture(&rgba).unwrap().png;
+        for y in 0..10 {
+            let i = 48 + y * 61 + 1;
+            assert_eq!(&png[i..i + 30], &[0; 30]);
+        }
+        for other in [
+            (Region::Control(&Role::Edit), Some([10, 0, 10, 10])),
+            (Region::Scrollbar, Some([9, 0, 10, 10])),
+        ] {
+            assert!(
+                Mask::from_regions(
+                    (20, 10),
+                    1,
+                    [(Region::Control(&Role::Edit), Some([0, 0, 10, 10])), other].into_iter()
+                )
+                .is_none()
+            );
+        }
+    }
+
+    #[test]
     fn refuse_uncertain_surfaces_and_oversized_output_before_capture() {
         let good = [0, 0, 10, 10];
         for bad in [
@@ -237,13 +305,9 @@ mod tests {
             [u32::MAX, 0, 10, 10],
         ] {
             let buttons = [button("A", good), button("B", bad)];
-            assert!(Buttons::new((20, 20), 1, &buttons, |r| Some(*r)).is_none());
+            assert!(Mask::new((20, 20), 1, &buttons, |r| Some(*r)).is_none());
         }
-        for role in [
-            Role::Edit,
-            Role::Button("a".into()),
-            Role::Button("bad\n".into()),
-        ] {
+        for role in [Role::Button("a".into()), Role::Button("bad\n".into())] {
             let buttons = [
                 button("A", good),
                 Control {
@@ -251,7 +315,7 @@ mod tests {
                     handle: [10, 0, 10, 10],
                 },
             ];
-            assert!(Buttons::new((20, 20), 1, &buttons, |r| Some(*r)).is_none());
+            assert!(Mask::new((20, 20), 1, &buttons, |r| Some(*r)).is_none());
         }
         for (size, scale) in [
             ((500, 400), 2),
@@ -259,7 +323,7 @@ mod tests {
             ((u32::MAX, 5), 2),
             ((2049, 10), 1),
         ] {
-            assert!(Buttons::new(size, scale, &[button("A", good)], |r| Some(*r)).is_none());
+            assert!(Mask::new(size, scale, &[button("A", good)], |r| Some(*r)).is_none());
         }
     }
 }
