@@ -1,0 +1,26 @@
+[
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"capabilities":{}}},
+    "result": {"capabilities":["capabilities","open_session","list_windows","observe_semantic","invoke_element","set_value","close_session","observe","click"]}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"open_session":{}}},
+    "result": {"session_opened":"10000000-0000-4000-8000-000000000001"}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"list_windows":{"session":"10000000-0000-4000-8000-000000000001"}}},
+    "result": {"windows":[{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}]}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"observe":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}}},
+    "result": {"observed":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000003"},"width":400,"height":224,"elements":[],"scale_milli":1000,"png_bytes":269112}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"click":{"target":{"pixel":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000003"},"x":200,"y":56}}}}},
+    "result": {"completed":{}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"close_session":{"session":"10000000-0000-4000-8000-000000000001"}}},
+    "result": {"completed":{}}
+  }
+]
