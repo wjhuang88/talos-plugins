@@ -226,8 +226,13 @@ The test driver requests a separate debug build with
 executable implements the [fixed integer markers](../../src/macos/ax/actions/screen/probe.rs)
 for the native display queries, window selection and filter setup.
 Release builds reject that setting. Ordinary CI links this extra test
-without executing it. Native stage markers provide no data about
-individual windows and cannot authorize a pixel read.
+without executing it. A full overlap from another process at a
+nonzero layer stops the probe. Its diagnostic can report a standard
+level class, a window alpha class, whether the bounds match the display
+and the result of one later list excluding desktop elements. No exact
+number, name, coordinates or identifier is reported. These samples
+cannot identify a system owner or prove visibility. Neither sample
+authorizes pixels. The helper uses the original, unfiltered list.
 
 The driver supplies only `--actions PID` and an empty environment. The legacy
 entry still has six operations. Without recording permission the optional

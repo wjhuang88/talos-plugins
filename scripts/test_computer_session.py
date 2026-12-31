@@ -80,20 +80,48 @@ class SessionTests(unittest.TestCase):
             stage = re.sub(r"(?<!^)([A-Z])", r"-\1", label).lower()
             self.assertIn(f'{code} => "{stage}",', selector)
             self.assertIn(stage, STAGES)
-            self.assertEqual(source.count("Talos" + label), 2)
-            self.assertEqual(sum(block.count("Talos" + label) for block in diagnostics), 2)
+            count = 4 if label == "ContainingLayer" else 2
+            self.assertEqual(source.count("Talos" + label), count)
+            self.assertEqual(sum(block.count("Talos" + label) for block in diagnostics), count)
             with self.assertRaisesRegex(ValueError, "stopped at " + stage):
                 metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
 
+    def test_containment_diagnostics_are_fixed_and_never_authorize(self):
+        from qualify_computer_ax_actions import ALPHAS, LEVELS, SIZES, metadata_result
+        for level, alpha, size in product(LEVELS, ALPHAS, SIZES):
+            with self.subTest(level=level, alpha=alpha, size=size):
+                first = ["window-rows", level, alpha, size, "window-release"]
+                for suffix, expected in [(["filtered-clear"], "filtered-clear"),
+                                         (["filtered-other"], "filtered-other"),
+                                         ([level, alpha, size, "filtered-contained"], "filtered-contained"),
+                                         (["test-private"], "no-comparison")]:
+                    receipt = "".join(f"TALOS_APPKIT_ENTER={v}\n" for v in first + suffix)
+                    receipt += "TALOS_APPKIT_STAGE=containing-layer\n"
+                    with self.assertRaises(ValueError) as caught:
+                        metadata_result(0, receipt.encode())
+                    self.assertEqual(str(caught.exception),
+                                     "AppKit metadata probe stopped at containing-layer "
+                                     f"({level} {alpha} {size} {expected})")
+        for i in range(1, 4):
+            bad = ["window-rows", "other-level", "unit-alpha", "other-size", "window-release"]
+            bad[i] = "test-private"
+            receipt = "".join(f"TALOS_APPKIT_ENTER={v}\n" for v in bad)
+            with self.assertRaisesRegex(ValueError, "containing-layer .*unclassified"):
+                metadata_result(101, receipt.encode() + b"TALOS_APPKIT_STAGE=containing-layer\n")
+
     def test_metadata_progress_cannot_approve_or_reveal_a_free_form_stage(self):
         import signal
-        from qualify_computer_ax_actions import PROBE_STEPS, metadata_result
+        from qualify_computer_ax_actions import OBSTRUCTION_STEPS, PROBE_STEPS, metadata_result
         marker = b"TALOS_APPKIT_ENTER="
         private = b"test-only-private-text"
         ready = b"TALOS_APPKIT_STAGE=ready\n"
         for step in PROBE_STEPS:
             out = marker + b"launch\n" + private + b"\n" + marker + step.encode() + b"\n"
-            metadata_result(0, out + ready)
+            if step in OBSTRUCTION_STEPS:
+                with self.assertRaisesRegex(ValueError, "contradicted"):
+                    metadata_result(0, out + ready)
+            else:
+                metadata_result(0, out + ready)
             for status in (-signal.SIGABRT, 101, 0):
                 with self.assertRaisesRegex(ValueError, f"during {step} ") as caught:
                     metadata_result(status, out)
