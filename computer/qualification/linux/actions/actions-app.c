@@ -132,7 +132,8 @@ int main(int argc, char **argv) {
                  !valid(2, 0, 0, "") && !valid(0, 2, 0, "目标✓") &&
                  !valid(1, 1, 1, "目标✓"));
     const char *backend = g_getenv("GDK_BACKEND");
-    buttons = argc == 2 && !strcmp(argv[1], "--isolated-buttons");
+    gboolean guard = argc == 2 && !strcmp(argv[1], "--isolated-guard");
+    buttons = guard || (argc == 2 && !strcmp(argv[1], "--isolated-buttons"));
     if (argc != 2 || (!buttons && strcmp(argv[1], "--isolated")) || !getuid() ||
         getuid() != geteuid() || !backend ||
         (strcmp(backend, "x11") && strcmp(backend, "wayland")) ||
@@ -179,7 +180,7 @@ int main(int argc, char **argv) {
 #endif
         gtk_style_context_add_provider_for_display(gdk_display_get_default(),
             GTK_STYLE_PROVIDER(style), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-        gtk_widget_add_css_class(neighbor, "other");
+        gtk_widget_add_css_class(guard ? target : neighbor, "other");
         gtk_button_set_label(GTK_BUTTON(target), "Open");
     }
     for (size_t i = 0; i < (buttons ? 2 : G_N_ELEMENTS(widgets)); ++i)

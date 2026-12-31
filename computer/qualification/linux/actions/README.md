@@ -246,3 +246,52 @@ must see no connection to the supplied X11 address. Both applications
 must finish with `READBACK 0 0 0`. The conflicting settings are negative
 tests only. A Wayland host supplies the approved D-Bus address alone.
 The helper never needs compositor IPC for semantic actions.
+
+## Private Sway window source
+
+Use Sway 1.12 and wlroots 0.20 on a disposable local x86_64 Linux
+account with the [isolation prerequisites](#isolated-execution),
+libwayland-client, wayland-scanner and the three staging protocols from
+wayland-protocols 1.50. No graphics device is needed. In this test Sway
+runs on the private Xvfb display with Pixman. Xwayland is disabled.
+The permission below covers exactly the test frames from the new
+two-button GTK fixtures. Do not run the individual programs separately.
+
+```sh
+bash computer/qualification/linux/actions/verify.sh wayland --approve-local-buttons sway
+```
+
+This test does not mount or execute the helper. [The driver](source.py)
+checks both private GTK pipes and Sway's read-only tree. The two windows
+have the same rectangle, title and application ID. The background guard
+has reversed colors. Match two distinct processes and stable Sway IDs
+to their `foreign_toplevel_identifier` values. Check identity, focus
+and placement again before creating the source, copying and examining
+the pixels. Refuse an incorrect peer, duplicate or unknown identity,
+an unfocused target, loss of a target, an additional window taking
+focus and withdrawal at each decision. In the two-window background
+case only the foreground selection passes revalidation. A separate
+case adds a third window after source preparation.
+
+[The one-shot client](source/capture.c) verifies the Wayland socket peer
+before its first registry request. It binds only the toplevel list,
+toplevel image source, image copy and shared memory interfaces.
+`bound=0` describes the separate [registry check](registry.c).
+A missing window source stops this test. Never select a monitor,
+pointer, keyboard, remote desktop or portal as a substitute.
+
+Require one 400 × 224 frame at scale 1 with normal orientation, a
+timestamp and one full damage rectangle. Check only the expected blue
+and green marker strips in locked anonymous memory. A refusal at
+`READ` follows a capture and precedes pixel checks. Only the positive
+case inspects both markers. Capture and read counts come from the test
+client. Both applications independently report zero effects on exit.
+No image is written to a file, printed or sent to a model.
+
+The [build](source/build.sh) generates client bindings only in private
+scratch storage. `--check` on that client runs synthetic ID and pixel
+controls without a display. No generated code or Wayland library enters
+a TBND. Neither a compositor ID nor this private sample proves that
+an ordinary desktop has no obscuring layer, popup, changed content or
+lock. The checks are separate samples. No installed host has granted
+this path. Keep the helper at seven operations on Wayland.

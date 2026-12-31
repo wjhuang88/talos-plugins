@@ -9,6 +9,15 @@ use std::{
 
 type Result<T> = std::result::Result<T, &'static str>;
 
+// Only the isolated test process writes these fixed markers. Flush before
+// each operation so a native termination can still be localized without
+// exporting stderr, a stack trace, native metadata or any fixture data.
+fn entering(name: &'static str) {
+    let mut output = std::io::stdout().lock();
+    writeln!(output, "\nTALOS_APPKIT_ENTER={name}").unwrap();
+    output.flush().unwrap();
+}
+
 // Matches the private C selector. Only the test binary interprets failures.
 fn selection(surface: &mut Surface) -> Result<()> {
     // SAFETY: the same checked AX geometry and synchronous call as Surface::checked.
@@ -30,13 +39,16 @@ fn selection(surface: &mut Surface) -> Result<()> {
 }
 
 fn inspect(pid: u32) -> Result<()> {
+    entering("bind");
     let mut app = Application::bind(pid).ok_or("bind")?;
     let limit = Instant::now() + Duration::from_secs(10);
     let live = || Instant::now() < limit;
+    entering("inventory");
     let windows = app.windows(live).ok_or("inventory")?;
     let [parent] = windows.as_slice() else {
         return Err("window");
     };
+    entering("state");
     let state = app.state(parent).ok_or("state")?;
     let current = || live() && app.state(parent).as_ref() == Some(&state) && live();
     if !current() {
@@ -47,6 +59,7 @@ fn inspect(pid: u32) -> Result<()> {
     }
     let mut surface = Surface::from_ax(app.process.pid, state.bounds).ok_or("points")?;
     let mut buttons = 0;
+    entering("children");
     for child in parent
         .elements(kAXChildrenAttribute, MAX_CONTROLS)
         .ok_or("children")?
@@ -54,11 +67,13 @@ fn inspect(pid: u32) -> Result<()> {
         if !current() || child.pid() != Some(app.process.pid) {
             return Err("owner");
         }
+        entering("leaf");
         match leaf(&child) {
             Some(true) => {}
             Some(false) => return Err("nonleaf"),
             None => return Err("child-error"),
         }
+        entering("role");
         if child.matches(kAXRoleAttribute, kAXStaticTextRole) == Some(true) {
             if parent.related(kAXTitleUIElementAttribute).as_ref() != Some(&child) {
                 return Err("title");
@@ -74,21 +89,26 @@ fn inspect(pid: u32) -> Result<()> {
         if plain(child.attribute(kAXSubroleAttribute)) != Some(true) {
             return Err("decoration");
         }
+        entering("action");
         if child.flag(kAXEnabledAttribute) != Some(true) || child.supports_press() != Some(true) {
             return Err("action");
         }
+        entering("parent");
         if child.related(kAXWindowAttribute).as_ref() != Some(parent)
             || child.related(kAXParentAttribute).as_ref() != Some(parent)
         {
             return Err("parent");
         }
+        entering("bounds");
         let (x, y) = child
             .bounds()
             .and_then(|b| b.center_in(state.bounds))
             .ok_or("containment")?;
+        entering("hit");
         if app.root.as_ref().and_then(|a| a.hit(x, y)).as_ref() != Some(&child) {
             return Err("hit");
         }
+        entering("inspection");
         let item = app
             .inspect(parent, &child, &state, current)
             .ok_or("inspection")?
@@ -101,17 +121,23 @@ fn inspect(pid: u32) -> Result<()> {
     if buttons != 2 || !current() {
         return Err("count");
     }
+    entering("selection");
     selection(&mut surface)?;
+    entering("layout");
     let layout = app.layout(&state, current).ok_or("layout")?;
+    entering("recheck");
     if !current() || layout.surface != surface || !app.current_layout(&state, &layout, current) {
         return Err("unstable");
     }
+    entering("filter");
     // SAFETY: borrow no addresses. Drop the one retained filter without
     // configuring a stream or asking ScreenCaptureKit for an image.
     let _filter = Filter(NonNull::new(unsafe { talos_prepare(surface) }).ok_or("filter")?);
+    entering("changed");
     if !current() || !app.current_layout(&state, &layout, current) {
         return Err("changed");
     }
+    entering("release");
     Ok(())
 }
 
@@ -134,6 +160,7 @@ fn isolated_appkit_metadata() {
     assert!(std::env::var("TALOS_LOCAL_BUTTON_PROBE").as_deref() == Ok("approved"));
     let binary = std::env::current_dir().unwrap().join("actions-app");
     assert!(binary.is_absolute() && binary.is_file() && !binary.is_symlink());
+    entering("launch");
     let mut fixture = Fixture(
         Command::new(binary)
             .arg("--isolated")
@@ -150,14 +177,17 @@ fn isolated_appkit_metadata() {
     assert!(ready.starts_with(&format!("READY {} 400 ", child.id())));
     assert!(child.try_wait().unwrap().is_none());
     let result = inspect(child.id());
+    entering("finish");
     child
         .stdin
         .as_mut()
         .unwrap()
         .write_all(b"finish\n")
         .unwrap();
+    entering("readback");
     assert!(lines.next().unwrap().unwrap() == "READBACK 0 0 0");
     assert!(child.wait().unwrap().success() && lines.next().is_none());
     println!("\nTALOS_APPKIT_STAGE={}", result.err().unwrap_or("ready"));
+    std::io::stdout().flush().unwrap();
     assert!(result.is_ok());
 }

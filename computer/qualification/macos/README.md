@@ -215,8 +215,11 @@ With explicit button approval the driver runs a separate
 the first positive case. This ignored test starts another fresh AppKit
 child from the private build directory and checks AX, window selection
 and creation of a window filter. It never asks for pixels or input.
-Only a fixed stage name and the fixture's zero counts can reach the
-report. Failure stops the test. The helper has no diagnostic command.
+Only fixed stage names, a termination category and the fixture's zero
+counts can reach the report. The last stage entered can locate an
+interruption but cannot qualify a check. Require a single complete
+success record and a clean exit. Failure stops the test. The helper has
+no diagnostic command.
 
 The driver supplies only `--actions PID` and an empty environment. The legacy
 entry still has six operations. Without recording permission the optional

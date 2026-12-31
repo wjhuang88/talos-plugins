@@ -127,10 +127,28 @@ STAGES = frozenset("""
 """.split())
 
 
+PROBE_STEPS = frozenset("""
+    launch bind inventory state children leaf role action parent bounds hit inspection selection
+    layout recheck filter changed release finish readback
+""".split())
+
+
 def metadata_result(status, stdout):
-    lines = re.findall(rb"^TALOS_APPKIT_STAGE=([a-z-]+)$", stdout, re.MULTILINE)
-    stage = lines[0].decode("ascii") if len(lines) == 1 else None
-    require(stage in STAGES, "AppKit metadata probe failed without a recognized stage")
+    lines = [line for line in stdout.split(b"\n") if line.startswith(b"TALOS_APPKIT_STAGE=")]
+    match = re.fullmatch(rb"TALOS_APPKIT_STAGE=([a-z-]+)", lines[0]) if len(lines) == 1 else None
+    stage = match[1].decode("ascii") if match else None
+    if stage not in STAGES:
+        markers = re.findall(rb"^TALOS_APPKIT_ENTER=([a-z-]+)$", stdout, re.MULTILINE)
+        last = markers[-1].decode("ascii") if markers else None
+        step = last if last in PROBE_STEPS else "unknown"
+        # Only report fixed classifications. A partial prefix or a marker
+        # can never stand in for a single, complete final receipt.
+        reason = {0: "missing result", 101: "test failure"}.get(status)
+        if status < 0:
+            reason = next((name for name in ("SIGABRT", "SIGBUS", "SIGILL", "SIGKILL", "SIGSEGV",
+                                             "SIGTERM", "SIGTRAP") if getattr(signal, name, None) == -status),
+                          "signal")
+        raise ValueError(f"AppKit metadata probe ended during {step} ({reason or 'exit'})")
     require(status == 0 and stage == "ready", f"AppKit metadata probe stopped at {stage}")
 
 

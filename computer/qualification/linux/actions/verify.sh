@@ -9,6 +9,9 @@ test -z "$status"
 mode=${1:-}
 if [[ $# == 2 && $mode == x11 && $2 == --approve-local-buttons ]]; then
     mode=buttons
+elif [[ $# == 3 && $mode == wayland && $2 == --approve-local-buttons && $3 == sway ]]; then
+    mode=source
+    ulimit -c 0
 elif [[ $mode == wayland && ( $# == 2 || ( $# == 3 && $3 == sway ) ) && $2 == --check-visual-refusal ]]; then
     mode=refusal
 elif [[ $# != 1 || ( $mode != x11 && $mode != wayland ) ]]; then
@@ -21,13 +24,13 @@ esac
 # Build the standalone host target locally. Only mount the executable in
 # the private desktop. The helper has no GTK build or runtime dependency.
 work=$(mktemp -d)
-trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry"; rmdir -- "$work"' EXIT
+trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry" "$work/source"; rmdir -- "$work"' EXIT
 cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
     -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
 env -i "$work/actions-app" --check
 sha256sum "$work/actions-app"
 extra=()
-if [[ $mode == refusal ]]; then
+if [[ $mode == refusal || $mode == source ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/registry.c \
         -o "$work/registry" $(pkg-config --cflags --libs wayland-client)
     env -i "$work/registry" --check
@@ -51,7 +54,12 @@ elif [[ $mode == buttons ]]; then
 fi
 xvfb=$(command -v Xvfb)
 test -x "$xvfb"
-helper=$(python3 -B - "$target" "$mode" <<'PY'
+if [[ $mode == source ]]; then
+    bash computer/qualification/linux/actions/source/build.sh "$work/source"
+    sha256sum "$work/source"
+    extra+=(--ro-bind "$work/source" /source)
+else
+    helper=$(python3 -B - "$target" "$mode" <<'PY'
 import sys
 
 sys.path.insert(0, "scripts")
@@ -61,6 +69,8 @@ print("Local helper SHA-256", digest, file=sys.stderr)
 print(helper)
 PY
 )
+    extra+=(--ro-bind "$helper" /helper)
+fi
 git rev-parse HEAD
 timeout -k 5 210 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
@@ -70,7 +80,7 @@ timeout -k 5 210 bwrap --unshare-all --die-with-parent --new-session --clearenv 
     --setenv HOME /tmp/home --setenv XDG_RUNTIME_DIR /tmp/runtime --setenv PATH /usr/bin \
     --setenv LANG C.UTF-8 --setenv GSK_RENDERER cairo --setenv GTK_A11Y atspi \
     --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv GIO_USE_VFS local --setenv PYTHONPATH /scripts \
-    "${extra[@]}" --ro-bind "$work/actions-app" /actions-app --ro-bind "$helper" /helper --ro-bind "$PWD/scripts" /scripts \
+    "${extra[@]}" --ro-bind "$work/actions-app" /actions-app --ro-bind "$PWD/scripts" /scripts \
     --tmpfs /usr/lib/xorg --ro-bind "$xvfb" /usr/lib/xorg/Xvfb --remount-ro /usr/lib/xorg \
     --ro-bind "$PWD/computer/qualification/linux/actions" /fixture --chdir /tmp \
     /usr/bin/bash /fixture/start.sh "$mode"

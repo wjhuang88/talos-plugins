@@ -1028,6 +1028,21 @@ to a messaging or provider failure. Recheck the selected leaf before
 pressing. These attribute rules do not relax the button role, ownership,
 focus, hit, geometry, overlap or permission checks.
 
+### Fourth isolated AppKit image run
+
+The [protected test](https://github.com/wjhuang88/talos-plugins/actions/runs/52899487165)
+at `e3c36618813d5d0fb5a9b45a9823229b119199fc` reproduced both
+[reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/229#issuecomment-8243804325).
+The same three negative cases passed on Apple Silicon and Intel at 1×.
+The preflight then exited without a recognized terminal stage on both
+workers. This run cannot distinguish an interrupted process from a
+malformed or missing receipt. Neither positive case ran.
+
+In the [ignored metadata test](../../computer/src/macos/ax/actions/screen/probe.rs)
+flush a fixed marker before each group of checks. Allow only known
+markers and exit categories into the failure report. Never credit a
+partial result, print the input or error stream or retry the operation.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
@@ -1110,3 +1125,50 @@ checks never bound those interfaces or requested a cast. They used
 private compositors with simulated login1. Keep Wayland at seven
 operations until source identity, visibility, authorization, capture
 and revocation have independent evidence.
+
+### Hosted mixed display tests
+
+On `e3c36618813d5d0fb5a9b45a9823229b119199fc` both protected Linux
+jobs reproduced the [reviewed TBNDs and helpers](https://github.com/wjhuang88/talos-plugins/pull/229#issuecomment-8243804325).
+Each passed the 35 X11 cases above, then checked the same local helper
+in another private container with Sway 1.11, Xwayland disabled and
+simulated login1. Both registries reported the list and image copy
+interfaces but no toplevel image source. Both applications stayed
+unchanged. In each job four image requests were refused without
+attachments and one stale target failed. The X socket received no
+connection. No image was requested from the compositor.
+
+| Native musl job | TBND SHA-256 | Helper SHA-256 |
+| --- | --- | --- |
+| [x86_64](https://github.com/wjhuang88/talos-plugins/actions/runs/52899496760/job/163770551080) | `ba5b824ab474e41f9e9f1d5fe9df1ff5dcbe0b7dc6fdf688ec8ef112b6ebb3b5` | `0f9451a611bc126fd3463e1ebcf49ca567c15f60eecaaf74974fa0361fb8deae` |
+| [aarch64](https://github.com/wjhuang88/talos-plugins/actions/runs/52899496760/job/163770551491) | `88f6093aba3dbeb60fd5a08d1ec6ce459bd54bb76fa7a1ed6609a639dab0b189` | `0dee710d90985e77e557e2fbbac5b1b63d29d17cf79a93a90c5e2c8960322fda` |
+
+### One private Wayland source
+
+[Standalone qualification](../../computer/qualification/linux/actions/README.md#private-sway-window-source)
+at `974463a1355eb4b9dcd83dc0a1b2db487cf74871` on x86_64 Linux
+used Sway 1.12, wlroots 0.20, GTK 4.24.2, Wayland 1.26.0 and
+wayland-protocols 1.50. Three clean runs each passed ten cases with
+explicit local button approval. The registry-only probe reported all
+three interfaces at version 1. The source client bound one window by
+identifier after the separate driver checked the compositor's PID,
+the two GTK PIDs, focus, position and the two distinct handles. Only
+the new fixtures ran on this private Sway. No helper was mounted.
+
+| Local executable | SHA-256 |
+| --- | --- |
+| Registry probe | `6bb7b32ca58fe4ce892f720f115efc07ad954f6c507e882826d086aaf2b003c3` |
+| Source client | `1761fdf55f4263f9946d818e757c125ceaec9e9634ae30f17660b241957866b0` |
+| GTK fixture | `3683581fb9037175339a8afbeb0f10d3ce030b7b62b274fe4874843bc201894e` |
+
+Per run the source client reported zero captures for a wrong peer,
+duplicate and unknown IDs, background selection in an unchanged pair,
+two early withdrawals, exit and a new window taking focus. Withdrawal
+after one frame prevented pixel inspection. One positive frame matched
+the blue and green markers in memory. The overlapping, identically
+named neighbor had the reverse order. The applications independently
+reported zero actions and guard effects. The 35 X11 cases and the niri
+and Sway image refusals still passed separately. No ordinary desktop,
+layer or popup visibility, lock, installed host or input device was
+qualified by this sample. The Wayland helper still supports seven
+actions without images.

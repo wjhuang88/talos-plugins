@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Sandbox entry point. Refuse to run as a standalone desktop script.
 set -euo pipefail
-test "$0" = /fixture/start.sh && test -x /helper && test -x /usr/lib/xorg/Xvfb || exit 1
+test "$0" = /fixture/start.sh && test -x /usr/lib/xorg/Xvfb || exit 1
+if [[ $1 == source ]]; then
+    test -x /source && test -x /sway && test ! -e /helper || exit 1
+else
+    test -x /helper || exit 1
+fi
 dbus-uuidgen > /etc/machine-id
 printf 'fixture:x:%s:%s:Fixture:/tmp/home:/bin/false\n' "$(id -u)" "$(id -g)" >/etc/passwd
 printf 'fixture:x:%s:\n' "$(id -g)" >/etc/group
@@ -20,9 +25,12 @@ test -S /tmp/.X11-unix/X37
 exec dbus-run-session -- bash -euc '
 if [[ $1 == buttons ]]; then
     exec python3 -Bu /fixture/buttons.py
-elif [[ $1 == wayland || $1 == refusal ]]; then
-    if [[ $1 == refusal && -x /sway ]]; then
+elif [[ $1 == wayland || $1 == refusal || $1 == source ]]; then
+    if [[ -x /sway ]]; then
         printf "xwayland disable\ndefault_border none\nfocus_follows_mouse no\nmouse_warping none\n" > /tmp/sway.conf
+        if [[ $1 == source ]]; then
+            printf "for_window [app_id=\".*\"] floating enable, resize set width 400 px height 224 px, move position center\n" >> /tmp/sway.conf
+        fi
         WLR_BACKENDS=x11 WLR_RENDERER=pixman /sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
         kind=sway
     else
@@ -37,9 +45,12 @@ elif [[ $1 == wayland || $1 == refusal ]]; then
     test -S /tmp/runtime/wayland-1
     export GDK_BACKEND=wayland WAYLAND_DISPLAY=wayland-1
     unset DISPLAY
-    if [[ $1 == refusal ]]; then
+    if [[ $1 == refusal || $1 == source ]]; then
         export XDG_SESSION_TYPE=wayland
         /registry --isolated-registry "$compositor"
+        if [[ $1 == source ]]; then
+            exec python3 -Bu /fixture/source.py "$compositor"
+        fi
         exec python3 -Bu /fixture/wayland.py "$kind" "$compositor"
     fi
 fi

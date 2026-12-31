@@ -45,10 +45,29 @@ class SessionTests(unittest.TestCase):
             with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "stopped at " + stage):
                 metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
         for status, out in [(1, ready), (0, b""), (0, ready * 2), (0, b"TALOS_APPKIT_STAGE=private"),
-                            (1, b"TALOS_APPKIT_STAGE=ready private"), (1, b"private")]:
+                            (1, b"TALOS_APPKIT_STAGE=ready private"), (1, b"private"),
+                            (0, ready + b"TALOS_APPKIT_STAGE=ready private"),
+                            (0, b"TALOS_APPKIT_STAGE=\xff\n" + ready)]:
             with self.assertRaises(ValueError) as caught:
                 metadata_result(status, out)
             self.assertNotIn("private", str(caught.exception))
+
+    def test_metadata_progress_cannot_approve_or_reveal_a_free_form_stage(self):
+        import signal
+        from qualify_computer_ax_actions import PROBE_STEPS, metadata_result
+        marker = b"TALOS_APPKIT_ENTER="
+        private = b"test-only-private-text"
+        ready = b"TALOS_APPKIT_STAGE=ready\n"
+        for step in PROBE_STEPS:
+            out = marker + b"launch\n" + private + b"\n" + marker + step.encode() + b"\n"
+            metadata_result(0, out + ready)
+            for status in (-signal.SIGABRT, 101, 0):
+                with self.assertRaisesRegex(ValueError, f"during {step} ") as caught:
+                    metadata_result(status, out)
+                self.assertNotIn(private.decode(), str(caught.exception))
+        with self.assertRaisesRegex(ValueError, "during unknown") as caught:
+            metadata_result(1, marker + private + b"\n")
+        self.assertNotIn(private.decode(), str(caught.exception))
 
     @unittest.skipIf(sys.platform == "win32", "POSIX private process group")
     def test_metadata_probe_reaps_only_its_own_group_on_interrupt_and_timeout(self):
