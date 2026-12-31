@@ -170,6 +170,10 @@ pub(crate) trait Provider: Desktop {
     ) -> Option<Capture> {
         None
     }
+    // After all blocking post-capture queries, before releasing the buffer.
+    fn disclose(&self, _layout: &Self::Layout) -> bool {
+        true
+    }
     fn deliver(
         &self,
         _: &Self::State,

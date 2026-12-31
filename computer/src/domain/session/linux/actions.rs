@@ -166,6 +166,11 @@ impl Provider for Application {
     }
 
     #[cfg(feature = "x11-visual")]
+    fn disclose(&self, saved: &Self::Layout) -> bool {
+        saved.disclose(self)
+    }
+
+    #[cfg(feature = "x11-visual")]
     fn deliver(
         &self,
         window: &Node,

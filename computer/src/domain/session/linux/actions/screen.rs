@@ -104,6 +104,22 @@ impl Layout {
         bus.login.interactive(&bus.system).await && bus.watch.unchanged() && app.process.live()
     }
 
+    pub(super) fn disclose(&self, app: &Application) -> bool {
+        let (Some(runtime), Some(bus)) = (&app.runtime, &app.bus) else {
+            return false;
+        };
+        let last = app
+            .deadline
+            .get()
+            .min(Instant::now() + Duration::from_millis(250));
+        run(runtime, last, async {
+            Self::interactive(bus, app).await.then_some(())
+        })
+        .is_some()
+            && self.screen.quiet()
+            && Instant::now() < last
+    }
+
     pub(super) fn capture(
         &self,
         app: &Application,
@@ -128,7 +144,11 @@ impl Layout {
         };
         let interactive = |last| {
             run(runtime, last, async {
-                Self::interactive(bus, app).await.then_some(())
+                Self::interactive(bus, app).await.then_some(())?;
+                // The login reply can itself be delayed. Recheck the
+                // buttons before the final event and deadline checks.
+                self.matches(bus, window, &|| Instant::now() < last).await?;
+                (bus.watch.unchanged() && app.process.live()).then_some(())
             })
             .is_some()
         };
@@ -174,9 +194,13 @@ impl Layout {
                 || !self.screen.current(last)
                 || !fresh()
                 || !Self::interactive(bus, app).await
-                || !self.screen.quiet()
-                || !fresh()
             {
+                return None;
+            }
+            self.matches(bus, window, &fresh).await?;
+            bus.hit(child, (x / scale) as i32, (y / scale) as i32)
+                .await?;
+            if !bus.watch.unchanged() || !app.process.live() || !self.screen.quiet() || !fresh() {
                 return None;
             }
             sent.set(true);

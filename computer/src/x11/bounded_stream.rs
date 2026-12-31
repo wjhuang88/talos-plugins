@@ -91,6 +91,23 @@ mod tests {
     use super::*;
     use std::{io::Write, os::unix::net::UnixStream};
 
+    #[cfg(feature = "x11-visual")]
+    #[test]
+    fn a_complete_header_does_not_imply_a_complete_packet() {
+        let (client, mut server) = UnixStream::pair().unwrap();
+        let stream = BoundedStream::new(DefaultStream::from_unix_stream(client).unwrap().0);
+        stream.limit_payload(4);
+        let mut data = [0; 32];
+        let mut fds = Vec::new();
+        server.write_all(&[0; 32]).unwrap();
+        assert_eq!(stream.read(&mut data, &mut fds).unwrap(), 8);
+        assert!(!stream.between_packets());
+        assert_eq!(stream.read(&mut data[..23], &mut fds).unwrap(), 23);
+        assert!(!stream.between_packets());
+        assert_eq!(stream.read(&mut data, &mut fds).unwrap(), 1);
+        assert!(stream.between_packets());
+    }
+
     #[test]
     fn rejects_split_length_before_returning_a_complete_header() {
         let (client, mut server) = UnixStream::pair().unwrap();

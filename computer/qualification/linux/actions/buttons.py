@@ -1,16 +1,50 @@
 """Only the two-button GTK child in our fresh private X server."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
 import sys
 
 from check_computer_session import require
-from driver import HERE, child, MODE
-from qualify_computer_actions import Session, line
+from driver import HERE, child, MODE, until
+from qualify_computer_actions import Session, change, line
 from qualify_computer_buttons import drive, observe
 
 GUARD = ("cover-before", "cover", "cover-back", "focus-back", "move", "move-back", "resize")
 LOGIN = ("locked", "locksignal", "seat", "seatsignal", "remote", "otherdisplay", "wayland")
+
+
+DELAYED = ("capture-rename", "capture-focus", "click-rename", "click-focus", "handoff-lock")
+
+
+def delayed(client, app, case, areas):
+    stage, event = case.split("-")
+    if stage == "click":
+        ref = observe(client, 400, 224, 1, areas)
+        request = {"click": {"target": {"pixel": dict(observation=ref, x=200, y=56)}}}
+    else:
+        request = {"observe": client.window}
+    if stage == "handoff":
+        # The image has been acquired but must not reach the caller.
+        MODE.write_text("after-19-locked")
+        client.call(request, error=True)
+        require(MODE.read_text() == "locked", "missing handoff withdrawal")
+    else:
+        # Hold the final login reply, wait for confirmation of the real GTK
+        # mutation, then let delivery continue. No timing guesses or retries.
+        marker = Path("/tmp/queried")
+        marker.unlink(missing_ok=True)
+        MODE.write_text(f"after-{8 if stage == 'click' else 11}-hold")
+        with ThreadPoolExecutor(max_workers=1) as thread:
+            response = thread.submit(client.call, request, error=True)
+            try:
+                until(marker.exists)
+                change(app, event)
+            finally:
+                MODE.write_text("normal")
+            response.result(timeout=5)
+    client.stop(close=False)
+    return 0
 
 
 def refused(client, xid, case, areas):
@@ -71,20 +105,22 @@ def run(login, case, scale=1):
                 areas = [tuple(n*scale for n in (4, y+4, 396, y+108)) for y in (0, 112)]
                 if case in GUARD + LOGIN:
                     count = refused(client, ids[0], case, areas)
+                elif case in DELAYED:
+                    count = delayed(client, app, case, areas)
                 elif case in ("capture-lock", "click-lock"):
                     count = race(client, login, case, areas)
                 else:
                     count = drive(client, app, case, 400*scale, 224*scale, scale, areas)
             counter.stdin.write(b"finish\n")
             counter.stdin.flush()
-            reads = len(client.observations)
+            reads = len(client.observations) + int(case == "handoff-lock")
             require(line(counter) == f"READS {reads}" and counter.wait(timeout=5) == 0
                     and not counter.stdout.read(1), "unexpected X11 GetImage count")
         app.stdin.write(b"finish\n")
         app.stdin.flush()
         require(line(app) == f"READBACK {count} 0 0" and app.wait(timeout=5) == 0
                 and not app.stdout.read(1), "independent counters differ")
-        print(f"PASS {case} scale={scale} observations={reads} GetImage={reads} clicks={count} guard=0")
+        print(f"PASS {case} scale={scale} observations={len(client.observations)} GetImage={reads} clicks={count} guard=0")
 
 
 if __name__ == "__main__":
@@ -94,7 +130,8 @@ if __name__ == "__main__":
     with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
         require(login.stdout.readline() == b"ready\n", "missing private login")
         for case in ["deny", "click", "margin", "unsupported", "stale", "relist", "duplicate",
-                     "rename", "disable", "focus", "secure-before", "secure", *GUARD, *LOGIN, "capture-lock", "click-lock", "lost"]:
+                     "rename", "disable", "focus", "secure-before", "secure", *GUARD, *LOGIN,
+                     "capture-lock", "click-lock", *DELAYED, "lost"]:
             print("Checking", case)
             run(login, case)
         run(login, "click", 2)

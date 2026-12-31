@@ -152,6 +152,7 @@ impl<D: Provider> Session<D> {
         check(current())?;
         let capture = app.capture(&state, &layout, current, control.cancelled);
         check(current() && app.current_layout(&state, &layout, current) && current())?;
+        check(app.disclose(&layout) && live())?;
         let Capture { extent, png } = capture.filter(Capture::valid).ok_or(Failure::Unsupported)?;
         let reference = ObservationRef {
             window,

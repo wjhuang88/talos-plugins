@@ -47,6 +47,19 @@ fn parse(value: &str) -> Option<u16> {
 mod server;
 use server::Server;
 
+// fence() has drained the protocol queue under a watchdog. There can
+// be no other reader between that fence and this single nonblocking peek.
+// Any bytes, EOF or errors forbid dispatch. Never drain a stream of events
+// after the final login check on the current-thread runtime.
+fn idle(socket: &UnixStream) -> bool {
+    use rustix::net::{RecvFlags, recv};
+    let mut byte = [0u8; 1];
+    matches!(
+        recv(socket, &mut byte[..], RecvFlags::DONTWAIT | RecvFlags::PEEK),
+        Err(rustix::io::Errno::AGAIN)
+    )
+}
+
 fn same_login_user(peer: u32, local: u32) -> bool {
     local != 0 && local == peer
 }
@@ -331,9 +344,7 @@ impl Source {
     // After the last login reply only poll already arriving events.
     // Do not let an X round trip starve the login signal reader.
     pub(crate) fn quiet(&self) -> bool {
-        self.server.live()
-            && matches!(self.c.poll_for_event(), Ok(None))
-            && self.c.stream().between_packets()
+        self.server.live() && self.c.stream().between_packets() && idle(&self.interrupt)
     }
 
     pub(crate) fn current(&self, end: Instant) -> bool {
@@ -425,6 +436,22 @@ impl Source {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refuse_pending_or_closed_stream_without_consuming_a_byte() {
+        use std::io::{Read, Write};
+        let (mut client, mut server) = UnixStream::pair().unwrap();
+        assert!(idle(&client));
+        server.write_all(&[1]).unwrap();
+        assert!(!idle(&client));
+        assert!(!idle(&client));
+        let mut byte = [0u8; 1];
+        client.read_exact(&mut byte).unwrap();
+        assert_eq!(byte, [1]);
+        assert!(idle(&client));
+        drop(server);
+        assert!(!idle(&client));
+    }
+
     #[test]
     fn only_a_non_root_server_running_as_the_same_user() {
         assert!(same_login_user(1000, 1000));

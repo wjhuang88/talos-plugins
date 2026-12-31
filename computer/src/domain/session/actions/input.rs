@@ -67,6 +67,7 @@ impl<D: Provider> Session<D> {
         let binding = self.visual.take().ok_or(STALE)?;
         check(binding.reference == id && gesture.valid(binding.extent))?;
         let (app, parent, _) = self.inventory.resolve(id.window).ok_or(STALE)?;
+        app.begin(control.deadline.min(binding.expires));
         let live = || !control.stopped() && Instant::now() < binding.expires;
         let current = || live() && app.state(parent).as_ref() == Some(&binding.state) && live();
         check(
