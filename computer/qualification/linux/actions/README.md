@@ -100,6 +100,10 @@ failure can print a fixed exchange error. Only the final counters and
 a zero launcher exit status indicate success. This does not qualify a real
 login transition, a physical device, host approvals or public distribution.
 
+The [manual native workflow](../../../../docs/tasks/computer-actions.md#manual-semantic-qualification)
+runs the same driver in isolated containers on both CPU families.
+It uses Sway for Wayland and keeps the test bus and display private.
+
 ## Native target for an installed host
 
 Use [actions-app.c](actions-app.c) for a distinct native process identity.

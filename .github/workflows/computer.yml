@@ -27,6 +27,7 @@ on:
       - 'scripts/qualify_computer_actions.py'
       - 'scripts/qualify_computer_ax_actions.py'
       - '.github/workflows/qualify-computer-actions.yml'
+      - '.github/workflows/qualify-computer-semantic.yml'
       - 'scripts/check_computer_host.py'
       - 'scripts/test_computer_host.py'
       - '.github/computer-hosts.json'

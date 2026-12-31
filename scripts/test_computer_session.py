@@ -3,8 +3,10 @@ from contextlib import nullcontext
 from io import BytesIO
 from itertools import product
 import json
+import shutil
 import struct
 import subprocess
+import sys
 import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +22,104 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_semantic_workflow_exercises_only_matching_manual_source_builds(self):
+        workflow = WORKSPACE.parent / ".github/workflows/qualify-computer-semantic.yml"
+        text = workflow.read_text()
+        self.assertEqual(text.split("on:\n", 1)[1].splitlines()[0], "  workflow_dispatch:")
+        self.assertIn("permissions:\n  contents: read", text)
+        for gate in ("github.event_name == 'workflow_dispatch'", "github.ref_protected",
+                     "github.ref == 'refs/heads/main'", "github.repository_id == '1492908369'",
+                     "github.actor_id == '6157210'", "github.triggering_actor == 'wjhuang88'",
+                     "persist-credentials: false", 'test "$RUNNER_ENVIRONMENT" = github-hosted'):
+            self.assertEqual(text.count(gate), 2, gate)
+        for target in ACTION_FEATURES.keys() - {WINDOWS}:
+            self.assertEqual(text.count("target: " + target), 1)
+        for forbidden in ("-artifact@", "pull_request", "--visual", "--session", "sudo", "secrets."):
+            self.assertNotIn(forbidden, text)
+        self.assertIn("--isolated-macos-desktop", text)
+        self.assertIn("--hosted-appkit", text)
+        self.assertIn("scripts/test_computer_fixture.py", text)
+        self.assertIn("run-container.sh x11", text)
+        self.assertIn("run-container.sh wayland", text)
+        launcher = (WORKSPACE / "qualification/linux/actions/run-container.sh").read_text()
+        for token in ("--network none", "--read-only", "--cap-drop ALL", "no-new-privileges",
+                      "GITHUB_WORKFLOW_REF", "GITHUB_WORKFLOW_SHA", ".helper_sha256 == $digest"):
+            self.assertIn(token, launcher)
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("jq"), "requires the Linux launcher tools")
+    def test_linux_semantic_launcher_checks_before_and_after_the_container(self):
+        # A private PATH prevents a test fixture from ever invoking a real Docker client.
+        with TemporaryDirectory() as name:
+            base = Path(name)
+            launcher = Path("computer/qualification/linux/actions/run-container.sh")
+            (base / launcher.parent).mkdir(parents=True)
+            shutil.copyfile(WORKSPACE.parent / launcher, base / launcher)
+            for utility in ("dirname", "uname", "sha256sum", "cut", "jq", "mktemp", "timeout", "rm", "rmdir"):
+                (base / utility).symlink_to(shutil.which(utility))
+            source = "ab" * 20
+            target = subprocess.check_output(["uname", "-m"], text=True).strip() + "-unknown-linux-musl"
+            helper = base / "computer/target" / target / "release/talos-computer-helper"
+            helper.parent.mkdir(parents=True)
+            helper.write_bytes(b"dummy")
+            helper.chmod(0o700)
+            receipt = base / "target/semantic" / (target + ".json")
+            receipt.parent.mkdir(parents=True)
+            fields = dict(feature="linux-actions", source=source, target=target,
+                          run="31", attempt="2", helper_sha256=digest(helper))
+            env = dict(PATH=name, TMPDIR=name, RUNNER_ENVIRONMENT="github-hosted",
+                       GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY_ID="1492908369",
+                       GITHUB_ACTOR_ID="6157210", GITHUB_TRIGGERING_ACTOR="wjhuang88",
+                       GITHUB_WORKFLOW_REF=("wjhuang88/talos-plugins/.github/workflows/"
+                                            "qualify-computer-semantic.yml@refs/heads/main"),
+                       GITHUB_WORKFLOW_SHA=source, SOURCE=source, GITHUB_REF="refs/heads/main",
+                       GITHUB_REF_PROTECTED="true", GITHUB_SHA=source, COMPUTER_TARGET=target,
+                       GITHUB_RUN_ID="31", GITHUB_RUN_ATTEMPT="2", HELPER=str(helper))
+            git = base / "git"
+            git.write_text("""#!/bin/bash
+case $1 in
+    rev-parse) echo "$SOURCE" ;;
+    status) if [[ $MODE == error ]]; then exit 1; elif [[ $MODE == dirty ]]; then echo change; fi ;;
+    diff) exit 0 ;;
+    *) exit 1 ;;
+esac
+""")
+            docker = base / "docker"
+            docker.write_text("""#!/bin/bash
+echo "$@" >> calls
+[[ $1 == run && $2 == --cidfile ]] || exit 1
+printf '%064d' 1 > "$3"
+if [[ $MODE == timeout ]]; then exit 124; fi
+if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
+""")
+            git.chmod(0o700)
+            docker.chmod(0o700)
+
+            def launch(display="x11", mode="", data=fields, **override):
+                calls = base / "calls"
+                calls.write_text("")
+                receipt.write_text(json.dumps(data))
+                result = subprocess.run(["/bin/bash", launcher, display], cwd=base,
+                                        env=env | override | {"MODE": mode}, capture_output=True, timeout=10)
+                self.assertFalse(list(base.glob("tmp.*")))
+                return result.returncode, calls.read_text().splitlines()
+
+            for display in ("x11", "wayland"):
+                code, calls = launch(display)
+                self.assertEqual((code, len(calls)), (0, 1))
+                self.assertTrue(calls[0].endswith("desktop:local " + display))
+                self.assertEqual(calls[0].count(":ro "), 4)
+            for bad in ([{"mode": "error"}, {"mode": "dirty"}, {"display": "unknown"}]
+                        + [{key: "wrong"} for key in env if key.startswith(("GITHUB_", "RUNNER_"))]
+                        + [{"data": fields | {key: "wrong"}} for key in fields]):
+                with self.subTest(bad=bad):
+                    code, calls = launch(**bad)
+                    self.assertNotEqual(code, 0)
+                    self.assertEqual(calls, [])
+            code, calls = launch(mode="timeout")
+            self.assertEqual(code, 124)
+            self.assertEqual(calls[1:], ["rm -f " + "1".zfill(64)])
+            self.assertNotEqual(launch(mode="mutate")[0], 0)
+
     def test_ax_driver_rejects_hosted_desktops_and_other_platforms_before_build(self):
         import qualify_computer_ax_actions as ax
         with patch.object(ax, "check_session") as build:
@@ -33,6 +133,38 @@ class SessionTests(unittest.TestCase):
                       patch.dict("os.environ", env, clear=True), self.assertRaises(ValueError)):
                     ax.qualify(Path("unused"))
             build.assert_not_called()
+
+    def test_ax_hosted_identity_must_match_the_manual_job(self):
+        import qualify_computer_ax_actions as ax
+        source = "ab" * 20
+        env = dict(
+            CI="true", GITHUB_ACTIONS="true", GITHUB_REPOSITORY_ID="1492908369",
+            GITHUB_REPOSITORY="wjhuang88/talos-plugins", GITHUB_ACTOR_ID="6157210",
+            GITHUB_TRIGGERING_ACTOR="wjhuang88", GITHUB_EVENT_NAME="workflow_dispatch",
+            GITHUB_REF="refs/heads/main", GITHUB_REF_PROTECTED="true",
+            GITHUB_WORKFLOW_REF=("wjhuang88/talos-plugins/.github/workflows/"
+                                 "qualify-computer-semantic.yml@refs/heads/main"),
+            GITHUB_SHA=source, GITHUB_WORKFLOW_SHA=source, SOURCE=source, GITHUB_RUN_ID="44",
+            GITHUB_RUN_ATTEMPT="1", RUNNER_OS="macOS", RUNNER_ENVIRONMENT="github-hosted")
+        for cpu, target in [("ARM64", APPLE_SILICON), ("X64", INTEL_MAC)]:
+            env.update(RUNNER_ARCH=cpu, COMPUTER_TARGET=target)
+            with patch.dict("os.environ", env, clear=True):
+                ax.verify_hosted(target, source)
+                with self.assertRaises(ValueError):
+                    ax.verify_hosted(target, "c" * 40)
+            for key in env:
+                for wrong in ["", "unexpected"]:
+                    with (self.subTest(cpu=cpu, key=key, wrong=wrong),
+                          patch.dict("os.environ", env | {key: wrong}, clear=True),
+                          self.assertRaises(ValueError)):
+                        ax.verify_hosted(target, source)
+        with (patch.object(ax.platform, "system", return_value="Darwin"),
+              patch.object(ax.platform, "machine", return_value="arm64"),
+              patch.object(ax.os, "getuid", create=True, return_value=501),
+              patch.dict("os.environ", {}, clear=True),
+              patch.object(ax, "check_session") as build, self.assertRaises(ValueError)):
+            ax.qualify(Path("unused"), hosted=True)
+        build.assert_not_called()
 
     def test_ax_readback_requires_exact_counts_and_clean_exit(self):
         import qualify_computer_ax_actions as ax
