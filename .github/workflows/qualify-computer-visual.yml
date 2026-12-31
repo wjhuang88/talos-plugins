@@ -126,7 +126,7 @@ jobs:
               --retry 3 --fail --silent --show-error --location -o "$1" "$2"
             printf '%s  %s\n' "$3" "$1" | sha256sum -c -
           }
-          fetch wlroots.tar.gz https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/0.20.3/wlroots-0.20.3.tar.gz \
+          fetch wlroots.tar.gz https://distfiles.alpinelinux.org/distfiles/edge/wlroots-0.20.3.tar.gz \
             5824878b5fde4092656406ff9aa95057329ad4ab62b8e3b346e7afbe6137379f
           fetch sway.tar.gz https://codeload.github.com/swaywm/sway/tar.gz/88869399f421d9180dd8b6ed0b5a1f4a3585d252 \
             ce99acaba09282e565313699636f767a62c4d6aa772c036b3dd26762be8e0676
