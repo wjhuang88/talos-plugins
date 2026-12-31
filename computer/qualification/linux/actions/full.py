@@ -40,6 +40,15 @@ def exercise(app, client, case, scale):
         return {"scroll": {"target": point(obs, 120), "horizontal": h, "vertical": v}}
 
     zero = "0 0 0 0 5 0 0 0"
+    if case in ("tail-protected", "tail-hidden"):
+        # The caret and its run remain plain. Only the last character
+        # becomes protected. Hidden suffixes shorten CharacterCount.
+        change(app, "home")
+        _, editor = client.observe("Open")
+        change(app, case)
+        client.call({"set_value": {"target": editor, "value": "目标✓"}}, error=True)
+        client.stop(close=False)
+        return zero
     if case == "all":
         target, _ = client.observe("Open")
         completed(client, {"invoke_element": target})
@@ -142,7 +151,7 @@ def suite(server):
         env.update(XDG_RUNTIME_DIR="/tmp/runtime", WAYLAND_DISPLAY="wayland-1", SWAYSOCK=str(server.path))
     else:
         env["DISPLAY"] = ":37"
-    for case in ("all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
+    for case in ("tail-protected", "tail-hidden", "all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
                  "select", "selection", "move", "range", "hidden-key", "hidden-insert",
                  "protected-key", "protected-insert", "private", "lock", "ignore", "divert", "lost"):
         run(server, env, case)
