@@ -185,7 +185,8 @@ The launcher compiles [the application](actions-app.c) and runs it with
 address and `DISPLAY=:N` on an isolated server. No X authority file,
 inherited home, Wayland socket, input device or network is needed.
 Do not change the access policy of an existing X server. Without a
-canonical local display, or with a Wayland environment, `--actions PID`
+canonical local display, with either Wayland variable or with an
+explicit session type other than `x11`, `--actions PID`
 keeps the seven semantic operations. With the explicit X11 environment
 it appends `observe` and `click`. `--session PID` always has six.
 The profile alone establishes no window or session eligibility.
@@ -210,3 +211,38 @@ These checks sample separate services and cannot make them atomic.
 After an uncertain write consult the application before recovery.
 Never replay the click. Real login transitions, window managers,
 multiple monitors and an installed image-aware Unix host remain untested.
+
+## Wayland refusal and window identity
+
+Use the same disposable setup, plus Wayland client development headers,
+niri 26.04 or Sway 1.12. The second command uses Sway from PATH. Both
+build the optional X11 helper locally and start a fresh Wayland desktop.
+Do not run the Python driver separately.
+
+```sh
+bash computer/qualification/linux/actions/verify.sh wayland --check-visual-refusal
+bash computer/qualification/linux/actions/verify.sh wayland --check-visual-refusal sway
+```
+
+The [registry probe](registry.c) checks the compositor socket's PID and
+UID before the first registry request. It reports the advertised versions
+of the toplevel list, toplevel capture source and image copy interfaces.
+Zero means absent. It never binds those interfaces. Source discovery
+is separate from [portal and device checks](../portal.md). No interface
+or identifier by itself authorizes a frame.
+
+[The driver](wayland.py) checks the compositor peer independently on
+each IPC connection. The local niri event stream and Sway GET_TREE
+give two window IDs and two PIDs even though title and app ID match.
+Sway also reports distinct opaque toplevel identifiers. Check the
+surviving identifier after closing its neighbor. The two applications
+confirm focus transfer. An earlier button reference must fail without
+invoking either target.
+
+Require the seven-action response with only the session bus and with
+each of three conflicting environment settings. An image request must
+return `unsupported` without an attachment. A private listening socket
+must see no connection to the supplied X11 address. Both applications
+must finish with `READBACK 0 0 0`. The conflicting settings are negative
+tests only. A Wayland host supplies the approved D-Bus address alone.
+The helper never needs compositor IPC for semantic actions.

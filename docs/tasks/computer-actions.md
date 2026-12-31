@@ -429,13 +429,16 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 | x86_64-pc-windows-msvc | 13 UIA cases on the new candidate | Earlier preview only, 96 and 144 DPI | Earlier [installed results](#installed-windows-clients) cover click, scroll, Right, insertion, stop, refusal and recovery. |
 | aarch64-apple-darwin | 13 AX cases in the hosted AppKit child | Prior 2× standalone capture only | Unsupported |
 | x86_64-apple-darwin | 13 AX cases in the hosted AppKit child, secondary | No physical check | Unsupported |
-| x86_64-unknown-linux-musl | 49 X11 and 49 Wayland cases locally and on a hosted worker | [X11 and Wayland probes only](#linux-display-qualification-on-2026-12-31) | Unsupported |
-| aarch64-unknown-linux-musl | 49 X11 and 49 Wayland cases on a hosted worker | No new device check | Unsupported |
+| x86_64-unknown-linux-musl | 49 X11 and 49 Wayland cases locally and on a hosted worker | [Private X11 button interiors at 1× and 2×](#isolated-x11-button-results) | X11 button via AT-SPI in the separate build |
+| aarch64-unknown-linux-musl | 49 X11 and 49 Wayland cases on a hosted worker | [Private X11 button interiors at 1× and 2×](#isolated-x11-button-results) | X11 button via AT-SPI in the separate build |
 
 The [five native receipts](#native-semantic-receipts-on-2026-12-31)
 cover disposable applications. See [Talos I445](#unix-host-candidate-on-2026-12-31)
 for separate installed-client results on Linux x86_64. Physical device
-acceptance remains open.
+acceptance remains open. The two optional profiles below are experiments.
+Keep all [seven-operation Unix packages](#unpublished-native-packages-for-talos)
+and the [Wayland image refusal](#wayland-identity-and-image-refusal)
+for the current host.
 
 Do not infer authorization for a value, key, screenshot or model request
 from a capability. Without an action profile, keep these new operations
@@ -1003,6 +1006,28 @@ an explicit first responder. The [opt-in preflight](../../computer/qualification
 checks a fresh private child and reports only a fixed failure category.
 Keep the rejection criteria and the wire errors unchanged.
 
+### Third isolated AppKit image run
+
+For `a4025782a6534b07c81e270ab3dd4c671a3f59ba` the [native packages](https://github.com/wjhuang88/talos-plugins/actions/runs/52896498628)
+matched the [reviewed builds](https://github.com/wjhuang88/talos-plugins/pull/228#issuecomment-8243273767)
+and passed the same offline acceptance and rejection cases. The
+[protected run](https://github.com/wjhuang88/talos-plugins/actions/runs/52896516915)
+on Apple Silicon and Intel reproduced each helper and package. On
+macOS 15.8.3 at 1×, denial, the secure field and the covering panel
+returned no images and caused no clicks or guard events. Both metadata
+checks then stopped at `child-value`. The independent probe saw
+`kAXErrorNoValue` for `AXChildren`. This identifies a failing check in
+the new child. It cannot establish every cause of the prior failure.
+Neither positive case ran.
+
+[Apple requires a child list for containers](https://developer.apple.com/documentation/applicationservices/kaxchildrenattribute)
+and [distinguishes a missing value from a failed message](https://developer.apple.com/documentation/applicationservices/1462085-axuielementcopyattributevalue).
+Check both the complete and visible lists in the visual adapter. Reject
+either list if it has members, has the wrong type or cannot be read due
+to a messaging or provider failure. Recheck the selected leaf before
+pressing. These attribute rules do not relax the button role, ownership,
+focus, hit, geometry, overlap or permission checks.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
@@ -1033,3 +1058,55 @@ Changes before input prevented any click. A discarded reply left one
 observed action with no replay. All guard counters stayed zero. Separate
 technical, security and API reviews accepted the corrections. No real
 login, installed image client, model or physical display was tested.
+
+### Isolated X11 button results
+
+At `2160436a02caba6dcd690518621069d3e216de57` the [four native packages](https://github.com/wjhuang88/talos-plugins/actions/runs/52894542368)
+matched the [reviewed builds and digests](https://github.com/wjhuang88/talos-plugins/pull/227#issuecomment-8243042451).
+Both Kits and the CLI repeated the 24 positive and 96 negative checks
+offline. Each protected job built the source on its own CPU. The two
+Linux helpers and archives matched the corresponding passive builds.
+
+| Native musl job | Private display | Cases | Archive SHA-256 |
+| --- | --- | --- | --- |
+| [x86_64](https://github.com/wjhuang88/talos-plugins/actions/runs/52894554781/job/163754466599) | Xvfb 21.1.22, GTK 4.22.4, AT-SPI 2.60.4 | 35 passed | `efa9a1ac28099678967d353c9575276a668dfa2a462a75c4b55ed8079cdab55a` |
+| [aarch64](https://github.com/wjhuang88/talos-plugins/actions/runs/52894554781/job/163754466198) | Xvfb 21.1.22, GTK 4.22.4, AT-SPI 2.60.4 | 35 passed | `4da7deac8951f6fda431f637f49052e5a0774528a3e673d00ae8e2b978cf3abd` |
+
+Both workers used an isolated session bus, simulated login1 and explicit
+local fixture approval. At each scale the positive action returned one
+masked image and activated the requested button once. A lock before
+capture prevented the read and a lock at handoff suppressed the image.
+A discarded click receipt left one effect. No guard fired. The X RECORD
+observer counted requests only. No physical desktop, real login or Unix
+image client was involved.
+
+### Wayland identity and image refusal
+
+A private run with `DISPLAY` and `XDG_SESSION_TYPE=wayland` but no
+Wayland socket variables advertised the two X11 operations. That was
+a negotiation defect. No image or input was demonstrated in that case.
+[Reject conflicting hints](../../computer/src/x11/buttons.rs) before
+advertising either operation and keep the host environment at the
+approved session bus alone on Wayland.
+
+On x86_64 Linux, `4ff6877be23a0eb81f1d145671f37108bc74a839` built
+the musl button helper twice. Its SHA-256 was
+`0f9451a611bc126fd3463e1ebcf49ca567c15f60eecaaf74974fa0361fb8deae`
+and the package was
+`ba5b824ab474e41f9e9f1d5fe9df1ff5dcbe0b7dc6fdf688ec8ef112b6ebb3b5`.
+The two Test Kits and CLI passed six positive and 24 negative checks
+offline. All 35 isolated X11 checks still passed.
+
+The [Wayland driver](../../computer/qualification/linux/actions/README.md#wayland-refusal-and-window-identity)
+ran three times each with niri 26.04 and Sway 1.12. Each run matched
+two distinct GTK PIDs and window IDs despite identical nonempty titles
+and application IDs. The focus change invalidated the earlier button.
+All four image requests failed without attachments. There was no
+connection to the test X socket and both applications reported zero
+effects. Sway gave each window a separate toplevel identifier. Closing
+one preserved the other. Both compositors announced the toplevel list.
+Only Sway announced a window capture source and image copy. These
+checks never bound those interfaces or requested a cast. They used
+private compositors with simulated login1. Keep Wayland at seven
+operations until source identity, visibility, authorization, capture
+and revocation have independent evidence.

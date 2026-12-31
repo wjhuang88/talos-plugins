@@ -33,7 +33,10 @@ exercised both clients on isolated Linux x86_64. Keep host acceptance
 by target, real login transitions, permissions and per-operation
 visual checks separate.
 
-The [macOS button candidate](../tasks/computer-actions.md#separate-macos-visual-candidate)
-exercises a partial extension under C8. Preserve the previous seven-operation
-handoff and keep the two native builds, approved interaction, installed
-clients and any future publication independently verifiable.
+The separate [macOS](../tasks/computer-actions.md#separate-macos-visual-candidate)
+and [X11](../tasks/computer-actions.md#isolated-x11-button-results)
+button profiles exercise a partial extension under C8.
+[Wayland](../tasks/computer-actions.md#wayland-identity-and-image-refusal)
+keeps the seven semantic actions. Preserve the previous handoff.
+Keep native builds, approved interaction, installed clients and any
+future publication independently verifiable.

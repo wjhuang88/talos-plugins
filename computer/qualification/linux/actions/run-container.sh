@@ -9,7 +9,7 @@ case "$1" in
         profile=linux-actions
         folder=semantic
         ;;
-    buttons)
+    buttons|refusal)
         test "${APPROVE_LOCAL_BUTTONS:-}" = true
         workflow=visual
         profile=x11-visual

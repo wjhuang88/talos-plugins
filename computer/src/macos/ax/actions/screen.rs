@@ -112,14 +112,26 @@ pub(crate) struct Layout {
     buttons: Buttons,
 }
 
-fn leaf(child: &Element) -> Result<bool, AXError> {
-    match child.attribute(kAXChildrenAttribute) {
-        Ok(value) => Ok(value
-            .downcast_into::<CFArray>()
-            .is_some_and(|array| array.is_empty())),
-        Err(code) if code == kAXErrorAttributeUnsupported => Ok(true),
-        Err(code) => Err(code),
+fn leaf(child: &Element) -> Option<bool> {
+    no_children(|name| child.attribute(name))
+}
+
+// AXChildren is required on a container. A leaf may have no value for
+// this attribute. Contradictory visible children must also veto capture.
+// Neither a failed message nor a malformed response means "no children".
+fn no_children(mut read: impl FnMut(&str) -> Result<CFType, AXError>) -> Option<bool> {
+    for key in [kAXChildrenAttribute, kAXVisibleChildrenAttribute] {
+        match read(key) {
+            Ok(value) => {
+                if !value.downcast_into::<CFArray>()?.is_empty() {
+                    return Some(false);
+                }
+            }
+            Err(code) if code == kAXErrorNoValue || code == kAXErrorAttributeUnsupported => {}
+            Err(_) => return None,
+        }
     }
+    Some(true)
 }
 
 impl Layout {
@@ -137,7 +149,7 @@ impl Layout {
         let mut controls = Vec::new();
         let mut title_bottom = 0;
         for child in parent.elements(kAXChildrenAttribute, MAX_CONTROLS)? {
-            if !live() || child.pid()? != app.process.pid || leaf(&child) != Ok(true) {
+            if !live() || child.pid()? != app.process.pid || leaf(&child) != Some(true) {
                 return None;
             }
             // A titled NSWindow can also expose its own noninteractive title.
@@ -259,6 +271,8 @@ impl Layout {
                                     .flatten()
                                     .as_ref()
                                     == Some(&self.controls[index])
+                                && fresh()
+                                && leaf(button) == Some(true)
                                 && fresh()))
                 },
                 &current,
@@ -284,6 +298,58 @@ mod probe;
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn require_two_consistent_child_checks_for_an_ax_leaf() {
+        let absent = [
+            Err(kAXErrorNoValue),
+            Err(kAXErrorAttributeUnsupported),
+            Ok(CFArray::from_CFTypes(&[] as &[CFType]).as_CFType()),
+        ];
+        let denied = [
+            Err(kAXErrorCannotComplete),
+            Err(kAXErrorInvalidUIElement),
+            Err(kAXErrorNotImplemented),
+            Err(kAXErrorSuccess), // a null result on success
+            Ok(CFBoolean::false_value().as_CFType()),
+        ];
+        for first in &absent {
+            for second in &absent {
+                let mut keys = Vec::new();
+                assert_eq!(
+                    no_children(|key| {
+                        keys.push(key.to_owned());
+                        if key == kAXChildrenAttribute {
+                            first.clone()
+                        } else {
+                            second.clone()
+                        }
+                    }),
+                    Some(true)
+                );
+                assert_eq!(keys, [kAXChildrenAttribute, kAXVisibleChildrenAttribute]);
+            }
+            for name in [kAXChildrenAttribute, kAXVisibleChildrenAttribute] {
+                let check = |item: &Result<CFType, AXError>| {
+                    no_children(|key| {
+                        if key == name {
+                            item.clone()
+                        } else {
+                            first.clone()
+                        }
+                    })
+                };
+                for invalid in &denied {
+                    assert_eq!(check(invalid), None);
+                }
+                let child = CFString::new("child");
+                assert_eq!(
+                    check(&Ok(CFArray::from_CFTypes(&[child]).as_CFType())),
+                    Some(false)
+                );
+            }
+        }
+    }
 
     #[test]
     fn final_probe_can_withdraw_focus_surface_authority_or_time() {

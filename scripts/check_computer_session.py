@@ -72,7 +72,8 @@ def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
-    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "AT_SPI_BUS_ADDRESS"):
+    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET",
+                "XDG_SESSION_TYPE", "AT_SPI_BUS_ADDRESS"):
         env.pop(key, None)
     if x11:
         # A canonical name only. No connection or window selection during a passive check.

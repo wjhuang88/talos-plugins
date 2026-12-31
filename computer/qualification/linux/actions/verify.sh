@@ -9,6 +9,8 @@ test -z "$status"
 mode=${1:-}
 if [[ $# == 2 && $mode == x11 && $2 == --approve-local-buttons ]]; then
     mode=buttons
+elif [[ $mode == wayland && ( $# == 2 || ( $# == 3 && $3 == sway ) ) && $2 == --check-visual-refusal ]]; then
+    mode=refusal
 elif [[ $# != 1 || ( $mode != x11 && $mode != wayland ) ]]; then
     exit 2
 fi
@@ -19,13 +21,24 @@ esac
 # Build the standalone host target locally. Only mount the executable in
 # the private desktop. The helper has no GTK build or runtime dependency.
 work=$(mktemp -d)
-trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads"; rmdir -- "$work"' EXIT
+trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry"; rmdir -- "$work"' EXIT
 cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
     -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
 env -i "$work/actions-app" --check
 sha256sum "$work/actions-app"
 extra=()
-if [[ $mode == buttons ]]; then
+if [[ $mode == refusal ]]; then
+    cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/registry.c \
+        -o "$work/registry" $(pkg-config --cflags --libs wayland-client)
+    env -i "$work/registry" --check
+    sha256sum "$work/registry"
+    extra+=(--ro-bind "$work/registry" /registry)
+    if [[ $# == 3 ]]; then
+        sway=$(command -v sway)
+        test -x "$sway"
+        extra+=(--ro-bind "$sway" /sway)
+    fi
+elif [[ $mode == buttons ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/guard.c \
         -o "$work/guard" -lX11
     env -i "$work/guard" --check
@@ -43,7 +56,7 @@ import sys
 
 sys.path.insert(0, "scripts")
 from test_computer_fixture import build
-helper, digest = build(sys.argv[1], session=True, actions=True, visual=sys.argv[2] == "buttons")
+helper, digest = build(sys.argv[1], session=True, actions=True, visual=sys.argv[2] in ("buttons", "refusal"))
 print("Local helper SHA-256", digest, file=sys.stderr)
 print(helper)
 PY

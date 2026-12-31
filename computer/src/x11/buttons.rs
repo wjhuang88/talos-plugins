@@ -28,15 +28,20 @@ use x11rb::{
 };
 
 pub(crate) fn display() -> Option<u16> {
+    local_display(|key| std::env::var_os(key))
+}
+
+fn local_display(get: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<u16> {
     // Xwayland never provides a binding to the selected native surface.
-    if ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
-        .iter()
-        .any(|key| std::env::var_os(key).is_some())
+    // A host can omit session metadata. Conflicting hints must veto X11
+    // even if no Wayland socket was passed. login1 still decides eligibility.
+    if get("WAYLAND_DISPLAY").is_some()
+        || get("WAYLAND_SOCKET").is_some()
+        || get("XDG_SESSION_TYPE").is_some_and(|kind| kind != "x11")
     {
         return None;
     }
-    let value = std::env::var("DISPLAY").ok()?;
-    parse(&value)
+    parse(get("DISPLAY")?.to_str()?)
 }
 
 fn parse(value: &str) -> Option<u16> {
@@ -457,6 +462,34 @@ mod tests {
         assert!(same_login_user(1000, 1000));
         for (peer, local) in [(1001, 1000), (0, 1000), (0, 0), (1000, 0)] {
             assert!(!same_login_user(peer, local));
+        }
+    }
+
+    #[test]
+    fn conflicting_session_metadata_vetoes_even_a_valid_x11_address() {
+        let address = |key: &str| match key {
+            "DISPLAY" => Some(":37".into()),
+            _ => None,
+        };
+        assert_eq!(local_display(address), Some(37));
+        for kind in ["x11", "wayland", "", "tty", "X11", "unknown"] {
+            let session = |key: &str| match key {
+                "XDG_SESSION_TYPE" => Some(kind.into()),
+                _ => address(key),
+            };
+            assert_eq!(local_display(session), (kind == "x11").then_some(37));
+            for indicator in ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"] {
+                assert!(
+                    local_display(|key| {
+                        if key == indicator {
+                            Some("".into())
+                        } else {
+                            session(key)
+                        }
+                    })
+                    .is_none()
+                );
+            }
         }
     }
 

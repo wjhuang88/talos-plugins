@@ -141,9 +141,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          if ! pkg-config --exists gtk4 xtst; then
+          if ! pkg-config --exists gtk4 xtst wayland-client; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends libgtk-4-dev libxtst-dev pkg-config
+            sudo apt-get install -y --no-install-recommends libgtk-4-dev libxtst-dev libwayland-dev pkg-config
           fi
           cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/actions-app.c \
             -o "$RUNNER_TEMP/actions-app" $(pkg-config --cflags --libs gtk4)
@@ -154,6 +154,9 @@ jobs:
           cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/reads.c \
             -o "$RUNNER_TEMP/reads" -lXtst -lX11
           env -i "$RUNNER_TEMP/reads" --check
+          cc -std=c17 -O2 -Wall -Wextra -Werror qualification/linux/actions/registry.c \
+            -o "$RUNNER_TEMP/registry" $(pkg-config --cflags --libs wayland-client)
+          env -i "$RUNNER_TEMP/registry" --check
       - name: Distinguish window sources and input devices on a private test bus
         if: runner.os == 'Linux'
         env:

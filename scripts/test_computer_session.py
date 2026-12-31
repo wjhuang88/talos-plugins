@@ -92,7 +92,7 @@ class SessionTests(unittest.TestCase):
         passive = (WORKSPACE.parent / ".github/workflows/computer.yml").read_text()
         self.assertNotIn("--approve-local-buttons", passive)
         for entry in ("inputs.platform == 'x11'", "inputs.platform == 'macos'",
-                      "--visual --output target/buttons", "run-container.sh buttons"):
+                      "--visual --output target/buttons", "run-container.sh buttons", "run-container.sh refusal"):
             self.assertIn(entry, text)
         self.assertEqual(text.count("inputs.approve_local_buttons == true"), 2)
         self.assertNotIn("run-container.sh buttons", passive)
@@ -249,6 +249,11 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             self.assertEqual((code, len(calls)), (0, 1))
             self.assertTrue(calls[0].endswith("desktop:local buttons"))
             self.assertEqual(calls[0].count(":ro "), 7)
+            code, calls = launch(**(approved | {"display": "refusal"}))
+            self.assertEqual((code, len(calls)), (0, 1))
+            self.assertTrue(calls[0].endswith("desktop:local refusal"))
+            self.assertEqual(calls[0].count(":ro "), 4)
+            self.assertNotEqual(launch(**(approved | {"display": "refusal", "APPROVE_LOCAL_BUTTONS": ""}))[0], 0)
             for invalid in [{"GITHUB_WORKFLOW_REF": env["GITHUB_WORKFLOW_REF"]}, {"display": "x11"},
                             {"APPROVE_LOCAL_BUTTONS": ""}, {"APPROVE_LOCAL_BUTTONS": "false"},
                             {"data": fields}, {"data": approved["data"] | {"helper_sha256": "f"*64}}]:

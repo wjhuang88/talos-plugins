@@ -62,7 +62,11 @@ jobs:
           root=computer/qualification/linux/actions
           docker build --build-arg BASE="$BASE" -f "$root/Containerfile" -t desktop:local "$root"
       - name: Exercise only the two-button fixture in a private X server
+        id: x11
         run: bash computer/qualification/linux/actions/run-container.sh buttons
+      - name: Check the same helper refuses images on private Wayland
+        if: ${{ !cancelled() && (steps.x11.outcome == 'success' || steps.x11.outcome == 'failure') }}
+        run: bash computer/qualification/linux/actions/run-container.sh refusal
 
   macos:
     if: >-

@@ -55,10 +55,9 @@ fn inspect(pid: u32) -> Result<()> {
             return Err("owner");
         }
         match leaf(&child) {
-            Ok(true) => {}
-            Ok(false) => return Err("nonleaf"),
-            Err(code) if code == kAXErrorNoValue => return Err("child-value"),
-            Err(_) => return Err("child-error"),
+            Some(true) => {}
+            Some(false) => return Err("nonleaf"),
+            None => return Err("child-error"),
         }
         if child.matches(kAXRoleAttribute, kAXStaticTextRole) == Some(true) {
             if parent.related(kAXTitleUIElementAttribute).as_ref() != Some(&child) {
