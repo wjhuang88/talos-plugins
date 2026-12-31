@@ -402,8 +402,11 @@ The [test image](Containerfile.full) uses architecture-specific Ubuntu
 26.10 image digests and the distribution's signed package repositories.
 Build the [Sway extension](../../../integrations/sway/README.md) with
 [wlroots 0.20.3](https://gitlab.freedesktop.org/wlroots/wlroots/-/tree/0.20.3)
-from source. The image verifies its MIT license and archive. The archive
-also matches the SHA-512 in [Alpine's packaging record](https://github.com/alpinelinux/aports/blob/12f23aee6ba47ea013b4d0542eb79e6d3b135085/community/wlroots0.20/APKBUILD).
+from source. Use the [cached upstream tarball](https://distfiles.alpinelinux.org/distfiles/edge/wlroots-0.20.3.tar.gz)
+because the [first hosted run](https://github.com/wjhuang88/talos-plugins/actions/runs/53004810497)
+rejected different bytes from the live archive endpoint on both CPUs.
+Keep the original SHA-256 checks before the build and in the image,
+plus the MIT license check. The cached file also matches the SHA-512 in [Alpine's packaging record](https://github.com/alpinelinux/aports/blob/12f23aee6ba47ea013b4d0542eb79e6d3b135085/community/wlroots0.20/APKBUILD).
 Use only the X11 backend and software rendering in the nested compositor.
 The build dependencies stay in the temporary image and never enter the
 TBND. For local Podman comparisons use `notmpcopyup` on both tmpfs mounts
