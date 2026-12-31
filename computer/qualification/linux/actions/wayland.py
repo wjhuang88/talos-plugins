@@ -46,6 +46,11 @@ def connect(path, pid):
         yield sock
 
 
+def valid_handle(value):
+    return (type(value) is str and 1 <= len(value) <= 32
+            and all("!" <= c <= "~" for c in value))
+
+
 class Sway:
     def __init__(self, pid):
         self.pid = pid
@@ -70,7 +75,9 @@ class Sway:
                 require(node["shell"] == "xdg_shell", "unexpected surface type")
                 windows.append(dict(id=node["id"], pid=node["pid"], title=node["name"],
                                     app_id=node["app_id"], is_focused=node["focused"],
-                                    handle=node.get("foreign_toplevel_identifier")))
+                                    handle=node.get("foreign_toplevel_identifier"),
+                                    rect=node.get("rect"), content=node.get("window_rect"),
+                                    visible=node.get("visible")))
         return windows
 
     def opened(self, pid):
@@ -168,7 +175,7 @@ def exercise(compositor):
                             "unexpected focus or identity")
                     if isinstance(compositor, Sway):
                         handles = {r["id"]: r["handle"] for r in rows}
-                        require(all(type(h) is str and 1 <= len(h) <= 256 for h in handles.values())
+                        require(all(valid_handle(h) for h in handles.values())
                                 and handles[before] != handles[after], "missing separate toplevel identifiers")
                     # The independent focus change is visible in the compositor
                     # and both apps. An old target must never follow the focus.
