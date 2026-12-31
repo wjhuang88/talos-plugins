@@ -180,6 +180,29 @@ class SessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_session(WINDOWS, actions=True, visual=True)
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_private_seat_rejects_a_checkout_before_any_operation(self):
+        import os
+        import runpy
+        path = WORKSPACE / "qualification/linux/actions/seat.py"
+        # Keep only the dependencies for loading the driver. Even the
+        # opt-in form must refuse here before reading the login or display.
+        modules = {name: Mock() for name in ("driver", "buttons")}
+        with (patch.dict(sys.modules, modules), patch("subprocess.Popen") as child,
+              patch("os.getuid", return_value=1000), patch("os.geteuid", return_value=1000),
+              patch.dict(os.environ, {"HOME": "/home/fixture"}, clear=True)):
+            for case in ("x11", "wayland", "x11-buttons", "x11-exit", "wayland-exit"):
+                with (self.subTest(case=case), patch.object(sys, "argv", [str(path), "--approve-isolated-seat", case]),
+                      self.assertRaisesRegex(ValueError, "expected private QEMU fixture")):
+                    runpy.run_path(str(path), run_name="__main__")
+            for args in ([], ["x11"], ["--approve-isolated-seat", "x11", "42"]):
+                with patch.object(sys, "argv", [str(path), *args]), self.assertRaises(SystemExit) as error:
+                    runpy.run_path(str(path), run_name="__main__")
+                self.assertEqual(error.exception.code, 2)
+            child.assert_not_called()
+            for module in modules.values():
+                self.assertEqual(module.mock_calls, [])
+
     def test_semantic_workflow_exercises_only_matching_manual_source_builds(self):
         workflow = WORKSPACE.parent / ".github/workflows/qualify-computer-semantic.yml"
         text = workflow.read_text()

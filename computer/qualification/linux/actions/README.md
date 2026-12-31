@@ -209,8 +209,10 @@ driver checks reads, returned images, application effects and guard
 events separately. A late lock can discard a frame after acquisition.
 These checks sample separate services and cannot make them atomic.
 After an uncertain write consult the application before recovery.
-Never replay the click. Real login transitions, window managers,
-multiple monitors and an installed image-aware Unix host remain untested.
+Never replay the click. See the separate [diskless guest checks](seat.md)
+for real logind transitions, i3lock, Swaylock and session termination.
+Ordinary X11 window managers, multiple monitors and an installed
+image-aware Unix host remain untested.
 
 ## Wayland refusal and window identity
 
