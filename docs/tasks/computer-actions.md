@@ -159,32 +159,38 @@ graphical user on seat0 and tty1 with the guest's real logind. GTK
 4.24.2 and AT-SPI 2.62.2 used Xvfb 26.1.0 or a native Wayland toplevel
 on nested Sway 1.12 with `talos_scene_v2`, Pixman and Xwayland disabled.
 The helper had only the approved session bus and route variables.
-The controller independently checked VT switches and guest exits.
+The controller switched VTs in a fixed order and checked login exits.
+The driver checked the active VT and the corresponding logind state.
 
 | Check | X11 | Wayland |
 | --- | ---: | ---: |
-| Stale refusals in the [five original cases](#diskless-linux-login-and-lock-checks) | 20 | 10 |
+| Withdrawal refusals in the [five original cases](#diskless-linux-login-and-lock-checks) | 20 | 10 |
 | Extended application cases with independent readback | 6 | 6 |
-| Stale refusals in the four additional cases | 25 | 25 |
+| Withdrawal refusals in the four additional cases | 25 | 25 |
 | Logins terminated with an unused reference | 2 | 2 |
 
-Each extended application exercised a semantic activation, pixel
+On each backend the six cases together exercised semantic activation, pixel
 activation, scroll, all eight registered key pairs, replacement and
 insertion. The other cases covered an unregistered editor, ignored or
-diverted delivery and a discarded receipt. No guard effect or replay
-occurred. Each of five withdrawals held independent observe, click,
+diverted delivery and a discarded receipt. There were no guard or
+duplicate effects. No uncertain action was retried. The refusal of a
+confirmed insertion's consumed reference under a new request ID and the
+unregistered key check are separate from the withdrawal counts.
+
+Each of five extended withdrawal groups held independent observe, click,
 scroll, insert and key requests. These covered setting the lock hint,
 setting then clearing it, switching VTs, returning before use, and a
-live locker. All 80 refusals across the nine boots returned
+live locker. All 80 withdrawal probes across the nine boots returned
 `stale_target` with zero effects within the ten-second test bounds.
 The lockers (i3lock 2.16 and Swaylock 1.8.6) reported ready and GTK
-lost activation while `LockedHint` still read `no`. No locker received
-input. Discard the locked guest.
+lost activation while `LockedHint` still read `no`. The driver never
+targeted the locker or attempted to unlock it. Each locked guest was
+discarded.
 
 Review caught a blind spot in the first X11 measurement.
 [X RECORD](https://www.x.org/releases/current/doc/recordproto/record.html)
 only includes new connections with `FutureClients`. Exclude the early
-measurements. In each final extended X11 group the observer ran before
+measurements. In each final extended X11 withdrawal group the observer ran before
 the first helper connection through application readback and the last
 helper exit. It saw exactly four GetImage requests, all accounted for
 by the four preparatory observations. No Wayland read count is inferred.
