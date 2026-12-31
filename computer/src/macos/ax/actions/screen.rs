@@ -3,7 +3,7 @@
 use super::*;
 use crate::domain::session::actions::{
     input::Gesture,
-    pixels::Buttons,
+    pixels::Mask,
     visual::{Capture, Inputs},
 };
 use std::{ffi::c_void, ptr::NonNull};
@@ -109,7 +109,7 @@ pub(crate) struct Layout {
     surface: Surface,
     parent: Element,
     controls: Vec<Control<Child>>,
-    buttons: Buttons,
+    buttons: Mask,
 }
 
 fn leaf(child: &Element) -> Option<bool> {
@@ -178,7 +178,7 @@ impl Layout {
             return None;
         }
         let surface = geometry.checked()?;
-        let buttons = Buttons::new(
+        let buttons = Mask::new(
             (surface.width, surface.height),
             surface.scale,
             &controls,

@@ -98,10 +98,11 @@ def run(login, case, scale=1):
         subprocess.run(["xdotool", "windowfocus", ids[0]], check=True, timeout=5)
         require(line(app) == f"READY {app.pid} 400 224 {scale}", "wrong isolated window")
         env = {name: os.environ[name] for name in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY")}
+        env["XDG_SESSION_TYPE"] = "x11"
         with child(["/reads", "--private-count"]) as counter:
             require(line(counter) == "READY", "missing request counter")
             with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
-                client = Session(helper, buttons=True)
+                client = Session(helper, require_visual=True)
                 areas = [tuple(n*scale for n in (4, y+4, 396, y+108)) for y in (0, 112)]
                 if case in GUARD + LOGIN:
                     count = refused(client, ids[0], case, areas)

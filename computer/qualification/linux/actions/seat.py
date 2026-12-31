@@ -154,9 +154,9 @@ def read_count(expected):
 
 @contextmanager
 def visual_client(app):
-    env = {k: os.environ[k] for k in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
+    env = {k: os.environ[k] for k in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS","XDG_SESSION_TYPE")}
     with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as process:
-        client = Session(process, buttons=True)
+        client = Session(process, require_visual=True)
         membership(app, process)
         yield client
 

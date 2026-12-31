@@ -1,4 +1,4 @@
-//! Dedicated X11 connection for a single button observation. No environment
+//! Dedicated X11 connection for a single visual observation. No environment
 //! discovery, TCP, Xauthority file, root pixels or synthetic input. The caller
 //! must supply a trusted local Xorg/Xvfb server in the same PID namespace.
 use super::{
@@ -33,11 +33,12 @@ pub(crate) fn display() -> Option<u16> {
 
 fn local_display(get: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<u16> {
     // Xwayland never provides a binding to the selected native surface.
-    // A host can omit session metadata. Conflicting hints must veto X11
-    // even if no Wayland socket was passed. login1 still decides eligibility.
+    // Require the explicit host selection. Even conflicting hints
+    // alone veto X11. login1 still decides actual eligibility.
     if get("WAYLAND_DISPLAY").is_some()
         || get("WAYLAND_SOCKET").is_some()
-        || get("XDG_SESSION_TYPE").is_some_and(|kind| kind != "x11")
+        || get("SWAYSOCK").is_some()
+        || get("XDG_SESSION_TYPE")? != "x11"
     {
         return None;
     }
@@ -471,14 +472,14 @@ mod tests {
             "DISPLAY" => Some(":37".into()),
             _ => None,
         };
-        assert_eq!(local_display(address), Some(37));
+        assert_eq!(local_display(address), None);
         for kind in ["x11", "wayland", "", "tty", "X11", "unknown"] {
             let session = |key: &str| match key {
                 "XDG_SESSION_TYPE" => Some(kind.into()),
                 _ => address(key),
             };
             assert_eq!(local_display(session), (kind == "x11").then_some(37));
-            for indicator in ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"] {
+            for indicator in ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "SWAYSOCK"] {
                 assert!(
                     local_display(|key| {
                         if key == indicator {

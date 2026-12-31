@@ -27,7 +27,6 @@ class SessionTests(unittest.TestCase):
         profiles = check.decode((WORKSPACE / "actions/profiles.json").read_bytes())
         self.assertEqual(check.CAPABILITIES, profiles["session"])
         self.assertEqual(check.SEMANTIC_ACTIONS, profiles["actions"])
-        self.assertEqual(check.BUTTON_CAPABILITIES, profiles["actions"] + profiles["visual_suffixes"][1])
         self.assertEqual(check.ACTION_CAPABILITIES, profiles["actions"] + profiles["visual_suffixes"][-1])
         for suffix in profiles["invalid_suffixes"]:
             self.assertNotIn(suffix, profiles["visual_suffixes"])
@@ -1064,11 +1063,12 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                     self.assertEqual((output / f"talos-computer-{version}-{platform}.tbnd").read_bytes(), b"package")
                 calls = [call(root / "helper.exe")]
                 if actions:
-                    x11 = expected_visual and platform.endswith("-linux-musl")
-                    calls.append(call(root / "helper.exe", actions=True, visual=platform == WINDOWS,
-                                      buttons=expected_visual and not x11))
-                    if x11:
-                        calls.append(call(root / "helper.exe", actions=True, buttons=True, x11=True))
+                    linux = expected_visual and platform.endswith("-linux-musl")
+                    calls.append(call(root / "helper.exe", actions=True,
+                                      visual=platform == WINDOWS or (expected_visual and not linux)))
+                    if linux:
+                        for display in ("x11", "wayland"):
+                            calls.append(call(root / "helper.exe", actions=True, visual=True, display=display))
                 self.assertEqual(handshake.call_args_list, calls)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)

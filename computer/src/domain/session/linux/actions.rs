@@ -179,7 +179,7 @@ impl Provider for Application {
         current: impl Fn() -> bool,
         live: impl Fn() -> bool,
     ) -> WriteOutcome {
-        saved.click(self, window, gesture, current, live)
+        saved.deliver(self, window, gesture, current, live)
     }
 
     fn begin(&self, deadline: Instant) {

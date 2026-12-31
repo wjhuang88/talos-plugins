@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 
-from check_computer_session import (ACTION_CAPABILITIES, BUTTON_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
+from check_computer_session import (ACTION_CAPABILITIES, SEMANTIC_ACTIONS, FrameReadError,
                                     decode, digest, exchange, require)
 from check_language_set import REPO
 from test_computer_fixture import COMPUTER, WINDOWS, check_session, check
@@ -88,17 +88,16 @@ def exit_reason(child):
 
 
 class Session:
-    def __init__(self, child, *, buttons=False):
+    def __init__(self, child, *, require_visual=False):
         self.child = child
         self.nonce = uuid.uuid4().hex
         self.count = 0
         ready = exchange(child, self.nonce, dict(type="hello", **HELLO))
         require(ready == dict(type="ready", session=self.nonce, **HELLO), "unexpected handshake")
         caps = self.call({"capabilities": {}})
-        expected = BUTTON_CAPABILITIES if buttons else ACTION_CAPABILITIES
-        require(caps == {"capabilities": expected} or (not buttons and caps == {"capabilities": SEMANTIC_ACTIONS}),
+        require(caps == {"capabilities": ACTION_CAPABILITIES} or (not require_visual and caps == {"capabilities": SEMANTIC_ACTIONS}),
                 "unexpected capabilities")
-        self.images = caps["capabilities"] == expected
+        self.images = caps["capabilities"] == ACTION_CAPABILITIES
         self.observations = set()
         self.session = self.call({"open_session": {}})["session_opened"]
         windows = self.call({"list_windows": {"session": self.session}})["windows"]

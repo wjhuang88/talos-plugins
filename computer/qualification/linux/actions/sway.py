@@ -20,7 +20,7 @@ def run(server, env, case):
         require(line(app) == f"READY {app.pid} 400 224 1", "unexpected geometry")
         key = server.opened(app.pid)
         with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
-            client = Session(helper, buttons=True)
+            client = Session(helper, require_visual=True)
             if case == "lock":
                 MODE.write_text("locked")
                 client.call({"observe": client.window}, error=True)

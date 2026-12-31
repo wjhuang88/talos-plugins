@@ -271,10 +271,11 @@ def check_session(target, output=None, *, actions=False, visual=False):
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
     if actions:
-        x11 = visual and target.endswith("-linux-musl")
-        handshake(helper, actions=True, visual=target == WINDOWS, buttons=visual and not x11)
-        if x11:
-            handshake(helper, actions=True, buttons=True, x11=True)
+        linux = visual and target.endswith("-linux-musl")
+        handshake(helper, actions=True, visual=target == WINDOWS or (visual and not linux))
+        if linux:
+            for display in ("x11", "wayland"):
+                handshake(helper, actions=True, visual=True, display=display)
     with TemporaryDirectory() as temp:
         version = "0.2.0" if actions else "0.1.0"
         archive = Path(temp) / f"talos-computer-{version}-{target}.tbnd"
@@ -312,7 +313,7 @@ if __name__ == "__main__":
     mode.add_argument("--recordings", type=Path, help="save examples to a new private directory")
     mode.add_argument("--session", action="store_true", help="check a local no-device candidate")
     mode.add_argument("--actions", action="store_true", help="check both modes of a native 0.2.0 build")
-    mode.add_argument("--visual", action="store_true", help="check the separate native button profile without capture")
+    mode.add_argument("--visual", action="store_true", help="check the native visual profile without capture")
     mode.add_argument("--build-only", action="store_true", help="cross-build Intel Mac on Apple Silicon")
     parser.add_argument("--output", type=Path, help="new candidate directory for --session or --actions")
     args = parser.parse_args()

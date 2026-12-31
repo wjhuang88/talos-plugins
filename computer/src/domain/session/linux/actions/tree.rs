@@ -22,6 +22,9 @@ const PANEL: u32 = 39;
 const PASSWORD: u32 = 40;
 const BUTTON: u32 = 43;
 const TEXT: u32 = 61;
+const SCROLL_BAR: u32 = 48;
+const HORIZONTAL: u64 = 1 << 14;
+const VERTICAL: u64 = 1 << 29;
 const APPLICATION: u32 = 75;
 const ACTIVE: u64 = 1 << 1;
 const EDITABLE: u64 = 1 << 7;
@@ -84,6 +87,11 @@ impl Node {
         let [_, _, w, h] = self.bounds()?;
         Some((w, h))
     }
+    #[cfg(feature = "linux-visual")]
+    pub(super) fn focused(&self) -> bool {
+        self.bits & FOCUSED != 0
+    }
+
     fn eligible(&self, required: u64) -> bool {
         let required = SENSITIVE | SHOWING | VISIBLE | required;
         self.bits & required == required && self.bits & UNSAFE == 0
@@ -93,8 +101,20 @@ impl Node {
 #[derive(PartialEq, Eq)]
 pub(crate) struct Child {
     pub(super) node: Node,
-    panel: Node,
+    pub(super) panel: Node,
     label: Option<Path>,
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) enum Kind {
+    Control(Role),
+    Scrollbar { horizontal: bool },
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) struct Item {
+    pub(super) kind: Kind,
+    pub(super) handle: Child,
 }
 
 async fn role(proxy: &Proxy<'_>) -> Option<u32> {
@@ -213,15 +233,27 @@ impl DesktopBus {
         window: &Node,
         live: &impl Fn() -> bool,
     ) -> Option<Vec<Control<Child>>> {
-        self.project(window, live, false).await
+        self.project(window, live, false)
+            .await?
+            .into_iter()
+            .map(|item| {
+                let Kind::Control(role) = item.kind else {
+                    return None;
+                };
+                Some(Control {
+                    role,
+                    handle: item.handle,
+                })
+            })
+            .collect()
     }
 
     #[cfg(feature = "linux-visual")]
-    pub(super) async fn buttons(
+    pub(super) async fn visual(
         &self,
         window: &Node,
         live: &impl Fn() -> bool,
-    ) -> Option<Vec<Control<Child>>> {
+    ) -> Option<Vec<Item>> {
         self.project(window, live, true).await
     }
 
@@ -240,8 +272,8 @@ impl DesktopBus {
         &self,
         window: &Node,
         live: &impl Fn() -> bool,
-        buttons_only: bool,
-    ) -> Option<Vec<Control<Child>>> {
+        visual: bool,
+    ) -> Option<Vec<Item>> {
         let frame = self.object(window.path.as_str()).await?;
         let panel = self.node(self.only_child(&frame).await?).await?;
         if panel.role != PANEL || !panel.eligible(0) || !inside(panel.rect, window.rect) {
@@ -255,14 +287,6 @@ impl DesktopBus {
         for index in 0..count {
             live().then_some(())?;
             let node = self.node(self.child(&container, index).await?).await?;
-            if buttons_only
-                && (node.role != BUTTON
-                    || !node.eligible(FOCUSABLE)
-                    || !inside(node.rect, panel.rect)
-                    || node.bits & EDITABLE != 0)
-            {
-                return None;
-            }
             if !seen.insert(node.path.clone()) {
                 return None;
             }
@@ -271,20 +295,45 @@ impl DesktopBus {
                 return None;
             }
             focused |= focus;
-            if !node.eligible(FOCUSABLE) || !inside(node.rect, panel.rect) {
-                if focus {
+            let bar = visual && node.role == SCROLL_BAR;
+            if !node.eligible(if bar { 0 } else { FOCUSABLE }) || !inside(node.rect, panel.rect) {
+                if visual || focus {
                     return None;
                 }
                 continue;
             }
             let object = self.object(node.path.as_str()).await?;
-            let (role, label) = match node.role {
+            let (kind, label) = match node.role {
                 BUTTON if node.bits & EDITABLE == 0 => {
                     let (role, label) = self.button(&node, &object).await?;
                     if !seen.insert(label.clone()) {
                         return None;
                     }
-                    (role, Some(label))
+                    (Kind::Control(role), Some(label))
+                }
+                SCROLL_BAR if bar && node.bits & (EDITABLE | FOCUSABLE | FOCUSED) == 0 => {
+                    let horizontal = match node.bits & (HORIZONTAL | VERTICAL) {
+                        HORIZONTAL => true,
+                        VERTICAL => false,
+                        _ => return None,
+                    };
+                    // GTK 4 exposes exactly one range under the scrollbar.
+                    let path = self.only_child(&object).await?;
+                    let slider = self.node(path.clone()).await?;
+                    if slider.role != PANEL
+                        || !slider.eligible(0)
+                        || slider.rect != node.rect
+                        || slider.bits & (EDITABLE | FOCUSED | FOCUSABLE | HORIZONTAL | VERTICAL)
+                            != node.bits & (HORIZONTAL | VERTICAL)
+                        || !seen.insert(path.clone())
+                        || child_count(&self.object(path.as_str()).await?, 0)
+                            .await
+                            .ok()?
+                            != 0
+                    {
+                        return None;
+                    }
+                    (Kind::Scrollbar { horizontal }, Some(path))
                 }
                 // GtkEntry with visibility=false can report ordinary TEXT.
                 // Restrict writes to editable multi-line views with an explicit
@@ -303,14 +352,14 @@ impl DesktopBus {
                     if !interfaces.iter().any(|s| s == EDIT) {
                         return None;
                     }
-                    (Role::Edit, None)
+                    (Kind::Control(Role::Edit), None)
                 }
                 PASSWORD if focus => return None,
-                _ if !focus => continue,
+                _ if !visual && !focus => continue,
                 _ => return None,
             };
-            controls.push(Control {
-                role,
+            controls.push(Item {
+                kind,
                 handle: Child {
                     node,
                     panel: panel.clone(),

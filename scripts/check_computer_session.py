@@ -63,29 +63,30 @@ SEMANTIC_ACTIONS = [*CAPABILITIES[:4], "invoke_element", *CAPABILITIES[4:]]
 ACTION_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click", "scroll", "type_text", "press_key"]
 
 
-BUTTON_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click"]
-
-
-def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
-    require(not x11 or buttons, "expected the X11 button profile")
-    require(not buttons or (actions and not visual), "conflicting visual profiles")
-    _passive_check(helper, actions, visual, buttons, x11, reject=False)
+def handshake(helper, *, actions=False, visual=False, display=None):
+    require(display in (None, "x11", "wayland") and (not display or actions and visual),
+            "invalid passive display profile")
+    _passive_check(helper, actions, visual, display, reject=False)
     if actions:
         # A separate connection exercises a typed failure. Never inventory or
         # touch any application window, even on a graphical build.
-        _passive_check(helper, actions, visual, buttons, x11, reject=True)
+        _passive_check(helper, actions, visual, display, reject=True)
 
 
-def _passive_check(helper, actions, visual, buttons, x11, *, reject):
+def _passive_check(helper, actions, visual, display, *, reject):
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
     for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET",
-                "XDG_SESSION_TYPE", "AT_SPI_BUS_ADDRESS"):
+                "XDG_SESSION_TYPE", "SWAYSOCK", "XDG_RUNTIME_DIR", "AT_SPI_BUS_ADDRESS"):
         env.pop(key, None)
-    if x11:
-        # A canonical name only. No connection or window selection during a passive check.
-        env["DISPLAY"] = ":37"
+    # Names only. No display connection or window selection on this path.
+    if display == "x11":
+        env.update(DISPLAY=":37", XDG_SESSION_TYPE="x11")
+    elif display == "wayland":
+        runtime = "/run/talos-passive"
+        env.update(XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-1", XDG_RUNTIME_DIR=runtime,
+                   SWAYSOCK=f"{runtime}/sway-ipc.{os.getuid()}.42.sock")
     with subprocess.Popen([helper, "--actions" if actions else "--session", str(os.getpid())], env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
         timer = threading.Timer(20, child.kill)
@@ -107,12 +108,11 @@ def _passive_check(helper, actions, visual, buttons, x11, *, reject):
 
             caps = call(1, {"capabilities": {}})
             expected = (SEMANTIC_ACTIONS,) if actions else (CAPABILITIES,)
-            if actions and visual:
+            if display:
+                expected = (ACTION_CAPABILITIES,)
+            elif actions and visual:
+                # Windows and macOS check existing native permission/support.
                 expected += (ACTION_CAPABILITIES,)
-            elif x11:
-                expected = (BUTTON_CAPABILITIES,)
-            elif buttons:
-                expected += (BUTTON_CAPABILITIES,)
             require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")
             if actions and not reject:
                 print("Computer actions visual support:", "observe" in caps["capabilities"])

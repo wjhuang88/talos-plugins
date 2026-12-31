@@ -20,7 +20,12 @@ pub(crate) struct Inputs {
 }
 
 impl Inputs {
-    #[cfg(any(test, target_os = "windows"))]
+    #[cfg(any(
+        test,
+        target_os = "windows",
+        feature = "linux-visual",
+        feature = "macos-visual"
+    ))]
     pub(crate) const ALL: Self = Self {
         click: true,
         scroll: true,

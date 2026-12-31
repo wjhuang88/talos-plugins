@@ -197,7 +197,7 @@ fn unix_button_sample_uses_one_masked_frame_and_one_target() {
                 handle: [0, 112, 400, 112],
             },
         ];
-        let buttons = pixels::Buttons::new((400, 224), 1, &controls, |b| Some(*b)).unwrap();
+        let buttons = pixels::Mask::new((400, 224), 1, &controls, |b| Some(*b)).unwrap();
         assert_eq!(buttons.target(200, 56), Some(0));
         let mut rgba = vec![255; 400 * 224 * 4];
         for (y, marker) in [(56, [0, 0, 255]), (168, [0, 255, 0])] {
