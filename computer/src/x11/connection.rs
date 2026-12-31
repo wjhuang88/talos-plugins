@@ -24,13 +24,42 @@ pub(super) fn with_connection<T>(
     revoked: &AtomicBool,
     operation: impl FnOnce(&super::CaptureConnection) -> io::Result<T>,
 ) -> io::Result<T> {
+    let interrupt = socket.try_clone()?;
+    timed(&interrupt, deadline, revoked, || {
+        let connection = open(socket, screen, auth)?;
+        operation(&connection)
+    })
+}
+
+pub(super) fn open(
+    socket: UnixStream,
+    screen: usize,
+    auth: (Vec<u8>, Vec<u8>),
+) -> io::Result<super::CaptureConnection> {
+    let (stream, _) = DefaultStream::from_unix_stream(socket)?;
+    let connection = RustConnection::connect_to_stream_with_auth_info(
+        super::bounded_stream::BoundedStream::new(stream),
+        screen,
+        auth.0,
+        auth.1,
+    )
+    .map_err(io::Error::other)?;
+    connection.stream().limit_payload(METADATA_LIMIT);
+    Ok(connection)
+}
+
+pub(super) fn timed<T>(
+    interrupt: &UnixStream,
+    deadline: Instant,
+    revoked: &AtomicBool,
+    operation: impl FnOnce() -> io::Result<T>,
+) -> io::Result<T> {
     if revoked.load(Ordering::Acquire) {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
     if Instant::now() >= deadline {
         return Err(io::ErrorKind::TimedOut.into());
     }
-    let interrupt = socket.try_clone()?;
     let (done, completed) = mpsc::channel::<()>();
     thread::scope(|scope| {
         let watchdog = thread::Builder::new().spawn_scoped(scope, move || {
@@ -47,20 +76,11 @@ pub(super) fn with_connection<T>(
             }
             Ok::<_, io::Error>(())
         })?;
-        // Keep the sender inside this closure so unwinding also wakes the watchdog.
-        let result = (move || {
+        // Keep the sender inside this block so unwinding also wakes the watchdog.
+        let result = {
             let _done = done;
-            let (stream, _) = DefaultStream::from_unix_stream(socket)?;
-            let connection = RustConnection::connect_to_stream_with_auth_info(
-                super::bounded_stream::BoundedStream::new(stream),
-                screen,
-                auth.0,
-                auth.1,
-            )
-            .map_err(io::Error::other)?;
-            connection.stream().limit_payload(METADATA_LIMIT);
-            operation(&connection)
-        })();
+            operation()
+        };
         watchdog
             .join()
             .map_err(|_| io::Error::other("X11 watchdog panicked"))??;

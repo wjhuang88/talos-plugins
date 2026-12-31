@@ -11,7 +11,8 @@ static GtkWindow *window;
 static GtkWidget *target, *neighbor, *edit;
 static GtkTextBuffer *buffer;
 static unsigned presses, writes, guards;
-static gboolean ready;
+static gboolean ready, buttons;
+static GtkBox *panel;
 
 static gboolean valid(unsigned clicks, unsigned changes, unsigned other,
                       const char *text) {
@@ -48,7 +49,16 @@ static gboolean announce(gpointer unused) {
     if (!active() || !gtk_widget_has_focus(target))
         return G_SOURCE_CONTINUE;
     ready = TRUE;
-    printf("READY %ld\n", (long)getpid());
+    if (buttons) {
+        int w = gtk_widget_get_width(GTK_WIDGET(window));
+        int h = gtk_widget_get_height(GTK_WIDGET(window));
+        if (w != 400 || h != 224 || gtk_widget_get_height(target) != 112 ||
+            gtk_widget_get_height(neighbor) != 112)
+            exit(1);
+        printf("READY %ld 400 224 %d\n", (long)getpid(), gtk_widget_get_scale_factor(target));
+    } else {
+        printf("READY %ld\n", (long)getpid());
+    }
     return G_SOURCE_REMOVE;
 }
 
@@ -66,6 +76,10 @@ static void command(const char *name) {
     } else if (!strcmp(name, "status")) {
         printf("STATUS %u %u %u %d\n", presses, writes, guards, active());
         return;
+    } else if (buttons && !strcmp(name, "secure")) {
+        GtkWidget *field = gtk_password_entry_new();
+        gtk_editable_set_text(GTK_EDITABLE(field), "dummy");
+        gtk_box_append(panel, field);
     } else if (!strcmp(name, "rename")) {
         gtk_button_set_label(GTK_BUTTON(target), "Changed");
     } else if (!strcmp(name, "duplicate")) {
@@ -118,7 +132,8 @@ int main(int argc, char **argv) {
                  !valid(2, 0, 0, "") && !valid(0, 2, 0, "目标✓") &&
                  !valid(1, 1, 1, "目标✓"));
     const char *backend = g_getenv("GDK_BACKEND");
-    if (argc != 2 || strcmp(argv[1], "--isolated") || !getuid() ||
+    buttons = argc == 2 && !strcmp(argv[1], "--isolated-buttons");
+    if (argc != 2 || (!buttons && strcmp(argv[1], "--isolated")) || !getuid() ||
         getuid() != geteuid() || !backend ||
         (strcmp(backend, "x11") && strcmp(backend, "wayland")) ||
         g_strcmp0(g_getenv("GTK_A11Y"), "atspi") || !g_getenv("DBUS_SESSION_BUS_ADDRESS"))
@@ -128,7 +143,7 @@ int main(int argc, char **argv) {
     window = GTK_WINDOW(gtk_window_new());
     gtk_window_set_title(window, "Talos isolated actions");
     gtk_window_set_decorated(window, FALSE);
-    gtk_window_set_default_size(window, 360, 280);
+    gtk_window_set_default_size(window, buttons ? 400 : 360, buttons ? 224 : 280);
     GtkBox *box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0));
     gtk_window_set_child(window, GTK_WIDGET(box));
     target = gtk_button_new_with_label("待办");
@@ -149,7 +164,25 @@ int main(int argc, char **argv) {
     g_signal_connect(secret, "changed", G_CALLBACK(unexpected), NULL);
     g_signal_connect(buffer, "changed", G_CALLBACK(change), NULL);
     GtkWidget *widgets[] = {target, neighbor, disabled, edit, masked, secret};
-    for (size_t i = 0; i < G_N_ELEMENTS(widgets); ++i)
+    if (buttons) {
+        panel = box;
+        gtk_box_set_homogeneous(panel, TRUE);
+        GtkCssProvider *style = gtk_css_provider_new();
+        const char *css = "window { background: #f00; }"
+            "button { border: 0; margin: 0; padding: 0; border-radius: 0; outline: none;"
+            "box-shadow: none; background: #00f; color: #fff; transition: none; }"
+            "button.other { background: #0f0; }";
+#if GTK_CHECK_VERSION(4, 12, 0)
+        gtk_css_provider_load_from_string(style, css);
+#else
+        gtk_css_provider_load_from_data(style, css, -1);
+#endif
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+            GTK_STYLE_PROVIDER(style), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        gtk_widget_add_css_class(neighbor, "other");
+        gtk_button_set_label(GTK_BUTTON(target), "Open");
+    }
+    for (size_t i = 0; i < (buttons ? 2 : G_N_ELEMENTS(widgets)); ++i)
         gtk_box_append(box, widgets[i]);
     g_signal_connect(window, "destroy", G_CALLBACK(closed), NULL);
     gtk_window_present(window);

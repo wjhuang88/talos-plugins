@@ -15,7 +15,11 @@ use std::{
 use uuid::Uuid;
 
 pub(crate) mod input;
-#[cfg(any(test, all(target_os = "macos", feature = "macos-visual")))]
+#[cfg(any(
+    test,
+    all(target_os = "macos", feature = "macos-visual"),
+    all(target_os = "linux", feature = "x11-visual")
+))]
 pub(crate) mod pixels;
 pub(crate) mod visual;
 use input::{Gesture, Key, Target};
@@ -157,7 +161,13 @@ pub(crate) trait Provider: Desktop {
     fn current_layout(&self, _: &Self::State, _: &Self::Layout, _: impl Fn() -> bool) -> bool {
         false
     }
-    fn capture(&self, _: &Self::State, _: &Self::Layout, _: impl Fn() -> bool) -> Option<Capture> {
+    fn capture(
+        &self,
+        _: &Self::State,
+        _: &Self::Layout,
+        _: impl Fn() -> bool,
+        _: &AtomicBool,
+    ) -> Option<Capture> {
         None
     }
     fn deliver(

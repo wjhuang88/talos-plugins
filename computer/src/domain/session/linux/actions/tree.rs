@@ -68,6 +68,22 @@ pub(crate) struct Node {
 }
 
 impl Node {
+    #[cfg(feature = "x11-visual")]
+    pub(super) fn bounds(&self) -> Option<[u32; 4]> {
+        let (x, y, w, h) = self.rect;
+        Some([
+            x.try_into().ok()?,
+            y.try_into().ok()?,
+            w.try_into().ok()?,
+            h.try_into().ok()?,
+        ])
+    }
+
+    #[cfg(feature = "x11-visual")]
+    pub(super) fn size(&self) -> Option<(u32, u32)> {
+        let [_, _, w, h] = self.bounds()?;
+        Some((w, h))
+    }
     fn eligible(&self, required: u64) -> bool {
         let required = SENSITIVE | SHOWING | VISIBLE | required;
         self.bits & required == required && self.bits & UNSAFE == 0
@@ -197,6 +213,35 @@ impl DesktopBus {
         window: &Node,
         live: &impl Fn() -> bool,
     ) -> Option<Vec<Control<Child>>> {
+        self.project(window, live, false).await
+    }
+
+    #[cfg(feature = "x11-visual")]
+    pub(super) async fn buttons(
+        &self,
+        window: &Node,
+        live: &impl Fn() -> bool,
+    ) -> Option<Vec<Control<Child>>> {
+        self.project(window, live, true).await
+    }
+
+    #[cfg(feature = "x11-visual")]
+    pub(super) async fn hit(&self, target: &Child, x: i32, y: i32) -> Option<()> {
+        let panel = self.interface(&target.panel.path, COMPONENT).await?;
+        let (owner, path): (OwnedUniqueName, Path) = panel
+            .call("GetAccessibleAtPoint", &(x, y, 1u32))
+            .await
+            .ok()?;
+        (owner == self.owner && (path == target.node.path || Some(&path) == target.label.as_ref()))
+            .then_some(())
+    }
+
+    async fn project(
+        &self,
+        window: &Node,
+        live: &impl Fn() -> bool,
+        buttons_only: bool,
+    ) -> Option<Vec<Control<Child>>> {
         let frame = self.object(window.path.as_str()).await?;
         let panel = self.node(self.only_child(&frame).await?).await?;
         if panel.role != PANEL || !panel.eligible(0) || !inside(panel.rect, window.rect) {
@@ -210,6 +255,14 @@ impl DesktopBus {
         for index in 0..count {
             live().then_some(())?;
             let node = self.node(self.child(&container, index).await?).await?;
+            if buttons_only
+                && (node.role != BUTTON
+                    || !node.eligible(FOCUSABLE)
+                    || !inside(node.rect, panel.rect)
+                    || node.bits & EDITABLE != 0)
+            {
+                return None;
+            }
             if !seen.insert(node.path.clone()) {
                 return None;
             }

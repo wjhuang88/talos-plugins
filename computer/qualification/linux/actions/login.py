@@ -39,6 +39,7 @@ def prop(bus, sender, path, interface, key):
         "ActiveSession": ("test", SESSION if mode != "seat" else "/"),
         "User": (os.getuid() + int(mode == "user"), ROOT + "/user/test"),
         "Seat": ("test", SEAT),
+        "Display": ":38" if mode == "otherdisplay" else os.environ.get("DISPLAY", ""),
         "Class": "user" if mode != "greeter" else "greeter",
         "Type": "tty" if mode == "tty" else os.environ["GDK_BACKEND"],
         "Remote": mode == "remote",
@@ -49,7 +50,7 @@ def prop(bus, sender, path, interface, key):
     return GLib.Variant(PROPS[key], values[key])
 
 
-PROPS = dict(ActiveSession="(so)", User="(uo)", Seat="(so)", Class="s", Type="s",
+PROPS = dict(ActiveSession="(so)", User="(uo)", Seat="(so)", Class="s", Type="s", Display="s",
              Remote="b", Active="b", State="s", LockedHint="b")
 if __name__ == "__main__":
     if __file__ != "/fixture/login.py" or not Path("/helper").is_file():

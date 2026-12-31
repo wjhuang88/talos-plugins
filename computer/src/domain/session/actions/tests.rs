@@ -70,7 +70,13 @@ impl Provider for Mock {
             WriteOutcome::Completed
         }
     }
-    fn capture(&self, _: &u32, _: &u32, current: impl Fn() -> bool) -> Option<Capture> {
+    fn capture(
+        &self,
+        _: &u32,
+        _: &u32,
+        current: impl Fn() -> bool,
+        _: &AtomicBool,
+    ) -> Option<Capture> {
         assert!(current());
         self.captures.set(self.captures.get() + 1);
         if self.capture_change.get() {
