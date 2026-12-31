@@ -115,6 +115,9 @@ def verify_hosted(target, source, *, visual=False):
             "expected the protected native workflow")
     if visual:
         require(env.get("APPROVE_LOCAL_BUTTONS") == "true", "missing local image authorization")
+        major = env.get("MACOS_MAJOR")
+        require(major in ("15", "26") and platform.mac_ver()[0].split(".")[0] == major,
+                "unexpected AppKit runner version")
 
 
 # Only the disposable test executable reports these categories. Never
@@ -272,8 +275,9 @@ def qualify(output, *, hosted=False, visual=False):
     helper = COMPUTER / "target" / target / "release/talos-computer-helper"
     record = decode((output / f"{target}.json").read_bytes())
     require(record["source"] == source and record["feature"] == feature
-            and digest(helper) == record["helper_sha256"] and check(
-                output / record["asset"], target, helper, session=True, actions=True) == record["sha256"],
+            and digest(helper) == record["helper_sha256"]
+            and check(output / record["asset"], target, helper, session=True, actions=True,
+                      visual=visual) == record["sha256"],
             "wrong source, profile or local package")
     with TemporaryDirectory() as directory:
         app = Path(directory) / "actions-app"

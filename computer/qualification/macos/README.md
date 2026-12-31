@@ -204,6 +204,13 @@ local observation of the [new two-button app](visual-app.swift) and its
 scripted test gestures only. It never consents to model transfer. The manual
 [hosted job](../../../.github/workflows/qualify-computer-visual.yml) requires
 protected main, the named maintainer and the explicit fixture approval.
+Select `macos` for macOS 15 or `macos-26` for macOS 26. Each dispatch
+runs just one OS family on [both native architectures](https://github.com/actions/runner-images/blob/ee7766760ec4dcad9825b79ea11308b97c25c89f/README.md#available-images).
+The workflow checks the actual major version before the source build.
+Record the compiler, SDK and each local helper and TBND hash independently.
+The comparison never changes the deployment minimum, passive builder,
+seven-operation handoff or supported actions. A failed run on one system
+remains a failure even if another system passes.
 
 ```sh
 python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \

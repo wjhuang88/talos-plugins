@@ -9,6 +9,7 @@ on:
         options:
           - x11
           - macos
+          - macos-26
       approve_local_buttons:
         description: Approve only the listed local captures and clicks on new disposable button fixtures
         type: boolean
@@ -74,18 +75,22 @@ jobs:
       github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
       github.ref_protected && github.actor_id == '6157210' &&
       github.triggering_actor == 'wjhuang88' &&
-      inputs.platform == 'macos' && inputs.approve_local_buttons == true
+      (inputs.platform == 'macos' || inputs.platform == 'macos-26') &&
+      inputs.approve_local_buttons == true
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - baseline: macos-15
+            comparison: macos-26
             target: aarch64-apple-darwin
-          - runner: macos-15-intel
+          - baseline: macos-15-intel
+            comparison: macos-26-intel
             target: x86_64-apple-darwin
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ inputs.platform == 'macos-26' && matrix.comparison || matrix.baseline }}
     timeout-minutes: 20
     env:
+      MACOS_MAJOR: ${{ inputs.platform == 'macos-26' && '26' || '15' }}
       APPROVE_LOCAL_BUTTONS: ${{ inputs.approve_local_buttons }}
       SOURCE: ${{ github.sha }}
       COMPUTER_TARGET: ${{ matrix.target }}
@@ -105,7 +110,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE"
           rustc -vV | grep -Fx "host: $COMPUTER_TARGET"
           sw_vers
+          version=$(sw_vers -productVersion)
+          test "${version%%.*}" = "$MACOS_MAJOR"
           xcrun swiftc --version
+          xcrun clang --version
+          xcrun --sdk macosx --show-sdk-version
           python -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
             --hosted-appkit --approve-local-buttons --output target/buttons
           git diff --exit-code HEAD --
