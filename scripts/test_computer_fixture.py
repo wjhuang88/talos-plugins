@@ -60,7 +60,7 @@ def compile_helper(target, session, target_dir, *, actions=False, visual=False):
         env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
     subprocess.run(["cargo", "build", "--release", "--target-dir", target_dir, *common],
                    cwd=COMPUTER, env=env, check=True)
-    notices = notice_path(target) if session else NOTICES
+    notices = notice_path(target, visual=visual) if session else NOTICES
     header = notices.read_text(encoding="utf-8").split("========================================", 1)[0]
     listed = [line.strip() for line in header.splitlines() if line.startswith("  ")]
     if sorted(runtime_dependencies(*common)) != listed:
@@ -127,12 +127,12 @@ def recordings(helper, target):
     return samples
 
 
-def check(archive, target, helper, *, session=False, actions=False):
+def check(archive, target, helper, *, session=False, actions=False, visual=False):
     if actions and (not session or target not in ACTION_FEATURES):
         raise ValueError("expected a supported action profile")
     plugin = "talos-computer" if session else PLUGIN
     capability = "computer" if session else "test.computer"
-    notices = notice_path(target) if session else NOTICES
+    notices = notice_path(target, visual=visual) if session else NOTICES
     entry = f"plugins/{plugin}/helper" + (".exe" if target.endswith("-msvc") else "")
     expected = {entry: helper, "assets/license": REPO / "LICENSE",
                 "assets/third-party-notices.txt": notices}
@@ -248,7 +248,7 @@ def package_session(target, helper, archive, *, actions=False, visual=False):
     command = "computer-visual" if visual else "computer-actions" if actions else "computer"
     subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
                     command, target, helper, archive], cwd=REPO, check=True)
-    return check(archive, target, helper, session=True, actions=actions)
+    return check(archive, target, helper, session=True, actions=actions, visual=visual)
 
 
 def check_intel_build(target):
@@ -271,7 +271,10 @@ def check_session(target, output=None, *, actions=False, visual=False):
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
     if actions:
-        handshake(helper, actions=True, visual=target == WINDOWS, buttons=visual)
+        x11 = visual and target.endswith("-linux-musl")
+        handshake(helper, actions=True, visual=target == WINDOWS, buttons=visual and not x11)
+        if x11:
+            handshake(helper, actions=True, buttons=True, x11=True)
     with TemporaryDirectory() as temp:
         version = "0.2.0" if actions else "0.1.0"
         archive = Path(temp) / f"talos-computer-{version}-{target}.tbnd"

@@ -161,6 +161,23 @@ impl Watch {
 }
 
 impl Login {
+    #[cfg(feature = "x11-visual")]
+    pub(super) async fn display(&self, bus: &Connection) -> Option<u16> {
+        if self.kind != "x11" {
+            return None;
+        }
+        let requested = crate::x11::buttons::display()?;
+        let session = proxy(
+            bus,
+            self.owner.as_str(),
+            self.session.as_str(),
+            "org.freedesktop.login1.Session",
+        )
+        .await?;
+        let name: String = session.get_property("Display").await.ok()?;
+        (name == format!(":{requested}")).then_some(requested)
+    }
+
     // Repeat the lock and activity checks before the final control comparison.
     // A query failure is never an unlocked indication.
     pub(super) async fn interactive(&self, bus: &Connection) -> bool {

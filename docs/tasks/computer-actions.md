@@ -782,6 +782,20 @@ covers installed interaction on Linux x86_64 only. The read-only
 producer manifest records the producer's own checks. Keep host review,
 merge verification and any further client results with Talos.
 
+[Talos completed I445](https://github.com/wjhuang88/talos/issues/1629#issuecomment-8242400505)
+in [#1631](https://github.com/wjhuang88/talos/pull/1631) at
+`ed610f78e0c3dbe52e566d9d1457b3b55a5de567`.
+[The verified merge record](https://github.com/wjhuang88/talos/blob/4f9bc9c51255c1844ac98d798924c9edf1a19657/docs/iterations/I445-unix-computer-actions.md#verified-merge)
+in #1640 confirms all 27 files, four Unix package and helper digest
+pairs, 20 frames and eight semantic exchanges. Both the merge and
+`432fe25ee` passed the Linux x86_64 matrix above, with eight positive
+pairs, 56 refusals without a write and eight recoveries without replay
+per round. Both architectures on Linux and macOS passed native approval,
+open, close and cleanup checks. Windows regression checks passed too.
+Keep #210 open. The simulated login service and installed semantic
+results do not qualify image access, real login transitions, physical
+devices or distribution.
+
 ### Linux observations on 2026-12-29
 
 Built on Arch Linux x86_64 with Rust 1.99.0, locked, debug,
@@ -971,3 +985,34 @@ Foundation reads for [the window metadata](../../computer/src/macos/ax/actions/s
 and check [synthetic overlaps and invalid types](../../computer/qualification/macos/screen-test.m)
 without a display. Report only known termination categories on a broken
 pipe. Never replay the request or print the helper's error stream.
+
+## Separate Linux X11 visual candidate
+
+C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
+for the two Linux musl targets. It keeps the existing semantic packages,
+the legacy session and the Wayland contract intact. Its distinct package
+profile carries [three additional runtime dependency records](../../package/COMPUTER-X11-INVENTORY.tsv).
+Only the private display tests authorize button images and individual
+AT-SPI actions. The manual workflow selects a platform explicitly.
+Do not install this build with I445 or publish it.
+
+Review of the first implementation exposed a late lock during a blocking
+X11 query. A test button could still activate and the helper could read
+the drawable before detecting withdrawal. Further review identified
+button mutation during login checks, delayed event reads and a final
+lock before image delivery. The [implementation](../../computer/src/domain/session/linux/actions/screen.rs)
+checks the login again after X11 waits, repeats the button and hit tests,
+checks pending events without draining a socket and applies the shorter
+deadline to native work. Delivery has its own final login check.
+
+At `4dfca866fe349bb9b568160820ac609e0c4b1dac` the private Linux x86_64
+[driver](../../computer/qualification/linux/actions/buttons.py) passed
+35 cases with Xvfb and simulated login1. At 1× and 2× a successful click
+used one image and produced one action. Withholding permission, a secure
+neighbor, existing coverage, a lock before acquisition or a button
+change during the final login check prevented any GetImage request.
+After acquisition, a late lock produced one read and zero returned images.
+Changes before input prevented any click. A discarded reply left one
+observed action with no replay. All guard counters stayed zero. Separate
+technical, security and API reviews accepted the corrections. No real
+login, installed image client, model or physical display was tested.

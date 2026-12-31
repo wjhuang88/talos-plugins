@@ -1,4 +1,4 @@
-# Linux semantic action qualification
+# Linux action qualification
 
 [Plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210) covers
 the native implementation. [Talos #1583](https://github.com/wjhuang88/talos/issues/1583)
@@ -31,7 +31,7 @@ during packaging. The host still needs to verify the expected source,
 target, version, entire package digest and component. No device access
 is required for setup, capabilities, open, close or stop.
 
-## Host integration
+## Semantic host integration
 
 Use private pipes, protocol 1.0, the approved local Unix
 `DBUS_SESSION_BUS_ADDRESS` and a live operator-selected PID in canonical
@@ -104,7 +104,7 @@ The [manual native workflow](../../../../docs/tasks/computer-actions.md#manual-s
 runs the same driver in isolated containers on both CPU families.
 It uses Sway for Wayland and keeps the test bus and display private.
 
-## Native target for an installed host
+## Semantic target for an installed host
 
 Use [actions-app.c](actions-app.c) for a distinct native process identity.
 This application is built separately and never packed in the helper.
@@ -154,3 +154,59 @@ case must end with `READBACK 0 0 0` and exit zero. The isolated launchers
 above check all seven native cases alongside the PyGObject scenarios.
 Private Xvfb has no window manager. Only its test controller uses
 xdotool for initial focus of the single visible window of its own child.
+
+## Isolated X11 button images
+
+The separate `x11-visual` build is for local qualification only. Keep the
+seven-operation build and the [installed Unix host](../../../../docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31)
+together. The two packages have the same target, ID and version. Keep
+different output directories and verify the whole-package digest. The
+visual build requires separate host approval for local images and input.
+There is no approval here to disclose an image to a model.
+
+Use the same toolchain and isolation as above. Add the X11 and Xtst
+development libraries and a private Xvfb with RECORD, Composite, XRes,
+Shape, Render and RandR 1.5. Run from a clean checkout. The last command
+permits reads of the new synthetic two-button window and single targeted
+button actions in separate disposable sessions.
+
+```sh
+target="$(uname -m)-unknown-linux-musl"
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features x11-visual --all-targets
+python3 -B scripts/test_computer_fixture.py "$target" --visual --output target/x11-buttons
+path="target/x11-buttons/talos-computer-0.2.0-$target.tbnd"
+talos bundle inspect-native --target "$target" "$path"
+talos-plugin-testkit inspect-native --target "$target" "$path"
+bash computer/qualification/linux/actions/verify.sh x11 --approve-local-buttons
+```
+
+The launcher compiles [the application](actions-app.c) and runs it with
+`--isolated-buttons`. It grants the local helper only the session D-Bus
+address and `DISPLAY=:N` on an isolated server. No X authority file,
+inherited home, Wayland socket, input device or network is needed.
+Do not change the access policy of an existing X server. Without a
+canonical local display, or with a Wayland environment, `--actions PID`
+keeps the seven semantic operations. With the explicit X11 environment
+it appends `observe` and `click`. `--session PID` always has six.
+The profile alone establishes no window or session eligibility.
+
+The login and display checks require a trusted X11 session. The server
+must already accept the local non-root user, match that UID and PID
+namespace and have a recognized executable. The harness binds Xvfb
+read-only and simulates login1. It tests a single monitor and a single
+direct, focused, unobscured GTK 4 window with an opaque ARGB surface.
+Neither a client-supplied PID nor a title identifies the window. The
+helper reads that drawable, masks everything except eligible button
+interiors in memory and binds a pixel to one AT-SPI button. It verifies
+the hit before calling that object's action. There is no pointer or
+keyboard injection. Do not retain frames or pipe transcripts.
+
+[The counter](reads.c) observes only GetImage requests from new clients
+on this private display. It never selects replies, events or image
+data. [The guard](guard.c) changes coverage, focus or geometry. The
+driver checks reads, returned images, application effects and guard
+events separately. A late lock can discard a frame after acquisition.
+These checks sample separate services and cannot make them atomic.
+After an uncertain write consult the application before recovery.
+Never replay the click. Real login transitions, window managers,
+multiple monitors and an installed image-aware Unix host remain untested.

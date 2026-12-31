@@ -66,13 +66,17 @@ ACTION_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click", "scroll", "type_te
 BUTTON_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click"]
 
 
-def handshake(helper, *, actions=False, visual=False, buttons=False):
+def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
+    require(not x11 or buttons, "expected the X11 button profile")
     require(not buttons or (actions and not visual), "conflicting visual profiles")
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
-    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "AT_SPI_BUS_ADDRESS"):
+    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "AT_SPI_BUS_ADDRESS"):
         env.pop(key, None)
+    if x11:
+        # A canonical name only. No connection or window selection during a passive check.
+        env["DISPLAY"] = ":37"
     with subprocess.Popen([helper, "--actions" if actions else "--session", str(os.getpid())], env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
         timer = threading.Timer(20, child.kill)
@@ -96,6 +100,8 @@ def handshake(helper, *, actions=False, visual=False, buttons=False):
             expected = (SEMANTIC_ACTIONS,) if actions else (CAPABILITIES,)
             if actions and visual:
                 expected += (ACTION_CAPABILITIES,)
+            elif x11:
+                expected = (BUTTON_CAPABILITIES,)
             elif buttons:
                 expected += (BUTTON_CAPABILITIES,)
             require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")
@@ -136,7 +142,7 @@ def record(target, helper, archive, tested, checksum, *, actions=False, visual=F
                 lock_sha256=digest(WORKSPACE / "Cargo.lock"),
                 helper_sha256=tested, helper_bytes=helper.stat().st_size,
                 asset=archive.name, bytes=archive.stat().st_size, sha256=checksum,
-                notices_sha256=digest(notice_path(target)), exchange=exchanges(actions),
+                notices_sha256=digest(notice_path(target, visual=visual)), exchange=exchanges(actions),
                 device=False, installed_host=False)
 
 
@@ -164,7 +170,7 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False, 
                     rust=RUST,
                     lock_sha256=digest(WORKSPACE / "Cargo.lock"), asset=name,
                     bytes=archive.stat().st_size, sha256=digest(archive),
-                    notices_sha256=digest(notice_path(target)), exchange=exchanges(actions),
+                    notices_sha256=digest(notice_path(target, visual=visual)), exchange=exchanges(actions),
                     device=False, installed_host=False)
     require(type(data) is dict and set(data) == set(expected) | {"helper_sha256", "helper_bytes"}
             and all(type(data[k]) is type(v) and data[k] == v for k, v in expected.items()),
@@ -177,7 +183,7 @@ def candidate_report(directory, target, source, run, attempt, *, actions=False, 
     report = (f"static-only publisher=unverified talos-computer {version} {target} sha256:{expected['sha256']}\n"
               f"component talos-computer computer 1.0.0 ABI 1 plugins/talos-computer/helper{suffix} "
               f"{size} sha256:{tested}\n")
-    for entry, path in [("license", REPO / "LICENSE"), ("third-party-notices.txt", notice_path(target))]:
+    for entry, path in [("license", REPO / "LICENSE"), ("third-party-notices.txt", notice_path(target, visual=visual))]:
         report += f"asset assets/{entry} {path.stat().st_size} sha256:{digest(path)}\n"
     return archive, data, report
 

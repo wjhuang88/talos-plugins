@@ -264,6 +264,7 @@ impl Provider for Application {
         state: &State,
         layout: &Self::Layout,
         live: impl Fn() -> bool,
+        _: &std::sync::atomic::AtomicBool,
     ) -> Option<crate::domain::session::actions::visual::Capture> {
         capture::one(*state, layout, || {
             live() && layout.still_present(self, state) && live()

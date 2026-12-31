@@ -35,12 +35,40 @@ def prop(bus, sender, path, interface, key):
         Path("/tmp/queried").touch()
         while MODE.read_text() == "hold":
             GLib.usleep(10000)
+    if key == "LockedHint" and mode == "pause":
+        # Only the Xvfb launched by this private, PID-isolated fixture.
+        # A pidfd prevents resumption or suspension of a recycled PID.
+        import signal
+        pid = int(os.environ["FIXTURE_SERVER"])
+        server = os.pidfd_open(pid)
+        if (pid <= 1 or os.environ.get("DISPLAY") != ":37" or not Path("/reads").is_file()
+                or os.readlink(f"/proc/{pid}/exe") not in ("/usr/bin/Xvfb", "/usr/lib/xorg/Xvfb")):
+            raise SystemExit(2)
+        MODE.write_text("paused")
+        signal.pidfd_send_signal(server, signal.SIGSTOP)
+
+        def resume():
+            signal.pidfd_send_signal(server, signal.SIGCONT)
+            os.close(server)
+            print("RESUMED", flush=True)
+            return False
+
+        def lock():
+            MODE.write_text("locked")
+            bus.emit_signal(None, SESSION, SERVICE + ".Session", "Lock", None)
+            bus.flush_sync(None)
+            print("LOCKED", flush=True)
+            GLib.timeout_add(40, resume)
+            return False
+
+        GLib.timeout_add(20, lock)
     values = {
         "ActiveSession": ("test", SESSION if mode != "seat" else "/"),
         "User": (os.getuid() + int(mode == "user"), ROOT + "/user/test"),
         "Seat": ("test", SEAT),
+        "Display": ":38" if mode == "otherdisplay" else os.environ.get("DISPLAY", ""),
         "Class": "user" if mode != "greeter" else "greeter",
-        "Type": "tty" if mode == "tty" else os.environ["GDK_BACKEND"],
+        "Type": mode if mode in ("tty", "wayland") else os.environ["GDK_BACKEND"],
         "Remote": mode == "remote",
         "Active": mode != "inactive",
         "State": "closing" if mode == "logout" else "active",
@@ -49,7 +77,7 @@ def prop(bus, sender, path, interface, key):
     return GLib.Variant(PROPS[key], values[key])
 
 
-PROPS = dict(ActiveSession="(so)", User="(uo)", Seat="(so)", Class="s", Type="s",
+PROPS = dict(ActiveSession="(so)", User="(uo)", Seat="(so)", Class="s", Type="s", Display="s",
              Remote="b", Active="b", State="s", LockedHint="b")
 if __name__ == "__main__":
     if __file__ != "/fixture/login.py" or not Path("/helper").is_file():

@@ -141,14 +141,18 @@ impl<D: Provider> Session<D> {
         check(self.listed == Some(window) && self.id == Some(window.session))?;
         let (app, parent, end) = self.inventory.resolve(window).ok_or(STALE)?;
         let expires = end.min(Instant::now() + LIFETIME);
+        // Bound native waits by the observation lifetime too. A reply
+        // arriving after it must not start a read, even on a longer request.
+        app.begin(control.deadline.min(expires));
         let state = app.state(parent).ok_or(STALE)?;
         let live = || !control.stopped() && Instant::now() < expires;
         let current = || live() && app.state(parent).as_ref() == Some(&state) && live();
         check(current())?;
         let layout = app.layout(&state, current).ok_or(STALE)?;
         check(current())?;
-        let capture = app.capture(&state, &layout, current);
+        let capture = app.capture(&state, &layout, current, control.cancelled);
         check(current() && app.current_layout(&state, &layout, current) && current())?;
+        check(app.disclose(&layout) && live())?;
         let Capture { extent, png } = capture.filter(Capture::valid).ok_or(Failure::Unsupported)?;
         let reference = ObservationRef {
             window,

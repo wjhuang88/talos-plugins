@@ -29,7 +29,7 @@ fn local_pid(base: u32, ids: &[res::ClientIdValue]) -> Option<u32> {
     .then_some(pid)
 }
 
-pub(super) fn check(c: &CaptureConnection, window: Window, selected: u32) -> io::Result<()> {
+pub(super) fn owner(c: &CaptureConnection, window: Window) -> io::Result<(u32, u32)> {
     let deny = ErrorKind::PermissionDenied;
     let reply = res::query_version(c, 1, 2)
         .map_err(io::Error::other)?
@@ -51,10 +51,14 @@ pub(super) fn check(c: &CaptureConnection, window: Window, selected: u32) -> io:
         .map_err(io::Error::other)?
         .reply()
         .map_err(io::Error::other)?;
-    if local_pid(base, &ids.ids) != Some(selected) {
+    Ok((base, local_pid(base, &ids.ids).ok_or(deny)?))
+}
+
+pub(super) fn check(c: &CaptureConnection, window: Window, selected: u32) -> io::Result<()> {
+    let deny = ErrorKind::PermissionDenied;
+    if owner(c, window)?.1 != selected {
         return Err(deny.into());
     }
-
     // Only direct leaf children qualify at inventory. Require the selected
     // drawable to stay topmost among mapped windows, including InputOnly.
     let geometry = c

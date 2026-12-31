@@ -1,6 +1,8 @@
 //! Semantic actions on a single authorized AT-SPI connection. Do not open
 //! a bus, probe a window or start a runtime for negotiation alone.
 mod authority;
+#[cfg(feature = "x11-visual")]
+mod screen;
 mod tree;
 use super::{
     super::{
@@ -8,6 +10,11 @@ use super::{
         native::Desktop,
     },
     connect,
+};
+#[cfg(feature = "x11-visual")]
+use crate::domain::session::actions::{
+    input::Gesture,
+    visual::{Capture, Inputs},
 };
 use crate::{WriteOutcome, atspi::inventory::registered_owner};
 use authority::{Login, Process, Watch};
@@ -122,7 +129,58 @@ impl Desktop for Application {
 impl Provider for Application {
     type State = Node;
     type Child = Child;
+    #[cfg(not(feature = "x11-visual"))]
     type Layout = ();
+    #[cfg(feature = "x11-visual")]
+    type Layout = screen::Layout;
+
+    #[cfg(feature = "x11-visual")]
+    fn visual_inputs(&self) -> Option<Inputs> {
+        screen::profile()
+    }
+
+    #[cfg(feature = "x11-visual")]
+    fn layout(&self, window: &Node, current: impl Fn() -> bool) -> Option<Self::Layout> {
+        screen::Layout::new(self, window, current)
+    }
+
+    #[cfg(feature = "x11-visual")]
+    fn current_layout(
+        &self,
+        window: &Node,
+        saved: &Self::Layout,
+        current: impl Fn() -> bool,
+    ) -> bool {
+        saved.current(self, window, current)
+    }
+
+    #[cfg(feature = "x11-visual")]
+    fn capture(
+        &self,
+        window: &Node,
+        saved: &Self::Layout,
+        current: impl Fn() -> bool,
+        cancelled: &std::sync::atomic::AtomicBool,
+    ) -> Option<Capture> {
+        saved.capture(self, window, current, cancelled)
+    }
+
+    #[cfg(feature = "x11-visual")]
+    fn disclose(&self, saved: &Self::Layout) -> bool {
+        saved.disclose(self)
+    }
+
+    #[cfg(feature = "x11-visual")]
+    fn deliver(
+        &self,
+        window: &Node,
+        saved: &Self::Layout,
+        gesture: Gesture<'_>,
+        current: impl Fn() -> bool,
+        live: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        saved.click(self, window, gesture, current, live)
+    }
 
     fn begin(&self, deadline: Instant) {
         self.deadline.set(deadline);

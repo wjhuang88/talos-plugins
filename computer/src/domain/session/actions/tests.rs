@@ -12,6 +12,9 @@ struct Mock {
     revoked: Cell<bool>,
     revoke_at_call: Cell<bool>,
     captures: Cell<u32>,
+    deadline: Cell<Option<Instant>>,
+    at_capture: Cell<Option<Instant>>,
+    withdraw_before_handoff: Cell<bool>,
     capture_change: Cell<bool>,
     no_images: Cell<bool>,
     subset: Cell<Option<Inputs>>,
@@ -35,6 +38,9 @@ impl Provider for Mock {
     type State = u32;
     type Child = u32;
     type Layout = u32;
+    fn begin(&self, end: Instant) {
+        self.deadline.set(Some(end));
+    }
     fn visual_inputs(&self) -> Option<Inputs> {
         (!self.no_images.get()).then(|| self.subset.get().unwrap_or(Inputs::ALL))
     }
@@ -70,8 +76,15 @@ impl Provider for Mock {
             WriteOutcome::Completed
         }
     }
-    fn capture(&self, _: &u32, _: &u32, current: impl Fn() -> bool) -> Option<Capture> {
+    fn capture(
+        &self,
+        _: &u32,
+        _: &u32,
+        current: impl Fn() -> bool,
+        _: &AtomicBool,
+    ) -> Option<Capture> {
         assert!(current());
+        self.at_capture.set(self.deadline.get());
         self.captures.set(self.captures.get() + 1);
         if self.capture_change.get() {
             self.generation.set(8);
@@ -81,6 +94,10 @@ impl Provider for Mock {
         }
         Some(visual::example())
     }
+    fn disclose(&self, _: &u32) -> bool {
+        !self.withdraw_before_handoff.get()
+    }
+
     fn state(&self, parent: &u32) -> Option<u32> {
         self.probes.set(self.probes.get() + 1);
         (*parent == 7 && !self.revoked.get()).then(|| self.generation.get())
@@ -534,6 +551,35 @@ fn picture(app: &mut Test, window: Window) -> (Value, Option<Image>) {
         )
         .unwrap();
     (serde_json::from_str(&result).unwrap(), png)
+}
+
+#[test]
+fn last_handoff_check_can_withhold_an_already_captured_image() {
+    let (mut app, window) = graphical();
+    mock(&app, window).withdraw_before_handoff.set(true);
+    let (result, image) = picture(&mut app, window);
+    assert_eq!(result, "stale_target");
+    assert!(image.is_none() && app.visual.is_none());
+    assert_eq!(mock(&app, window).captures.get(), 1);
+}
+
+#[test]
+fn native_capture_deadline_cannot_outlive_the_point_or_the_request() {
+    for seconds in [3, 55] {
+        let (mut app, window) = graphical();
+        let end = Instant::now() + Duration::from_secs(seconds);
+        let (_, image) = app
+            .exchange(
+                &request(json!({"observe":window})),
+                end,
+                &AtomicBool::new(false),
+                true,
+            )
+            .unwrap();
+        let (_, expires) = image.unwrap().into_live_png().unwrap();
+        assert_eq!(mock(&app, window).at_capture.get(), Some(end.min(expires)));
+        assert_eq!(expires < end, seconds == 55);
+    }
 }
 
 #[test]

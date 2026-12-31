@@ -2,6 +2,13 @@ name: Qualify isolated Computer button images
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: Select one isolated platform for the local fixture
+        required: true
+        type: choice
+        options:
+          - x11
+          - macos
       approve_local_buttons:
         description: Approve only the listed local captures and clicks on new disposable button fixtures
         type: boolean
@@ -11,13 +18,59 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88' &&
+      inputs.platform == 'x11' && inputs.approve_local_buttons == true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            image: sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            image: sha256:342e1ed93443c2aa3cc044a6aea80973526c163f0944115564890a18de7d2ace
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      APPROVE_LOCAL_BUTTONS: ${{ inputs.approve_local_buttons }}
+      SOURCE: ${{ github.sha }}
+      COMPUTER_TARGET: ${{ matrix.target }}
+      BASE: docker.io/library/ubuntu@${{ matrix.image }}
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Build the native helper and disposable desktop separately
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(uname -m)-unknown-linux-musl" = "$COMPUTER_TARGET"
+          rustup target add "$COMPUTER_TARGET"
+          python -B scripts/test_computer_fixture.py "$COMPUTER_TARGET" --visual --output target/buttons
+          root=computer/qualification/linux/actions
+          docker build --build-arg BASE="$BASE" -f "$root/Containerfile" -t desktop:local "$root"
+      - name: Exercise only the two-button fixture in a private X server
+        run: bash computer/qualification/linux/actions/run-container.sh buttons
+
   macos:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
       github.ref_protected && github.actor_id == '6157210' &&
       github.triggering_actor == 'wjhuang88' &&
-      inputs.approve_local_buttons == true
+      inputs.platform == 'macos' && inputs.approve_local_buttons == true
     strategy:
       fail-fast: false
       matrix:
