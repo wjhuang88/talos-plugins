@@ -76,6 +76,12 @@ def exercise(app, client, case, scale):
         client.child.kill()
         client.child.wait(timeout=5)
         return "0 0 0 0 5 1 1 0"
+    if case == "private":
+        change(app, case)
+        client.call(key(obs), error="indeterminate")
+        require(client.child.wait(timeout=5) == 1 and not client.child.stdout.read(1),
+                "missing application receipt did not terminate")
+        return zero
     if case in ("ignore", "divert"):
         change(app, case)
         client.call(key(obs), error="indeterminate")
@@ -83,6 +89,12 @@ def exercise(app, client, case, scale):
         require(client.child.wait(timeout=5) == 1 and not client.child.stdout.read(1),
                 "uncertain delivery did not terminate")
         return "0 0 0 0 5 1 1 0"
+    if case.startswith(("hidden-", "protected-")):
+        attr, verb = case.split("-")
+        change(app, attr)
+        client.call(key(obs) if verb == "key" else insert(obs), error=True)
+        client.stop(close=False)
+        return zero
     if case in ("focus", "select", "move", "range"):
         change(app, case)
     if case == "lock":
@@ -131,7 +143,8 @@ def suite(server):
     else:
         env["DISPLAY"] = ":37"
     for case in ("all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
-                 "select", "selection", "move", "range", "lock", "ignore", "divert", "lost"):
+                 "select", "selection", "move", "range", "hidden-key", "hidden-insert",
+                 "protected-key", "protected-insert", "private", "lock", "ignore", "divert", "lost"):
         run(server, env, case)
     if not server:
         run(server, env, "all", 2)

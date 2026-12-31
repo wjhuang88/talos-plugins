@@ -126,6 +126,30 @@ async fn gtk(proxy: &Proxy<'_>) -> Option<()> {
     (attributes.get("toolkit")? == "GTK").then_some(())
 }
 
+// GetDefaultAttributes describes the widget, not the runs in its buffer.
+// GTK InsertText itself checks only the widget's editable flag. Never let
+// that write through an invisible or read-only tag. Restrict this adapter
+// to a single, unambiguous, writable plain-text run, including both sides
+// of the caret. An empty editor must prove the same defaults at offset 0.
+async fn plain_editor(text: &Proxy<'_>) -> Option<()> {
+    let count: i32 = text.get_property("CharacterCount").await.ok()?;
+    let at: i32 = text.get_property("CaretOffset").await.ok()?;
+    if !(0..=count).contains(&at) {
+        return None;
+    }
+    for offset in [Some(at), (at > 0).then_some(at - 1)].into_iter().flatten() {
+        let (attrs, start, end): (HashMap<String, String>, i32, i32) =
+            text.call("GetAttributeRun", &(offset, true)).await.ok()?;
+        if (start, end) != (0, count)
+            || attrs.get("invisible")? != "false"
+            || attrs.get("editable")? != "true"
+        {
+            return None;
+        }
+    }
+    Some(())
+}
+
 impl DesktopBus {
     async fn object<'a>(&'a self, path: &'a str) -> Option<Proxy<'a>> {
         accessible(&self.atspi, self.owner.as_str(), path)
@@ -345,6 +369,7 @@ impl DesktopBus {
                     if attrs.get("invisible")? != "false" || attrs.get("editable")? != "true" {
                         return None;
                     }
+                    plain_editor(&text).await?;
                     if child_count(&object, 0).await.ok()? != 0 {
                         return None;
                     }

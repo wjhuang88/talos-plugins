@@ -50,13 +50,36 @@ static gboolean bound(GtkWindow *window, GtkWidget *panel, GtkWidget *editor,
         gtk_event_controller_get_widget(controller) == editor;
 }
 
+static gboolean plain_editor(GtkTextView *editor) {
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer(editor);
+    if (gtk_text_view_get_input_purpose(editor) != GTK_INPUT_PURPOSE_FREE_FORM ||
+        (gtk_text_view_get_input_hints(editor) & GTK_INPUT_HINT_PRIVATE) ||
+        !gtk_text_view_get_editable(editor) || gtk_text_buffer_get_has_selection(buffer))
+        return FALSE;
+    GtkTextIter at;
+    gtk_text_buffer_get_iter_at_mark(buffer, &at, gtk_text_buffer_get_insert(buffer));
+    if (!gtk_text_iter_can_insert(&at, TRUE))
+        return FALSE;
+    for (int i = 0; i < 2; ++i) {
+        GSList *tags = gtk_text_iter_get_tags(&at);
+        if (tags) {
+            g_slist_free(tags);
+            return FALSE;
+        }
+        if (!gtk_text_iter_editable(&at, TRUE))
+            return FALSE;
+        if (!gtk_text_iter_backward_char(&at))
+            break;
+    }
+    return TRUE;
+}
+
 static gboolean eligible(GtkWindow *window, GtkWidget *panel, GtkWidget *editor,
                          GtkEventController *controller) {
     return bound(window, panel, editor, controller) && gtk_window_is_active(window) &&
         gtk_widget_is_sensitive(editor) && gtk_widget_get_mapped(editor) &&
         gtk_window_get_focus(window) == editor && gtk_widget_has_focus(editor) &&
-        gtk_text_view_get_editable(GTK_TEXT_VIEW(editor)) &&
-        !gtk_text_buffer_get_has_selection(gtk_text_view_get_buffer(GTK_TEXT_VIEW(editor)));
+        plain_editor(GTK_TEXT_VIEW(editor));
 }
 
 static void activate(GSimpleAction *action, GVariant *parameter, gpointer group) {

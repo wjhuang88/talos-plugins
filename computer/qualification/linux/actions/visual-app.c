@@ -83,6 +83,16 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
         printf("READBACK %u %u %u %u %.0f %u %u %u\n", clicks, guards, inserts, wheels,
                gtk_adjustment_get_value(adjustment), downs, ups, text);
         exit(ok && text < 3 ? 0 : 1);
+    } else if (!strcmp(cmd, "hidden") || !strcmp(cmd, "protected")) {
+        gboolean hidden = !strcmp(cmd, "hidden");
+        GtkTextTag *tag = gtk_text_buffer_create_tag(buffer, NULL,
+            hidden ? "invisible" : "editable", hidden, NULL);
+        GtkTextIter a, b;
+        gtk_text_buffer_get_iter_at_offset(buffer, &a, hidden ? 1 : 0);
+        gtk_text_buffer_get_iter_at_offset(buffer, &b, hidden ? 2 : 1);
+        gtk_text_buffer_apply_tag(buffer, tag, &a, &b);
+    } else if (!strcmp(cmd, "private")) {
+        gtk_text_view_set_input_hints(GTK_TEXT_VIEW(editor), GTK_INPUT_HINT_PRIVATE);
     } else if (!strcmp(cmd, "move")) {
         cursor(2, 2);
     } else if (!strcmp(cmd, "select")) {

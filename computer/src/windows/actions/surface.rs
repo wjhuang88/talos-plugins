@@ -434,7 +434,7 @@ impl Layout {
                     && GetWindowLongW(hwnd, GWL_STYLE) == target.native.style
                     && GetDpiForWindow(hwnd) == state.dpi
                     && rect(hwnd) == Some(target.native.bounds)
-                    && WindowFromPoint(screen) == hwnd
+                    && super::unobstructed(state.window, target.native.hwnd, screen)
                     && platform::owned_child(state.window, target.native.hwnd, app.pid)
                     && live()
             }
