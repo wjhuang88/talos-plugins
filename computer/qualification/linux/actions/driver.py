@@ -15,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 
 
 @contextmanager
-def child(args, env=None):
-    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env) as process:
+def child(args, env=None, *, stderr=None):
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, stderr=stderr) as process:
         try:
             yield process
         finally:
