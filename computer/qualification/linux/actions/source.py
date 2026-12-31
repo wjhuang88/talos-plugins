@@ -78,12 +78,21 @@ def result(process, expected):
 def exercise(sway, case):
     require(not sway.windows(), "expected empty private display")
     with button(sway, guard=True) as guard, ExitStack() as active, ExitStack() as extra:
+        # The first window really has focus until the second is mapped.
+        status(guard[0], True)
         target = active.enter_context(button(sway, guard=False))
         binding = pair(sway, target, guard)
         chosen, other = binding[0]
         peer = guard[0].pid if case == "peer" else sway.pid
         with child(["/source", "--isolated-buttons", str(peer)],
                    {"TALOS_SWAY_BUTTON_TEST": "local-only"}, stderr=subprocess.DEVNULL) as probe:
+            if case == "background":
+                # The same two live identities in the opposite order. Both
+                # windows match the expected metadata and rectangle. Only
+                # the foreground window may proceed.
+                target, guard = guard, target
+                chosen, other = other, chosen
+                binding = [chosen, other], binding[1]
             if case == "invalid":
                 chosen = other
             if case == "unknown":
@@ -109,7 +118,8 @@ def exercise(sway, case):
                 # Exercise the real binding check on every gate. Loss of
                 # focus and exit must invalidate it without an explicit veto.
                 live = current(sway, target, guard, binding)
-                invalidated = case in ("exit", "focus") and stage == "CAPTURE"
+                invalidated = ((case in ("exit", "focus") and stage == "CAPTURE")
+                               or (case == "background" and stage == "SOURCE"))
                 require(live != invalidated, "unexpected binding state")
                 if not live or case == stage:
                     send(probe, b"-")
@@ -127,7 +137,7 @@ if __name__ == "__main__":
             or len(sys.argv) != 2 or not sys.argv[1].isdecimal() or int(sys.argv[1]) < 2):
         raise SystemExit(2)
     server = Sway(int(sys.argv[1]))
-    for name in ("peer", "invalid", "unknown", "SOURCE", "CAPTURE", "exit", "focus", "READ", "match"):
+    for name in ("peer", "invalid", "unknown", "background", "SOURCE", "CAPTURE", "exit", "focus", "READ", "match"):
         exercise(server, name)
         require(not server.windows(), "unexpected survivor")
         print(f"PASS Sway {name} captures={int(name in ('READ', 'match'))} reads={int(name == 'match')} effects=0")

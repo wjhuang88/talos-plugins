@@ -32,7 +32,7 @@ static struct wl_shm *shm;
 static struct ext_foreign_toplevel_list_v1 *list;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1 *sources;
 static struct ext_image_copy_capture_manager_v1 *copies;
-static bool sized, configured, transformed, ready;
+static bool sized, configured, transformed, timed, damaged, ready;
 static uint32_t format = UINT32_MAX;
 static unsigned captures, reads;
 static bool stopping, finished_list;
@@ -158,14 +158,16 @@ static void stopped(void *p, Session *s) {
 static void transform(void *p, Frame *f, uint32_t value) {
     (void)p;
     (void)f;
-    if (transformed || value != WL_OUTPUT_TRANSFORM_NORMAL) stop("transform");
+    if (captures != 1 || transformed || value != WL_OUTPUT_TRANSFORM_NORMAL) stop("transform");
     transformed = true;
 }
 
 static void damage(void *p, Frame *f, int32_t x, int32_t y, int32_t w, int32_t h) {
     (void)p;
     (void)f;
-    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x > W - w || y > H - h) stop("damage");
+    // Require one full damage event for the first (and only) Sway frame.
+    if (captures != 1 || damaged || x || y || w != W || h != H) stop("damage");
+    damaged = true;
 }
 
 static void presented(void *p, Frame *f, uint32_t hi, uint32_t lo, uint32_t ns) {
@@ -173,12 +175,13 @@ static void presented(void *p, Frame *f, uint32_t hi, uint32_t lo, uint32_t ns) 
     (void)f;
     (void)hi;
     (void)lo;
-    if (ns >= 1000000000) stop("time");
+    if (captures != 1 || timed || ns >= 1000000000) stop("time");
+    timed = true;
 }
 
 static void complete(void *p, Frame *f) {
     (void)p;
-    if (!transformed || ready) stop("frame");
+    if (captures != 1 || !transformed || !timed || !damaged || ready) stop("frame");
     ready = true;
     ext_image_copy_capture_frame_v1_destroy(f);
 }
@@ -186,6 +189,7 @@ static void complete(void *p, Frame *f) {
 static void failure(void *p, Frame *f, uint32_t reason) {
     (void)p;
     (void)reason;
+    if (captures != 1 || ready) stop("frame");
     ext_image_copy_capture_frame_v1_destroy(f);
     stop("failed");
 }
@@ -208,10 +212,11 @@ static void sync_peer(void) {
 }
 
 static void gate(const char *step) {
-    puts(step);
-    int reply = getchar();
-    if (reply != '+') stop("withheld");
+    // Finish pending protocol work before asking for the last binding
+    // check. No intervening compositor round trip after the permit.
     sync_peer();
+    puts(step);
+    if (getchar() != '+') stop("withheld");
 }
 
 static Handle *selected(const char *target, const char *guard) {
@@ -251,8 +256,6 @@ static void sample(Handle *target) {
         stop("frame");
     ext_image_copy_capture_frame_v1_attach_buffer(frame, buffer);
     ext_image_copy_capture_frame_v1_damage_buffer(frame, 0, 0, W, H);
-    // Finish allocations and attachment before the driver revalidates.
-    sync_peer();
     gate("CAPTURE");
     ++captures;
     ext_image_copy_capture_frame_v1_capture(frame);
