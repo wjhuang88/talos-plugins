@@ -114,7 +114,7 @@ class VisualTests(unittest.TestCase):
         for case in report.SEMANTIC:
             clicks = int(case in ("success", "lost"))
             edit = int(case == "success")
-            lines.append(f"PASS {case} session=29415 dpi=192 clicks={clicks} edits={edit} "
+            lines.append(f"PASS {case} session=29415 dpi=96 clicks={clicks} edits={edit} "
                          f"notifications={edit} other=0 guard=0")
         lines.append(prefix + "visual fixture " + fixture)
         for case in [*report.VISUAL, "other-monitor"]:
@@ -129,6 +129,15 @@ class VisualTests(unittest.TestCase):
                 return report.summarize(BytesIO(raw.encode()), route, source)
             self.assertEqual(check("windows", lines[:-1]), (WINDOWS, 192, 38))
             self.assertEqual(check("windows-second", lines), (WINDOWS, 192, 39))
+            self.assertEqual(check("windows", [s.replace("dpi=192", "dpi=144") for s in lines[:-1]]),
+                             (WINDOWS, 144, 38))
+            for i, old, new in [(1, "96", "144"), (16, "192", "144"), (17, "29415", "200"),
+                                (14, "10.0.26100", "10.0.26200")]:
+                changed = lines.copy()
+                changed[i] = changed[i].replace(old, new)
+                self.assertIsNone(check("windows-second", changed))
+            self.assertIsNone(check("windows-second", [s.replace("dpi=192", "dpi=90") for s in lines]))
+            self.assertIsNone(check("windows-second", [s.replace("dpi=96", "dpi=47") for s in lines]))
             self.assertIsNone(check("windows-second", lines[:-1]))
             self.assertIsNone(check("windows", lines))
             lines[15] = lines[15].replace("1 1 1 1 1 1 1", "1 1 1 1 1 1 0")

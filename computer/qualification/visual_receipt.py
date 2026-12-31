@@ -47,9 +47,9 @@ def projection(route, source):
             images = 10 if case == "all" else 1
             yield case, f"PASS full AppKit {case} scale=([12]) images={images} guard=0"
     elif route in ("windows", "windows-second"):
-        prefix = rf"Source {source} Windows [0-9.]{{1,24}} "
+        prefix = rf"Source {source} Windows [0-9]{{1,6}}(?:\.[0-9]{{1,8}}){{2,3}} "
         yield "semantic", prefix + "fixture " + HASH
-        display = r"session=[1-9][0-9]{0,9} dpi=([1-9][0-9]{1,2})"
+        display = r"session=(?P<session>[1-9][0-9]{0,9}) dpi=(?P<dpi>[1-9][0-9]{1,2})"
         for case in SEMANTIC:
             clicks = int(case in ("success", "lost"))
             edits = int(case == "success")
@@ -77,7 +77,7 @@ def summarize(stream, route, source):
     expected = list(projection(route, source))
     count = done = 0
     error = exit_seen = False
-    display = target = None
+    display = target = session = windows_version = None
     for raw in stream:
         if not raw.endswith(b"\n") or exit_seen:
             error = True
@@ -109,9 +109,28 @@ def summarize(stream, route, source):
                 continue
             if line.startswith("Source "):
                 target = WINDOWS if route.startswith("windows") else line.split()[4 if route == "macos" else 3]
+                if target == WINDOWS:
+                    version = line.split()[3]
+                    if windows_version not in (None, version):
+                        error = True
+                        continue
+                    windows_version = version
+                if stage == "visual":
+                    # The semantic process uses Graphics.DpiX, which can
+                    # be virtualized. The visual form is Per-Monitor V2.
+                    print(f"Checked semantic dpi={display}", flush=True)
+                    display = None
             if line.startswith("PASS ") and line != PROBE:
-                observed = int(match[1])
-                if display not in (None, observed) or (target == WINDOWS and not 96 <= observed <= 480):
+                if target == WINDOWS:
+                    observed = int(match["dpi"])
+                    low, high = (96, 480) if line.startswith("PASS visual ") else (48, 768)
+                    if not low <= observed <= high or session not in (None, match["session"]):
+                        error = True
+                        continue
+                    session = match["session"]
+                else:
+                    observed = int(match[1])
+                if display not in (None, observed):
                     error = True
                     continue
                 display = observed
