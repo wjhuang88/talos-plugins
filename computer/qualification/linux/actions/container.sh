@@ -8,6 +8,7 @@ umask 077
 test $# = 1 && [[ $1 == x11 || $1 == wayland || $1 == buttons ]] || exit 2
 dpkg-query -W libgtk-4-1 at-spi2-core xvfb sway
 sha256sum /helper /actions-app
+if [[ $1 == buttons ]]; then sha256sum /guard; fi
 mkdir -m700 /tmp/home /tmp/runtime
 mkdir -m1777 /tmp/.X11-unix
 screen=1024x768x24

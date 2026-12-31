@@ -19,11 +19,19 @@ esac
 # Build the standalone host target locally. Only mount the executable in
 # the private desktop. The helper has no GTK build or runtime dependency.
 work=$(mktemp -d)
-trap 'rm -f -- "$work/actions-app"; rmdir -- "$work"' EXIT
+trap 'rm -f -- "$work/actions-app" "$work/guard"; rmdir -- "$work"' EXIT
 cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
     -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
 env -i "$work/actions-app" --check
 sha256sum "$work/actions-app"
+extra=()
+if [[ $mode == buttons ]]; then
+    cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/guard.c \
+        -o "$work/guard" -lX11
+    env -i "$work/guard" --check
+    sha256sum "$work/guard"
+    extra+=(--ro-bind "$work/guard" /guard)
+fi
 xvfb=$(command -v Xvfb)
 test -x "$xvfb"
 helper=$(python3 -B - "$target" "$mode" <<'PY'
@@ -45,7 +53,7 @@ timeout -k 5 210 bwrap --unshare-all --die-with-parent --new-session --clearenv 
     --setenv HOME /tmp/home --setenv XDG_RUNTIME_DIR /tmp/runtime --setenv PATH /usr/bin \
     --setenv LANG C.UTF-8 --setenv GSK_RENDERER cairo --setenv GTK_A11Y atspi \
     --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv PYTHONPATH /scripts \
-    --ro-bind "$work/actions-app" /actions-app --ro-bind "$helper" /helper --ro-bind "$PWD/scripts" /scripts \
+    "${extra[@]}" --ro-bind "$work/actions-app" /actions-app --ro-bind "$helper" /helper --ro-bind "$PWD/scripts" /scripts \
     --tmpfs /usr/lib/xorg --ro-bind "$xvfb" /usr/lib/xorg/Xvfb --remount-ro /usr/lib/xorg \
     --ro-bind "$PWD/computer/qualification/linux/actions" /fixture --chdir /tmp \
     /usr/bin/bash /fixture/start.sh "$mode"

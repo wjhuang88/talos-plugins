@@ -7,7 +7,33 @@ import sys
 from check_computer_session import require
 from driver import HERE, child, MODE
 from qualify_computer_actions import Session, line
-from qualify_computer_buttons import drive
+from qualify_computer_buttons import drive, observe
+
+GUARD = ("cover-before", "cover", "cover-back", "focus-back", "move", "move-back", "resize")
+LOGIN = ("locked", "locksignal", "seat", "seatsignal", "remote", "otherdisplay", "wayland")
+
+
+def refused(client, xid, case, areas):
+    if case != "cover-before":
+        ref = observe(client, 400, 224, 1, areas)
+        request = {"click": {"target": {"pixel": dict(observation=ref, x=200, y=56)}}}
+    else:
+        request = {"observe": client.window}
+    if case in GUARD:
+        with child(["/guard", xid, case.removesuffix("-before")]) as guard:
+            require(line(guard) == "CHANGED", "guard failed to establish X11 state")
+            client.call(request, error=True)
+            client.stop(close=False)
+            guard.stdin.write(b"finish\\n")
+            guard.stdin.flush()
+            require(line(guard) == "GUARD 0" and guard.wait(timeout=5) == 0
+                    and not guard.stdout.read(1), "unintended guard event")
+    else:
+        require(case in LOGIN, "unknown negative case")
+        MODE.write_text(case)
+        client.call(request, error=True)
+        client.stop(close=False)
+    return 0
 
 
 def run(case, scale=1):
@@ -23,7 +49,10 @@ def run(case, scale=1):
         with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
             client = Session(helper, buttons=True)
             areas = [tuple(n*scale for n in (4, y+4, 396, y+108)) for y in (0, 112)]
-            count = drive(client, app, case, 400*scale, 224*scale, scale, areas)
+            if case in GUARD + LOGIN:
+                count = refused(client, ids[0], case, areas)
+            else:
+                count = drive(client, app, case, 400*scale, 224*scale, scale, areas)
         app.stdin.write(b"finish\n")
         app.stdin.flush()
         require(line(app) == f"READBACK {count} 0 0" and app.wait(timeout=5) == 0
@@ -38,7 +67,7 @@ if __name__ == "__main__":
     with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
         require(login.stdout.readline() == b"ready\n", "missing private login")
         for case in ["deny", "click", "margin", "unsupported", "stale", "relist", "duplicate",
-                     "rename", "disable", "focus", "secure-before", "secure", "lost"]:
+                     "rename", "disable", "focus", "secure-before", "secure", *GUARD, *LOGIN, "lost"]:
             print("Checking", case)
             run(case)
         run("click", 2)

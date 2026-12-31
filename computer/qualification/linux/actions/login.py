@@ -41,7 +41,7 @@ def prop(bus, sender, path, interface, key):
         "Seat": ("test", SEAT),
         "Display": ":38" if mode == "otherdisplay" else os.environ.get("DISPLAY", ""),
         "Class": "user" if mode != "greeter" else "greeter",
-        "Type": "tty" if mode == "tty" else os.environ["GDK_BACKEND"],
+        "Type": mode if mode in ("tty", "wayland") else os.environ["GDK_BACKEND"],
         "Remote": mode == "remote",
         "Active": mode != "inactive",
         "State": "closing" if mode == "logout" else "active",

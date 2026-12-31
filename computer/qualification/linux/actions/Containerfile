@@ -3,11 +3,12 @@ ARG BASE
 FROM $BASE
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     at-spi2-core dbus-bin dbus-daemon fonts-dejavu-core gcc gir1.2-gtk-4.0 libc6-dev \
-    libgtk-4-dev libglib2.0-bin pkg-config python3-gi sway xdotool xvfb xkb-data
+    libgtk-4-dev libx11-dev libglib2.0-bin pkg-config python3-gi sway xdotool xvfb xkb-data
 RUN dbus-uuidgen --ensure=/etc/machine-id
-COPY actions-app.c /build/
+COPY actions-app.c guard.c /build/
 RUN cc -std=c17 -O2 -Wall -Wextra -Werror /build/actions-app.c -o /actions-app \
     $(pkg-config --cflags --libs gtk4) && env -i /actions-app --check
+RUN cc -std=c17 -O2 -Wall -Wextra -Werror /build/guard.c -o /guard -lX11 && env -i /guard --check
 COPY --chmod=0644 driver.py login.py window.py buttons.py container.sh /fixture/
 ENV HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/runtime LANG=C.UTF-8 GSK_RENDERER=cairo \
     DISPLAY=:37 GTK_A11Y=atspi GDK_BACKEND=x11 PYTHONPATH=/scripts GIO_USE_VFS=local
