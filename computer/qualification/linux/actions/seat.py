@@ -174,15 +174,14 @@ def compositor_lock():
         membership(app, edit.process)
         require(focused(), "expected foreground")
         r, w = os.pipe()
-        try:
-            locker = subprocess.Popen(["/usr/bin/swaylock", "--color", "000000", "--ready-fd", str(w)],
-                                      pass_fds=[w], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                      stderr=subprocess.DEVNULL)
-            os.close(w)
-            require(select.select([r], [], [], 5)[0] == [r] and os.read(r, 1) == b"\n",
+        with os.fdopen(r, "rb", buffering=0) as ready:
+            with os.fdopen(w, "wb", buffering=0):
+                locker = subprocess.Popen(
+                    ["/usr/bin/swaylock", "--color", "000000", "--ready-fd", str(w)],
+                    pass_fds=[w], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL)
+            require(select.select([ready], [], [], 5)[0] == [ready] and ready.read(1) == b"\n",
                     "no compositor lock")
-        finally:
-            os.close(r)
         until(lambda: not focused())
         require(locker.poll() is None, "lock exited")
         locked = property_value("LockedHint")
