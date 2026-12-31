@@ -136,6 +136,7 @@ jobs:
           cargo test --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo check --locked --target "$TARGET" --features x11,atspi --all-targets
           cargo test --locked --target "$TARGET" --features linux-actions --all-targets
+          cargo test --locked --target "$TARGET" --features x11-visual --all-targets
       - name: Compile the native GTK target and check counters without a display
         if: runner.os == 'Linux'
         run: |
@@ -256,14 +257,14 @@ jobs:
           compression-level: 0
           retention-days: 7
       - name: Rebuild the separate button profile without observing a window
-        if: runner.os == 'macOS'
+        if: runner.os != 'Windows'
         working-directory: .
         env:
           TARGET: ${{ matrix.target }}
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python -B scripts/test_computer_fixture.py "$TARGET" --visual --output target/computer-visual
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: runner.os == 'macOS'
+        if: runner.os != 'Windows'
         with:
           name: computer-visual-${{ matrix.target }}-${{ github.run_attempt }}
           path: target/computer-visual

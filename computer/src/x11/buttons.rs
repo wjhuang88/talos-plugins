@@ -28,6 +28,13 @@ use x11rb::{
 };
 
 pub(crate) fn display() -> Option<u16> {
+    // Xwayland never provides a binding to the selected native surface.
+    if ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
+        .iter()
+        .any(|key| std::env::var_os(key).is_some())
+    {
+        return None;
+    }
     let value = std::env::var("DISPLAY").ok()?;
     parse(&value)
 }
@@ -37,7 +44,10 @@ fn parse(value: &str) -> Option<u16> {
     (value == format!(":{number}")).then_some(number)
 }
 
-fn socket(number: u16) -> Option<UnixStream> {
+mod server;
+use server::Server;
+
+fn socket(number: u16, target: u32) -> Option<(UnixStream, Server)> {
     let addr = SocketAddrUnix::new(format!("/tmp/.X11-unix/X{number}")).ok()?;
     let fd = socket_with(
         AddressFamily::UNIX,
@@ -51,11 +61,8 @@ fn socket(number: u16) -> Option<UnixStream> {
     if peer.uid != rustix::process::getuid() && !peer.uid.is_root() {
         return None;
     }
-    let exe = std::fs::read_link(format!("/proc/{}/exe", peer.pid.as_raw_nonzero())).ok()?;
-    if !matches!(exe.file_name()?.to_str()?, "Xorg" | "Xvfb" | "xvfb") {
-        return None;
-    }
-    Some(fd.into())
+    let server = Server::bind(peer.pid.as_raw_nonzero().get(), target)?;
+    Some((fd.into(), server))
 }
 
 #[derive(PartialEq, Eq)]
@@ -200,6 +207,7 @@ fn argb(c: &CaptureConnection, visual: u32) -> Option<()> {
 pub(crate) struct Source {
     interrupt: UnixStream,
     c: CaptureConnection,
+    server: Server,
     window: u32,
     pid: u32,
     drawing: Drawing,
@@ -219,7 +227,7 @@ fn bounded<T>(
 
 impl Source {
     pub(crate) fn bind(display: u16, pid: u32, deadline: Instant) -> Option<Self> {
-        let socket = socket(display)?;
+        let (socket, server) = socket(display, pid)?;
         let interrupt = socket.try_clone().ok()?;
         let (c, window, drawing) = bounded(
             &interrupt,
@@ -267,6 +275,7 @@ impl Source {
         Some(Self {
             interrupt,
             c,
+            server,
             window,
             pid,
             drawing,
@@ -282,7 +291,8 @@ impl Source {
     // A change and restoration of focus or geometry also retires the point.
     fn fence(&self) -> Option<()> {
         let focus = self.c.get_input_focus().ok()?.reply().ok()?.focus;
-        (focus == self.window && self.c.poll_for_event().ok()?.is_none()).then_some(())
+        (focus == self.window && self.c.poll_for_event().ok()?.is_none() && self.server.live())
+            .then_some(())
     }
 
     fn present(&self) -> Option<()> {

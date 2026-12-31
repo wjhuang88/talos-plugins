@@ -271,7 +271,10 @@ def check_session(target, output=None, *, actions=False, visual=False):
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
     if actions:
-        handshake(helper, actions=True, visual=target == WINDOWS, buttons=visual)
+        x11 = visual and target.endswith("-linux-musl")
+        handshake(helper, actions=True, visual=target == WINDOWS, buttons=visual and not x11)
+        if x11:
+            handshake(helper, actions=True, buttons=True, x11=True)
     with TemporaryDirectory() as temp:
         version = "0.2.0" if actions else "0.1.0"
         archive = Path(temp) / f"talos-computer-{version}-{target}.tbnd"

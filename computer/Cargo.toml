@@ -28,7 +28,7 @@ atspi = ["dep:zbus", "dep:tokio", "dep:getrandom"]
 x11 = ["dep:x11rb"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "=1.1.6", features = ["net", "process"], optional = true }
+rustix = { version = "=1.1.6", features = ["fs", "net", "process"], optional = true }
 zbus = { version = "=5.19.0", optional = true, default-features = false, features = ["tokio"] }
 tokio = { version = "1", optional = true, features = ["time"] }
 x11rb = { version = "=0.14.0", optional = true, default-features = false, features = ["composite", "res"] }

@@ -8,7 +8,7 @@ RUN dbus-uuidgen --ensure=/etc/machine-id
 COPY actions-app.c /build/
 RUN cc -std=c17 -O2 -Wall -Wextra -Werror /build/actions-app.c -o /actions-app \
     $(pkg-config --cflags --libs gtk4) && env -i /actions-app --check
-COPY --chmod=0644 driver.py login.py window.py container.sh /fixture/
+COPY --chmod=0644 driver.py login.py window.py buttons.py container.sh /fixture/
 ENV HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/runtime LANG=C.UTF-8 GSK_RENDERER=cairo \
     DISPLAY=:37 GTK_A11Y=atspi GDK_BACKEND=x11 PYTHONPATH=/scripts GIO_USE_VFS=local
 USER nobody

@@ -66,13 +66,17 @@ ACTION_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click", "scroll", "type_te
 BUTTON_CAPABILITIES = [*SEMANTIC_ACTIONS, "observe", "click"]
 
 
-def handshake(helper, *, actions=False, visual=False, buttons=False):
+def handshake(helper, *, actions=False, visual=False, buttons=False, x11=False):
+    require(not x11 or buttons, "expected the X11 button profile")
     require(not buttons or (actions and not visual), "conflicting visual profiles")
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
     env = os.environ.copy()
-    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "AT_SPI_BUS_ADDRESS"):
+    for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "AT_SPI_BUS_ADDRESS"):
         env.pop(key, None)
+    if x11:
+        # A canonical name only. No connection or window selection during a passive check.
+        env["DISPLAY"] = ":37"
     with subprocess.Popen([helper, "--actions" if actions else "--session", str(os.getpid())], env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
         timer = threading.Timer(20, child.kill)
@@ -96,6 +100,8 @@ def handshake(helper, *, actions=False, visual=False, buttons=False):
             expected = (SEMANTIC_ACTIONS,) if actions else (CAPABILITIES,)
             if actions and visual:
                 expected += (ACTION_CAPABILITIES,)
+            elif x11:
+                expected = (BUTTON_CAPABILITIES,)
             elif buttons:
                 expected += (BUTTON_CAPABILITIES,)
             require(any(caps == {"capabilities": cap} for cap in expected), "unexpected Computer capabilities")

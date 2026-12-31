@@ -51,6 +51,11 @@ class SessionTests(unittest.TestCase):
             self.assertNotIn(forbidden, text)
         passive = (WORKSPACE.parent / ".github/workflows/computer.yml").read_text()
         self.assertNotIn("--approve-local-buttons", passive)
+        for entry in ("inputs.platform == 'x11'", "inputs.platform == 'macos'",
+                      "--visual --output target/buttons", "run-container.sh buttons"):
+            self.assertIn(entry, text)
+        self.assertEqual(text.count("inputs.approve_local_buttons == true"), 2)
+        self.assertNotIn("run-container.sh buttons", passive)
 
     def test_visual_readback_checks_mask_color_orientation_and_png_integrity(self):
         from qualify_computer_buttons import verify_mask
@@ -195,6 +200,22 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                     code, calls = launch(**bad)
                     self.assertNotEqual(code, 0)
                     self.assertEqual(calls, [])
+            receipt = base / "target/buttons" / (target + ".json")
+            receipt.parent.mkdir(parents=True)
+            approved = dict(GITHUB_WORKFLOW_REF=env["GITHUB_WORKFLOW_REF"].replace("semantic", "visual"),
+                            APPROVE_LOCAL_BUTTONS="true", display="buttons",
+                            data=fields | {"feature": "x11-visual"})
+            code, calls = launch(**approved)
+            self.assertEqual((code, len(calls)), (0, 1))
+            self.assertTrue(calls[0].endswith("desktop:local buttons"))
+            self.assertEqual(calls[0].count(":ro "), 7)
+            for invalid in [{"GITHUB_WORKFLOW_REF": env["GITHUB_WORKFLOW_REF"]}, {"display": "x11"},
+                            {"APPROVE_LOCAL_BUTTONS": ""}, {"APPROVE_LOCAL_BUTTONS": "false"},
+                            {"data": fields}, {"data": approved["data"] | {"helper_sha256": "f"*64}}]:
+                code, calls = launch(**(approved | invalid))
+                self.assertNotEqual(code, 0)
+                self.assertEqual(calls, [])
+            receipt = base / "target/semantic" / (target + ".json")
             code, calls = launch(mode="timeout")
             self.assertEqual(code, 124)
             self.assertEqual(calls[1:], ["rm -f " + "1".zfill(64)])
@@ -734,7 +755,11 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                     self.assertEqual((output / f"talos-computer-{version}-{platform}.tbnd").read_bytes(), b"package")
                 calls = [call(root / "helper.exe")]
                 if actions:
-                    calls.append(call(root / "helper.exe", actions=True, visual=platform == WINDOWS, buttons=expected_visual))
+                    x11 = expected_visual and platform.endswith("-linux-musl")
+                    calls.append(call(root / "helper.exe", actions=True, visual=platform == WINDOWS,
+                                      buttons=expected_visual and not x11))
+                    if x11:
+                        calls.append(call(root / "helper.exe", actions=True, buttons=True, x11=True))
                 self.assertEqual(handshake.call_args_list, calls)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)
