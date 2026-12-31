@@ -21,6 +21,10 @@ static CGError lookup(CGRect target, uint32_t limit, CGDirectDisplayID *ids, uin
     return status;
 }
 
+#ifdef TALOS_APPKIT_METADATA
+void talos_metadata_stage(int32_t stage) { (void)stage; }
+#endif
+
 #define CGMainDisplayID initialize
 #define CGGetDisplaysWithRect lookup
 #import "../../src/macos/ax/actions/screen.m"
@@ -73,8 +77,32 @@ int main(void) {
             selected(@[peer, target]) || selected(@[target, target]) ||
             selected(@[peer]) || selected(@[NSNull.null]) || selected(@[])) return 1;
         CGWindowID found = 0;
-        if (selection(@[peer, target], &found) != TalosCovered ||
-            selection(@[target, target], &found) != TalosAmbiguous ||
+        id layer = (__bridge NSString *)kCGWindowLayer;
+        NSMutableDictionary *other = peer.mutableCopy;
+#ifdef TALOS_APPKIT_METADATA
+        if (selection(@[peer, target], &found) != TalosContainingPeer) return 1;
+        other[layer] = @3;
+        if (selection(@[other, target], &found) != TalosContainingLayer) return 1;
+        other[frame] = CFBridgingRelease(CGRectCreateDictionaryRepresentation(CGRectMake(10, 150, 50, 50)));
+        if (selection(@[other, target], &found) != TalosPartialLayer) return 1;
+        other[layer] = @0;
+        if (selection(@[other, target], &found) != TalosCovered) return 1;
+#else
+        if (selection(@[peer, target], &found) != TalosCovered) return 1;
+#endif
+        other[layer] = @3;
+        other[alpha] = @0;
+        if (selected(@[other, target])) return 1;
+#ifdef TALOS_APPKIT_METADATA
+        if (selection(@[other, target], &found) != TalosZeroAlpha) return 1;
+#endif
+        other[pid] = @23;
+        other[alpha] = @1;
+        if (selected(@[other, target])) return 1;
+#ifdef TALOS_APPKIT_METADATA
+        if (selection(@[other, target], &found) != TalosOwnPanel) return 1;
+#endif
+        if (selection(@[target, target], &found) != TalosAmbiguous ||
             selection(@[], &found) != TalosMetadata || found != 0) return 1;
         peer[frame] = CFBridgingRelease(CGRectCreateDictionaryRepresentation(CGRectMake(400, 100, 20, 20)));
         if (selection(@[peer], &found) != TalosMissing || found != 0) return 1;

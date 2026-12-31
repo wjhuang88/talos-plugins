@@ -37,7 +37,10 @@ static bool number(CFDictionaryRef entry, CFStringRef key, CFNumberType type, vo
 // The helper treats every nonzero result as failure. Never export window data.
 enum TalosSelection {
     TalosSelected = 0, TalosAccess, TalosDisplay, TalosMode, TalosMetadata, TalosAmbiguous,
-    TalosGeometry, TalosIdentity, TalosOpacity, TalosSharing, TalosCovered, TalosMissing
+    TalosGeometry, TalosIdentity, TalosOpacity, TalosSharing, TalosCovered, TalosMissing,
+#ifdef TALOS_APPKIT_METADATA
+    TalosOwnPanel, TalosZeroAlpha, TalosContainingLayer, TalosPartialLayer, TalosContainingPeer,
+#endif
 };
 
 static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID *result) {
@@ -73,6 +76,17 @@ static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID 
                 return TalosSharing;
             found = (CGWindowID)ident;
         } else if (!found && CGRectIntersectsRect(target, r)) {
+#ifdef TALOS_APPKIT_METADATA
+            // Classify only the first refusal in the isolated metadata
+            // probe. No row, identity, coordinate or free text escapes.
+            if (pid == s.pid) return TalosOwnPanel;
+            double opacity;
+            if (number(item, kCGWindowAlpha, kCFNumberDoubleType, &opacity) && opacity == 0)
+                return TalosZeroAlpha;
+            bool contains = CGRectContainsRect(r, target);
+            if (layer != 0) return contains ? TalosContainingLayer : TalosPartialLayer;
+            if (contains) return TalosContainingPeer;
+#endif
             return TalosCovered;
         }
     }

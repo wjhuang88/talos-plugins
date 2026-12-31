@@ -1079,6 +1079,23 @@ Continue selecting by AX bounds only. The [synthetic test](../../computer/qualif
 checks order, failed initialization, an empty or ambiguous result, a
 failed query and a unique secondary display without touching a desktop.
 
+### Seventh isolated AppKit image run
+
+At `b574dc3de5fee62b2cc22b08342078bd272fb0c7` the
+[Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52907430230/job/163796497038)
+and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52907430230/job/163796496740)
+workers reproduced the [reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/232#issuecomment-8245042729).
+Both macOS 15.8.3 runs at 1× passed the same three denials without
+images or effects. Both passed the display queries and returned
+`covered` before filter construction. Neither reached a positive
+image request. This result cannot identify the overlapping object.
+
+Place the [synthetic app](../../computer/qualification/macos/visual-app.swift)
+away from the center before first display. Never move a live target
+to clear a refusal. In the separate metadata probe, categorize the
+first overlap without exposing identifiers or bounds. The production
+selector still refuses every intersection in front of the target.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
