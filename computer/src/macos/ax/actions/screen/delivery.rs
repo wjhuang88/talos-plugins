@@ -13,18 +13,22 @@ impl Layout {
                 let y = self.surface.y as f32 + (y as f32 + 0.5) / scale;
                 Some((i, Some((x, y))))
             }
-            Gesture::Insert(_) | Gesture::Press(_) => {
-                Some((self.controls.iter().position(Widget::key_target)?, None))
-            }
+            Gesture::Insert(_) | Gesture::Press(_) => Some((
+                self.controls
+                    .iter()
+                    .position(|c| c.handle.element == c.handle.window.focused)?,
+                None,
+            )),
         }
     }
 
-    fn key_sample(&self, other: &Self, index: usize) -> Option<bool> {
+    fn key_sample(&self, other: &Self, index: usize, expected: keys::Pair) -> Option<bool> {
         if self.surface != other.surface
             || self.parent != other.parent
             || self.mask != other.mask
             || self.controls.len() != other.controls.len()
-            || !self.controls[index].same_key_target(&other.controls[index])
+            || self.controls[index].handle != other.controls[index].handle
+            || self.controls[index].kind != other.controls[index].kind
             || self
                 .controls
                 .iter()
@@ -34,7 +38,14 @@ impl Layout {
         {
             return None;
         }
-        Some(self.controls[index] != other.controls[index])
+        let receipt = other.controls[index].keys?;
+        if receipt == expected {
+            Some(true)
+        } else if Some(receipt) == self.controls[index].keys {
+            Some(false)
+        } else {
+            None
+        }
     }
 
     pub(in super::super) fn deliver(
@@ -102,7 +113,7 @@ impl Layout {
                         && self.controls.iter().zip(&after.controls).enumerate().all(
                             |(i, (a, b))| {
                                 if i == index {
-                                    a.handle == b.handle && b.kind == expected
+                                    a.handle == b.handle && a.keys == b.keys && b.kind == expected
                                 } else {
                                     a == b
                                 }
@@ -136,15 +147,18 @@ impl Layout {
                 };
                 write(kAXValueAttribute, after.value(), Kind::Scrollbar(after))
             }
-            (_, Gesture::Press(key)) if widget.key_target() => {
+            (Kind::Control(Role::Button(_), None), Gesture::Press(key)) => {
+                let Some(expected) = widget.keys.and_then(|r| r.next(key)) else {
+                    return WriteOutcome::Refused;
+                };
                 let sample = || {
                     if !ready(false) {
                         return None;
                     }
                     let after = Self::read(app, state, &current)?;
-                    self.key_sample(&after, index)
+                    self.key_sample(&after, index, expected)
                 };
-                post(app.process.pid, key, ready, fresh, sample)
+                post(app.process.pid, key, expected, ready, fresh, sample)
             }
             _ => WriteOutcome::Refused,
         }
@@ -154,6 +168,7 @@ impl Layout {
 fn post(
     pid: i32,
     key: Key,
+    expected: keys::Pair,
     ready: impl Fn(bool) -> bool,
     fresh: impl Fn() -> bool,
     sample: impl Fn() -> Option<bool>,
@@ -161,24 +176,59 @@ fn post(
     keys::press(
         pid,
         key,
+        expected,
         |down| {
-            // The key may already have affected its own target. Never release
-            // to a different window, control or process.
-            (down || (fresh() && sample().is_some())) && ready(down) && fresh()
+            // Require the entire projection and old receipt between halves.
+            // A receipt on key-down alone is an uncertain effect.
+            (down || (fresh() && sample() == Some(false))) && ready(true)
         },
+        &fresh,
         || {
-            // Give AppKit a bounded opportunity to reflect the event. Only
-            // repeat read-only inspections. An ambiguous sample ends the wait.
             let end = Instant::now() + Duration::from_millis(100);
-            loop {
-                match sample() {
-                    Some(true) => return ready(false),
-                    Some(false) if Instant::now() < end => {
-                        std::thread::sleep(Duration::from_millis(5))
-                    }
-                    _ => return false,
-                }
-            }
+            confirmed(&sample, || {
+                Instant::now() < end && ready(false) && Instant::now() < end
+            })
         },
     )
+}
+
+fn confirmed(sample: impl Fn() -> Option<bool>, live: impl Fn() -> bool) -> bool {
+    // Only retry read-only checks of an unchanged receipt. A delayed
+    // response, changed target, or mismatched tag ends the wait.
+    while live() {
+        match sample() {
+            Some(true) => return live(),
+            Some(false) => std::thread::sleep(Duration::from_millis(5)),
+            None => return false,
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn no_receipt_after_expiry_or_inconsistent_sample() {
+        let live = Cell::new(true);
+        assert!(!confirmed(
+            || {
+                live.set(false);
+                Some(true)
+            },
+            || live.get()
+        ));
+        let attempts = Cell::new(0);
+        assert!(!confirmed(
+            || {
+                attempts.set(attempts.get() + 1);
+                None
+            },
+            || true
+        ));
+        assert_eq!(attempts.get(), 1);
+        assert!(confirmed(|| Some(true), || true));
+    }
 }

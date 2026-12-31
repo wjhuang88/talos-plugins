@@ -282,6 +282,11 @@ impl Provider for Application {
     }
 
     #[cfg(feature = "macos-visual")]
+    fn disclose(&self, saved: &Self::Layout) -> bool {
+        saved.disclose(self)
+    }
+
+    #[cfg(feature = "macos-visual")]
     fn deliver(
         &self,
         state: &State,

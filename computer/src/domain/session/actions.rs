@@ -21,6 +21,12 @@ pub(crate) mod input;
     all(target_os = "linux", feature = "linux-visual")
 ))]
 pub(crate) mod pixels;
+#[cfg(any(
+    test,
+    all(target_os = "macos", feature = "macos-visual"),
+    all(target_os = "linux", feature = "linux-visual")
+))]
+pub(crate) mod receipt;
 pub(crate) mod visual;
 use input::{Gesture, Key, Target};
 use visual::{Capture, Image};

@@ -12,6 +12,7 @@ pub(super) enum Kind {
 pub(super) struct Widget {
     pub(super) handle: Child,
     pub(super) kind: Kind,
+    pub(super) keys: Option<keys::Pair>,
 }
 
 impl Widget {
@@ -46,6 +47,7 @@ impl Widget {
                     window: state.clone(),
                 },
                 kind,
+                keys: None,
             });
         }
         let Control { handle, role } = app.inspect(parent, child, state, &live)??;
@@ -55,7 +57,15 @@ impl Widget {
         } else {
             None
         };
+        // Query only the focused button. Ordinary controls without the
+        // opt-in retain the same click, insert and semantic behavior.
+        let keys = if matches!(role, Role::Button(_)) && *child == state.focused && live() {
+            keys::Pair::read(child, parent)
+        } else {
+            None
+        };
         live().then_some(Self {
+            keys,
             handle,
             kind: Kind::Control(role, caret),
         })
@@ -66,28 +76,5 @@ impl Widget {
             Kind::Control(role, _) => Region::Control(role),
             Kind::Scrollbar(_) => Region::Scrollbar,
         }
-    }
-
-    // The only post-key evidence allowed is a changed label on this
-    // very button or a changed caret on this very focused text field.
-    pub(super) fn key_target(&self) -> bool {
-        self.handle.element == self.handle.window.focused
-            && matches!(
-                self.kind,
-                Kind::Control(Role::Button(_), None) | Kind::Control(Role::Edit, Some(_))
-            )
-    }
-
-    pub(super) fn same_key_target(&self, other: &Self) -> bool {
-        self.handle == other.handle
-            && self.key_target()
-            && other.key_target()
-            && matches!(
-                (&self.kind, &other.kind),
-                (
-                    Kind::Control(Role::Button(_), _),
-                    Kind::Control(Role::Button(_), _)
-                ) | (Kind::Control(Role::Edit, _), Kind::Control(Role::Edit, _))
-            )
     }
 }

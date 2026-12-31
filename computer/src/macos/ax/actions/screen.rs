@@ -57,6 +57,16 @@ fn permit_press(
     inspect() && current() && surface() && interactive() && timely()
 }
 
+fn allow_disclosure(
+    active: impl Fn() -> bool,
+    visible: impl FnOnce() -> bool,
+    screen_access: impl FnOnce() -> bool,
+) -> bool {
+    // Any window or AX query may suspend. End with fresh session and TCC
+    // checks. The caller tests expiry and cancellation after this returns.
+    active() && visible() && active() && screen_access()
+}
+
 struct Filter(NonNull<c_void>);
 
 impl Drop for Filter {
@@ -200,6 +210,14 @@ impl Layout {
         })
     }
 
+    pub(super) fn disclose(&self, app: &Application) -> bool {
+        allow_disclosure(
+            || app.active(),
+            || self.surface.checked() == Some(self.surface),
+            profile,
+        )
+    }
+
     pub(super) fn capture(
         &self,
         app: &Application,
@@ -313,6 +331,31 @@ mod tests {
             }
         }
         assert_eq!(delivered.get(), 0);
+    }
+
+    #[test]
+    fn late_login_ax_or_recording_withdrawal_vetoes_disclosure() {
+        for (active, recording, visible) in [
+            (false, true, true),
+            (true, false, true),
+            (true, true, false),
+            (true, true, true),
+        ] {
+            let login = Cell::new(true);
+            let screen = Cell::new(true);
+            assert_eq!(
+                allow_disclosure(
+                    || login.get(),
+                    || {
+                        login.set(active);
+                        screen.set(recording);
+                        visible
+                    },
+                    || screen.get()
+                ),
+                active && recording && visible
+            );
+        }
     }
 
     #[test]
