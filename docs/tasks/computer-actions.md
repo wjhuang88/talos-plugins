@@ -580,6 +580,86 @@ simulated. No installed host or user desktop participated.
 Keep device interactions, lock transitions and host authorization
 separate from native builds, passive exchanges and Kit checks.
 
+### Unpublished native packages for Talos
+
+Use the exact [#221 merge](https://github.com/wjhuang88/talos-plugins/tree/f2025b7961374c9bd2f7a883ad4247377199cdaf)
+for the five local 0.2.0 builds. [PR CI](https://github.com/wjhuang88/talos-plugins/actions/runs/52864065115)
+and [main CI](https://github.com/wjhuang88/talos-plugins/actions/runs/52866448129)
+built each package twice on its own native worker and exercised both
+passive entry points. The two sets match byte for byte on each target.
+The x86_64 Linux source build matched both sets. Each link below
+identifies the main job. The files use
+`talos-computer-0.2.0-<target>.tbnd`. These are unsigned integration
+candidates. Preserve the existing Windows preview and legacy packages.
+
+| Target | TBND bytes | TBND SHA-256 | Helper SHA-256 |
+| --- | ---: | --- | --- |
+| [aarch64-apple-darwin](https://github.com/wjhuang88/talos-plugins/actions/runs/52866448129/job/163660822286) | 406,005 | `78e97f621fbf7678964627b4692639ac1a81008733639713c601157664d96e99` | `831cf4493a96e720ac5c7cfdf3e875f4c01133fa30c3d07af7d6e6f497efbfe9` |
+| [aarch64-unknown-linux-musl](https://github.com/wjhuang88/talos-plugins/actions/runs/52866448129/job/163660821844) | 1,560,909 | `ddf6288f92cc3d1069a92f712cf19663072eba40f0147064745fbda429b76ada` | `68a4089b9969484a8a8bcfd6c5fb081ae542844cfa67d15fc966e70f8f62ba88` |
+| [x86_64-apple-darwin](https://github.com/wjhuang88/talos-plugins/actions/runs/52866448129/job/163660822295) | 419,858 | `54489c56670523016f22ca6ac62de87f5b38027b8458f85cc240ecdba813a39e` | `6e230126c7ed7ada93666d205eb06f8f62a01503c2ec33ce155fab757d33a635` |
+| [x86_64-pc-windows-msvc](https://github.com/wjhuang88/talos-plugins/actions/runs/52866448129/job/163660822219) | 337,994 | `2962f3ca3ff8c9dcb4c0752d1b2ed6d61666520990caba6fbe86528907dff105` | `6706e3c274572f875411dc5945658b6dbb629a75618f8dab3c389a288b27f4e3` |
+| [x86_64-unknown-linux-musl](https://github.com/wjhuang88/talos-plugins/actions/runs/52866448129/job/163660822276) | 1,580,401 | `f9020b4816ee2b42c85356d1d1ce25f1d53e532bf74370232b92ecb2dc7c36ea` | `f73023e88084d1b2a49450e8ec2cd31054fb7a21cb596f675c9e24814041c107` |
+
+Each download passed exact file, source, run, attempt, ZIP digest,
+helper, notice and target checks. Each five-package batch passed
+30 positive and 120 negative offline checks with the pinned preview.2
+Kit and the preview.5 Kit and CLI. Each reader accepted the original
+and restored package and refused the four other targets, truncation,
+extension, corruption and removal. Downloads remained static data.
+For local execution rebuild from the source above, check the matching
+local receipt, and pass the actual whole-file digest to the host.
+
+The [Windows semantic run](https://github.com/wjhuang88/talos-plugins/actions/runs/52866546668/job/163661164784)
+rebuilt matching bytes at that commit on Windows Server 2025
+10.0.26100 x64, image 20261213.340.1, session 2, 96 DPI. The
+[WinForms target](../../computer/qualification/windows/uia/actions-app.cs)
+had SHA-256 `dc5b5d8572ebee469735b008742e963f7b95a4b30364ddf5678b8bb74183c408`.
+All 13 UIA cases passed. Success had one invocation, one Unicode
+replacement and one notification. The lost reply had one invocation
+and no replay. The remaining cases had no effects. Neighbor and guard
+counts were zero. The process advertised twelve operations. Capture
+was off. The earlier preview retains its own visual and client results.
+
+### Manual semantic qualification
+
+The [manual workflow](../../.github/workflows/qualify-computer-semantic.yml)
+is limited to the maintainer on protected main. Select `linux`,
+`macos` or `both`. Record the run, attempt, step outcomes, actual OS and
+software versions, fixture and package digests. Each selected worker
+builds its own copy from the exact checkout. A skipped job, denied
+permission or unavailable foreground application gives no interaction
+credit. Ordinary push and PR jobs remain passive. There is no installed
+Talos process, operator grant, image request, external input or release.
+Keep the [manual installed-host procedure](../../computer/qualification/semantic/session.md)
+separate and off hosted workers.
+
+* Each Linux architecture gets two new containers with no network,
+  display, bus or device from the worker. They have private Xvfb
+  displays and use a nested Sway compositor for Wayland only.
+  Each runs the [same 49 cases](../../computer/qualification/linux/actions/driver.py)
+  with real GTK, AT-SPI and a private simulated login1 service.
+  Image digests pin the Ubuntu bases. Package updates may change
+  desktop libraries. The helper receives only `DBUS_SESSION_BUS_ADDRESS`.
+* Apple Silicon and Intel each run a separate
+  [AppKit child](../../computer/qualification/macos/actions-app.swift)
+  under the existing console login. The driver requires the explicit
+  hosted flag, matching native worker and protected checkout. It
+  targets only the child PID, starts the helper with an empty environment
+  and never requests an AX grant. Screen Recording is unused. Intel
+  remains secondary. All 13 cases need independent application counters,
+  including the discarded invoke and replace replies.
+
+A local x86_64 trial used rootless Podman, GTK 4.22.4, AT-SPI 2.60.4,
+Xvfb 21.1.22 and Sway 1.11. The first Sway run timed out waiting
+for a fresh active window after the dialog test, before testing
+the simulated lock. Two 30-case dialog and lock checks did not
+reproduce it. The final private compositor configuration disables
+pointer-driven focus and pointer warping. X11 passed 49 checks and
+two complete Wayland runs passed 49 each. The native GTK executable
+had SHA-256 `f00a6f520b9c6b8848c3b4c3e10e0f1f1a5060463519d051a656d133a885d560`.
+No timing or focus check was relaxed in the helper. The cause of the
+initial timeout remains unconfirmed.
+
 ### Linux observations on 2026-12-29
 
 Built on Arch Linux x86_64 with Rust 1.99.0, locked, debug,

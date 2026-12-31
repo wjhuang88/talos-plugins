@@ -49,6 +49,11 @@ It accepts neither a helper path nor an external PID.
 python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop --output target/ax-qualification
 ```
 
+The [manual AppKit workflow](../../../docs/tasks/computer-actions.md#manual-semantic-qualification)
+uses a separate hosted opt-in for synthetic source checks. It requires
+the maintainer on protected main and existing AX trust. Keep local
+operator and installed-host checks on the controlled device.
+
 For an independent host test compile the target alone. Have a separate
 test controller own its private stdin and stdout. Run one fresh instance
 per case. The self-check exits before opening a window.
