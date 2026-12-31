@@ -41,6 +41,7 @@ extern "C" fn talos_metadata_stage(stage: i32) {
         16 => "shareable-rows",
         17 => "window-filter",
         18 => "filter-geometry",
+        19 => "display-init",
         _ => "unknown",
     };
     entering(step);

@@ -81,6 +81,20 @@ static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID 
     return TalosSelected;
 }
 
+// A command-line client can reach the rectangle query before the display
+// service has initialized. Prime it after permission preflight. The main
+// display is never a fallback or a constraint on the selected AX window.
+static CGDirectDisplayID target_display(CGRect target) {
+    TALOS_STAGE(19);
+    if (CGMainDisplayID() == kCGNullDirectDisplay) return kCGNullDirectDisplay;
+    uint32_t count = 0;
+    CGDirectDisplayID displays[2] = {0};
+    TALOS_STAGE(3);
+    if (CGGetDisplaysWithRect(target, 2, displays, &count) != kCGErrorSuccess ||
+        count != 1) return kCGNullDirectDisplay;
+    return displays[0];
+}
+
 // Do not use titles, application names, client-supplied IDs or private AX
 // attributes. Reject overlaps *above* the target, ambiguous ownership and
 // placement across displays. Read metadata only after local authorization.
@@ -90,17 +104,14 @@ int32_t talos_surface(Surface *s) {
         TALOS_STAGE(2);
         if (!CGPreflightScreenCaptureAccess()) return TalosAccess;
         CGRect target = bounds(*s);
-        uint32_t count = 0;
-        CGDirectDisplayID displays[2];
-        TALOS_STAGE(3);
-        if (CGGetDisplaysWithRect(target, 2, displays, &count) != kCGErrorSuccess ||
-            count != 1) return TalosDisplay;
+        CGDirectDisplayID display = target_display(target);
+        if (display == kCGNullDirectDisplay) return TalosDisplay;
         TALOS_STAGE(4);
-        if (!CGRectContainsRect(CGDisplayBounds(displays[0]), target)) return TalosDisplay;
+        if (!CGRectContainsRect(CGDisplayBounds(display), target)) return TalosDisplay;
         TALOS_STAGE(5);
-        if (CGDisplayIsInMirrorSet(displays[0])) return TalosDisplay;
+        if (CGDisplayIsInMirrorSet(display)) return TalosDisplay;
         TALOS_STAGE(6);
-        CGDisplayModeRef mode = CGDisplayCopyDisplayMode(displays[0]);
+        CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display);
         if (!mode) return TalosMode;
         TALOS_STAGE(7);
         size_t w = CGDisplayModeGetWidth(mode), h = CGDisplayModeGetHeight(mode);
@@ -123,7 +134,7 @@ int32_t talos_surface(Surface *s) {
         TALOS_STAGE(13);
         if (!CGPreflightScreenCaptureAccess()) return TalosAccess;
         s->window = found;
-        s->display = displays[0];
+        s->display = display;
         s->scale = (uint32_t)(pw / w);
         TALOS_STAGE(14);
         return TalosSelected;

@@ -130,7 +130,7 @@ STAGES = frozenset("""
 PROBE_STEPS = frozenset("""
     launch bind inventory state children leaf role action parent bounds hit inspection selection
     layout recheck filter changed release finish readback
-    pool preflight displays display-bounds mirror mode-copy mode-size mode-pixels mode-release
+    pool preflight display-init displays display-bounds mirror mode-copy mode-size mode-pixels mode-release
     window-list window-rows window-release access-again pool-end shareable shareable-rows
     window-filter filter-geometry
 """.split())
