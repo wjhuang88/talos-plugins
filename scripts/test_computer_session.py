@@ -183,8 +183,29 @@ class SessionTests(unittest.TestCase):
         for entry in ("inputs.platform == 'x11'", "inputs.platform == 'macos'",
                       "--visual --output target/buttons", "run-container.sh buttons", "run-container.sh refusal"):
             self.assertIn(entry, text)
-        self.assertEqual(text.count("inputs.approve_local_buttons == true"), 2)
+        self.assertEqual(text.count("inputs.approve_local_buttons == true"), 3)
         self.assertNotIn("run-container.sh buttons", passive)
+
+    def test_only_linux_full_can_request_synthetic_input(self):
+        workflows = WORKSPACE.parent / ".github/workflows"
+        manual = (workflows / "qualify-computer-visual.yml").read_text()
+        buttons, rest = manual.split("\n  linux-full:\n")
+        full, mac = rest.split("\n  macos:\n")
+        self.assertEqual(buttons.count("default: false"), 2)
+        for job in (buttons, mac):
+            self.assertIn("inputs.approve_local_actions == false", job)
+            self.assertNotIn("APPROVE_LOCAL_ACTIONS", job)
+        for token in ("github.event_name == 'workflow_dispatch'", "github.repository_id == '1492908369'",
+                      "github.ref == 'refs/heads/main'", "github.ref_protected", "github.actor_id == '6157210'",
+                      "github.triggering_actor == 'wjhuang88'", "inputs.platform == 'linux-full'",
+                      "inputs.approve_local_buttons == true && inputs.approve_local_actions == true",
+                      'test "$RUNNER_ENVIRONMENT" = github-hosted', 'test "$(git rev-parse HEAD)" = "$SOURCE"',
+                      "persist-credentials: false", "--visual --output target/full",
+                      "run-container.sh full", "run-container.sh sway", "sha256sum -c -"):
+            self.assertIn(token, full)
+        for target in ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"):
+            self.assertEqual(full.count("target: " + target), 1)
+        self.assertNotIn("approve_local_actions", (workflows / "computer.yml").read_text())
 
     def test_appkit_fixture_starts_once_without_a_dock_item(self):
         fixture = (WORKSPACE / "qualification/macos/visual-app.swift").read_text()
@@ -482,6 +503,24 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                 code, calls = launch(**(approved | invalid))
                 self.assertNotEqual(code, 0)
                 self.assertEqual(calls, [])
+            receipt = base / "target/full" / (target + ".json")
+            receipt.parent.mkdir(parents=True)
+            for display in ("full", "sway"):
+                full = approved | dict(display=display, APPROVE_LOCAL_ACTIONS="true")
+                code, calls = launch(**full)
+                self.assertEqual((code, len(calls)), (0, 1))
+                self.assertTrue(calls[0].endswith("desktop:local " + display))
+                self.assertIn("--ulimit core=0", calls[0])
+                self.assertEqual(calls[0].count(":ro "), 7)
+                for invalid in ({"APPROVE_LOCAL_ACTIONS": ""}, {"APPROVE_LOCAL_BUTTONS": "false"},
+                                {"GITHUB_WORKFLOW_REF": env["GITHUB_WORKFLOW_REF"]},
+                                {"GITHUB_REF_PROTECTED": "false"}, {"RUNNER_ENVIRONMENT": "self-hosted"},
+                                {"data": fields}, {"data": full["data"] | {"attempt": "3"}},
+                                {"data": full["data"] | {"helper_sha256": "f"*64}}):
+                    with self.subTest(display=display, invalid=invalid):
+                        code, calls = launch(**(full | invalid))
+                        self.assertNotEqual(code, 0)
+                        self.assertEqual(calls, [])
             receipt = base / "target/semantic" / (target + ".json")
             code, calls = launch(mode="timeout")
             self.assertEqual(code, 124)

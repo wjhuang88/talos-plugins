@@ -15,6 +15,13 @@ case "$1" in
         profile=linux-visual
         folder=buttons
         ;;
+    full|sway)
+        test "${APPROVE_LOCAL_BUTTONS:-}" = true
+        test "${APPROVE_LOCAL_ACTIONS:-}" = true
+        workflow=visual
+        profile=linux-visual
+        folder=full
+        ;;
     *) exit 2 ;;
 esac
 cd "$(dirname "$0")/../../../.."
@@ -34,7 +41,7 @@ test -z "$status"
 test "$(uname -m)-unknown-linux-musl" = "$COMPUTER_TARGET"
 helper="$PWD/computer/target/$COMPUTER_TARGET/release/talos-computer-helper"
 receipt="target/$folder/$COMPUTER_TARGET.json"
-if [[ $1 == buttons ]]; then
+if [[ $1 == buttons || $folder == full ]]; then
     for script in qualify_computer_actions qualify_computer_buttons test_computer_fixture; do
         extra+=(-v "$PWD/scripts/$script.py:/scripts/$script.py:ro")
     done
@@ -67,7 +74,7 @@ cleanup() {
 }
 trap cleanup EXIT
 timeout -k 5 240 docker run --cidfile "$scratch/cid" --rm --pull=never --network none --read-only \
-    --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 \
+    --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --ulimit core=0 \
     --tmpfs /tmp:rw,nosuid,nodev,noexec,mode=1777 \
     --tmpfs /run:rw,nosuid,nodev,noexec,mode=1777 \
     -v "$helper:/helper:ro" \

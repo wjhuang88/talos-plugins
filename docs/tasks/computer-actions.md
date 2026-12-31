@@ -126,6 +126,15 @@ counterexamples in the regression suites.
   non-private plain editors. Refuse a malformed session or window
   reference before the fixture can issue any native operation.
 
+For native x86_64 and ARM64 coverage of the complete Linux application,
+use the [manual Linux matrix](../../computer/qualification/linux/actions/README.md#manual-linux-matrix).
+The same source-built helper serves X11 and nested Sway. On x86_64, an
+isolated, network-free Podman comparison with the local helper from
+[ec7acd3a](https://github.com/wjhuang88/talos-plugins/commit/ec7acd3a30c4c7ad03f9be52678803d184e5a3c0)
+and Ubuntu GTK 4.24.1 reproduced the 25 X11 and 30 + 24 Sway checks.
+The nine capture fences all reported zero late images. Both suites used
+a private test login service.
+
 Real logins, application-specific effects, macOS permissions and
 Windows device checks remain open for this revision. No distribution,
 external model transfer or installed-host acceptance is inferred here.

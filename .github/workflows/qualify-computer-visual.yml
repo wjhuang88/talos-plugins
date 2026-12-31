@@ -1,4 +1,4 @@
-name: Qualify isolated Computer button images
+name: Qualify isolated Computer visual actions
 on:
   workflow_dispatch:
     inputs:
@@ -8,10 +8,16 @@ on:
         type: choice
         options:
           - x11
+          - linux-full
           - macos
           - macos-26
       approve_local_buttons:
         description: Approve only the listed local captures and clicks on new disposable button fixtures
+        type: boolean
+        default: false
+        required: true
+      approve_local_actions:
+        description: Also approve synthetic scrolling, key pairs, text, and denial cases in private Xvfb and nested Sway (linux-full only)
         type: boolean
         default: false
         required: true
@@ -25,7 +31,8 @@ jobs:
       github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
       github.ref_protected && github.actor_id == '6157210' &&
       github.triggering_actor == 'wjhuang88' &&
-      inputs.platform == 'x11' && inputs.approve_local_buttons == true
+      inputs.platform == 'x11' && inputs.approve_local_buttons == true &&
+      inputs.approve_local_actions == false
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +76,68 @@ jobs:
         if: ${{ !cancelled() && (steps.x11.outcome == 'success' || steps.x11.outcome == 'failure') }}
         run: bash computer/qualification/linux/actions/run-container.sh refusal
 
+  linux-full:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository_id == '1492908369' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor_id == '6157210' &&
+      github.triggering_actor == 'wjhuang88' && inputs.platform == 'linux-full' &&
+      inputs.approve_local_buttons == true && inputs.approve_local_actions == true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            image: sha256:ed2128eae94f1dce83f9aafb8e1dc2e3f098b5ce733ed4a13ccaf94330e3e0a8
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            image: sha256:8124002279096130973a07aef9dbc67eae174c79a8199af2886dbc17162cf3e6
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      APPROVE_LOCAL_BUTTONS: ${{ inputs.approve_local_buttons }}
+      APPROVE_LOCAL_ACTIONS: ${{ inputs.approve_local_actions }}
+      SOURCE: ${{ github.sha }}
+      COMPUTER_TARGET: ${{ matrix.target }}
+      BASE: docker.io/library/ubuntu@${{ matrix.image }}
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Build the native helper and isolated GTK and Sway fixtures from source
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(uname -m)-unknown-linux-musl" = "$COMPUTER_TARGET"
+          rustup target add "$COMPUTER_TARGET"
+          python -B scripts/test_computer_fixture.py "$COMPUTER_TARGET" --visual --output target/full
+          work=$(mktemp -d "$RUNNER_TEMP/desktop.XXXXXXXX")
+          git archive "$SOURCE:computer" qualification/linux/actions integrations/gtk4 integrations/sway | tar -x -C "$work"
+          cd "$work"
+          fetch() {
+            curl -q --proto '=https' --proto-redir '=https' --max-time 90 --max-filesize 8388608 \
+              --retry 3 --fail --silent --show-error --location -o "$1" "$2"
+            printf '%s  %s\n' "$3" "$1" | sha256sum -c -
+          }
+          fetch wlroots.tar.gz https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/0.20.3/wlroots-0.20.3.tar.gz \
+            5824878b5fde4092656406ff9aa95057329ad4ab62b8e3b346e7afbe6137379f
+          fetch sway.tar.gz https://codeload.github.com/swaywm/sway/tar.gz/88869399f421d9180dd8b6ed0b5a1f4a3585d252 \
+            ce99acaba09282e565313699636f767a62c4d6aa772c036b3dd26762be8e0676
+          docker build --build-arg BASE="$BASE" -f qualification/linux/actions/Containerfile.full -t desktop:local .
+      - name: Exercise the complete application in private Xvfb
+        id: full
+        run: bash computer/qualification/linux/actions/run-container.sh full
+      - name: Exercise the same local helper in a separate nested Sway
+        if: ${{ !cancelled() && (steps.full.outcome == 'success' || steps.full.outcome == 'failure') }}
+        run: bash computer/qualification/linux/actions/run-container.sh sway
+
   macos:
     if: >-
       github.event_name == 'workflow_dispatch' &&
@@ -76,7 +145,7 @@ jobs:
       github.ref_protected && github.actor_id == '6157210' &&
       github.triggering_actor == 'wjhuang88' &&
       (inputs.platform == 'macos' || inputs.platform == 'macos-26') &&
-      inputs.approve_local_buttons == true
+      inputs.approve_local_buttons == true && inputs.approve_local_actions == false
     strategy:
       fail-fast: false
       matrix:
