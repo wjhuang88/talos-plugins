@@ -20,8 +20,9 @@ test -S /tmp/.X11-unix/X37
 exec dbus-run-session -- bash -euc '
 if [[ $1 == buttons ]]; then
     exec python3 -Bu /fixture/buttons.py
-elif [[ $1 == wayland ]]; then
+elif [[ $1 == wayland || $1 == refusal ]]; then
     niri --config /dev/null >/tmp/niri.log 2>&1 &
+    compositor=$!
     for _ in {1..200}; do
         test -S /tmp/runtime/wayland-1 && break
         sleep 0.05
@@ -29,6 +30,11 @@ elif [[ $1 == wayland ]]; then
     test -S /tmp/runtime/wayland-1
     export GDK_BACKEND=wayland WAYLAND_DISPLAY=wayland-1
     unset DISPLAY
+    if [[ $1 == refusal ]]; then
+        export XDG_SESSION_TYPE=wayland
+        /registry --isolated-registry "$compositor"
+        exec python3 -Bu /fixture/wayland.py "$compositor"
+    fi
 fi
 exec python3 -Bu /fixture/driver.py
 ' sh "$1"
