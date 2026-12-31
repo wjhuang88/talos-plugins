@@ -1144,6 +1144,34 @@ using the same two target triples, source and manual authorization rules.
 Record its local builds separately. Keep the original system available
 and preserve the macOS 15.0 minimum.
 
+### Tenth isolated AppKit image run
+
+The [macOS 26 comparison](https://github.com/wjhuang88/talos-plugins/actions/runs/52916908555)
+used `cd21949ca053e2fe422440d19d7836bbebe30bfd` on fresh native
+macOS 26.7.3 machines at 1× with existing AX and recording grants,
+Rust 1.99.0, Swift 6.3.3, Apple clang 21.0.0 and SDK 26.5.
+Each worker reproduced its local helper and TBND twice.
+The [macOS 15 builds](https://github.com/wjhuang88/talos-plugins/pull/235#issuecomment-8246423558)
+use a different toolchain and have their own digests. Only the
+following local builds ran in this comparison.
+
+| Target | TBND SHA-256 | Helper SHA-256 | AppKit SHA-256 |
+| --- | --- | --- | --- |
+| [`aarch64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52916908555/job/163827517159) | `b643c65b530d9120a5065de0fb6089cfdc37e36182677e15837148b1deaee319` | `d242ae4670b23c8cbb1f5cf7078d62cc22d82e40b829019d785ee53f57cf537a` | `4c8a0a857396cbffe758e76b19dbbb6a2e18f0787b21b71c3c0872d868d6c81b` |
+| [`x86_64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52916908555/job/163827516766) | `15d944c9d9c2012ad0ccdb4a97d4960e60bbbea0d7c1697f126116b17b516270` | `3396b4f3742fb1ddbc2b53e29bb1697805e4d3673a57edbc7dde4fe7cb0a028e` | `43ff2514112990f8e430892ef4a382eb7fb9ba082d8479b6321d4c46eed6bf83` |
+
+Both jobs passed the first three refusal controls with zero images,
+clicks and guard effects. Both then failed preflight at the same
+four categories as the [macOS 15 run](#ninth-isolated-appkit-image-run).
+No positive capture or click ran. Changing OS and SDK did not remove
+the full overlap.
+
+The short-lived visual app requested the regular activation policy
+at each launch. Isolate Dock registration using the [accessory policy](https://developer.apple.com/documentation/appkit/nsapplication/activationpolicy-swift.enum/accessory)
+before creating the window. Keep the standard foreground window,
+normal level, AX checks and unfiltered overlap refusal. Do not infer
+the identity of the obstruction or change system presentation settings.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)

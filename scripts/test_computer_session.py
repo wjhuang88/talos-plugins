@@ -177,6 +177,23 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(text.count("inputs.approve_local_buttons == true"), 2)
         self.assertNotIn("run-container.sh buttons", passive)
 
+    def test_appkit_fixture_starts_once_without_a_dock_item(self):
+        fixture = (WORKSPACE / "qualification/macos/visual-app.swift").read_text()
+        start = fixture.split('case ["--isolated"]:', 1)[1]
+        self.assertEqual(fixture.count("setActivationPolicy("), 1)
+        self.assertLess(start.index("guard app.setActivationPolicy(.accessory)"),
+                        start.index("let scene = Buttons()"))
+        self.assertIn("app.activationPolicy() == .accessory", start)
+        ready = fixture.split("func announce()", 1)[1].split("func command", 1)[0]
+        for term in ("window.isMainWindow", "window.isKeyWindow", "window.isVisible", "NSApp.isActive",
+                     "NSApp.activationPolicy() == .accessory", "window.level == .normal",
+                     "window.firstResponder === button"):
+            self.assertLess(ready.index(term), ready.index('event("READY'))
+        for changed in ("presentationOptions", "window.level = .", "orderWindow(", "CGWindowList",
+                        "CGEvent", "CGWarpMouseCursorPosition", "NSWorkspace", "NSRunningApplication",
+                        ".setActivationPolicy(.regular)"):
+            self.assertNotIn(changed, fixture)
+
     def test_manual_macos_jobs_select_one_declared_system_per_architecture(self):
         workflow = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
         mac = workflow.split("\n  macos:\n")[1]
