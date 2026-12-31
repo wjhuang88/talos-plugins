@@ -42,6 +42,7 @@ covered lock, terminal changes and session termination.
 retains seven operations without images.
 
 On both Mac targets the [macOS 15 and 26 checks](../tasks/computer-actions.md#appkit-visibility-after-launch)
-stopped before positive capture. The next Mac check needs a separate
-unobstructed test console. Keep the earlier semantic packages for I445.
+stopped before positive capture. The [Apple Silicon device check](../computer-macos-handoff.md)
+needs a separate unobstructed test console. Keep the earlier semantic
+packages for I445.
 The button profiles have no installed image client or publication.
