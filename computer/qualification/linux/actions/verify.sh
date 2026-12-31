@@ -9,6 +9,9 @@ test -z "$status"
 mode=${1:-}
 if [[ $# == 2 && $mode == x11 && $2 == --approve-local-buttons ]]; then
     mode=buttons
+elif [[ $# == 3 && $mode == wayland && $2 == --approve-local-actions && $3 == sway ]]; then
+    mode=sway
+    ulimit -c 0
 elif [[ $# == 3 && $mode == wayland && $2 == --approve-local-buttons && $3 == sway ]]; then
     mode=source
     ulimit -c 0
@@ -30,7 +33,7 @@ cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actio
 env -i "$work/actions-app" --check
 sha256sum "$work/actions-app"
 extra=()
-if [[ $mode == refusal || $mode == source ]]; then
+if [[ $mode == refusal || $mode == source || $mode == sway ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/registry.c \
         -o "$work/registry" $(pkg-config --cflags --libs wayland-client)
     env -i "$work/registry" --check
@@ -64,7 +67,7 @@ import sys
 
 sys.path.insert(0, "scripts")
 from test_computer_fixture import build
-helper, digest = build(sys.argv[1], session=True, actions=True, visual=sys.argv[2] in ("buttons", "refusal"))
+helper, digest = build(sys.argv[1], session=True, actions=True, visual=sys.argv[2] in ("buttons", "refusal", "sway"))
 print("Local helper SHA-256", digest, file=sys.stderr)
 print(helper)
 PY

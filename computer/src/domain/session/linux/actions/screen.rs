@@ -1,14 +1,14 @@
-//! A window-sized AT-SPI button panel and one dedicated X11 event queue.
+//! A window-sized AT-SPI panel and one dedicated native surface.
 //! Input always targets the retained unique bus owner and button path.
+mod source;
+mod sway;
 use super::{Application, Child, Control, DesktopBus, Node, WriteOutcome, run, tree};
-use crate::{
-    domain::session::actions::{
-        input::Gesture,
-        pixels::Buttons,
-        visual::{Capture, Inputs},
-    },
-    x11::buttons::{Source, display},
+use crate::domain::session::actions::{
+    input::Gesture,
+    pixels::Buttons,
+    visual::{Capture, Inputs},
 };
+use source::Source;
 use std::{
     cell::Cell,
     sync::atomic::AtomicBool,
@@ -17,13 +17,12 @@ use std::{
 
 pub(crate) struct Layout {
     screen: Source,
-    display: u16,
     buttons: Buttons,
     controls: Vec<Control<Child>>,
 }
 
 pub(super) fn profile() -> Option<Inputs> {
-    display()?;
+    Source::offered().then_some(())?;
     Some(Inputs {
         click: true,
         ..Inputs::default()
@@ -40,8 +39,7 @@ impl Layout {
         let runtime = app.runtime.as_ref()?;
         let end = app.deadline.get();
         current().then_some(())?;
-        let display = run(runtime, end, bus.login.display(&bus.system))?;
-        let screen = Source::bind(display, app.process.pid, end)?;
+        let screen = Source::bind(bus, runtime, app.process.pid, end)?;
         current().then_some(())?;
         let controls = run(runtime, end, bus.buttons(window, &|| Instant::now() < end))?;
         let size = window.size()?;
@@ -56,7 +54,6 @@ impl Layout {
         }
         Some(Self {
             screen,
-            display,
             buttons,
             controls,
         })
@@ -68,9 +65,8 @@ impl Layout {
         window: &Node,
         live: &impl Fn() -> bool,
     ) -> Option<()> {
-        let display = bus.login.display(&bus.system).await?;
-        (display == self.display
-            && bus.buttons(window, live).await? == self.controls
+        self.screen.matches(bus).await?;
+        (bus.buttons(window, live).await? == self.controls
             && bus.frame().await? == *window
             && live())
         .then_some(())

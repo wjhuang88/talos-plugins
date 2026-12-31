@@ -56,7 +56,7 @@ use server::Server;
 // be no other reader between that fence and this single nonblocking peek.
 // Any bytes, EOF or errors forbid dispatch. Never drain a stream of events
 // after the final login check on the current-thread runtime.
-fn idle(socket: &UnixStream) -> bool {
+pub(crate) fn idle(socket: &UnixStream) -> bool {
     use rustix::net::{RecvFlags, recv};
     let mut byte = [0u8; 1];
     matches!(

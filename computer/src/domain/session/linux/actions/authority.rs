@@ -178,6 +178,11 @@ impl Login {
         (name == format!(":{requested}")).then_some(requested)
     }
 
+    #[cfg(feature = "linux-visual")]
+    pub(super) fn wayland(&self) -> bool {
+        self.kind == "wayland"
+    }
+
     // Repeat the lock and activity checks before the final control comparison.
     // A query failure is never an unlocked indication.
     pub(super) async fn interactive(&self, bus: &Connection) -> bool {

@@ -1,6 +1,8 @@
 //! Pixel layout validation for the XComposite window capture adapter.
 mod bounded_stream;
 mod connection;
+#[cfg(feature = "linux-visual")]
+pub(crate) use connection::timed;
 mod focused;
 type CaptureConnection = x11rb::rust_connection::RustConnection<bounded_stream::BoundedStream>;
 #[cfg(feature = "linux-visual")]

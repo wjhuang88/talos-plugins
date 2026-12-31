@@ -174,11 +174,15 @@ pub(super) enum ComputerProfile {
 
 fn matches_profile(bytes: &[u8], target: &str, profile: &ComputerProfile) -> bool {
     let has = |label: &[u8]| bytes.windows(label.len()).any(|part| part == label);
+    // A retired test label is not an unmarked legacy executable.
+    if has(b"talos-computer/x11-visual/0.2.0") || has(b"talos-computer/macos-visual/0.2.0") {
+        return false;
+    }
     let markers = [
         has(b"talos-computer/windows-actions/0.2.0"),
         has(b"talos-computer/linux-actions/0.2.0"),
         has(b"talos-computer/macos-actions/0.2.0"),
-        has(b"talos-computer/macos-visual/0.2.0"),
+        has(b"talos-computer/macos-actions-visual/0.2.0"),
         has(b"talos-computer/linux-visual/0.2.0"),
     ];
     match profile {
@@ -204,11 +208,21 @@ fn matches_profile(bytes: &[u8], target: &str, profile: &ComputerProfile) -> boo
 fn keep_visual_candidates_out_of_semantic_and_legacy_profiles() {
     use ComputerProfile::*;
     let mac = "aarch64-apple-darwin";
-    let visual = b"talos-computer/macos-visual/0.2.0";
+    let visual = b"talos-computer/macos-actions-visual/0.2.0";
     let actions = b"talos-computer/macos-actions/0.2.0";
     let mixed = [visual.as_slice(), actions.as_slice()].concat();
     for profile in [Legacy, Actions, Visual] {
         let linux = b"talos-computer/linux-visual/0.2.0";
+        assert!(!matches_profile(
+            b"talos-computer/x11-visual/0.2.0",
+            "x86_64-unknown-linux-musl",
+            &profile
+        ));
+        assert!(!matches_profile(
+            b"talos-computer/macos-visual/0.2.0",
+            mac,
+            &profile
+        ));
         assert_eq!(
             matches_profile(linux, "aarch64-unknown-linux-musl", &profile),
             profile == Visual
