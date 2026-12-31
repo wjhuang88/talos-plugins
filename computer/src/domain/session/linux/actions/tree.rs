@@ -148,7 +148,16 @@ async fn plain_editor(text: &Proxy<'_>) -> Option<()> {
             return None;
         }
     }
-    Some(())
+    // GtkTextBuffer.get_text() skips paintables. GetCharacterExtents
+    // uses the buffer iterator instead. In a qualified plain GtkTextView
+    // the offset just past the last character must be the empty end
+    // rectangle. Reject a live glyph or embedded object there. Never ask
+    // for text. This cannot certify arbitrary rich or private editors.
+    let end: Bounds = text
+        .call("GetCharacterExtents", &(count, 1u32))
+        .await
+        .ok()?;
+    (end.2 == 0 && end.3 == 0).then_some(())
 }
 
 impl DesktopBus {
