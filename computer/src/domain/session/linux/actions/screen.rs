@@ -109,7 +109,9 @@ impl Layout {
             Self::interactive(bus, app).await.then_some(())
         })
         .is_some()
-            && self.screen.quiet()
+            && self.screen.final_scene(last)
+            && bus.watch.unchanged()
+            && app.process.live()
             && Instant::now() < last
     }
 
@@ -206,7 +208,13 @@ impl Layout {
                 bus.hit(&widget.item.handle, x, y).await?;
             }
             let index = delivery.index(&target).await?;
-            if !bus.watch.unchanged() || !app.process.live() || !self.screen.quiet() || !fresh() {
+            if !fresh()
+                || !self.screen.final_scene(last)
+                || !bus.watch.unchanged()
+                || !app.process.live()
+                || !self.screen.quiet()
+                || !fresh()
+            {
                 return None;
             }
             sent.set(true);

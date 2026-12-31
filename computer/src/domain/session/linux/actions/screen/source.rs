@@ -52,6 +52,16 @@ impl Source {
             Self::Wayland(s) => s.current(end),
         }
     }
+    // A layer-shell surface need not generate an IPC event. After the
+    // last potentially slow widget or login query, ask the compositor
+    // again, leaving only a short final sampling window.
+    pub(super) fn final_scene(&self, end: Instant) -> bool {
+        match self {
+            Self::X11(_, s) => s.quiet(),
+            Self::Wayland(s) => s.final_scene(end),
+        }
+    }
+
     pub(super) fn quiet(&self) -> bool {
         match self {
             Self::X11(_, s) => s.quiet(),

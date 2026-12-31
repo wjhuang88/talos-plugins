@@ -222,6 +222,10 @@ impl Source {
                 == Some(&self.window)
             && self.quiet()
     }
+    pub(super) fn final_scene(&self, end: Instant) -> bool {
+        self.current(end.min(Instant::now() + Duration::from_millis(50)))
+    }
+
     pub(super) fn capture(
         &self,
         end: Instant,
@@ -237,6 +241,7 @@ impl Source {
             }
             let last = end.min(Instant::now() + Duration::from_millis(250));
             interactive(last)
+                && self.final_scene(last)
                 && self.quiet()
                 && Instant::now() < last
                 && !cancelled.load(std::sync::atomic::Ordering::Acquire)
