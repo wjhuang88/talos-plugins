@@ -12,6 +12,7 @@ struct Mock {
     revoked: Cell<bool>,
     revoke_at_call: Cell<bool>,
     captures: Cell<u32>,
+    deadline: Cell<Option<Instant>>,
     capture_change: Cell<bool>,
     no_images: Cell<bool>,
     subset: Cell<Option<Inputs>>,
@@ -35,6 +36,9 @@ impl Provider for Mock {
     type State = u32;
     type Child = u32;
     type Layout = u32;
+    fn begin(&self, end: Instant) {
+        self.deadline.set(Some(end));
+    }
     fn visual_inputs(&self) -> Option<Inputs> {
         (!self.no_images.get()).then(|| self.subset.get().unwrap_or(Inputs::ALL))
     }
@@ -540,6 +544,25 @@ fn picture(app: &mut Test, window: Window) -> (Value, Option<Image>) {
         )
         .unwrap();
     (serde_json::from_str(&result).unwrap(), png)
+}
+
+#[test]
+fn native_capture_deadline_cannot_outlive_the_point_or_the_request() {
+    for seconds in [3, 55] {
+        let (mut app, window) = graphical();
+        let end = Instant::now() + Duration::from_secs(seconds);
+        let (_, image) = app
+            .exchange(
+                &request(json!({"observe":window})),
+                end,
+                &AtomicBool::new(false),
+                true,
+            )
+            .unwrap();
+        let (_, expires) = image.unwrap().into_live_png().unwrap();
+        assert_eq!(mock(&app, window).deadline.get(), Some(end.min(expires)));
+        assert_eq!(expires < end, seconds == 55);
+    }
 }
 
 #[test]

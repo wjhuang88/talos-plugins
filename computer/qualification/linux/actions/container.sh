@@ -8,12 +8,13 @@ umask 077
 test $# = 1 && [[ $1 == x11 || $1 == wayland || $1 == buttons ]] || exit 2
 dpkg-query -W libgtk-4-1 at-spi2-core xvfb sway
 sha256sum /helper /actions-app
-if [[ $1 == buttons ]]; then sha256sum /guard; fi
+if [[ $1 == buttons ]]; then sha256sum /guard /reads; fi
 mkdir -m700 /tmp/home /tmp/runtime
 mkdir -m1777 /tmp/.X11-unix
 screen=1024x768x24
 if [[ $1 == buttons ]]; then screen=1280x1024x24; fi
 Xvfb :37 -screen 0 "$screen" -nolisten tcp >/tmp/xvfb.log 2>&1 &
+if [[ $1 == buttons ]]; then export FIXTURE_SERVER=$!; fi
 for _ in {1..100}; do
     test -S /tmp/.X11-unix/X37 && break
     sleep 0.05

@@ -19,7 +19,7 @@ esac
 # Build the standalone host target locally. Only mount the executable in
 # the private desktop. The helper has no GTK build or runtime dependency.
 work=$(mktemp -d)
-trap 'rm -f -- "$work/actions-app" "$work/guard"; rmdir -- "$work"' EXIT
+trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads"; rmdir -- "$work"' EXIT
 cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
     -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
 env -i "$work/actions-app" --check
@@ -30,7 +30,11 @@ if [[ $mode == buttons ]]; then
         -o "$work/guard" -lX11
     env -i "$work/guard" --check
     sha256sum "$work/guard"
-    extra+=(--ro-bind "$work/guard" /guard)
+    cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/reads.c \
+        -o "$work/reads" -lXtst -lX11
+    env -i "$work/reads" --check
+    sha256sum "$work/reads"
+    extra+=(--ro-bind "$work/guard" /guard --ro-bind "$work/reads" /reads)
 fi
 xvfb=$(command -v Xvfb)
 test -x "$xvfb"
@@ -52,7 +56,7 @@ timeout -k 5 210 bwrap --unshare-all --die-with-parent --new-session --clearenv 
     --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run --dir /var --symlink /run /var/run \
     --setenv HOME /tmp/home --setenv XDG_RUNTIME_DIR /tmp/runtime --setenv PATH /usr/bin \
     --setenv LANG C.UTF-8 --setenv GSK_RENDERER cairo --setenv GTK_A11Y atspi \
-    --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv PYTHONPATH /scripts \
+    --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv GIO_USE_VFS local --setenv PYTHONPATH /scripts \
     "${extra[@]}" --ro-bind "$work/actions-app" /actions-app --ro-bind "$helper" /helper --ro-bind "$PWD/scripts" /scripts \
     --tmpfs /usr/lib/xorg --ro-bind "$xvfb" /usr/lib/xorg/Xvfb --remount-ro /usr/lib/xorg \
     --ro-bind "$PWD/computer/qualification/linux/actions" /fixture --chdir /tmp \

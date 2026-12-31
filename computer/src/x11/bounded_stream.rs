@@ -25,6 +25,11 @@ impl BoundedStream {
         }
     }
 
+    #[cfg(feature = "x11-visual")]
+    pub(super) fn between_packets(&self) -> bool {
+        self.offset.get() == 0 && self.remaining.get() == 0
+    }
+
     pub(super) fn limit_payload(&self, bytes: usize) {
         self.limit.set(Some(bytes));
     }
@@ -94,7 +99,11 @@ mod tests {
         let mut data = [0; 32];
         let mut fds = Vec::new();
         server.write_all(&[1, 0, 0, 0]).unwrap();
+        #[cfg(feature = "x11-visual")]
+        assert!(stream.between_packets());
         assert_eq!(stream.read(&mut data, &mut fds).unwrap(), 4);
+        #[cfg(feature = "x11-visual")]
+        assert!(!stream.between_packets());
         server.write_all(&2u32.to_ne_bytes()).unwrap();
         assert_eq!(
             stream.read(&mut data, &mut fds).unwrap_err().kind(),

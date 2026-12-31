@@ -97,6 +97,13 @@ impl Layout {
             && current()
     }
 
+    // Run this async barrier *after* any synchronous round trip to X.
+    // On this current-thread runtime the lock stream cannot advance
+    // while the X server is stalled.
+    async fn interactive(bus: &DesktopBus, app: &Application) -> bool {
+        bus.login.interactive(&bus.system).await && bus.watch.unchanged() && app.process.live()
+    }
+
     pub(super) fn capture(
         &self,
         app: &Application,
@@ -107,13 +114,9 @@ impl Layout {
         let end = app.deadline.get();
         // The X11 watchdog covers AT-SPI revalidation too. Avoid re-entering
         // the connection from the authorization callback.
+        let bus = app.bus.as_ref()?;
+        let runtime = app.runtime.as_ref()?;
         let authorized = || {
-            let Some(bus) = app.bus.as_ref() else {
-                return false;
-            };
-            let Some(runtime) = app.runtime.as_ref() else {
-                return false;
-            };
             current()
                 && run(
                     runtime,
@@ -123,7 +126,15 @@ impl Layout {
                 .is_some()
                 && current()
         };
-        let rgba = self.screen.capture(end, cancelled, authorized)?;
+        let interactive = |last| {
+            run(runtime, last, async {
+                Self::interactive(bus, app).await.then_some(())
+            })
+            .is_some()
+        };
+        let rgba = self
+            .screen
+            .capture(end, cancelled, authorized, interactive)?;
         current().then_some(())?;
         self.buttons.capture(&rgba)
     }
@@ -161,8 +172,9 @@ impl Layout {
             if !bus.login.interactive(&bus.system).await
                 || !fresh()
                 || !self.screen.current(last)
-                || !bus.watch.unchanged()
-                || !app.process.live()
+                || !fresh()
+                || !Self::interactive(bus, app).await
+                || !self.screen.quiet()
                 || !fresh()
             {
                 return None;

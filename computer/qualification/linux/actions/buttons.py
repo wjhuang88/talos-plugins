@@ -36,7 +36,25 @@ def refused(client, xid, case, areas):
     return 0
 
 
-def run(case, scale=1):
+def race(client, login, case, areas):
+    if case == "capture-lock":
+        request = {"observe": client.window}
+        checkpoint = 10
+    else:
+        ref = observe(client, 400, 224, 1, areas)
+        request = {"click": {"target": {"pixel": dict(observation=ref, x=200, y=56)}}}
+        checkpoint = 7
+    # Interrupt the final synchronous X round trip. The fixture must
+    # acknowledge the transition and the independent client counts reads.
+    MODE.write_text(f"after-{checkpoint}-pause")
+    client.call(request, error=True)
+    require(line(login) == "LOCKED" and line(login) == "RESUMED" and MODE.read_text() == "locked",
+            "did not reproduce the late lock")
+    client.stop(close=False)
+    return 0
+
+
+def run(login, case, scale=1):
     MODE.write_text("normal")
     with child(["/actions-app", "--isolated-buttons"], os.environ | {"GDK_SCALE": str(scale)}) as app:
         ids = subprocess.check_output(
@@ -46,18 +64,27 @@ def run(case, scale=1):
         subprocess.run(["xdotool", "windowfocus", ids[0]], check=True, timeout=5)
         require(line(app) == f"READY {app.pid} 400 224 {scale}", "wrong isolated window")
         env = {name: os.environ[name] for name in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY")}
-        with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
-            client = Session(helper, buttons=True)
-            areas = [tuple(n*scale for n in (4, y+4, 396, y+108)) for y in (0, 112)]
-            if case in GUARD + LOGIN:
-                count = refused(client, ids[0], case, areas)
-            else:
-                count = drive(client, app, case, 400*scale, 224*scale, scale, areas)
+        with child(["/reads", "--private-count"]) as counter:
+            require(line(counter) == "READY", "missing request counter")
+            with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
+                client = Session(helper, buttons=True)
+                areas = [tuple(n*scale for n in (4, y+4, 396, y+108)) for y in (0, 112)]
+                if case in GUARD + LOGIN:
+                    count = refused(client, ids[0], case, areas)
+                elif case in ("capture-lock", "click-lock"):
+                    count = race(client, login, case, areas)
+                else:
+                    count = drive(client, app, case, 400*scale, 224*scale, scale, areas)
+            counter.stdin.write(b"finish\n")
+            counter.stdin.flush()
+            reads = len(client.observations)
+            require(line(counter) == f"READS {reads}" and counter.wait(timeout=5) == 0
+                    and not counter.stdout.read(1), "unexpected X11 GetImage count")
         app.stdin.write(b"finish\n")
         app.stdin.flush()
         require(line(app) == f"READBACK {count} 0 0" and app.wait(timeout=5) == 0
                 and not app.stdout.read(1), "independent counters differ")
-        print(f"PASS {case} scale={scale} observations={len(client.observations)} clicks={count} guard=0")
+        print(f"PASS {case} scale={scale} observations={reads} GetImage={reads} clicks={count} guard=0")
 
 
 if __name__ == "__main__":
@@ -67,7 +94,7 @@ if __name__ == "__main__":
     with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
         require(login.stdout.readline() == b"ready\n", "missing private login")
         for case in ["deny", "click", "margin", "unsupported", "stale", "relist", "duplicate",
-                     "rename", "disable", "focus", "secure-before", "secure", *GUARD, *LOGIN, "lost"]:
+                     "rename", "disable", "focus", "secure-before", "secure", *GUARD, *LOGIN, "capture-lock", "click-lock", "lost"]:
             print("Checking", case)
-            run(case)
-        run("click", 2)
+            run(login, case)
+        run(login, "click", 2)

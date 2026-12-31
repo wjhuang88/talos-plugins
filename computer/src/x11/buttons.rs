@@ -47,6 +47,10 @@ fn parse(value: &str) -> Option<u16> {
 mod server;
 use server::Server;
 
+fn same_login_user(peer: u32, local: u32) -> bool {
+    local != 0 && local == peer
+}
+
 fn socket(number: u16, target: u32) -> Option<(UnixStream, Server)> {
     let addr = SocketAddrUnix::new(format!("/tmp/.X11-unix/X{number}")).ok()?;
     let fd = socket_with(
@@ -58,7 +62,7 @@ fn socket(number: u16, target: u32) -> Option<(UnixStream, Server)> {
     .ok()?;
     connect(&fd, &addr).ok()?;
     let peer = socket_peercred(&fd).ok()?;
-    if peer.uid != rustix::process::getuid() && !peer.uid.is_root() {
+    if !same_login_user(peer.uid.as_raw(), rustix::process::getuid().as_raw()) {
         return None;
     }
     let server = Server::bind(peer.pid.as_raw_nonzero().get(), target)?;
@@ -158,14 +162,34 @@ fn argb(c: &CaptureConnection, visual: u32) -> Option<()> {
     if (version.major_version, version.minor_version) < (1, 5) {
         return None;
     }
+    monitor(c)?;
+    pixels(c, root, visual)
+}
+
+fn monitor(c: &CaptureConnection) -> Option<()> {
+    let [root] = c.setup().roots.as_slice() else {
+        return None;
+    };
     let monitors = randr::get_monitors(c, root.root, true).ok()?.reply().ok()?;
     let [m] = monitors.monitors.as_slice() else {
         return None;
     };
     if (m.x, m.y, m.width, m.height) != (0, 0, root.width_in_pixels, root.height_in_pixels)
         || m.outputs.len() != 1
-        || setup.image_byte_order != ImageOrder::LSB_FIRST
+        || m.outputs[0] == 0
     {
+        return None;
+    }
+    Some(())
+}
+
+fn pixels(
+    c: &CaptureConnection,
+    root: &x11rb::protocol::xproto::Screen,
+    visual: u32,
+) -> Option<()> {
+    let setup = c.setup();
+    if setup.image_byte_order != ImageOrder::LSB_FIRST {
         return None;
     }
     let format = setup.pixmap_formats.iter().find(|f| f.depth == 32)?;
@@ -263,11 +287,13 @@ impl Source {
                 shape::select_input(&c, id, true).ok()?.check().ok()?;
                 let mask = randr::NotifyMask::SCREEN_CHANGE
                     | randr::NotifyMask::OUTPUT_CHANGE
-                    | randr::NotifyMask::CRTC_CHANGE;
+                    | randr::NotifyMask::CRTC_CHANGE
+                    | randr::NotifyMask::RESOURCE_CHANGE;
                 randr::select_input(&c, root.root, mask)
                     .ok()?
                     .check()
                     .ok()?;
+                monitor(&c)?;
                 composite::query_version(&c, 0, 4).ok()?.reply().ok()?;
                 Some((c, id, view))
             },
@@ -297,8 +323,17 @@ impl Source {
 
     fn present(&self) -> Option<()> {
         self.fence()?;
+        monitor(&self.c)?;
         (drawing(&self.c, self.window, self.pid)? == self.drawing).then_some(())?;
         self.fence()
+    }
+
+    // After the last login reply only poll already arriving events.
+    // Do not let an X round trip starve the login signal reader.
+    pub(crate) fn quiet(&self) -> bool {
+        self.server.live()
+            && matches!(self.c.poll_for_event(), Ok(None))
+            && self.c.stream().between_packets()
     }
 
     pub(crate) fn current(&self, end: Instant) -> bool {
@@ -316,6 +351,7 @@ impl Source {
         end: Instant,
         cancelled: &AtomicBool,
         approved: impl Fn() -> bool,
+        interactive: impl FnOnce(Instant) -> bool,
     ) -> Option<Vec<u8>> {
         bounded(&self.interrupt, end, cancelled, || {
             let c = &self.c;
@@ -338,12 +374,17 @@ impl Source {
             if geo.depth != 32 || (geo.width, geo.height) != self.drawing.size {
                 return None;
             }
+            let last = end.min(Instant::now() + Duration::from_millis(250));
             self.present()?;
-            if !approved() {
+            if !approved() || Instant::now() >= last {
                 return None;
             }
             self.fence()?;
-            if Instant::now() >= end || cancelled.load(Ordering::Acquire) {
+            if !interactive(last)
+                || !self.quiet()
+                || Instant::now() >= last
+                || cancelled.load(Ordering::Acquire)
+            {
                 return None;
             }
             c.stream().limit_payload(len);
@@ -384,6 +425,14 @@ impl Source {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_non_root_server_running_as_the_same_user() {
+        assert!(same_login_user(1000, 1000));
+        for (peer, local) in [(1001, 1000), (0, 1000), (0, 0), (1000, 0)] {
+            assert!(!same_login_user(peer, local));
+        }
+    }
+
     #[test]
     fn only_a_canonical_local_screen_zero_server() {
         assert_eq!(parse(":37"), Some(37));

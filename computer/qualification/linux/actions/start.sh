@@ -11,6 +11,7 @@ export DISPLAY=:37 GDK_BACKEND=x11
 screen=1024x768x24
 if [[ $1 == buttons ]]; then screen=1280x1024x24; fi
 /usr/lib/xorg/Xvfb :37 -screen 0 "$screen" -nolisten tcp >/tmp/xvfb.log 2>&1 &
+if [[ $1 == buttons ]]; then export FIXTURE_SERVER=$!; fi
 for _ in {1..100}; do
     test -S /tmp/.X11-unix/X37 && break
     sleep 0.05
