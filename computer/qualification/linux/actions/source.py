@@ -58,6 +58,13 @@ def pair(sway, target, guard):
     return handles, rect
 
 
+def current(sway, target, guard, binding):
+    try:
+        return pair(sway, target, guard) == binding
+    except (ValueError, OSError):
+        return False
+
+
 def send(process, data):
     process.stdin.write(data)
     process.stdin.flush()
@@ -70,7 +77,7 @@ def result(process, expected):
 
 def exercise(sway, case):
     require(not sway.windows(), "expected empty private display")
-    with button(sway, guard=True) as guard, ExitStack() as active:
+    with button(sway, guard=True) as guard, ExitStack() as active, ExitStack() as extra:
         target = active.enter_context(button(sway, guard=False))
         binding = pair(sway, target, guard)
         chosen, other = binding[0]
@@ -79,10 +86,12 @@ def exercise(sway, case):
                    {"TALOS_SWAY_BUTTON_TEST": "local-only"}, stderr=subprocess.DEVNULL) as probe:
             if case == "invalid":
                 chosen = other
+            if case == "unknown":
+                chosen = next(name for name in ("A", "B", "C") if name not in binding[0])
             send(probe, f"{chosen}\n{other}\n".encode("ascii"))
             if case == "peer":
                 return result(probe, b"STOP peer 0 0")
-            if case == "invalid":
+            if case in ("unknown", "invalid"):
                 return result(probe, b"STOP unmatched 0 0")
             for stage in ("SOURCE", "CAPTURE", "READ"):
                 require(probe.stdout.readline(80) == stage.encode() + b"\n", "source unavailable")
@@ -91,18 +100,18 @@ def exercise(sway, case):
                     remaining, = sway.windows()
                     require(remaining["id"] == guard[1] and remaining["handle"] == other,
                             "invalid surviving window")
-                    send(probe, b"-")
-                    return result(probe, b"STOP withheld 0 0")
                 if case == "focus" and stage == "CAPTURE":
-                    with button(sway, guard=True) as replacement:
-                        status(target[0], False)
-                        status(replacement[0], True)
-                        require([r["id"] for r in sway.windows() if r["is_focused"]] == [replacement[1]],
-                                "expected focus change")
-                        send(probe, b"-")
-                        return result(probe, b"STOP withheld 0 0")
-                require(pair(sway, target, guard) == binding, "stale selection")
-                if case == stage:
+                    replacement = extra.enter_context(button(sway, guard=True))
+                    status(target[0], False)
+                    status(replacement[0], True)
+                    require([r["id"] for r in sway.windows() if r["is_focused"]] == [replacement[1]],
+                            "expected focus change")
+                # Exercise the real binding check on every gate. Loss of
+                # focus and exit must invalidate it without an explicit veto.
+                live = current(sway, target, guard, binding)
+                invalidated = case in ("exit", "focus") and stage == "CAPTURE"
+                require(live != invalidated, "unexpected binding state")
+                if not live or case == stage:
                     send(probe, b"-")
                     return result(probe, b"STOP withheld 1 0" if stage == "READ" else b"STOP withheld 0 0")
                 send(probe, b"+")
@@ -118,7 +127,7 @@ if __name__ == "__main__":
             or len(sys.argv) != 2 or not sys.argv[1].isdecimal() or int(sys.argv[1]) < 2):
         raise SystemExit(2)
     server = Sway(int(sys.argv[1]))
-    for name in ("peer", "invalid", "SOURCE", "CAPTURE", "exit", "focus", "READ", "match"):
+    for name in ("peer", "invalid", "unknown", "SOURCE", "CAPTURE", "exit", "focus", "READ", "match"):
         exercise(server, name)
         require(not server.windows(), "unexpected survivor")
         print(f"PASS Sway {name} captures={int(name in ('READ', 'match'))} reads={int(name == 'match')} effects=0")
