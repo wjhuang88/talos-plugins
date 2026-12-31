@@ -14,7 +14,7 @@ mkdir -m700 /tmp/home /tmp/runtime
 mkdir -m1777 /tmp/.X11-unix
 export DISPLAY=:37 GDK_BACKEND=x11
 screen=1024x768x24
-if [[ $1 == buttons ]]; then screen=1280x1024x24; fi
+if [[ $1 == buttons || $1 == full ]]; then screen=1280x1024x24; fi
 /usr/lib/xorg/Xvfb :37 -screen 0 "$screen" -nolisten tcp >/tmp/xvfb.log 2>&1 &
 if [[ $1 == buttons ]]; then export FIXTURE_SERVER=$!; fi
 for _ in {1..100}; do
@@ -23,7 +23,10 @@ for _ in {1..100}; do
 done
 test -S /tmp/.X11-unix/X37
 exec dbus-run-session -- bash -euc '
-if [[ $1 == buttons ]]; then
+if [[ $1 == full ]]; then
+    export XDG_SESSION_TYPE=x11
+    exec python3 -Bu /fixture/full.py
+elif [[ $1 == buttons ]]; then
     exec python3 -Bu /fixture/buttons.py
 elif [[ $1 == wayland || $1 == refusal || $1 == source || $1 == sway ]]; then
     if [[ -x /sway ]]; then

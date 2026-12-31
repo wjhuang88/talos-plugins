@@ -69,3 +69,5 @@ if __name__ == "__main__":
                      "disable", "focus", "secure-before", "secure", "lock", "overlap", "return", "lost"):
             print("Checking", case)
             run(server, env, case)
+        from full import suite
+        suite(server)

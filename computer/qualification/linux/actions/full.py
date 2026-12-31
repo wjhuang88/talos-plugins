@@ -1,0 +1,148 @@
+"""One isolated visual application. No external target or inherited desktop."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from check_computer_session import require
+from driver import HERE, MODE, child
+from qualify_computer_actions import Session, change, line
+from qualify_computer_buttons import observe
+
+KEYS = {"left": "Left", "right": "Right", "up": "Up", "down": "Down",
+        "enter": "Return", "escape": "Escape", "tab": "Tab", "backspace": "BackSpace"}
+
+
+def pair(app, key, count):
+    for verb in ("DOWN", "UP"):
+        require(line(app) == f"{verb} {KEYS[key]} {count}", "unpaired or misdirected key")
+
+
+def completed(client, command):
+    require(client.call(command) == {"completed": {}}, "missing completion")
+
+
+def exercise(app, client, case, scale):
+    def image():
+        areas = [tuple(n*scale for n in (4, y+4, 396, y+52)) for y in (0, 56, 112)]
+        return observe(client, 400*scale, 224*scale, scale, areas)
+
+    def point(obs, y):
+        return {"pixel": dict(observation=obs, x=200*scale, y=y*scale)}
+
+    def key(obs, token="enter"):
+        return {"press_key": {"observation": obs, "key": token}}
+
+    def insert(obs):
+        return {"type_text": {"observation": obs, "text": "中文🦀"}}
+
+    def scroll(obs, h=2, v=0):
+        return {"scroll": {"target": point(obs, 120), "horizontal": h, "vertical": v}}
+
+    zero = "0 0 0 0 5 0 0 0"
+    if case == "all":
+        target, _ = client.observe("Open")
+        completed(client, {"invoke_element": target})
+        require(line(app) == "CLICK 1", "wrong semantic effect")
+        completed(client, {"click": {"target": point(image(), 28)}})
+        require(line(app) == "CLICK 2", "wrong visual effect")
+        completed(client, scroll(image()))
+        for n, token in enumerate(KEYS, 1):
+            completed(client, key(image(), token))
+            pair(app, token, n)
+        _, editor = client.observe("Open")
+        completed(client, {"set_value": {"target": editor, "value": "目标✓"}})
+        client.stop()
+        return "2 0 1 1 7 8 8 2"
+    if case == "insert":
+        command = insert(image())
+        completed(client, command)
+        client.call(command, error=True)
+        client.stop(close=False)
+        return "0 0 1 0 5 0 0 1"
+    if case == "plain":
+        # An unmodified GTK 4 application still gets directed value operations.
+        completed(client, scroll(image(), -1))
+        completed(client, insert(image()))
+        client.call(key(image()), error=True)
+        client.stop(close=False)
+        return "0 0 1 1 4 0 0 1"
+    if case == "selection":
+        change(app, "select")
+    obs = image()
+    if case == "lost":
+        client.discard(key(obs))
+        pair(app, "enter", 1)
+        client.child.kill()
+        client.child.wait(timeout=5)
+        return "0 0 0 0 5 1 1 0"
+    if case in ("ignore", "divert"):
+        change(app, case)
+        client.call(key(obs), error="indeterminate")
+        pair(app, "enter", 1)
+        require(client.child.wait(timeout=5) == 1 and not client.child.stdout.read(1),
+                "uncertain delivery did not terminate")
+        return "0 0 0 0 5 1 1 0"
+    if case in ("focus", "select", "move", "range"):
+        change(app, case)
+    if case == "lock":
+        MODE.write_text("locked")
+    wrong = {"focus": key(obs), "select": insert(obs), "selection": key(obs), "move": insert(obs),
+             "lock": key(obs), "range": scroll(obs), "axis": scroll(obs, 0, 1),
+             "masked": {"click": {"target": point(obs, 192)}},
+             "click-scroll": {"click": {"target": point(obs, 120)}}}
+    client.call(wrong[case], error=True)
+    client.stop(close=False)
+    return "0 0 0 1 1 0 0 0" if case == "range" else zero
+
+
+def run(server, env, case, scale=1):
+    require(not server or not server.windows(), "unexpected competing window")
+    MODE.write_text("normal")
+    label = env["XDG_SESSION_TYPE"]
+    print("Checking", label, case, scale)
+    with child(["/visual-app", "--plain" if case == "plain" else "--isolated"],
+               os.environ | {"GDK_SCALE": str(scale)}) as app:
+        if not server:
+            xid, = subprocess.check_output(
+                ["xdotool", "search", "--sync", "--onlyvisible", "--pid", str(app.pid)],
+                timeout=5, text=True).splitlines()
+            require(xid.isdigit(), "invalid fixture window")
+            subprocess.run(["xdotool", "windowfocus", xid], check=True, timeout=5)
+        require(line(app) == f"READY {app.pid} 400 224 {scale}", "missing GTK window")
+        if server:
+            target = server.opened(app.pid)
+        with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
+            client = Session(helper, require_visual=True)
+            expected = exercise(app, client, case, scale)
+        app.stdin.write(b"finish\n")
+        app.stdin.flush()
+        require(line(app) == "READBACK " + expected and app.wait(timeout=5) == 0
+                and not app.stdout.read(1), "incorrect widget state, event count or neighbor change")
+        if server:
+            server.closed(target)
+        print(f"PASS {label} {case} scale={scale} images={len(client.observations)} guard=0")
+
+
+def suite(server):
+    env = {k: os.environ[k] for k in ("DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_TYPE")}
+    if server:
+        env.update(XDG_RUNTIME_DIR="/tmp/runtime", WAYLAND_DISPLAY="wayland-1", SWAYSOCK=str(server.path))
+    else:
+        env["DISPLAY"] = ":37"
+    for case in ("all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
+                 "select", "selection", "move", "range", "lock", "ignore", "divert", "lost"):
+        run(server, env, case)
+    if not server:
+        run(server, env, "all", 2)
+
+
+if __name__ == "__main__":
+    if (__file__ != "/fixture/full.py" or not Path("/visual-app").is_file()
+            or os.environ.get("XDG_RUNTIME_DIR") != "/tmp/runtime" or len(sys.argv) != 1
+            or os.environ.get("DISPLAY") != ":37" or os.environ.get("GDK_BACKEND") != "x11"
+            or os.environ.get("XDG_SESSION_TYPE") != "x11"):
+        raise SystemExit("requires the isolated X11 launcher")
+    with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
+        require(line(login) == "ready", "missing private login")
+        suite(None)
