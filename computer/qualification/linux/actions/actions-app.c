@@ -13,6 +13,7 @@ static GtkTextBuffer *buffer;
 static unsigned presses, writes, guards;
 static gboolean ready, buttons;
 static GtkBox *panel;
+static GtkWidget *popup;
 
 static gboolean valid(unsigned clicks, unsigned changes, unsigned other,
                       const char *text) {
@@ -76,6 +77,16 @@ static void command(const char *name) {
     } else if (!strcmp(name, "status")) {
         printf("STATUS %u %u %u %d\n", presses, writes, guards, active());
         return;
+    } else if (buttons && !popup && !strcmp(name, "popup")) {
+        popup = gtk_popover_new();
+        gtk_popover_set_autohide(GTK_POPOVER(popup), FALSE);
+        gtk_popover_set_child(GTK_POPOVER(popup), gtk_label_new("Private popup"));
+        gtk_widget_set_parent(popup, target);
+        gtk_popover_popup(GTK_POPOVER(popup));
+    } else if (buttons && popup && !strcmp(name, "dismiss")) {
+        gtk_popover_popdown(GTK_POPOVER(popup));
+        gtk_widget_unparent(popup);
+        popup = NULL;
     } else if (buttons && !strcmp(name, "secure")) {
         GtkWidget *field = gtk_password_entry_new();
         gtk_editable_set_text(GTK_EDITABLE(field), "dummy");

@@ -1,16 +1,54 @@
 """Local builds only on a new, empty Sway in a private PID and network namespace."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
 import sys
 
 from check_computer_session import require
-from driver import HERE, MODE, child
-from qualify_computer_actions import Session, line
+from driver import HERE, MODE, child, until
+from qualify_computer_actions import Session, change, line
 from qualify_computer_buttons import drive, observe
 from wayland import Sway
 
 AREAS = [(4, 4, 396, 108), (4, 116, 396, 220)]
+
+
+def generation(server, key):
+    row, = server.windows()
+    require(row["id"] == key and row["visible"] and row["is_focused"], "unexpected toplevel change")
+    return row["scene"]
+
+
+@contextmanager
+def obstruction(app, kind):
+    if kind == "layer":
+        with child(["/layer", "--isolated"]) as guard:
+            require(line(guard) == "LAYER", "non-grabbing overlay missing")
+            yield
+    else:
+        change(app, "popup")
+        yield
+        change(app, "dismiss")
+
+
+def obscure(server, app, client, key, case):
+    kind, when = case.split("-")
+    previous = generation(server, key)
+    require(type(previous) is int and previous > 0, "missing initial compositor proof")
+    if when != "before":
+        ref = observe(client, 400, 224, 1, AREAS)
+        click = {"click": {"target": {"pixel": dict(observation=ref, x=200, y=56)}}}
+    with obstruction(app, kind):
+        until(lambda: generation(server, key) is None)
+        if when != "return":
+            client.call({"observe": client.window} if when == "before" else click, error=True)
+    until(lambda: generation(server, key) is not None)
+    require(generation(server, key) > previous, "surface transition was lost")
+    if when == "return":
+        client.call(click, error=True)
+    client.stop(close=False)
+    return 0
 
 
 def run(server, env, case):
@@ -21,7 +59,14 @@ def run(server, env, case):
         key = server.opened(app.pid)
         with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
             client = Session(helper, require_visual=True)
-            if case == "lock":
+            if case == "stock":
+                require(generation(server, key) is None, "expected unmodified Sway")
+                client.call({"observe": client.window}, error=True)
+                client.stop(close=False)
+                count = 0
+            elif case.startswith(("popup-", "layer-")):
+                count = obscure(server, app, client, key, case)
+            elif case == "lock":
                 MODE.write_text("locked")
                 client.call({"observe": client.window}, error=True)
                 client.stop(close=False)
@@ -57,7 +102,8 @@ if __name__ == "__main__":
     if (__file__ != "/fixture/sway.py" or not Path("/helper").is_file()
             or os.environ.get("XDG_RUNTIME_DIR") != "/tmp/runtime" or "DISPLAY" in os.environ
             or os.environ.get("WAYLAND_DISPLAY") != "wayland-1" or os.environ.get("GDK_BACKEND") != "wayland"
-            or len(sys.argv) != 2 or not sys.argv[1].isdecimal() or int(sys.argv[1]) <= 1):
+            or len(sys.argv) != 3 or sys.argv[2] not in ("stock", "sway")
+            or not sys.argv[1].isdecimal() or int(sys.argv[1]) <= 1):
         raise SystemExit("requires the isolated Sway launcher")
     with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
         require(line(login) == "ready", "missing private login")
@@ -65,7 +111,11 @@ if __name__ == "__main__":
         env = {k: os.environ[k] for k in ("DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_TYPE",
                                           "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
         env["SWAYSOCK"] = str(server.path)
-        for case in ("deny", "click", "margin", "stale", "relist", "duplicate", "rename",
+        if sys.argv[2] == "stock":
+            run(server, env, "stock")
+            raise SystemExit(0)
+        for case in ("layer-before", "layer-after", "layer-return",
+                     "popup-before", "popup-after", "popup-return", "deny", "click", "margin", "stale", "relist", "duplicate", "rename",
                      "disable", "focus", "secure-before", "secure", "lock", "overlap", "return", "lost"):
             print("Checking", case)
             run(server, env, case)

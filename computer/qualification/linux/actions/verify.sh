@@ -12,6 +12,9 @@ if [[ $# == 2 && $mode == x11 && $2 == --approve-local-buttons ]]; then
 elif [[ $# == 2 && $mode == x11 && $2 == --approve-local-actions ]]; then
     mode=full
     ulimit -c 0
+elif [[ $# == 3 && $mode == wayland && $2 == --check-stock-sway && $3 == sway ]]; then
+    mode=stock
+    ulimit -c 0
 elif [[ $# == 3 && $mode == wayland && $2 == --approve-local-actions && $3 == sway ]]; then
     mode=sway
     ulimit -c 0
@@ -30,7 +33,7 @@ esac
 # Build the standalone host target locally. Only mount the executable in
 # the private desktop. The helper has no GTK build or runtime dependency.
 work=$(mktemp -d)
-trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry" "$work/source" "$work/visual-app"; rmdir -- "$work"' EXIT
+trap 'rm -f -- "$work/actions-app" "$work/guard" "$work/reads" "$work/registry" "$work/source" "$work/visual-app" "$work/layer"; rmdir -- "$work"' EXIT
 cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/actions-app.c \
     -o "$work/actions-app" $(pkg-config --cflags --libs gtk4)
 env -i "$work/actions-app" --check
@@ -43,7 +46,13 @@ if [[ $mode == full || $mode == sway ]]; then
     sha256sum "$work/visual-app"
     extra+=(--ro-bind "$work/visual-app" /visual-app)
 fi
-if [[ $mode == refusal || $mode == source || $mode == sway ]]; then
+if [[ $mode == sway ]]; then
+    cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/layer.c \
+        -o "$work/layer" $(pkg-config --cflags --libs gtk4-layer-shell-0 gtk4)
+    sha256sum "$work/layer"
+    extra+=(--ro-bind "$work/layer" /layer)
+fi
+if [[ $mode == refusal || $mode == source || $mode == sway || $mode == stock ]]; then
     cc -std=c17 -O2 -Wall -Wextra -Werror computer/qualification/linux/actions/registry.c \
         -o "$work/registry" $(pkg-config --cflags --libs wayland-client)
     env -i "$work/registry" --check
@@ -77,7 +86,7 @@ import sys
 
 sys.path.insert(0, "scripts")
 from test_computer_fixture import build
-helper, digest = build(sys.argv[1], session=True, actions=True, visual=sys.argv[2] in ("buttons", "refusal", "sway", "full"))
+helper, digest = build(sys.argv[1], session=True, actions=True, visual=sys.argv[2] in ("buttons", "refusal", "sway", "full", "stock"))
 print("Local helper SHA-256", digest, file=sys.stderr)
 print(helper)
 PY

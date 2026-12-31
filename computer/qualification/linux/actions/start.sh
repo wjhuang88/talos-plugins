@@ -28,10 +28,10 @@ if [[ $1 == full ]]; then
     exec python3 -Bu /fixture/full.py
 elif [[ $1 == buttons ]]; then
     exec python3 -Bu /fixture/buttons.py
-elif [[ $1 == wayland || $1 == refusal || $1 == source || $1 == sway ]]; then
+elif [[ $1 == wayland || $1 == refusal || $1 == source || $1 == sway || $1 == stock ]]; then
     if [[ -x /sway ]]; then
         printf "xwayland disable\ndefault_border none\nfocus_follows_mouse no\nmouse_warping none\n" > /tmp/sway.conf
-        if [[ $1 == source || $1 == sway ]]; then
+        if [[ $1 == source || $1 == sway || $1 == stock ]]; then
             printf "for_window [app_id=\".*\"] floating enable, resize set width 400 px height 224 px, move position center\n" >> /tmp/sway.conf
         fi
         WLR_BACKENDS=x11 WLR_RENDERER=pixman /sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
@@ -48,11 +48,11 @@ elif [[ $1 == wayland || $1 == refusal || $1 == source || $1 == sway ]]; then
     test -S /tmp/runtime/wayland-1
     export GDK_BACKEND=wayland WAYLAND_DISPLAY=wayland-1
     unset DISPLAY
-    if [[ $1 == refusal || $1 == source || $1 == sway ]]; then
+    if [[ $1 == refusal || $1 == source || $1 == sway || $1 == stock ]]; then
         export XDG_SESSION_TYPE=wayland
         /registry --isolated-registry "$compositor"
-        if [[ $1 == sway ]]; then
-            exec python3 -Bu /fixture/sway.py "$compositor"
+        if [[ $1 == sway || $1 == stock ]]; then
+            exec python3 -Bu /fixture/sway.py "$compositor" "$1"
         fi
         if [[ $1 == source ]]; then
             exec python3 -Bu /fixture/source.py "$compositor"
