@@ -10,7 +10,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from check_computer_notices import ACTION_FEATURES, TARGETS as FEATURES, notice_path, runtime_dependencies
+from check_computer_notices import (ACTION_FEATURES, TARGETS as FEATURES, VISUAL_FEATURES,
+                                    notice_path, runtime_dependencies)
 from check_language_set import REPO, check_tbnd
 
 COMPUTER = REPO / "computer"
@@ -29,16 +30,18 @@ TARGETS = {
 }
 
 
-def build(target, *, session=False, target_dir=COMPUTER / "target", actions=False):
+def build(target, *, session=False, target_dir=COMPUTER / "target", actions=False, visual=False):
     host = subprocess.check_output(["rustc", "-vV"], cwd=COMPUTER, text=True)
     # The hosted Linux runners use a GNU compiler and run same-CPU musl builds.
     expected_host = target.removesuffix("-musl") + "-gnu" if target.endswith("-musl") else target
     if target not in TARGETS or f"host: {expected_host}" not in host.splitlines():
         raise ValueError("expected a supported native runner")
-    return compile_helper(target, session, target_dir, actions=actions)
+    return compile_helper(target, session, target_dir, actions=actions, visual=visual)
 
 
-def compile_helper(target, session, target_dir, *, actions=False):
+def compile_helper(target, session, target_dir, *, actions=False, visual=False):
+    if visual and (not actions or target not in VISUAL_FEATURES):
+        raise ValueError("expected an isolated visual profile")
     if actions and (not session or target not in ACTION_FEATURES):
         raise ValueError("expected a supported action profile")
     # Keep the compiler's local Cargo cache and checkout out of the uploaded fixture.
@@ -51,7 +54,10 @@ def compile_helper(target, session, target_dir, *, actions=False):
     env = os.environ | {"CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--no-default-features", "--target", target]
     if session:
-        common.extend(["--features", ACTION_FEATURES[target] if actions else FEATURES[target]])
+        profiles = VISUAL_FEATURES if visual else ACTION_FEATURES if actions else FEATURES
+        common.extend(["--features", profiles[target]])
+    if visual and target.endswith("-apple-darwin"):
+        env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
     subprocess.run(["cargo", "build", "--release", "--target-dir", target_dir, *common],
                    cwd=COMPUTER, env=env, check=True)
     notices = notice_path(target) if session else NOTICES
@@ -67,6 +73,11 @@ def compile_helper(target, session, target_dir, *, actions=False):
     for path in (cargo, REPO, target_dir):
         if any(name.encode() in data for name in (str(path), path.as_posix())):
             raise ValueError("local build path in Computer fixture")
+    if visual and target.endswith("-apple-darwin"):
+        load = subprocess.check_output(["/usr/bin/xcrun", "vtool", "-show-build", helper], text=True)
+        minimum = [line.split() for line in load.splitlines() if line.strip().startswith("minos ")]
+        if minimum != [["minos", "15.0"]]:
+            raise ValueError("unexpected minimum macOS version")
     return helper, sha256(data).hexdigest()
 
 
@@ -233,9 +244,10 @@ def qualify(target):
             print(f"{TARGETS[target]}={row}", file=output)
 
 
-def package_session(target, helper, archive, *, actions=False):
+def package_session(target, helper, archive, *, actions=False, visual=False):
+    command = "computer-visual" if visual else "computer-actions" if actions else "computer"
     subprocess.run(["cargo", "run", "--locked", "-p", "talos-plugin-package", "--",
-                    "computer-actions" if actions else "computer", target, helper, archive], cwd=REPO, check=True)
+                    command, target, helper, archive], cwd=REPO, check=True)
     return check(archive, target, helper, session=True, actions=actions)
 
 
@@ -251,32 +263,34 @@ def check_intel_build(target):
         print(f"Build only {APPLE_SILICON} -> {target} helper {checksum} archive {digest}")
 
 
-def check_session(target, output=None, *, actions=False):
+def check_session(target, output=None, *, actions=False, visual=False):
+    if visual and (not actions or target not in VISUAL_FEATURES):
+        raise ValueError("unsupported visual target")
     from check_computer_session import handshake, record
-    helper, tested = build(target, session=True, actions=actions)
+    helper, tested = build(target, session=True, actions=actions, visual=visual)
     # The only executable under test is the one built locally in this checkout.
     handshake(helper)
     if actions:
-        handshake(helper, actions=True, visual=target == WINDOWS)
+        handshake(helper, actions=True, visual=target == WINDOWS, buttons=visual)
     with TemporaryDirectory() as temp:
         version = "0.2.0" if actions else "0.1.0"
         archive = Path(temp) / f"talos-computer-{version}-{target}.tbnd"
-        digest = package_session(target, helper, archive, actions=actions)
+        digest = package_session(target, helper, archive, actions=actions, visual=visual)
         if (actions or target in (WINDOWS, APPLE_SILICON, INTEL_MAC)) and output is not None:
             # Recompile into an empty directory before emitting a handoff record.
             platform = "Windows" if target == WINDOWS else target
-            rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build", actions=actions)
+            rebuilt, second = build(target, session=True, target_dir=Path(temp) / "build", actions=actions, visual=visual)
             if second != tested or rebuilt.read_bytes() != helper.read_bytes():
                 raise ValueError(f"{platform} helper rebuild differs: {tested} vs {second}")
             copy = Path(temp) / "rebuilt.tbnd"
-            if package_session(target, rebuilt, copy, actions=actions) != digest or copy.read_bytes() != archive.read_bytes():
+            if package_session(target, rebuilt, copy, actions=actions, visual=visual) != digest or copy.read_bytes() != archive.read_bytes():
                 raise ValueError(f"{platform} session archive rebuild differs")
             print(f"Reproduced {platform} session helper {tested} and archive {digest}")
         if sha256(helper.read_bytes()).hexdigest() != tested:
             raise ValueError("session helper changed")
         print(f"Checked local Computer {target} helper {tested} archive {digest}")
         if output is not None:
-            data = record(target, helper, archive, tested, digest, actions=actions)
+            data = record(target, helper, archive, tested, digest, actions=actions, visual=visual)
             encoded = json.dumps(data, indent=2) + "\n"
             output.mkdir(mode=0o700, parents=True)
             with (output / archive.name).open("xb") as bundle:
@@ -295,13 +309,14 @@ if __name__ == "__main__":
     mode.add_argument("--recordings", type=Path, help="save examples to a new private directory")
     mode.add_argument("--session", action="store_true", help="check a local no-device candidate")
     mode.add_argument("--actions", action="store_true", help="check both modes of a native 0.2.0 build")
+    mode.add_argument("--visual", action="store_true", help="check the separate native button profile without capture")
     mode.add_argument("--build-only", action="store_true", help="cross-build Intel Mac on Apple Silicon")
     parser.add_argument("--output", type=Path, help="new candidate directory for --session or --actions")
     args = parser.parse_args()
-    if args.session or args.actions:
-        check_session(args.target, args.output, actions=args.actions)
+    if args.session or args.actions or args.visual:
+        check_session(args.target, args.output, actions=args.actions or args.visual, visual=args.visual)
     elif args.output is not None:
-        parser.error("--output requires --session or --actions")
+        parser.error("--output requires --session, --actions or --visual")
     elif args.build_only:
         check_intel_build(args.target)
     elif args.recordings is None:

@@ -109,8 +109,10 @@ pub(super) fn selected() -> bool {
             // Build profile label for the packager, never a source or trust check.
             #[cfg(target_os = "windows")]
             std::hint::black_box(b"talos-computer/windows-actions/0.2.0");
-            #[cfg(target_os = "macos")]
+            #[cfg(all(target_os = "macos", not(feature = "macos-visual")))]
             std::hint::black_box(b"talos-computer/macos-actions/0.2.0");
+            #[cfg(all(target_os = "macos", feature = "macos-visual"))]
+            std::hint::black_box(b"talos-computer/macos-visual/0.2.0");
             #[cfg(target_os = "linux")]
             std::hint::black_box(b"talos-computer/linux-actions/0.2.0");
             true

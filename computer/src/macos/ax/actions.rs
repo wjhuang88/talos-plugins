@@ -1,5 +1,5 @@
-//! Targeted AX operations for one standard foreground window. Never use
-//! a system-wide AX element, a screen recording API or synthesized input.
+//! Targeted AX operations for one standard foreground window. Only the
+//! separate screen adapter may acquire pixels. No synthesized input.
 use super::{Element, trusted};
 use crate::{
     WriteOutcome,
@@ -20,6 +20,8 @@ use std::{
 
 mod dispatch;
 mod geometry;
+#[cfg(feature = "macos-visual")]
+mod screen;
 use geometry::Bounds;
 
 #[derive(Clone, PartialEq)]
@@ -238,7 +240,52 @@ impl Application {
 impl Provider for Application {
     type State = State;
     type Child = Child;
+    #[cfg(not(feature = "macos-visual"))]
     type Layout = ();
+    #[cfg(feature = "macos-visual")]
+    type Layout = screen::Layout;
+
+    #[cfg(feature = "macos-visual")]
+    fn visual_inputs(&self) -> Option<crate::domain::session::actions::visual::Inputs> {
+        screen::profile()
+    }
+
+    #[cfg(feature = "macos-visual")]
+    fn layout(&self, state: &State, current: impl Fn() -> bool) -> Option<Self::Layout> {
+        screen::Layout::read(self, state, current)
+    }
+
+    #[cfg(feature = "macos-visual")]
+    fn current_layout(
+        &self,
+        state: &State,
+        saved: &Self::Layout,
+        current: impl Fn() -> bool,
+    ) -> bool {
+        self.layout(state, current).as_ref() == Some(saved)
+    }
+
+    #[cfg(feature = "macos-visual")]
+    fn capture(
+        &self,
+        state: &State,
+        saved: &Self::Layout,
+        current: impl Fn() -> bool,
+    ) -> Option<crate::domain::session::actions::visual::Capture> {
+        saved.capture(self, state, current)
+    }
+
+    #[cfg(feature = "macos-visual")]
+    fn deliver(
+        &self,
+        state: &State,
+        saved: &Self::Layout,
+        gesture: crate::domain::session::actions::input::Gesture<'_>,
+        current: impl Fn() -> bool,
+        live: impl Fn() -> bool,
+    ) -> WriteOutcome {
+        saved.click(self, state, gesture, current, live)
+    }
 
     fn state(&self, parent: &Element) -> Option<State> {
         let app = self.root.as_ref()?;

@@ -6,6 +6,50 @@ use super::{
 };
 use std::rc::{Rc, Weak};
 
+/// None at negotiation means semantic only. Even an empty set here
+/// supports observe. Never obtain new grants by probing during dispatch.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Inputs {
+    pub(crate) click: bool,
+    pub(crate) scroll: bool,
+    pub(crate) type_text: bool,
+    pub(crate) press_key: bool,
+}
+
+impl Inputs {
+    #[cfg(any(test, target_os = "windows"))]
+    pub(crate) const ALL: Self = Self {
+        click: true,
+        scroll: true,
+        type_text: true,
+        press_key: true,
+    };
+
+    pub(super) fn advertise(self, caps: &mut Vec<&'static str>) {
+        caps.push("observe");
+        for (enabled, name) in [
+            (self.click, "click"),
+            (self.scroll, "scroll"),
+            (self.type_text, "type_text"),
+            (self.press_key, "press_key"),
+        ] {
+            if enabled {
+                caps.push(name);
+            }
+        }
+    }
+
+    pub(super) fn allows(self, gesture: super::Gesture<'_>) -> bool {
+        use super::Gesture;
+        match gesture {
+            Gesture::Click(..) => self.click,
+            Gesture::Scroll(..) => self.scroll,
+            Gesture::Insert(_) => self.type_text,
+            Gesture::Press(_) => self.press_key,
+        }
+    }
+}
+
 pub(crate) const MAX_PNG: usize = 2 * 1024 * 1024;
 
 // Bind every direct provider child to exactly one native leaf. A virtual
@@ -46,7 +90,7 @@ pub(crate) struct Capture {
 }
 
 impl Capture {
-    // The native adapter only accepts the in-memory output of its own Windows
+    // The native adapter only accepts the in-memory output of its own
     // PNG encoder. Check the framing and dimensions again at the handoff.
     fn valid(&self) -> bool {
         let data = &self.png;

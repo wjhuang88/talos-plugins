@@ -25,6 +25,10 @@ ACTION_FEATURES = {
     "aarch64-apple-darwin": "macos-actions",
     "x86_64-apple-darwin": "macos-actions",
 }
+VISUAL_FEATURES = {
+    "aarch64-apple-darwin": "macos-visual",
+    "x86_64-apple-darwin": "macos-visual",
+}
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 PLATFORMS = {"windows-uia": "Windows", "macos-ax": "macOS", "atspi": "Linux"}
 
@@ -116,6 +120,8 @@ def inventory():
         entries = graph(target, feature, checksums)
         if target in ACTION_FEATURES and graph(target, ACTION_FEATURES[target], checksums) != entries:
             raise ValueError(f"{target} action dependencies require a separate notice review")
+        if target in VISUAL_FEATURES and graph(target, VISUAL_FEATURES[target], checksums) != entries:
+            raise ValueError(f"{target} visual dependencies require a separate notice review")
         for key, details in entries.items():
             rows.setdefault((key, *details), []).append(target)
     return rows

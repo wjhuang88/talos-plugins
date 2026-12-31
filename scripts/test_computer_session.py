@@ -22,6 +22,71 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 
 class SessionTests(unittest.TestCase):
+    def test_visual_workflow_is_a_separate_manual_grant(self):
+        text = (WORKSPACE.parent / ".github/workflows/qualify-computer-visual.yml").read_text()
+        self.assertEqual(text.split("on:\n", 1)[1].splitlines()[0], "  workflow_dispatch:")
+        for gate in ("default: false", "permissions:\n  contents: read", "github.ref_protected",
+                     "inputs.approve_local_buttons == true", "github.event_name == 'workflow_dispatch'",
+                     "github.ref == 'refs/heads/main'", "github.repository_id == '1492908369'",
+                     "github.actor_id == '6157210'", "github.triggering_actor == 'wjhuang88'",
+                     "persist-credentials: false", 'test "$RUNNER_ENVIRONMENT" = github-hosted',
+                     "--hosted-appkit --approve-local-buttons"):
+            self.assertIn(gate, text)
+        for forbidden in ("-artifact@", "pull_request", "sudo", "secrets.", "--session"):
+            self.assertNotIn(forbidden, text)
+        passive = (WORKSPACE.parent / ".github/workflows/computer.yml").read_text()
+        self.assertNotIn("--approve-local-buttons", passive)
+
+    def test_visual_readback_checks_mask_color_orientation_and_png_integrity(self):
+        from qualify_computer_buttons import verify_mask
+
+        def chunk(name, data):
+            return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name+data))
+
+        areas = [(4, 8, 32, 32), (48, 96, 72, 124)]
+        raw = bytearray((3*200+1)*150)
+        raw[20*601+1+11*3+2] = 255
+        raw[110*601+1+54*3+1] = 255
+
+        def image(pixels):
+            return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 200, 150, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(pixels, level=0)) + chunk(b"IEND", b""))
+
+        png = image(raw)
+        verify_mask(png, 200, 150, areas)
+        for wrong in (png[:-1], png+b"!", png[:32]+b"!!"+png[34:], image(raw + b"\0"),
+                      image(b"\0"*len(raw)), image(b"\0\xff"+raw[2:])):
+            with self.assertRaises(ValueError):
+                verify_mask(wrong, 200, 150, areas)
+        with self.assertRaises(ValueError):
+            verify_mask(png, 200, 150, areas[::-1])
+
+    def test_button_denial_never_sends_observe_or_gesture(self):
+        from qualify_computer_buttons import drive
+        client = Mock()
+        self.assertEqual(drive(client, Mock(), "deny", 400, 232, 1, []), 0)
+        self.assertEqual(client.mock_calls, [call.stop()])
+
+    def test_visual_artifacts_are_bound_to_the_build_profile(self):
+        from check_computer_session import VISUAL_FEATURES, inspect_visual
+        env = dict(SOURCE="a" * 40, GITHUB_RUN_ID="9", GITHUB_RUN_ATTEMPT="1")
+        with (TemporaryDirectory() as temp, patch.dict("os.environ", env),
+              patch("check_computer_session.inspect_candidate") as check):
+            root = Path(temp)
+            for target in VISUAL_FEATURES:
+                with self.assertRaises(ValueError):
+                    inspect_visual("kit", root)
+                (root / f"computer-visual-{target}-1").mkdir()
+            inspect_visual("kit", root)
+            self.assertEqual(check.call_count, len(VISUAL_FEATURES))
+            self.assertTrue(all(args.kwargs == {"actions": True, "visual": True}
+                                for args in check.call_args_list))
+            (root / "computer-visual-unexpected-1").mkdir()
+            with self.assertRaises(ValueError):
+                inspect_visual("kit", root)
+        with self.assertRaises(ValueError):
+            check_session(WINDOWS, actions=True, visual=True)
+
     def test_semantic_workflow_exercises_only_matching_manual_source_builds(self):
         workflow = WORKSPACE.parent / ".github/workflows/qualify-computer-semantic.yml"
         text = workflow.read_text()
@@ -150,6 +215,16 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             env.update(RUNNER_ARCH=cpu, COMPUTER_TARGET=target)
             with patch.dict("os.environ", env, clear=True):
                 ax.verify_hosted(target, source)
+                with self.assertRaises(ValueError):
+                    ax.verify_hosted(target, source, visual=True)
+                workflow = env["GITHUB_WORKFLOW_REF"].replace("semantic", "visual")
+                with patch.dict("os.environ", GITHUB_WORKFLOW_REF=workflow):
+                    with self.assertRaises(ValueError):
+                        ax.verify_hosted(target, source, visual=True)
+                    with patch.dict("os.environ", APPROVE_LOCAL_BUTTONS="true"):
+                        ax.verify_hosted(target, source, visual=True)
+                        with self.assertRaises(ValueError):
+                            ax.verify_hosted(target, source)
                 with self.assertRaises(ValueError):
                     ax.verify_hosted(target, "c" * 40)
             for key in env:
@@ -593,9 +668,10 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             self.assertEqual(journal.read_bytes(), b"unresolved")
 
     def test_desktop_handoff_requires_fresh_identical_build_and_package(self):
-        profiles = [(WINDOWS, False), (APPLE_SILICON, False), (INTEL_MAC, False)]
-        profiles.extend((target, True) for target in ACTION_FEATURES)
-        for (platform, actions), mismatch in product(profiles, ("helper", "archive", None)):
+        profiles = [(target, False, False) for target in (WINDOWS, APPLE_SILICON, INTEL_MAC)]
+        profiles.extend((target, True, False) for target in ACTION_FEATURES)
+        profiles.extend((target, True, True) for target in (APPLE_SILICON, INTEL_MAC))
+        for (platform, actions, expected_visual), mismatch in product(profiles, ("helper", "archive", None)):
             with (self.subTest(platform=platform, mismatch=mismatch), TemporaryDirectory() as temp,
                   patch("test_computer_fixture.build") as build,
                   patch("test_computer_fixture.package_session") as package,
@@ -607,7 +683,8 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
 
                 expected_actions = actions
 
-                def compile_helper(target, *, session, actions, target_dir=None):
+                def compile_helper(target, *, session, actions, visual, target_dir=None):
+                    self.assertEqual(visual, expected_visual)
                     self.assertEqual(actions, expected_actions)
                     self.assertEqual(target, platform)
                     self.assertTrue(session)
@@ -618,7 +695,8 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                     path.write_bytes(b"changed" if target_dir and mismatch == "helper" else b"helper")
                     return path, digest(path)
 
-                def pack(target, helper, archive, *, actions):
+                def pack(target, helper, archive, *, actions, visual):
+                    self.assertEqual(visual, expected_visual)
                     self.assertEqual(actions, expected_actions)
                     self.assertEqual(helper.read_bytes(), b"helper")
                     archive.write_bytes(b"changed" if package.call_count == 2 and mismatch == "archive"
@@ -630,18 +708,18 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                 receipt = output / f"{platform}.json"
                 if mismatch:
                     with self.assertRaisesRegex(ValueError, "rebuild differs"):
-                        check_session(platform, output, actions=actions)
+                        check_session(platform, output, actions=actions, visual=expected_visual)
                     record.assert_not_called()
                     self.assertFalse(output.exists())
                 else:
-                    check_session(platform, output, actions=actions)
+                    check_session(platform, output, actions=actions, visual=expected_visual)
                     record.assert_called_once()
                     self.assertTrue(receipt.is_file())
                     version = "0.2.0" if actions else "0.1.0"
                     self.assertEqual((output / f"talos-computer-{version}-{platform}.tbnd").read_bytes(), b"package")
                 calls = [call(root / "helper.exe")]
                 if actions:
-                    calls.append(call(root / "helper.exe", actions=True, visual=platform == WINDOWS))
+                    calls.append(call(root / "helper.exe", actions=True, visual=platform == WINDOWS, buttons=expected_visual))
                 self.assertEqual(handshake.call_args_list, calls)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(package.call_count, 1 if mismatch == "helper" else 2)
@@ -697,7 +775,12 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             with self.subTest(platform=platform), TemporaryDirectory() as temp:
                 self.check_action_report(Path(temp), platform, profile)
 
-    def check_action_report(self, root, platform, profile):
+        from check_computer_session import VISUAL_FEATURES
+        for platform, profile in VISUAL_FEATURES.items():
+            with self.subTest(platform=platform), TemporaryDirectory() as temp:
+                self.check_action_report(Path(temp), platform, profile, visual=True)
+
+    def check_action_report(self, root, platform, profile, visual=False):
         from check_computer_session import candidate_report
         archive = root / f"talos-computer-0.2.0-{platform}.tbnd"
         archive.write_bytes(b"test")
@@ -709,14 +792,16 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                     exchange={"--actions": EXCHANGE, "--session": EXCHANGE}, device=False, installed_host=False)
         args = (root, platform, data["source"], "9", "1")
         receipt.write_text(json.dumps(data))
-        self.assertIn("talos-computer 0.2.0", candidate_report(*args, actions=True)[2])
+        self.assertIn("talos-computer 0.2.0", candidate_report(*args, actions=True, visual=visual)[2])
         with self.assertRaises(ValueError):
             candidate_report(*args)
+        with self.assertRaises(ValueError):
+            candidate_report(*args, actions=True, visual=not visual)
         for wrong in [dict(feature=TARGETS[platform]), dict(feature="other-actions"), dict(exchange=EXCHANGE),
                       dict(exchange={"--actions": EXCHANGE}), dict(device=True), dict(sha256="a" * 64)]:
             receipt.write_text(json.dumps(data | wrong))
             with self.assertRaises(ValueError):
-                candidate_report(*args, actions=True)
+                candidate_report(*args, actions=True, visual=visual)
 
     def test_require_exact_source_kit_report_and_no_device_claim(self):
         for target, feature in TARGETS.items():

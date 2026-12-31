@@ -182,3 +182,60 @@ original helper PID from another account. Record the console UID transition,
 helper exit and whether the driver was still holding the pipe. The helper
 must exit without a driver timeout or EOF. A disconnect after dispatch
 leaves the effect uncertain; do not retry the write.
+
+## Isolated button images
+
+The opt-in `macos-visual` build requires macOS 15 or later and the matching
+native developer tools. It uses the same locked Rust crates as `macos-actions`.
+The additional source is the in-tree Objective-C bridge to Apple's
+ScreenCaptureKit, CoreGraphics and Foundation. No framework is redistributed.
+Use a fresh checkout and Rust 1.99.0. Substitute `x86_64-apple-darwin` on
+native Intel. Use different output directories for every profile.
+
+```sh
+python3 -B scripts/test_computer_fixture.py aarch64-apple-darwin --visual --output target/mac-buttons
+```
+
+That check builds twice and exercises only passive exchanges. To run the
+[local driver](../../../scripts/qualify_computer_ax_actions.py) use a new
+disposable, unlocked console with existing Accessibility and Screen Recording
+access. Do not grant access to a daily login. The command separately approves
+local observation of the [new two-button app](visual-app.swift) and its
+scripted test gestures only. It never consents to model transfer. The manual
+[hosted job](../../../.github/workflows/qualify-computer-visual.yml) requires
+protected main, the named maintainer and the explicit fixture approval.
+
+```sh
+python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
+  --approve-local-buttons --output target/tested-mac-buttons
+```
+
+The driver supplies only `--actions PID` and an empty environment. The legacy
+entry still has six operations. Without recording permission the optional
+profile has seven. With access it appends `observe` then `click`. Capability
+negotiation starts no window lookup or image stream. The regular
+`macos-actions` profile always stays at seven. Never substitute the test
+package for the [semantic handoff](../../../docs/tasks/computer-actions.md#unpublished-native-packages-for-talos).
+
+Require one foreground standard window on one non-mirrored display. Match
+integral AX points with one visible opaque layer-zero window owned by the
+selected process. Reject overlaps in front, unknown roles and text fields.
+Require one or more distinct standard AX buttons. The desktop-independent
+filter selects that exact window without child windows, shadows or cursor.
+Recheck authorization immediately before the single capture. At 1× or 2×
+the image uses the original window extent. Only opaque button interiors,
+inset by four points, are copied into an otherwise black RGB PNG. Refuse
+uniform interiors and any image whose stored DEFLATE blocks exceed 2 MiB.
+No frames go to disk. Each approved point must hit the same retained button
+and invokes its AXPress once. No events are posted to the desktop.
+
+The [test cases](../../../scripts/qualify_computer_buttons.py) check denied
+capture, secure and covered windows, two asymmetric markers, zero pixels
+outside the approved mask, margins, a single click, replay, focus, layout
+and ownership of references, disabled or renamed controls, an unadvertised
+scroll and a discarded receipt. Only independent application counters can
+resolve the last case. Keep the guard count at zero. A provider can repaint
+between samples without changing its AX identity or label. Use only a
+qualified application with a faithful AX tree. Do not infer atomic checks,
+support for arbitrary surfaces, real permission transitions or installed
+host acceptance from this exercise.
