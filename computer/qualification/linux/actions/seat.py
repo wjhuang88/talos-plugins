@@ -34,8 +34,10 @@ def validate(platform):
 
 
 def guest(case):
-    platform = "x11" if case == "x11-buttons" else case
-    require(platform in ("x11", "wayland") and os.getuid() == os.geteuid() == 1000
+    require(case in ("x11", "wayland", "x11-buttons", "x11-exit", "wayland-exit"),
+            "unknown seat case")
+    platform = case.split("-")[0]
+    require(os.getuid() == os.geteuid() == 1000
             and __file__ == "/fixture/seat.py" and os.environ.get("HOME") == "/home/fixture"
             and os.environ.get("GDK_BACKEND") == platform and os.environ.get("GTK_A11Y") == "atspi"
             and os.environ.get("XDG_SESSION_TYPE") == platform
@@ -49,11 +51,15 @@ def guest(case):
             and [arg for arg in Path("/proc/cmdline").read_text().split()
                  if arg.startswith("talos.test=")] == ["talos.test=seat-" + case],
             "expected private QEMU fixture")
+    require(os.environ.get("XDG_SESSION_ID", "").isalnum()
+            and os.environ.get("DBUS_SESSION_BUS_ADDRESS", "").startswith("unix:")
+            and ";" not in os.environ["DBUS_SESSION_BUS_ADDRESS"],
+            "expected one local bus")
     expected = (":37", None) if platform == "x11" else (None, "wayland-1")
     require((os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")) == expected,
             "unexpected display")
     paths = [Path(p) for p in ("/helper", "/actions-app", "/reads", "/fixture/hash")]
-    for path in paths:
+    for path in [*paths, Path(__file__)]:
         info = path.lstat()
         require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
                 "expected a root-owned test file")
@@ -239,12 +245,11 @@ def transitions(platform):
         buttons.run(None, "deny")
         buttons.run(None, "click")
     native("success")
+    ops = ("invoke", "edit", "observe", "click") if platform == "x11" else ("invoke", "edit")
     for event in ("hint", "hint-back", "seat", "seat-back"):
-        for op in ("invoke", "edit", "observe", "click"):
+        for op in ops:
             validate(platform)
             if op in ("observe", "click"):
-                if platform != "x11":
-                    continue
                 visual(event, op == "click")
             else:
                 semantic(platform, event, op == "invoke")
@@ -258,15 +263,33 @@ def transitions(platform):
     locked_controls(platform)
 
 
+def wait_for_exit(platform):
+    # Keep the two processes, their private pipes and an unused semantic
+    # observation live. Only the external guest controller can report exit.
+    with target(platform, False) as app, session(app) as client:
+        client.select()
+        client.observe()
+        membership(app, client.process)
+        app.stdin.write(b"status\n")
+        app.stdin.flush()
+        require(line(app) == "STATUS 0 0 0 1", "unexpected effect before exit")
+        validate(platform)
+        Path("/home/fixture/observed").touch(exist_ok=False)
+        time.sleep(30)
+        raise SystemExit("guest session was not terminated")
+
+
 def run(case):
     platform = guest(case)
+    if case.endswith("-exit"):
+        wait_for_exit(platform)
+        raise SystemExit("unexpected return from exit check")
     if case == "x11-buttons":
         locked_buttons()
     else:
         transitions(platform)
     print(f"PASS seat {case}", flush=True)
-    with Path("/home/fixture/result").open("x") as result:
-        result.write("TEST_PASS\n")
+    Path("/home/fixture/passed").touch(exist_ok=False)
     time.sleep(30)
     raise SystemExit("expected guest shutdown")
 
