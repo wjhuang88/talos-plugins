@@ -488,6 +488,79 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
             self.assertEqual(calls[1:], ["rm -f " + "1".zfill(64)])
             self.assertNotEqual(launch(mode="mutate")[0], 0)
 
+    def test_full_appkit_requires_both_local_approvals(self):
+        import qualify_computer_ax_actions as ax
+        for visual, hosted, env in [(False, False, {}), (True, True, {}), (True, False, {"CI": ""}),
+                                    (True, False, {"GITHUB_ACTIONS": "true"})]:
+            with (self.subTest(visual=visual, hosted=hosted, env=env),
+                  patch.dict("os.environ", env, clear=True),
+                  patch.object(ax, "check_session") as build,
+                  self.assertRaisesRegex(ValueError, "both approvals")):
+                ax.qualify(Path("unused"), hosted=hosted, visual=visual, full=True)
+            build.assert_not_called()
+
+    def test_appkit_key_receipts_and_readback_are_independent(self):
+        import qualify_computer_appkit as mac
+        for output, good in [
+            (b"DOWN tab 1\nUP tab 1\n", True),
+            (b"DOWN tab 1\n", False),
+            (b"DOWN tab 1\nUP tab 2\n", False),
+            (b"DOWN tab 1\nUP left 1\n", False),
+            (b"UP tab 1\nDOWN tab 1\n", False),
+        ]:
+            with (self.subTest(output=output),
+                  nullcontext() if good else self.assertRaises(ValueError)):
+                mac.pair(SimpleNamespace(stdout=BytesIO(output)), "tab", 1)
+        for row, status, good in [(mac.PAIR, 0, True), (mac.ZERO, 0, False), (mac.PAIR, 1, False),
+                                  ("0 1 0 0 5 1 1 0", 0, False), (mac.PAIR + "\nextra", 0, False)]:
+            app = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(f"READBACK {row}\n".encode()),
+                                  wait=Mock(return_value=status))
+            with (self.subTest(row=row, status=status),
+                  nullcontext() if good else self.assertRaises(ValueError)):
+                mac.finish(app, mac.PAIR)
+
+    def test_appkit_ambiguous_actions_stop_without_another_request(self):
+        import qualify_computer_appkit as mac
+        for case in ("ignore-scroll", "wrong-key", "ignore-up", "lost"):
+            app = Mock()
+            app.stdout = BytesIO(b"DOWN enter 1\nUP enter 1\n")
+            client = Mock()
+            client.child.wait.return_value = 1
+            client.child.stdout = BytesIO()
+            with (self.subTest(case=case), patch.object(mac, "change"),
+                  patch.object(mac, "observe", return_value="observation")):
+                result = mac.exercise(app, client, case, 232, 2)
+                client.stop.assert_not_called()
+                if case == "lost":
+                    client.discard.assert_called_once_with({"press_key": dict(observation="observation", key="enter")})
+                    client.child.kill.assert_called_once()
+                    client.call.assert_not_called()
+                else:
+                    client.discard.assert_not_called()
+                    client.call.assert_called_once()
+                    self.assertEqual(client.call.call_args.kwargs, {"error": "indeterminate"})
+                self.assertEqual(result, "0 0 0 1 5 0 0 0" if case == "ignore-scroll" else mac.PAIR)
+
+    def test_full_appkit_covers_all_eight_pairs_on_fresh_images(self):
+        import qualify_computer_appkit as mac
+        app = Mock()
+        app.stdout = BytesIO(b"INVOKED 1\nINVOKED 2\n" + b"".join(
+            f"DOWN {key} {i}\nUP {key} {i}\n".encode() for i, key in enumerate(mac.KEYS, 1)))
+        client = Mock()
+        client.call.return_value = {"completed": {}}
+        client.observe.return_value = ("button", "edit")
+        with patch.object(mac, "observe", side_effect=range(10)) as observe:
+            self.assertEqual(mac.exercise(app, client, "all", 232, 2), "2 0 1 1 7 8 8 2")
+            self.assertEqual(observe.call_count, 10)
+            self.assertEqual(observe.call_args.args, (client, 800, 464, 2,
+                [(56, 124, 312, 204), (448, 124, 704, 204), (56, 252, 744, 300)]))
+        commands = [c.args[0] for c in client.call.call_args_list]
+        self.assertEqual([c["press_key"] for c in commands if "press_key" in c],
+                         [dict(observation=i, key=k) for i, k in enumerate(mac.KEYS, 2)])
+        self.assertEqual(commands[1], {"click": {"target": {"pixel": dict(observation=0, x=184, y=164)}}})
+        self.assertEqual(commands[-1], {"set_value": dict(target="edit", value="目标✓")})
+        client.stop.assert_called_once_with()
+
     def test_ax_driver_rejects_hosted_desktops_and_other_platforms_before_build(self):
         import qualify_computer_ax_actions as ax
         with patch.object(ax, "check_session") as build:

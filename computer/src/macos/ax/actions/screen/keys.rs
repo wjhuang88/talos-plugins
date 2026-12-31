@@ -31,8 +31,13 @@ impl Pair {
         let (token, hex) = id.rsplit_once('-')?;
         let receipt = Receipt::parse(token)?;
         let tag = u64::from_str_radix(hex, 16).ok()?;
-        (hex == format!("{tag:016x}") && receipt.initial() == (tag == 0))
-            .then_some(Self { receipt, tag })
+        (hex == format!("{tag:016x}")
+            && if receipt.initial() {
+                tag == 0
+            } else {
+                tag >> 48 == 0x544b
+            })
+        .then_some(Self { receipt, tag })
     }
 
     pub(super) fn read(child: &Element, window: &Element) -> Option<Self> {
@@ -50,8 +55,8 @@ impl Pair {
     pub(super) fn next(self, key: Key) -> Option<Self> {
         let mut bytes = [0; 8];
         getrandom::fill(&mut bytes).ok()?;
-        let tag = u64::from_ne_bytes(bytes);
-        if tag == 0 || tag == self.tag {
+        let tag = 0x544b_0000_0000_0000 | (u64::from_ne_bytes(bytes) >> 16);
+        if tag == self.tag {
             return None;
         }
         Some(Self {
@@ -181,7 +186,7 @@ mod tests {
         for mismatch in [
             format!("talos-key.receipt-1-left-{:016x}", expected.tag),
             format!("talos-key.receipt-2-right-{:016x}", expected.tag),
-            format!("talos-key.receipt-1-right-{:016x}", !expected.tag),
+            format!("talos-key.receipt-1-right-{:016x}", expected.tag ^ 1),
         ] {
             assert!(Pair::parse(&mismatch) != Some(expected));
         }
