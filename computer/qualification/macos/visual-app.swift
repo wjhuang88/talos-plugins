@@ -90,7 +90,8 @@ func placement(_ visible: NSRect, _ size: NSSize) -> NSPoint? {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.announce() }
             return
         }
-        guard window.makeFirstResponder(button), window.firstResponder === button
+        guard NSApp.activationPolicy() == .accessory, window.level == .normal,
+              window.makeFirstResponder(button), window.firstResponder === button
             else { exit(1) }
         window.displayIfNeeded()
         let h = Int(window.frame.height)
@@ -167,7 +168,10 @@ case ["--check"]:
 case ["--isolated"]:
     MainActor.assumeIsolated {
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
+        // Start the disposable window without registering a Dock item.
+        // No changes to other applications or the desktop.
+        guard app.setActivationPolicy(.accessory), app.activationPolicy() == .accessory
+            else { exit(1) }
         let scene = Buttons()
         scene.run()
     }

@@ -248,6 +248,15 @@ negotiation starts no window lookup or image stream. The regular
 `macos-actions` profile always stays at seven. Never substitute the test
 package for the [semantic handoff](../../../docs/tasks/computer-actions.md#unpublished-native-packages-for-talos).
 
+The disposable visual fixture uses the AppKit
+[accessory policy](https://developer.apple.com/documentation/appkit/nsapplication/activationpolicy-swift.enum/accessory)
+before creating its window. This avoids registering a new Dock item
+during each short test. Reject a failed policy change. The window
+must still be active, key, main and at normal level when the fixture
+reports readiness. The helper checks foreground AX ownership and
+every preceding intersection independently. No application can
+authorize capture by reporting its own visibility.
+
 Require one foreground standard window on one non-mirrored display. Match
 integral AX points with one visible opaque layer-zero window owned by the
 selected process. Reject overlaps in front, unknown roles and text fields.
