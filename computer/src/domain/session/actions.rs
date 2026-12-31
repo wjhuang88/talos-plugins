@@ -23,7 +23,7 @@ pub(crate) mod input;
 pub(crate) mod pixels;
 pub(crate) mod visual;
 use input::{Gesture, Key, Target};
-use visual::{Capture, Image, Inputs};
+use visual::{Capture, Image};
 
 const LIFETIME: Duration = Duration::from_secs(30);
 pub(crate) const MAX_CONTROLS: usize = 32;
@@ -150,10 +150,10 @@ pub(crate) trait Provider: Desktop {
     fn state(&self, parent: &Self::Handle) -> Option<Self::State>;
     // Async adapters bound each exchange, including the last native dispatch.
     fn begin(&self, _deadline: Instant) {}
-    // Passive negotiation. Some means the attachment path supports observe.
-    // Gestures must be selected individually, even on image-capable systems.
-    fn visual_inputs(&self) -> Option<Inputs> {
-        None
+    // Passive negotiation. The provider can only offer the complete
+    // visual contract. This does not authorize any native operation.
+    fn supports_visual(&self) -> bool {
+        false
     }
     fn layout(&self, _: &Self::State, _: impl Fn() -> bool) -> Option<Self::Layout> {
         None
@@ -213,7 +213,6 @@ struct Session<D: Provider> {
     observation: Option<Snapshot<D>>,
     visual: Option<visual::Binding<D>>,
     images: bool,
-    inputs: Inputs,
     inventory: Inventory<D>,
     #[cfg(target_os = "macos")]
     on_logout: Option<fn() -> !>,
@@ -236,7 +235,6 @@ impl<D: Provider> Session<D> {
             observation: None,
             visual: None,
             images: false,
-            inputs: Inputs::default(),
             inventory: Inventory::new(pid).ok_or("application unavailable")?,
             #[cfg(target_os = "macos")]
             on_logout: None,
@@ -327,12 +325,8 @@ impl<D: Provider> Session<D> {
                     "set_value",
                     "close_session",
                 ];
-                if self.images
-                    && receive_images
-                    && let Some(inputs) = self.inventory.bound().visual_inputs()
-                {
-                    self.inputs = inputs;
-                    inputs.advertise(&mut caps);
+                if self.images && receive_images && self.inventory.bound().supports_visual() {
+                    caps.extend(visual::SUFFIX);
                 } else {
                     self.images = false;
                 }

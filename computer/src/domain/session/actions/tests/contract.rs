@@ -7,7 +7,7 @@ struct Profiles {
     version: String,
     session: Vec<String>,
     actions: Vec<String>,
-    visual_suffixes: Vec<Vec<String>>,
+    visual: Vec<String>,
     invalid_suffixes: Vec<Vec<String>>,
     keys: Vec<String>,
 }
@@ -31,21 +31,29 @@ fn profile_vectors_agree_with_the_existing_transcripts() {
             "close_session"
         ]
     );
-    assert_eq!(p.visual_suffixes.len(), 16);
-    assert!(p.visual_suffixes.iter().collect::<HashSet<_>>().len() == 16);
-    for invalid in &p.invalid_suffixes {
-        assert!(!invalid.is_empty() && !p.visual_suffixes.contains(invalid));
-    }
-    for (text, mask) in [
-        (include_str!("../../../../../actions/semantic.json"), None),
-        (include_str!("../../../../../actions/buttons.json"), Some(1)),
-        (include_str!("../../../../../actions/visual.json"), Some(15)),
+    assert_eq!(
+        p.visual,
+        p.actions
+            .iter()
+            .cloned()
+            .chain(visual::SUFFIX.map(String::from))
+            .collect::<Vec<_>>()
+    );
+    for (text, expected) in [
+        (
+            include_str!("../../../../../actions/semantic.json"),
+            &p.actions,
+        ),
+        (
+            include_str!("../../../../../actions/buttons.json"),
+            &p.visual,
+        ),
+        (
+            include_str!("../../../../../actions/visual.json"),
+            &p.visual,
+        ),
     ] {
         let transcript: Vec<Value> = serde_json::from_str(text).unwrap();
-        let mut expected = p.actions.clone();
-        if let Some(mask) = mask {
-            expected.extend_from_slice(&p.visual_suffixes[mask]);
-        }
         assert_eq!(transcript[0]["result"], json!({"capabilities": expected}));
         for pair in transcript {
             assert_eq!(pair["request"]["version"], p.version);
@@ -72,39 +80,40 @@ fn profile_vectors_agree_with_the_existing_transcripts() {
 }
 
 #[test]
-fn all_visual_subsets_gate_each_gesture_before_any_provider_call() {
+fn no_partial_or_reordered_profile_matches_visual_negotiation() {
     let p = profiles();
-    for (mask, suffix) in p.visual_suffixes.iter().enumerate() {
-        let inputs = Inputs {
-            click: mask & 1 != 0,
-            scroll: mask & 2 != 0,
-            type_text: mask & 4 != 0,
-            press_key: mask & 8 != 0,
-        };
-        let names: Vec<_> = suffix.iter().map(String::as_str).collect();
-        for op in ["click", "scroll", "type_text", "press_key"] {
-            let (mut app, window) = graphical_subset(inputs, &names);
-            let id = shot(&mut app, window);
-            let target = json!({"pixel":{"observation":id,"x":1,"y":0}});
-            let request = match op {
-                "click" => json!({"click":{"target":target}}),
-                "scroll" => json!({"scroll":{"target":target,"horizontal":0,"vertical":-1}}),
-                "type_text" => json!({"type_text":{"observation":id,"text":"hello"}}),
-                _ => json!({"press_key":{"observation":id,"key":"right"}}),
-            };
-            let probes = mock(&app, window).probes.get();
-            let value = send(&mut app, request);
-            let provider = mock(&app, window);
-            if names.contains(&op) {
-                assert_eq!(value, json!({"completed":{}}));
-                assert_eq!(provider.inputs.borrow().len(), 1);
-            } else {
-                assert_eq!(value, "unsupported");
-                assert_eq!(provider.probes.get(), probes);
-                assert!(provider.inputs.borrow().is_empty() && app.ended);
-            }
-        }
+    let mut app = Test::bind(44).unwrap();
+    app.images = true;
+    let (caps, image) = app
+        .exchange(
+            &request(json!({"capabilities":{}})),
+            Instant::now() + LIFETIME,
+            &AtomicBool::new(false),
+            true,
+        )
+        .unwrap();
+    let caps: Value = serde_json::from_str(&caps).unwrap();
+    assert!(image.is_none());
+    assert_eq!(caps, json!({"capabilities":p.visual}));
+    assert_eq!(
+        p.invalid_suffixes.iter().collect::<HashSet<_>>().len(),
+        p.invalid_suffixes.len()
+    );
+    for mask in 0..15 {
+        let suffix: Vec<_> = visual::SUFFIX
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i == 0 || mask & (1 << (i - 1)) != 0)
+            .map(|(_, s)| s.to_string())
+            .collect();
+        assert!(p.invalid_suffixes.contains(&suffix));
     }
+    for invalid in p.invalid_suffixes {
+        let mut names = p.actions.clone();
+        names.extend(invalid);
+        assert_ne!(caps, json!({"capabilities":names}));
+    }
+    assert_eq!(app.inventory.bound().probes.get(), 0);
 }
 
 #[test]

@@ -2,7 +2,8 @@
   "version": "talos.computer.executor/v1",
   "session": ["capabilities", "open_session", "list_windows", "observe_semantic", "set_value", "close_session"],
   "actions": ["capabilities", "open_session", "list_windows", "observe_semantic", "invoke_element", "set_value", "close_session"],
-  "visual_suffixes": [
+  "visual": ["capabilities", "open_session", "list_windows", "observe_semantic", "invoke_element", "set_value", "close_session", "observe", "click", "scroll", "type_text", "press_key"],
+  "invalid_suffixes": [
     ["observe"],
     ["observe", "click"],
     ["observe", "scroll"],
@@ -18,9 +19,6 @@
     ["observe", "type_text", "press_key"],
     ["observe", "click", "type_text", "press_key"],
     ["observe", "scroll", "type_text", "press_key"],
-    ["observe", "click", "scroll", "type_text", "press_key"]
-  ],
-  "invalid_suffixes": [
     ["click"],
     ["scroll", "type_text", "press_key"],
     ["click", "observe"],

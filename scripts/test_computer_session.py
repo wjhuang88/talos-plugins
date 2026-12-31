@@ -27,9 +27,9 @@ class SessionTests(unittest.TestCase):
         profiles = check.decode((WORKSPACE / "actions/profiles.json").read_bytes())
         self.assertEqual(check.CAPABILITIES, profiles["session"])
         self.assertEqual(check.SEMANTIC_ACTIONS, profiles["actions"])
-        self.assertEqual(check.ACTION_CAPABILITIES, profiles["actions"] + profiles["visual_suffixes"][-1])
+        self.assertEqual(check.ACTION_CAPABILITIES, profiles["visual"])
         for suffix in profiles["invalid_suffixes"]:
-            self.assertNotIn(suffix, profiles["visual_suffixes"])
+            self.assertNotEqual(profiles["actions"] + suffix, profiles["visual"])
 
     def test_unexpected_exit_discloses_only_known_categories(self):
         import signal

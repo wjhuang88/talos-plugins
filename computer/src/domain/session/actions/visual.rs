@@ -9,54 +9,9 @@ use std::{
     rc::{Rc, Weak},
 };
 
-/// None at negotiation means semantic only. Even an empty set here
-/// supports observe. Never obtain new grants by probing during dispatch.
-#[derive(Clone, Copy, Default)]
-pub(crate) struct Inputs {
-    pub(crate) click: bool,
-    pub(crate) scroll: bool,
-    pub(crate) type_text: bool,
-    pub(crate) press_key: bool,
-}
-
-impl Inputs {
-    #[cfg(any(
-        test,
-        target_os = "windows",
-        feature = "linux-visual",
-        feature = "macos-visual"
-    ))]
-    pub(crate) const ALL: Self = Self {
-        click: true,
-        scroll: true,
-        type_text: true,
-        press_key: true,
-    };
-
-    pub(super) fn advertise(self, caps: &mut Vec<&'static str>) {
-        caps.push("observe");
-        for (enabled, name) in [
-            (self.click, "click"),
-            (self.scroll, "scroll"),
-            (self.type_text, "type_text"),
-            (self.press_key, "press_key"),
-        ] {
-            if enabled {
-                caps.push(name);
-            }
-        }
-    }
-
-    pub(super) fn allows(self, gesture: super::Gesture<'_>) -> bool {
-        use super::Gesture;
-        match gesture {
-            Gesture::Click(..) => self.click,
-            Gesture::Scroll(..) => self.scroll,
-            Gesture::Insert(_) => self.type_text,
-            Gesture::Press(_) => self.press_key,
-        }
-    }
-}
+/// The selected visual profile is indivisible on all five targets.
+/// Actual permission and eligibility are checked per operation.
+pub(super) const SUFFIX: [&str; 5] = ["observe", "click", "scroll", "type_text", "press_key"];
 
 pub(crate) const MAX_PNG: usize = 2 * 1024 * 1024;
 

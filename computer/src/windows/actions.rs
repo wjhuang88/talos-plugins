@@ -231,8 +231,8 @@ impl Provider for Application {
     type Child = Child;
     type Layout = surface::Layout;
 
-    fn visual_inputs(&self) -> Option<crate::domain::session::actions::visual::Inputs> {
-        capture::supported().then_some(crate::domain::session::actions::visual::Inputs::ALL)
+    fn supports_visual(&self) -> bool {
+        capture::supported()
     }
 
     fn layout(&self, state: &State, live: impl Fn() -> bool) -> Option<Self::Layout> {

@@ -5,11 +5,7 @@ mod keys;
 mod values;
 mod widget;
 use super::*;
-use crate::domain::session::actions::{
-    input::Gesture,
-    pixels::Mask,
-    visual::{Capture, Inputs},
-};
+use crate::domain::session::actions::{input::Gesture, pixels::Mask, visual::Capture};
 use std::{ffi::c_void, ptr::NonNull};
 use widget::Widget;
 
@@ -70,9 +66,9 @@ impl Drop for Filter {
     }
 }
 
-pub(super) fn profile() -> Option<Inputs> {
+pub(super) fn profile() -> bool {
     // SAFETY: passive access check. No other screen API during negotiation.
-    unsafe { CGPreflightScreenCaptureAccess() }.then_some(Inputs::ALL)
+    unsafe { CGPreflightScreenCaptureAccess() }
 }
 
 impl Surface {
@@ -142,7 +138,7 @@ impl Layout {
         state: &State,
         current: impl Fn() -> bool,
     ) -> Option<Self> {
-        let live = || current() && app.active() && profile().is_some();
+        let live = || current() && app.active() && profile();
         live().then_some(())?;
         let parent = state.parent.clone();
         if app.root.as_ref()?.related(kAXFocusedWindowAttribute)? != parent {

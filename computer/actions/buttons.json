@@ -1,7 +1,7 @@
 [
   {
     "request": {"version":"talos.computer.executor/v1","operation":{"capabilities":{}}},
-    "result": {"capabilities":["capabilities","open_session","list_windows","observe_semantic","invoke_element","set_value","close_session","observe","click"]}
+    "result": {"capabilities":["capabilities","open_session","list_windows","observe_semantic","invoke_element","set_value","close_session","observe","click","scroll","type_text","press_key"]}
   },
   {
     "request": {"version":"talos.computer.executor/v1","operation":{"open_session":{}}},

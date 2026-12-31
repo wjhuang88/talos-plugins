@@ -11,9 +11,9 @@ application and helper in the same isolated local login. On all new
 action builds `set_value` requires a nonempty string without NUL. The
 legacy profile and historical binaries are unchanged.
 
-## Optional Unix button sample
+## Unix button exercise
 
-[Six synthetic exchanges](buttons.json) describe the experimental
+[Six synthetic exchanges](buttons.json) describe the synthetic
 [X11](../qualification/linux/actions/README.md#isolated-x11-button-images)
 and [macOS](../qualification/macos/README.md#isolated-button-images)
 profiles. The [replay test](../src/domain/session/actions/tests.rs)
@@ -24,13 +24,12 @@ private pipe. The JSON file contains only payloads. Real callers must
 use the negotiated operations, returned dimensions, byte count and
 fresh IDs. Never reuse a sample ID, position or length.
 
-Only an image-aware channel with separate local approval may request
-`observe`. Only a separate action approval permits `click`. The button
-profiles append these two operations in order to the seven semantic
-ones. A click activates the matched AX or AT-SPI button without moving
-the pointer. There is no scroll, insertion or key operation here.
-Wayland stays at seven. Keep the seven-operation packages for the
-[installed Unix clients](../../docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31).
+This exercise uses one click from the complete [visual contract](compatibility.md).
+Require fresh local observation and action approvals. A click activates
+the matched AX or AT-SPI button without moving the pointer.
+X11 and Sway use the same Linux package. The Linux key operation needs
+[application support](../integrations/gtk4/README.md). Keep the separate
+seven-operation packages for [earlier installed Unix clients](../../docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31).
 No image disclosure to a model or distribution is approved.
 
 ## Windows action session

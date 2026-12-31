@@ -251,7 +251,7 @@ impl Provider for Application {
     type Layout = screen::Layout;
 
     #[cfg(feature = "macos-visual")]
-    fn visual_inputs(&self) -> Option<crate::domain::session::actions::visual::Inputs> {
+    fn supports_visual(&self) -> bool {
         screen::profile()
     }
 

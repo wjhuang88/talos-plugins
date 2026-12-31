@@ -79,7 +79,7 @@ impl Layout {
                         .and_then(|root| root.flag(kAXFrontmostAttribute))
                         == Some(true)
                         && app.active()
-                        && profile().is_some()
+                        && profile()
                 },
                 || live() && (!initial || fresh()),
             )

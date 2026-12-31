@@ -14,39 +14,35 @@ wire. Keep protocol 1.0, executor v1, schema 4, `talos-computer` 0.2.0,
 `computer` 1.0.0 ABI 1 and the [existing envelope](README.md#private-interface-for-host-review).
 Compare whole ordered arrays. Never enable a feature from the array length.
 
-| Entry point | Required result of `capabilities` |
+### One visual interface
+
+[Talos #1650](https://github.com/wjhuang88/talos/issues/1650) owns explicit
+SDK and TUI selection and approval on all five targets. Require exactly
+the `visual` array on every selected visual route. All native providers
+share [one capability list](../src/domain/session/actions/visual.rs).
+The [visual sample](visual.json) and the smaller
+[button exercise](buttons.json) advertise the same twelve operations.
+
+| Producer selection | Native implementation |
 | --- | --- |
-| `--session PID` | Exactly `session`. No labels, invocation or images. |
-| `--actions PID` without images | Exactly `actions`. See [semantic.json](semantic.json). |
-| Attachment-aware `--actions PID` | `actions` alone or `actions` followed by one complete row of `visual_suffixes`, subject to the stricter selected package policy. |
+| Linux musl x86_64 and arm64, `linux-visual`, X11 | Local XComposite window, GTK 4 via AT-SPI |
+| Same Linux files, Wayland | Sway 1.12 single native toplevel, GTK 4 via AT-SPI |
+| macOS 15+ arm64 and x86_64, `macos-visual` | ScreenCaptureKit single window, AX, process-directed Quartz key pairs |
+| Windows x64, `windows-actions` | WGC client region, UIA, directed window messages |
 
-In the shared provider tests each row starts with `observe`. Its index is
-the sum of 1 for `click`, 2 for `scroll`, 4 for `type_text` and 8 for
-`press_key`. The index is test notation only. Row zero permits observation
-alone. Rows 1 and 15 match [buttons.json](buttons.json) and
-[visual.json](visual.json). Exercise `invalid_suffixes` after an intact
-prefix. Also refuse a missing, reordered or repeated base item, unknown
-fields, duplicate keys, and new capabilities after negotiation. A provider
-may lose authority during a session. It can never increase the set.
+There is no partial visual selection. Exercise every `invalid_suffixes`
+row after an intact `actions` prefix. Reject all fifteen partial sets,
+including the [old two-button offer](https://github.com/wjhuang88/talos-plugins/blob/4e7ba0bf002ad891b4e0e164079a8e84175920b6/computer/actions/buttons.json).
+Also reject missing, reordered or repeated base items, unknown fields,
+duplicate keys, and changes after negotiation. An unavailable visual
+adapter may report only `actions` during a passive exchange. The host
+must refuse that result for a selected visual route.
 
-### Current clients and candidates
-
-The [pinned Talos client](https://github.com/wjhuang88/talos/blob/1e7aa00662f6527100ad77dafa01bd1da7d97f43/crates/talos-tools/src/computer_host/local/actions.rs#L99-L114)
-accepts only the exact semantic list on Unix, and that list or the full
-visual list on Windows. [ADR-176](https://github.com/wjhuang88/talos/blob/1e7aa00662f6527100ad77dafa01bd1da7d97f43/docs/decisions/176-unix-computer-actions.md)
-also restricts Unix authorization. Use the existing seven-operation builds
-with this Unix client. A new visual selector needs separate host review.
-The tables describe producer ceilings. They imply neither a grant nor a
-successful device check.
-
-| Producer | Passive ceiling | Scope |
-| --- | --- | --- |
-| Linux musl x86_64 and arm64, `linux-actions` | 7 | AT-SPI, reviewed session bus only |
-| Native local X11, `x11-visual` | 9 | XComposite single window, masked buttons and AT-SPI activation |
-| Wayland, mixed displays or unverified X11 environment | 7 | No visual fallback through XWayland |
-| macOS arm64 and x86_64, `macos-actions` | 7 | AX, no image authority |
-| macOS `macos-visual` with pre-existing permission | 9 | ScreenCaptureKit single window, masked buttons and AX activation. Positive device evidence pending. |
-| Windows x64, `windows-actions` | 12 with WGC support, otherwise 7 | UIA, WGC client region, directed messages |
+Keep the legacy `--session PID` six-item `session` array and separately
+selected image-free `--actions PID` seven-item `actions` array unchanged.
+Use [semantic.json](semantic.json) with the earlier
+[Unix client](https://github.com/wjhuang88/talos/blob/1e7aa00662f6527100ad77dafa01bd1da7d97f43/crates/talos-tools/src/computer_host/local/actions.rs#L99-L114).
+Neither grants any visual operation.
 
 Gate presentation and execution on the intersection of the selected
 package policy, negotiated operations, scope, capture and disclosure

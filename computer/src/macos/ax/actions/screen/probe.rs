@@ -109,7 +109,7 @@ fn inspect(pid: u32) -> Result<()> {
     if !current() {
         return Err("active");
     }
-    if profile().is_none() {
+    if !profile() {
         return Err("access");
     }
     let mut surface = Surface::from_ax(app.process.pid, state.bounds).ok_or("points")?;

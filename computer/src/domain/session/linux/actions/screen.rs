@@ -7,11 +7,7 @@ use widget::Widget;
 mod source;
 mod sway;
 use super::{Application, DesktopBus, Node, WriteOutcome, run, tree};
-use crate::domain::session::actions::{
-    input::Gesture,
-    pixels::Mask,
-    visual::{Capture, Inputs},
-};
+use crate::domain::session::actions::{input::Gesture, pixels::Mask, visual::Capture};
 use source::Source;
 use std::{
     cell::Cell,
@@ -25,8 +21,8 @@ pub(crate) struct Layout {
     controls: Vec<Widget>,
 }
 
-pub(super) fn profile() -> Option<Inputs> {
-    Source::offered().then_some(Inputs::ALL)
+pub(super) fn profile() -> bool {
+    Source::offered()
 }
 
 impl Layout {

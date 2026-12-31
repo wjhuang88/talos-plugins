@@ -61,7 +61,7 @@ impl<D: Provider> Session<D> {
         gesture: Gesture<'_>,
         control: &ExecutionControl<'_>,
     ) -> Result<Value, Failure> {
-        if !self.images || !self.inputs.allows(gesture) {
+        if !self.images {
             return Err(Failure::Unsupported);
         }
         let binding = self.visual.take().ok_or(STALE)?;

@@ -12,10 +12,7 @@ use super::{
     connect,
 };
 #[cfg(feature = "linux-visual")]
-use crate::domain::session::actions::{
-    input::Gesture,
-    visual::{Capture, Inputs},
-};
+use crate::domain::session::actions::{input::Gesture, visual::Capture};
 use crate::{WriteOutcome, atspi::inventory::registered_owner};
 use authority::{Login, Process, Watch};
 use std::{cell::Cell, time::Instant};
@@ -135,7 +132,7 @@ impl Provider for Application {
     type Layout = screen::Layout;
 
     #[cfg(feature = "linux-visual")]
-    fn visual_inputs(&self) -> Option<Inputs> {
+    fn supports_visual(&self) -> bool {
         screen::profile()
     }
 
