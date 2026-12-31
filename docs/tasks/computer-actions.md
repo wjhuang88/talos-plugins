@@ -1059,6 +1059,24 @@ Use [test-only native stages](../../computer/qualification/macos/README.md#isola
 to separate the display, mode, window list and content filter checks.
 Keep the eligibility rules and the release protocol unchanged.
 
+### Sixth isolated AppKit image run
+
+At `c5a555976fbdaaf9eef660f8cc8f3fb3589bea8d` both
+[Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52905193671/job/163789247476)
+and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52905193671/job/163789247016)
+reproduced the [reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/231#issuecomment-8244577941).
+Each passed denial, secure neighbor and coverage at 1× with no images
+or effects. Both metadata probes then ended with `SIGABRT` in
+`CGGetDisplaysWithRect` before checking display bounds. No positive
+image or button result came from either run.
+
+The [Core Graphics binding tests](https://github.com/servo/core-foundation-rs/blob/14d8c7fb828a1d2c139dd345a6860b0e9648137b/core-graphics/src/display.rs#L942-L956)
+document an initialization requirement for this call. On the approved
+path, call `CGMainDisplayID` first and reject a missing display.
+Continue selecting by AX bounds only. The [synthetic test](../../computer/qualification/macos/screen-test.m)
+checks order, failed initialization, an empty or ambiguous result, a
+failed query and a unique secondary display without touching a desktop.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)

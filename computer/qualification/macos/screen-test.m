@@ -1,5 +1,42 @@
 // Test the exact selector on synthetic metadata without querying a display.
+#import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
+
+static unsigned step;
+static CGDirectDisplayID primary, candidate;
+static uint32_t matches;
+static CGError status;
+
+static CGDirectDisplayID initialize(void) {
+    if (step++ != 0) abort();
+    return primary;
+}
+
+static CGError lookup(CGRect target, uint32_t limit, CGDirectDisplayID *ids, uint32_t *count) {
+    if (step++ != 1 || limit != 2 ||
+        !CGRectEqualToRect(target, CGRectMake(-600, 100, 400, 232))) abort();
+    ids[0] = candidate;
+    *count = matches;
+    return status;
+}
+
+#define CGMainDisplayID initialize
+#define CGGetDisplaysWithRect lookup
 #import "../../src/macos/ax/actions/screen.m"
+#undef CGGetDisplaysWithRect
+#undef CGMainDisplayID
+
+static bool check_display(CGDirectDisplayID mainID, CGDirectDisplayID idFound,
+                          uint32_t count, CGError result, CGDirectDisplayID expected) {
+    step = 0;
+    primary = mainID;
+    candidate = idFound;
+    matches = count;
+    status = result;
+    return target_display(CGRectMake(-600, 100, 400, 232)) == expected &&
+        step == (mainID == kCGNullDirectDisplay ? 1u : 2u);
+}
 
 static enum TalosSelection selection(NSArray *rows, CGWindowID *found) {
     Surface s = {.pid = 23, .x = -40, .y = 100, .width = 400, .height = 232};
@@ -13,6 +50,12 @@ static CGWindowID selected(NSArray *rows) {
 
 int main(void) {
     @autoreleasepool {
+        if (!check_display(0, 8, 1, kCGErrorSuccess, 0) ||
+            !check_display(3, 8, 1, kCGErrorSuccess, 8) ||
+            !check_display(3, 8, 0, kCGErrorSuccess, 0) ||
+            !check_display(3, 8, 2, kCGErrorSuccess, 0) ||
+            !check_display(3, 0, 1, kCGErrorSuccess, 0) ||
+            !check_display(3, 8, 1, kCGErrorFailure, 0)) return 1;
         id pid = (__bridge NSString *)kCGWindowOwnerPID;
         id frame = (__bridge NSString *)kCGWindowBounds;
         id alpha = (__bridge NSString *)kCGWindowAlpha;
