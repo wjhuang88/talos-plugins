@@ -66,6 +66,25 @@ class SessionTests(unittest.TestCase):
         self.assertTrue({value for _, value in mapping} <= PROBE_STEPS)
         self.assertIn("#else\n#define TALOS_STAGE(n) ((void)0)\n#endif", source)
 
+    def test_appkit_overlap_codes_are_rejections_only_in_the_test_adapter(self):
+        import re
+        from qualify_computer_ax_actions import STAGES, metadata_result
+        actions = WORKSPACE / "src/macos/ax/actions"
+        source = (actions / "screen.m").read_text()
+        selector = (actions / "screen/probe.rs").read_text().split("fn selection(")[1].split("fn inspect(")[0]
+        names = ["OwnLayer", "ZeroAlpha", "ContainingLayer", "PartialLayer", "ContainingPeer"]
+        codes = re.findall(r"Talos([A-Za-z]+)", source.split("enum TalosSelection {")[1].split("};")[0])
+        self.assertEqual(codes[12:], names)
+        diagnostics = re.findall(r"#ifdef TALOS_APPKIT_METADATA\n(.*?)#endif", source, re.DOTALL)
+        for code, label in enumerate(names, 12):
+            stage = re.sub(r"(?<!^)([A-Z])", r"-\1", label).lower()
+            self.assertIn(f'{code} => "{stage}",', selector)
+            self.assertIn(stage, STAGES)
+            self.assertEqual(source.count("Talos" + label), 2)
+            self.assertEqual(sum(block.count("Talos" + label) for block in diagnostics), 2)
+            with self.assertRaisesRegex(ValueError, "stopped at " + stage):
+                metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
+
     def test_metadata_progress_cannot_approve_or_reveal_a_free_form_stage(self):
         import signal
         from qualify_computer_ax_actions import PROBE_STEPS, metadata_result

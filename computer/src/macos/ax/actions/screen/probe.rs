@@ -63,7 +63,7 @@ fn selection(surface: &mut Surface) -> Result<()> {
         9 => "sharing",
         10 => "covered",
         11 => "missing",
-        12 => "own-panel",
+        12 => "own-layer",
         13 => "zero-alpha",
         14 => "containing-layer",
         15 => "partial-layer",

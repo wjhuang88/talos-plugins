@@ -39,7 +39,7 @@ enum TalosSelection {
     TalosSelected = 0, TalosAccess, TalosDisplay, TalosMode, TalosMetadata, TalosAmbiguous,
     TalosGeometry, TalosIdentity, TalosOpacity, TalosSharing, TalosCovered, TalosMissing,
 #ifdef TALOS_APPKIT_METADATA
-    TalosOwnPanel, TalosZeroAlpha, TalosContainingLayer, TalosPartialLayer, TalosContainingPeer,
+    TalosOwnLayer, TalosZeroAlpha, TalosContainingLayer, TalosPartialLayer, TalosContainingPeer,
 #endif
 };
 
@@ -79,7 +79,7 @@ static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID 
 #ifdef TALOS_APPKIT_METADATA
             // Classify only the first refusal in the isolated metadata
             // probe. No row, identity, coordinate or free text escapes.
-            if (pid == s.pid) return TalosOwnPanel;
+            if (pid == s.pid) return TalosOwnLayer;
             double opacity;
             if (number(item, kCGWindowAlpha, kCFNumberDoubleType, &opacity) && opacity == 0)
                 return TalosZeroAlpha;

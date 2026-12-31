@@ -124,7 +124,7 @@ STAGES = frozenset("""
     bind inventory window state active points children owner child-error nonleaf title
     title-bounds title-points role inspection eligibility button-points count layout unstable filter
     decoration action parent containment hit changed ready
-    own-panel zero-alpha containing-layer partial-layer containing-peer
+    own-layer zero-alpha containing-layer partial-layer containing-peer
 """.split())
 
 

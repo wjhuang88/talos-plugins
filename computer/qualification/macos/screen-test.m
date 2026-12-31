@@ -100,7 +100,7 @@ int main(void) {
         other[alpha] = @1;
         if (selected(@[other, target])) return 1;
 #ifdef TALOS_APPKIT_METADATA
-        if (selection(@[other, target], &found) != TalosOwnPanel) return 1;
+        if (selection(@[other, target], &found) != TalosOwnLayer) return 1;
 #endif
         if (selection(@[target, target], &found) != TalosAmbiguous ||
             selection(@[], &found) != TalosMetadata || found != 0) return 1;
