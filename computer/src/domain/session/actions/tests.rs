@@ -12,6 +12,7 @@ struct Mock {
     revoked: Cell<bool>,
     revoke_at_call: Cell<bool>,
     captures: Cell<u32>,
+    frame: Cell<Option<fn() -> Capture>>,
     deadline: Cell<Option<Instant>>,
     at_capture: Cell<Option<Instant>>,
     withdraw_before_handoff: Cell<bool>,
@@ -92,7 +93,7 @@ impl Provider for Mock {
         if self.layout_change.get() {
             self.layout.set(3);
         }
-        Some(visual::example())
+        Some(self.frame.get().unwrap_or(visual::example)())
     }
     fn disclose(&self, _: &u32) -> bool {
         !self.withdraw_before_handoff.get()
@@ -163,13 +164,16 @@ type Test = Session<Mock>;
 
 #[test]
 fn published_samples_match_the_profile_without_exposing_native_handles() {
-    let app = replay(include_str!("../../../../actions/semantic.json"), false);
+    let app = replay(include_str!("../../../../actions/semantic.json"), None);
     assert_eq!(app.inventory.bound().captures.get(), 0);
     assert_eq!(
         *app.inventory.bound().changes.borrow(),
         [(0, "".into()), (9, "目标✓".into())]
     );
-    let app = replay(include_str!("../../../../actions/visual.json"), true);
+    let app = replay(
+        include_str!("../../../../actions/visual.json"),
+        Some((Inputs::ALL, visual::example)),
+    );
     assert_eq!(app.inventory.bound().captures.get(), 4);
     assert_eq!(
         *app.inventory.bound().inputs.borrow(),
@@ -177,10 +181,54 @@ fn published_samples_match_the_profile_without_exposing_native_handles() {
     );
 }
 
-fn replay(sample: &str, visual: bool) -> Test {
+#[test]
+fn unix_button_sample_uses_one_masked_frame_and_one_target() {
+    // Synthetic GTK fixture geometry. No native process, desktop or file.
+    fn frame() -> Capture {
+        let controls = [
+            Control {
+                role: Role::Button("Open".into()),
+                handle: [0, 0, 400, 112],
+            },
+            Control {
+                role: Role::Button("Other".into()),
+                handle: [0, 112, 400, 112],
+            },
+        ];
+        let buttons = pixels::Buttons::new((400, 224), 1, &controls, |b| Some(*b)).unwrap();
+        assert_eq!(buttons.target(200, 56), Some(0));
+        let mut rgba = vec![255; 400 * 224 * 4];
+        for (y, marker) in [(56, [0, 0, 255]), (168, [0, 255, 0])] {
+            let offset = (y * 400 + 102) * 4;
+            rgba[offset..offset + 3].copy_from_slice(&marker);
+        }
+        buttons.capture(&rgba).unwrap()
+    }
+    let inputs = Inputs {
+        click: true,
+        ..Inputs::default()
+    };
+    let app = replay(
+        include_str!("../../../../actions/buttons.json"),
+        Some((inputs, frame)),
+    );
+    let provider = app.inventory.bound();
+    assert_eq!(provider.captures.get(), 1);
+    assert_eq!(*provider.inputs.borrow(), ["click 200 56"]);
+    assert!(provider.changes.borrow().is_empty());
+}
+
+type SampleImages = (Inputs, fn() -> Capture);
+
+fn replay(sample: &str, images: Option<SampleImages>) -> Test {
     let cases: Vec<Value> = serde_json::from_str(sample).unwrap();
     let mut app = Test::bind(10).unwrap();
+    let visual = images.is_some();
     app.images = visual;
+    if let Some((inputs, frame)) = images {
+        app.inventory.bound().subset.set(Some(inputs));
+        app.inventory.bound().frame.set(Some(frame));
+    }
     let mut ids = std::collections::HashMap::<String, String>::new();
     fn translate(value: &mut Value, ids: &std::collections::HashMap<String, String>) {
         match value {
@@ -190,7 +238,7 @@ fn replay(sample: &str, visual: bool) -> Test {
             _ => {}
         }
     }
-    for (index, mut case) in cases.into_iter().enumerate() {
+    for mut case in cases {
         let mut request = case["request"].take();
         translate(&mut request, &ids);
         let bytes = serde_json::to_vec(&request).unwrap();
@@ -204,25 +252,28 @@ fn replay(sample: &str, visual: bool) -> Test {
             .unwrap();
         let actual: Value = serde_json::from_str(&metadata).unwrap();
         if actual.get("observed").is_some() {
-            assert_eq!(
-                image.unwrap().into_live_png().unwrap().0,
-                visual::example().png
-            );
+            let (_, expected_frame) = images.unwrap();
+            assert!(image.unwrap().into_live_png().unwrap().0 == expected_frame().png);
         } else {
             assert!(image.is_none());
         }
         let mut expected = case["result"].take();
-        let paths: &[&str] = match index {
-            1 => &["/session_opened"],
-            2 => &["/windows/0/window"],
-            3 | 5 | 7 | 9 if visual => &["/observed/observation/observation"],
-            3 | 5 => &[
+        // Only a declared result can introduce a new ID. Observation
+        // counts and the position of close_session vary across profiles.
+        let fields = expected.as_object().unwrap();
+        assert_eq!(fields.len(), 1);
+        let paths: &[&str] = match fields.keys().next().unwrap().as_str() {
+            "session_opened" => &["/session_opened"],
+            "windows" => &["/windows/0/window"],
+            "observed" => &["/observed/observation/observation"],
+            "semantic_observed" => &[
                 "/semantic_observed/observation/observation",
                 "/semantic_observed/elements/0/element",
                 "/semantic_observed/elements/1/element",
                 "/semantic_observed/elements/2/element",
             ],
-            _ => &[],
+            "completed" | "capabilities" => &[],
+            _ => panic!("unexpected sample result"),
         };
         for path in paths {
             let original = expected.pointer(path).unwrap().as_str().unwrap();

@@ -66,6 +66,25 @@ class SessionTests(unittest.TestCase):
         self.assertTrue({value for _, value in mapping} <= PROBE_STEPS)
         self.assertIn("#else\n#define TALOS_STAGE(n) ((void)0)\n#endif", source)
 
+    def test_appkit_overlap_codes_are_rejections_only_in_the_test_adapter(self):
+        import re
+        from qualify_computer_ax_actions import STAGES, metadata_result
+        actions = WORKSPACE / "src/macos/ax/actions"
+        source = (actions / "screen.m").read_text()
+        selector = (actions / "screen/probe.rs").read_text().split("fn selection(")[1].split("fn inspect(")[0]
+        names = ["OwnLayer", "ZeroAlpha", "ContainingLayer", "PartialLayer", "ContainingPeer"]
+        codes = re.findall(r"Talos([A-Za-z]+)", source.split("enum TalosSelection {")[1].split("};")[0])
+        self.assertEqual(codes[12:], names)
+        diagnostics = re.findall(r"#ifdef TALOS_APPKIT_METADATA\n(.*?)#endif", source, re.DOTALL)
+        for code, label in enumerate(names, 12):
+            stage = re.sub(r"(?<!^)([A-Z])", r"-\1", label).lower()
+            self.assertIn(f'{code} => "{stage}",', selector)
+            self.assertIn(stage, STAGES)
+            self.assertEqual(source.count("Talos" + label), 2)
+            self.assertEqual(sum(block.count("Talos" + label) for block in diagnostics), 2)
+            with self.assertRaisesRegex(ValueError, "stopped at " + stage):
+                metadata_result(0, b"TALOS_APPKIT_STAGE=" + stage.encode())
+
     def test_metadata_progress_cannot_approve_or_reveal_a_free_form_stage(self):
         import signal
         from qualify_computer_ax_actions import PROBE_STEPS, metadata_result
@@ -179,6 +198,75 @@ class SessionTests(unittest.TestCase):
                 inspect_visual("kit", root)
         with self.assertRaises(ValueError):
             check_session(WINDOWS, actions=True, visual=True)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_private_seat_rejects_a_checkout_before_any_operation(self):
+        import os
+        import runpy
+        path = WORKSPACE / "qualification/linux/actions/seat.py"
+        # Keep only the dependencies for loading the driver. Even the
+        # opt-in form must refuse here before reading the login or display.
+        modules = {name: Mock() for name in ("driver", "buttons")}
+        with (patch.dict(sys.modules, modules), patch("subprocess.Popen") as child,
+              patch("os.getuid", return_value=1000), patch("os.geteuid", return_value=1000),
+              patch.dict(os.environ, {"HOME": "/home/fixture"}, clear=True)):
+            for case in ("x11", "wayland", "x11-buttons", "x11-exit", "wayland-exit"):
+                with (self.subTest(case=case), patch.object(sys, "argv", [str(path), "--approve-isolated-seat", case]),
+                      self.assertRaisesRegex(ValueError, "expected private QEMU fixture")):
+                    runpy.run_path(str(path), run_name="__main__")
+            for args in ([], ["x11"], ["--approve-isolated-seat", "x11", "42"]):
+                with patch.object(sys, "argv", [str(path), *args]), self.assertRaises(SystemExit) as error:
+                    runpy.run_path(str(path), run_name="__main__")
+                self.assertEqual(error.exception.code, 2)
+            clock_gate = runpy.run_path(str(path))["before_expiry"]
+            for elapsed in (0, 9.99, 10, 30, -1):
+                with patch("time.monotonic", side_effect=[0, elapsed]):
+                    if 0 <= elapsed < 10:
+                        with clock_gate():
+                            pass
+                    else:
+                        with self.assertRaisesRegex(ValueError, "timing evidence"), clock_gate():
+                            pass
+            child.assert_not_called()
+            for module in modules.values():
+                self.assertEqual(module.mock_calls, [])
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux fixture")
+    def test_seat_guards_reject_another_boot_or_display_before_launch(self):
+        import os
+        import runpy
+        path = WORKSPACE / "qualification/linux/actions/seat.py"
+        env = dict(HOME="/home/fixture", GDK_BACKEND="x11", GTK_A11Y="atspi",
+                   XDG_SESSION_TYPE="x11", XDG_RUNTIME_DIR="/run/user/1000",
+                   XDG_SESSION_ID="c1", DBUS_SESSION_BUS_ADDRESS="unix:path=/tmp/new",
+                   DISPLAY=":37")
+        files = {"/etc/hostname": "fixture", "/sys/class/dmi/id/sys_vendor": "QEMU",
+                 "/sys/class/tty/tty0/active": "tty1", "/proc/cmdline": "talos.test=seat-x11"}
+        modules = {name: Mock() for name in ("driver", "buttons")}
+        with (patch.dict(sys.modules, modules), patch("subprocess.Popen") as child,
+              patch("os.getuid", return_value=1000), patch("os.geteuid", return_value=1000)):
+            guest = runpy.run_path(str(path))["guest"]
+            guest.__globals__["__file__"] = "/fixture/seat.py"
+            for marker, change, reason in [
+                ("", {}, "private QEMU"), ("talos.test=seat-wayland", {}, "private QEMU"),
+                ("talos.test=seat-x11 talos.test=seat-x11", {}, "private QEMU"),
+                ("talos.test=seat-x11", {"HOME": "/home/user"}, "private QEMU"),
+                ("talos.test=seat-x11", {"DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/tmp/other"}, "private QEMU"),
+                ("talos.test=seat-x11", {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/a;unix:path=/tmp/b"},
+                 "one local bus"),
+                ("talos.test=seat-x11", {"WAYLAND_DISPLAY": "wayland-1"}, "unexpected display"),
+                ("talos.test=seat-x11", {"DISPLAY": ":0"}, "unexpected display"),
+            ]:
+                files["/proc/cmdline"] = marker
+                with (self.subTest(marker=marker, change=change), patch.dict(os.environ, env | change, clear=True),
+                      patch.object(Path, "read_text", lambda p: files[str(p)]),
+                      patch.object(Path, "iterdir", lambda p: iter({"/sys/class/net": [Path("lo")],
+                                                                    "/sys/class/block": []}[str(p)])),
+                      self.assertRaisesRegex(ValueError, reason)):
+                    guest("x11")
+            child.assert_not_called()
+            for module in modules.values():
+                self.assertEqual(module.mock_calls, [])
 
     def test_semantic_workflow_exercises_only_matching_manual_source_builds(self):
         workflow = WORKSPACE.parent / ".github/workflows/qualify-computer-semantic.yml"

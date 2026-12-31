@@ -198,10 +198,12 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET=15.0 cargo test --locked --features macos-visual --all-targets
           TALOS_APPKIT_METADATA=test MACOSX_DEPLOYMENT_TARGET=15.0 \
             cargo test --locked --no-default-features --features macos-visual --lib --no-run
-          xcrun clang -mmacosx-version-min=15.0 -fobjc-arc -fblocks -Wall -Wextra -Werror -O2 \
-            qualification/macos/screen-test.m -framework Foundation -framework CoreGraphics \
-            -framework ScreenCaptureKit -o "$RUNNER_TEMP/screen-test"
-          "$RUNNER_TEMP/screen-test"
+          for flag in -UTALOS_APPKIT_METADATA -DTALOS_APPKIT_METADATA; do
+            xcrun clang -mmacosx-version-min=15.0 -fobjc-arc -fblocks -Wall -Wextra -Werror -O2 \
+              "$flag" qualification/macos/screen-test.m -framework Foundation -framework CoreGraphics \
+              -framework ScreenCaptureKit -o "$RUNNER_TEMP/screen-test"
+            "$RUNNER_TEMP/screen-test"
+          done
           for source in qualification/macos/*.swift; do
             swiftc "$source" -o "$RUNNER_TEMP/$(basename "$source" .swift)"
           done

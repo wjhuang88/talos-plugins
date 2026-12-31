@@ -434,7 +434,9 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 
 The [five native receipts](#native-semantic-receipts-on-2026-12-31)
 cover disposable applications. See [Talos I445](#unix-host-candidate-on-2026-12-31)
-for separate installed-client results on Linux x86_64. Physical device
+for separate installed-client results on Linux x86_64. The
+[diskless Linux checks](#diskless-linux-login-and-lock-checks) add
+logind transitions and terminal locks on x86_64. Physical device
 acceptance remains open. The two optional profiles below are experiments.
 Keep all [seven-operation Unix packages](#unpublished-native-packages-for-talos)
 and the [Wayland image refusal](#wayland-identity-and-image-refusal)
@@ -1077,6 +1079,23 @@ Continue selecting by AX bounds only. The [synthetic test](../../computer/qualif
 checks order, failed initialization, an empty or ambiguous result, a
 failed query and a unique secondary display without touching a desktop.
 
+### Seventh isolated AppKit image run
+
+At `b574dc3de5fee62b2cc22b08342078bd272fb0c7` the
+[Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52907430230/job/163796497038)
+and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52907430230/job/163796496740)
+workers reproduced the [reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/232#issuecomment-8245042729).
+Both macOS 15.8.3 runs at 1× passed the same three denials without
+images or effects. Both passed the display queries and returned
+`covered` before filter construction. Neither reached a positive
+image request. This result cannot identify the overlapping object.
+
+Place the [synthetic app](../../computer/qualification/macos/visual-app.swift)
+away from the center before first display. Never move a live target
+to clear a refusal. In the separate metadata probe, categorize the
+first overlap without exposing identifiers or bounds. The production
+selector still refuses every intersection in front of the target.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
@@ -1206,3 +1225,64 @@ and Sway image refusals still passed separately. No ordinary desktop,
 layer or popup visibility, lock, installed host or input device was
 qualified by this sample. The Wayland helper still supports seven
 actions without images.
+
+### Diskless Linux login and lock checks
+
+Clean producer `8ec4d15c69b6f4028a0f9edd5f49b9162e944618` used
+Rust 1.99.0 on Arch Linux x86_64, the locked `x11-visual` profile and
+the [five private guest cases](../../computer/qualification/linux/actions/seat.md).
+The locally built helpers and TBNDs matched across two builds and
+matched [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52905182786).
+The two Test Kits and the CLI accepted the original and restored
+package and rejected all 24 negative controls offline.
+
+| Local input | SHA-256 |
+| --- | --- |
+| x86_64-unknown-linux-musl TBND | `ba5b824ab474e41f9e9f1d5fe9df1ff5dcbe0b7dc6fdf688ec8ef112b6ebb3b5` |
+| Helper | `0f9451a611bc126fd3463e1ebcf49ca567c15f60eecaaf74974fa0361fb8deae` |
+| GTK application | `3683581fb9037175339a8afbeb0f10d3ce030b7b62b274fe4874843bc201894e` |
+| X RECORD counter | `c6f5a2128df47b8020eb393037e9f7d690f314a88fb000740a28083406764cbd` |
+
+Five fresh QEMU 11.2.0 KVM boots used kernel 7.3.11-arch1-2, systemd
+263, dbus-broker 37, GTK 4.24.2, AT-SPI 2.62.2 and Python 3.14.10.
+There was no disk, external network, forwarded input or host desktop.
+A guest-only PAM service registered the local user on seat0 and tty1.
+It supplied the X display item for Xvfb 26.1.0. The Wayland session ran
+Sway 1.12 with Pixman and Xwayland disabled. A preliminary headless
+Sway setup failed to start the GTK fixture. Use a private nested Xvfb
+backend for Sway. Only the X11 button checks gave the helper `DISPLAY`.
+All actions and local frame checks were limited to the new synthetic
+targets. No model received images.
+
+| Observation | X11 | Wayland |
+| --- | --- | --- |
+| Initial and rebuilt semantic sessions | Each invoked once and replaced the whole Unicode value once | Same |
+| Set the lock hint, set and clear it, switch to tty2, switch back before use | Sixteen stale refusals across invoke, edit, observe and click | Eight stale refusals across invoke and edit |
+| Independent locker | i3lock 2.16 in two guests, four stale refusals | Swaylock 1.8.6 in one guest, two stale refusals |
+| End the login after observation | Both processes exited and the scope disappeared | Same |
+
+All 30 stale cases finished within ten seconds from before application
+launch through final readback, well under the 30-second observation
+lifetime. The application and guard counters stayed zero. The guest
+controller checked 16 X11 and eight Wayland terminal switches in strict
+alternation. A separate check matched each fixed case and its counters.
+Each refused image request caused zero additional GetImage calls.
+Each invalidated pixel target had exactly one earlier permitted read.
+Denial had no reads. Each successful X11 click at 1× and 2× used one
+masked image and produced one effect. Discarding a click receipt
+left one effect and no replay.
+
+Setting a hint exercises the logind API only. In the independent lock
+cases the locker signaled readiness and GTK lost activation while
+`LockedHint` still read `no`. Neither locker was sent input or unlocked.
+This verifies the observed combination. It cannot establish the same
+behavior for a locker that preserves activation and sends no hint.
+
+For each exit check the independent guest controller verified the live
+application and helper in the login scope, helper arguments and open
+pipes. It held both pidfds and asked logind to terminate the fixture
+session. Within ten seconds the two pidfds signaled exit, the session
+and cgroup disappeared and logind was still running. This covers
+system session cleanup. It leaves physical login, display-manager
+logout, other lockers, installed-client supervision and ARM64 system
+transitions open. Keep the previous semantic handoff and #210 open.

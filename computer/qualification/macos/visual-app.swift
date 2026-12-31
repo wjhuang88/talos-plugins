@@ -29,6 +29,16 @@ final class Marker: NSButton {
     }
 }
 
+// Start our own fixture away from the center. Never reposition a live
+// target to clear an obstruction, inspect the pointer or move another app.
+func placement(_ visible: NSRect, _ size: NSSize) -> NSPoint? {
+    let origin = NSPoint(x: (visible.minX + 24).rounded(.up),
+                         y: (visible.maxY - size.height - 32).rounded(.down))
+    let rect = NSRect(origin: origin, size: size)
+    return visible.contains(rect) && !rect.contains(NSPoint(x: visible.midX, y: visible.midY))
+        ? origin : nil
+}
+
 @MainActor final class Buttons: NSObject {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 210),
                           styleMask: [.titled], backing: .buffered, defer: false)
@@ -56,7 +66,9 @@ final class Marker: NSButton {
             window.contentView?.addSubview(item)
         }
         window.initialFirstResponder = button
-        window.center()
+        guard let area = NSScreen.screens.first?.visibleFrame,
+              let origin = placement(area, window.frame.size) else { exit(1) }
+        window.setFrameOrigin(origin)
     }
 
     @objc func selectButton() {
@@ -145,7 +157,13 @@ final class Marker: NSButton {
 
 switch Array(CommandLine.arguments.dropFirst()) {
 case ["--check"]:
-    guard valid(0, 0), valid(1, 0), !valid(2, 0), !valid(1, 1) else { exit(1) }
+    let size = NSSize(width: 400, height: 232)
+    guard valid(0, 0), valid(1, 0), !valid(2, 0), !valid(1, 1),
+          placement(NSRect(x: 0, y: 0, width: 1024, height: 720), size) == NSPoint(x: 24, y: 456),
+          placement(NSRect(x: -1024.5, y: 0, width: 1024, height: 720.5), size) == NSPoint(x: -1000, y: 456),
+          placement(NSRect(x: 0, y: 0, width: 390, height: 720), size) == nil,
+          placement(NSRect(x: 0, y: 0, width: 800, height: 500), size) == nil
+    else { exit(1) }
 case ["--isolated"]:
     MainActor.assumeIsolated {
         let app = NSApplication.shared
