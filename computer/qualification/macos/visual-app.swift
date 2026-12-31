@@ -39,7 +39,24 @@ func placement(_ visible: NSRect, _ size: NSSize) -> NSPoint? {
         ? origin : nil
 }
 
-@MainActor final class Buttons: NSObject {
+// Sample only this test child's window. A stable sample is necessary for
+// fixture readiness and cannot establish eligibility for capture.
+struct WindowSample: Equatable {
+    let number: Int
+    let frame: NSRect
+    let scale: CGFloat
+
+    init?(_ number: Int, _ frame: NSRect, _ scale: CGFloat) {
+        guard number > 0, frame.width == 400, (CGFloat(210)...CGFloat(260)).contains(frame.height),
+              frame.origin.x.isFinite, frame.origin.y.isFinite, frame == frame.integral,
+              scale == 1 || scale == 2 else { return nil }
+        self.number = number
+        self.frame = frame
+        self.scale = scale
+    }
+}
+
+@MainActor final class Buttons: NSObject, NSApplicationDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 210),
                           styleMask: [.titled], backing: .buffered, defer: false)
     let button = Marker(frame: NSRect(x: 24, y: 120, width: 136, height: 48))
@@ -47,6 +64,10 @@ func placement(_ visible: NSRect, _ size: NSSize) -> NSPoint? {
     var guardWindow: NSWindow?
     var clicks = 0
     var guards = 0
+    private let deadline = DispatchTime.now() + .seconds(5)
+    private var sample: WindowSample?
+    private var remaining = 5
+    private var announced = false
 
     override init() {
         super.init()
@@ -85,23 +106,42 @@ func placement(_ visible: NSRect, _ size: NSSize) -> NSPoint? {
         event("GUARD")
     }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { self.announce() }
+    }
+
     func announce() {
-        guard window.isMainWindow && window.isKeyWindow && window.isVisible && NSApp.isActive else {
+        guard !announced, DispatchTime.now() < deadline,
+              NSApp.activationPolicy() == .accessory, window.level == .normal else { exit(1) }
+        guard NSApp.isRunning, NSApp.isActive, window.isMainWindow, window.isKeyWindow,
+              window.isVisible, window.occlusionState.contains(.visible) else {
+            // Allow initial activation only. Never reactivate or restart a sample.
+            guard sample == nil else { exit(1) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.announce() }
             return
         }
-        guard NSApp.activationPolicy() == .accessory, window.level == .normal,
-              window.makeFirstResponder(button), window.firstResponder === button
-            else { exit(1) }
-        window.displayIfNeeded()
-        let h = Int(window.frame.height)
-        let s = Int(window.backingScaleFactor)
-        guard Int(window.frame.width) == 400, (210...260).contains(h), (1...2).contains(s)
-            else { exit(1) }
-        event("READY \(getpid()) 400 \(h) \(s)")
+        if sample == nil {
+            guard window.makeFirstResponder(button) else { exit(1) }
+            window.displayIfNeeded()
+        }
+        guard window.firstResponder === button,
+              let current = WindowSample(window.windowNumber, window.frame, window.backingScaleFactor),
+              sample == nil || sample == current else { exit(1) }
+        if remaining > 0 {
+            sample = current
+            remaining -= 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.announce() }
+            return
+        }
+        guard DispatchTime.now() < deadline else { exit(1) }
+        announced = true
+        event("READY \(getpid()) 400 \(Int(current.frame.height)) \(Int(current.scale))")
     }
 
     func command(_ op: String) {
+        guard announced else { exit(1) }
         switch op {
         case "rename":
             button.title = "Changed"
@@ -143,23 +183,32 @@ func placement(_ visible: NSRect, _ size: NSSize) -> NSPoint? {
     }
 
     func run() {
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        DispatchQueue.main.async { self.announce() }
+        NSApp.delegate = self
+        DispatchQueue.main.asyncAfter(deadline: deadline) {
+            if !self.announced { exit(1) }
+        }
         DispatchQueue.global().async {
             while let op = readLine() {
                 DispatchQueue.main.async { self.command(op) }
             }
             DispatchQueue.main.async { exit(1) }
         }
-        NSApp.run()
+        withExtendedLifetime(self) { NSApp.run() }
     }
 }
 
 switch Array(CommandLine.arguments.dropFirst()) {
 case ["--check"]:
     let size = NSSize(width: 400, height: 232)
-    guard valid(0, 0), valid(1, 0), !valid(2, 0), !valid(1, 1),
+    let frame = NSRect(origin: .zero, size: size)
+    guard let sample = WindowSample(1, frame, 1),
+          WindowSample(1, frame, 1) == sample, WindowSample(2, frame, 1) != sample,
+          WindowSample(1, frame.offsetBy(dx: 1, dy: 0), 1) != sample,
+          WindowSample(1, frame, 2) != nil, WindowSample(1, frame, 2) != sample,
+          WindowSample(0, frame, 1) == nil, WindowSample(1, frame, 1.5) == nil,
+          WindowSample(1, frame.offsetBy(dx: 0, dy: 0.5), 1) == nil,
+          WindowSample(1, NSRect(x: 0, y: 0, width: 400.5, height: 232), 1) == nil,
+          valid(0, 0), valid(1, 0), !valid(2, 0), !valid(1, 1),
           placement(NSRect(x: 0, y: 0, width: 1024, height: 720), size) == NSPoint(x: 24, y: 456),
           placement(NSRect(x: -1024.5, y: 0, width: 1024, height: 720.5), size) == NSPoint(x: -1000, y: 456),
           placement(NSRect(x: 0, y: 0, width: 390, height: 720), size) == nil,

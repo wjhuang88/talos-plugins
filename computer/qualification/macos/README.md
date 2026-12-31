@@ -257,6 +257,21 @@ reports readiness. The helper checks foreground AX ownership and
 every preceding intersection independently. No application can
 authorize capture by reporting its own visibility.
 
+The fixture opens that window after AppKit
+[finishes launching](https://developer.apple.com/documentation/appkit/nsapplication/didfinishlaunchingnotification).
+Its first qualifying sample and five further samples at least 100 ms
+apart must agree on the window number, integral frame, scale and button
+focus. Startup has a five-second deadline. A change after the first
+sample stops the test. The app checks only its own state.
+[AppKit visibility](https://developer.apple.com/documentation/appkit/nswindow/occlusionstate-swift.struct/visible)
+can indicate partial visibility. It cannot certify an unobstructed
+window. Keep the separate helper checks and stop on any refusal.
+
+The passive [native test](screen-test.m) feeds two asymmetric rows of
+synthetic BGRA through the same bitmap conversion. It checks channel
+and row order, source padding, transparent pixels, exact dimensions
+and output boundaries. It does not exercise ScreenCaptureKit or AX.
+
 Require one foreground standard window on one non-mirrored display. Match
 integral AX points with one visible opaque layer-zero window owned by the
 selected process. Reject overlaps in front, unknown roles and text fields.

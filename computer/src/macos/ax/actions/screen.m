@@ -251,6 +251,24 @@ void talos_drop_filter(void *owned) {
     @autoreleasepool { (void)CFBridgingRelease(owned); }
 }
 
+// Only a CPU-side conversion. Copy the exact source extent into the
+// caller's buffer without resampling or changing the order of the rows.
+static bool draw_rgba(CGImageRef image, size_t w, size_t h, uint8_t *rgba, size_t length) {
+    if (!image || !rgba || !w || !h || w > 2048 || h > 2048 || length != 4*w*h)
+        return false;
+    if (CGImageGetWidth(image) != w || CGImageGetHeight(image) != h) return false;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (!space) return false;
+    CGContextRef canvas = CGBitmapContextCreate(rgba, w, h, 8, 4*w, space,
+        (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    if (!canvas) return false;
+    CGContextSetBlendMode(canvas, kCGBlendModeCopy);
+    CGContextDrawImage(canvas, CGRectMake(0, 0, w, h), image);
+    CGContextRelease(canvas);
+    return true;
+}
+
 // Capture one image and synchronously draw into a caller-owned RGBA buffer.
 // ScreenCaptureKit never receives the buffer, even on timeout or late error.
 bool talos_pixels(void *owned, Surface s, uint8_t *rgba, size_t length,
@@ -280,16 +298,6 @@ bool talos_pixels(void *owned, Surface s, uint8_t *rgba, size_t length,
         if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) ||
             !retained || !current(s)) return false;
         CGImageRef image = (__bridge CGImageRef)retained;
-        if (CGImageGetWidth(image) != w || CGImageGetHeight(image) != h) return false;
-        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        if (!space) return false;
-        CGContextRef canvas = CGBitmapContextCreate(rgba, w, h, 8, 4*w, space,
-            (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-        CGColorSpaceRelease(space);
-        if (!canvas) return false;
-        CGContextSetBlendMode(canvas, kCGBlendModeCopy);
-        CGContextDrawImage(canvas, CGRectMake(0, 0, w, h), image);
-        CGContextRelease(canvas);
-        return current(s);
+        return draw_rgba(image, w, h, rgba, length) && current(s);
     }
 }

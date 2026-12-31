@@ -1,4 +1,5 @@
-// Test the exact selector on synthetic metadata without querying a display.
+// Exercise selection and bitmap conversion on synthetic data without a display.
+#include <string.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
@@ -65,8 +66,48 @@ static CGWindowID selected(NSArray *rows) {
     return selection(rows, &found) == TalosSelected ? found : 0;
 }
 
+// Two asymmetric rows of premultiplied BGRA with a four-byte source pad.
+// No WindowServer, image acquisition, framework callback or disk output.
+static bool check_pixels(void) {
+    static const uint8_t input[] = {
+        255, 0, 0, 255,   0, 255, 0, 255,   0, 0, 255, 255,   9, 9, 9, 9,
+        0, 0, 0, 0,       255, 255, 255, 255, 0, 0, 0, 255,   7, 7, 7, 7
+    };
+    static const uint8_t expected[] = {
+        0, 0, 255, 255,   0, 255, 0, 255,   255, 0, 0, 255,
+        0, 0, 0, 0,       255, 255, 255, 255, 0, 0, 0, 255
+    };
+    CGDataProviderRef data = CGDataProviderCreateWithData(NULL, input, sizeof(input), NULL);
+    if (!data) return false;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGImageRef image = space ? CGImageCreate(3, 2, 8, 32, 16, space,
+        (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little,
+        data, NULL, false, kCGRenderingIntentDefault) : NULL;
+    CGDataProviderRelease(data);
+    if (space) CGColorSpaceRelease(space);
+    if (!image) return false;
+
+    const size_t len = sizeof(expected);
+    uint8_t buffer[sizeof(expected) + 32];
+    uint8_t *dst = buffer + 16;
+    memset(buffer, 0x5a, sizeof(buffer));
+    bool rejected = !draw_rgba(NULL, 3, 2, dst, len) && !draw_rgba(image, 3, 2, NULL, len) &&
+        !draw_rgba(image, 2, 3, dst, len) && !draw_rgba(image, 3, 2, dst, len - 1) &&
+        !draw_rgba(image, 3, 2, dst, len + 1) && !draw_rgba(image, SIZE_MAX, 2, dst, len);
+    for (size_t i = 0; i < sizeof(buffer); ++i) {
+        if (buffer[i] != 0x5a) rejected = false;
+    }
+    bool ok = rejected && draw_rgba(image, 3, 2, dst, len) && memcmp(dst, expected, len) == 0;
+    CGImageRelease(image);
+    for (size_t i = 0; i < 16; ++i) {
+        if (buffer[i] != 0x5a || dst[len + i] != 0x5a) return false;
+    }
+    return ok;
+}
+
 int main(void) {
     @autoreleasepool {
+        if (!check_pixels()) return 1;
         if (!check_display(0, 8, 1, kCGErrorSuccess, 0) ||
             !check_display(3, 8, 1, kCGErrorSuccess, 8) ||
             !check_display(3, 8, 0, kCGErrorSuccess, 0) ||
