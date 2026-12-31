@@ -115,7 +115,10 @@ process. Stop on errors, duplicate markers, timeout or missing evidence.
    `SetLockedHint` tests only the hint. In each pair try the old
    reference once while withdrawn and in a new case once after return.
 2. Require `stale_target`, clean stop and application readback with all
-   counters zero. X RECORD counts GetImage requests without subscribing
+   counters zero. Each negative case must finish in less than ten
+   seconds from before application launch through readback. The helper
+   allows 30 seconds for an observation. Discard slow results rather than
+   crediting a possible expiry. X RECORD counts GetImage requests without subscribing
    to image data. For locks, require i3lock's
    [sleep lock descriptor closure](https://github.com/i3/i3lock/blob/2.16/i3lock.c#L914-L916)
    or Swaylock's readiness byte, loss of GTK activation and a live

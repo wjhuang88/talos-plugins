@@ -107,6 +107,15 @@ def withdrawn(event):
 
 
 @contextmanager
+def before_expiry():
+    # Include application startup, acquiring references, withdrawal and
+    # final counters. A timeout cannot qualify as an explicit revocation.
+    start = time.monotonic()
+    yield
+    require(0 <= time.monotonic() - start < 10, "insufficient timing evidence")
+
+
+@contextmanager
 def target(platform, visual):
     mode = "--isolated-buttons" if visual else "--isolated"
     with child(["/actions-app", mode], stderr=subprocess.DEVNULL) as app:
@@ -157,6 +166,7 @@ def pixel(client):
     return {"click": {"target": {"pixel": {"observation": obs, "x": 200, "y": 56}}}}
 
 
+@before_expiry()
 def visual(event, click):
     with target("x11", True) as app, read_count(int(click)), visual_client(app) as client:
         operation = pixel(client) if click else {"observe": client.window}
@@ -165,6 +175,7 @@ def visual(event, click):
             client.stop(close=False)
 
 
+@before_expiry()
 def semantic(platform, event, invoke):
     with target(platform, False) as app, session(app) as client:
         client.select()
@@ -210,6 +221,7 @@ def lock(app, platform):
     return locker
 
 
+@before_expiry()
 def locked_buttons():
     with (target("x11", True) as app, read_count(1),
           visual_client(app) as view, visual_client(app) as click):
@@ -220,9 +232,10 @@ def locked_buttons():
         click.call(op, error="stale_target")
         click.stop(close=False)
     require(locker.poll() is None, "lock lost")
-    print("PASS x11 image lock stale=2 GetImage=1 effects=0")
+    return "PASS x11 image lock stale=2 GetImage=1 effects=0"
 
 
+@before_expiry()
 def locked_controls(platform):
     with target(platform, False) as app, session(app) as invoke, session(app) as edit:
         invoke.select()
@@ -237,7 +250,7 @@ def locked_controls(platform):
         edit.request("set_value", dict(target=field, value="目标✓"), error="stale_target")
         edit.stop(close=False)
     require(locker.poll() is None, "lock lost")
-    print(f"PASS {platform} semantic lock stale=2 effects=0")
+    return f"PASS {platform} semantic lock stale=2 effects=0"
 
 
 def transitions(platform):
@@ -260,7 +273,7 @@ def transitions(platform):
         buttons.run(None, "lost")
         buttons.run(None, "click", 2)
     validate(platform)
-    locked_controls(platform)
+    print(locked_controls(platform))
 
 
 def wait_for_exit(platform):
@@ -285,7 +298,7 @@ def run(case):
         wait_for_exit(platform)
         raise SystemExit("unexpected return from exit check")
     if case == "x11-buttons":
-        locked_buttons()
+        print(locked_buttons())
     else:
         transitions(platform)
     print(f"PASS seat {case}", flush=True)

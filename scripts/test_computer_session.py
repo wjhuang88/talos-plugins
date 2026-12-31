@@ -199,6 +199,15 @@ class SessionTests(unittest.TestCase):
                 with patch.object(sys, "argv", [str(path), *args]), self.assertRaises(SystemExit) as error:
                     runpy.run_path(str(path), run_name="__main__")
                 self.assertEqual(error.exception.code, 2)
+            clock_gate = runpy.run_path(str(path))["before_expiry"]
+            for elapsed in (0, 9.99, 10, 30, -1):
+                with patch("time.monotonic", side_effect=[0, elapsed]):
+                    if 0 <= elapsed < 10:
+                        with clock_gate():
+                            pass
+                    else:
+                        with self.assertRaisesRegex(ValueError, "timing evidence"), clock_gate():
+                            pass
             child.assert_not_called()
             for module in modules.values():
                 self.assertEqual(module.mock_calls, [])
