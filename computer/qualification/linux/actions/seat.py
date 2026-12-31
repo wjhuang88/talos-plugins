@@ -33,7 +33,8 @@ def validate(platform):
         require(property_value(prop) == value, "unexpected login state")
 
 
-def guest(platform):
+def guest(case):
+    platform = "x11" if case == "x11-buttons" else case
     require(platform in ("x11", "wayland") and os.getuid() == os.geteuid() == 1000
             and __file__ == "/fixture/seat.py" and os.environ.get("HOME") == "/home/fixture"
             and os.environ.get("GDK_BACKEND") == platform and os.environ.get("GTK_A11Y") == "atspi"
@@ -45,7 +46,8 @@ def guest(platform):
             and Path("/sys/class/tty/tty0/active").read_text().strip() == "tty1"
             and {dev.name for dev in Path("/sys/class/net").iterdir()} == {"lo"}
             and not list(Path("/sys/class/block").iterdir())
-            and "talos.test=seat-" + platform in Path("/proc/cmdline").read_text().split(),
+            and [arg for arg in Path("/proc/cmdline").read_text().split()
+                 if arg.startswith("talos.test=")] == ["talos.test=seat-" + case],
             "expected private QEMU fixture")
     expected = (":37", None) if platform == "x11" else (None, "wayland-1")
     require((os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")) == expected,
@@ -58,6 +60,7 @@ def guest(platform):
     require(paths[-1].read_text().splitlines() ==
             [sha256(path.read_bytes()).hexdigest() for path in paths[:-1]], "wrong local build")
     validate(platform)
+    return platform
 
 
 def hint(locked):
@@ -80,6 +83,7 @@ def terminal(number):
 
 @contextmanager
 def withdrawn(event):
+    require(event in ("hint", "hint-back", "seat", "seat-back"), "unknown withdrawal")
     if event.startswith("hint"):
         hint(True)
         restore, argument = hint, False
@@ -122,24 +126,37 @@ def membership(app, helper):
                 "wrong session scope")
 
 
-def visual(event, click):
-    with target("x11", True) as app, child(["/reads", "--private-count"]) as reads:
+@contextmanager
+def read_count(expected):
+    with child(["/reads", "--private-count"]) as reads:
         require(line(reads) == "READY", "missing independent observer")
-        env = {k: os.environ[k] for k in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
-        with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as process:
-            client = Session(process, buttons=True)
-            membership(app, process)
-            operation = {"observe": client.window}
-            if click:
-                obs = observe(client, 400, 224, 1, [(4, 4, 396, 108), (4, 116, 396, 220)])
-                operation = {"click": {"target": {"pixel": {"observation": obs, "x": 200, "y": 56}}}}
-            with withdrawn(event):
-                client.call(operation, error="stale_target")
-                client.stop(close=False)
+        yield
         reads.stdin.write(b"finish\n")
         reads.stdin.flush()
-        require(line(reads) == f"READS {int(click)}" and reads.wait(timeout=3) == 0
+        require(line(reads) == f"READS {expected}" and reads.wait(timeout=3) == 0
                 and not reads.stdout.read(1), "unexpected GetImage count")
+
+
+@contextmanager
+def visual_client(app):
+    env = {k: os.environ[k] for k in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
+    with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as process:
+        client = Session(process, buttons=True)
+        membership(app, process)
+        yield client
+
+
+def pixel(client):
+    obs = observe(client, 400, 224, 1, [(4, 4, 396, 108), (4, 116, 396, 220)])
+    return {"click": {"target": {"pixel": {"observation": obs, "x": 200, "y": 56}}}}
+
+
+def visual(event, click):
+    with target("x11", True) as app, read_count(int(click)), visual_client(app) as client:
+        operation = pixel(client) if click else {"observe": client.window}
+        with withdrawn(event):
+            client.call(operation, error="stale_target")
+            client.stop(close=False)
 
 
 def semantic(platform, event, invoke):
@@ -155,47 +172,69 @@ def semantic(platform, event, invoke):
             client.stop(close=False)
 
 
-def compositor_lock():
+def lock(app, platform):
     # Never unlock or send anything to the locker. The independent guest
     # controller powers down this one-time VM at the terminal receipt.
-    with target("wayland", False) as app, session(app) as invoke, session(app) as edit:
-        def focused():
-            app.stdin.write(b"status\n")
-            app.stdin.flush()
-            state = line(app)
-            require(state in ("STATUS 0 0 0 0", "STATUS 0 0 0 1"), "unexpected GTK state")
-            return state.endswith(" 1")
+    def focused():
+        app.stdin.write(b"status\n")
+        app.stdin.flush()
+        state = line(app)
+        require(state in ("STATUS 0 0 0 0", "STATUS 0 0 0 1"), "unexpected GTK state")
+        return state.endswith(" 1")
 
+    require(focused(), "expected foreground")
+    r, w = os.pipe()
+    with os.fdopen(r, "rb", buffering=0) as ready:
+        with os.fdopen(w, "wb", buffering=0):
+            if platform == "wayland":
+                cmd = ["/usr/bin/swaylock", "--color", "000000", "--ready-fd", str(w)]
+                env, ack = {"XDG_RUNTIME_DIR": "/run/user/1000", "WAYLAND_DISPLAY": "wayland-1"}, b"\n"
+            else:
+                cmd = ["/usr/bin/i3lock", "--nofork", "--color", "000000"]
+                env, ack = {"DISPLAY": ":37", "XSS_SLEEP_LOCK_FD": str(w)}, b""
+            locker = subprocess.Popen(cmd, env=env, pass_fds=[w], stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        require(select.select([ready], [], [], 5)[0] == [ready] and ready.read(1) == ack,
+                "missing locker confirmation")
+    until(lambda: not focused())
+    require(locker.poll() is None, "lock exited")
+    locked = property_value("LockedHint")
+    require(locked in ("yes", "no"), "invalid lock hint")
+    print(f"LOCKED {platform} GTK inactive LockedHint={locked}")
+    return locker
+
+
+def locked_buttons():
+    with (target("x11", True) as app, read_count(1),
+          visual_client(app) as view, visual_client(app) as click):
+        op = pixel(click)
+        locker = lock(app, "x11")
+        view.call({"observe": view.window}, error="stale_target")
+        view.stop(close=False)
+        click.call(op, error="stale_target")
+        click.stop(close=False)
+    require(locker.poll() is None, "lock lost")
+    print("PASS x11 image lock stale=2 GetImage=1 effects=0")
+
+
+def locked_controls(platform):
+    with target(platform, False) as app, session(app) as invoke, session(app) as edit:
         invoke.select()
         edit.select()
         button = invoke.observe()[0]
         field = edit.observe()[2]
         membership(app, invoke.process)
         membership(app, edit.process)
-        require(focused(), "expected foreground")
-        r, w = os.pipe()
-        with os.fdopen(r, "rb", buffering=0) as ready:
-            with os.fdopen(w, "wb", buffering=0):
-                locker = subprocess.Popen(
-                    ["/usr/bin/swaylock", "--color", "000000", "--ready-fd", str(w)],
-                    pass_fds=[w], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL)
-            require(select.select([ready], [], [], 5)[0] == [ready] and ready.read(1) == b"\n",
-                    "no compositor lock")
-        until(lambda: not focused())
-        require(locker.poll() is None, "lock exited")
-        locked = property_value("LockedHint")
-        require(locked in ("yes", "no"), "invalid lock hint")
+        locker = lock(app, platform)
         invoke.request("invoke_element", button, error="stale_target")
         invoke.stop(close=False)
         edit.request("set_value", dict(target=field, value="目标✓"), error="stale_target")
         edit.stop(close=False)
     require(locker.poll() is None, "lock lost")
-    print(f"PASS wayland compositor lock LockedHint={locked} stale=2 effects=0")
+    print(f"PASS {platform} semantic lock stale=2 effects=0")
 
 
-def run(platform):
-    guest(platform)
+def transitions(platform):
     if platform == "x11":
         buttons.run(None, "deny")
         buttons.run(None, "click")
@@ -215,9 +254,17 @@ def run(platform):
     if platform == "x11":
         buttons.run(None, "lost")
         buttons.run(None, "click", 2)
+    validate(platform)
+    locked_controls(platform)
+
+
+def run(case):
+    platform = guest(case)
+    if case == "x11-buttons":
+        locked_buttons()
     else:
-        compositor_lock()
-    print(f"PASS seat {platform}", flush=True)
+        transitions(platform)
+    print(f"PASS seat {case}", flush=True)
     with Path("/home/fixture/result").open("x") as result:
         result.write("TEST_PASS\n")
     time.sleep(30)
