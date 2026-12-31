@@ -615,6 +615,33 @@ if [[ $MODE == mutate ]]; then echo changed >> "$HELPER"; fi
                              else "visual application state or counters differ")
             self.assertEqual(app.stdin.getvalue(), b"finish\n")
 
+    def test_ignored_messages_require_one_send_and_terminal_uncertainty(self):
+        from qualify_computer_actions import exercise_visual
+        for edit, status, ignored in product((True, False), (0, 1), (1, 2)):
+            case = "ignore-edit" if edit else "ignore-wheel"
+            before = b"CHANGED edit" if edit else b"INVOKED 1"
+            replies = (b"READY 12 2 96 True\n" + before + f"\nCHANGED {case}\nIGNORED {ignored}\n"
+                       f"FINAL {int(not edit)} 0 0 0 0 0 0 0 0 True\n".encode())
+            app = SimpleNamespace(pid=12, stdin=BytesIO(), stdout=BytesIO(replies), stderr=BytesIO(),
+                                  wait=Mock(return_value=0))
+            proc = SimpleNamespace(wait=Mock(return_value=status), stdout=BytesIO())
+            client = Mock(observations={"one"})
+            client.observe.return_value = ("button", None)
+            client.picture.return_value = "one"
+            client.call.return_value = {"completed": {}}
+            with (self.subTest(case=case, status=status, ignored=ignored),
+                  patch("qualify_computer_actions.local_child", side_effect=[nullcontext(app), nullcontext(proc)]),
+                  patch("qualify_computer_actions.Session", return_value=client), patch("sys.stdout")):
+                if status == 1 and ignored == 1:
+                    exercise_visual("app", "helper", case)
+                else:
+                    with self.assertRaisesRegex(ValueError, "unconfirmed"):
+                        exercise_visual("app", "helper", case)
+                self.assertEqual(client.call.call_count, 1 if edit else 2)
+                self.assertEqual(client.call.call_args.kwargs, {"error": "indeterminate"})
+                client.stop.assert_not_called()
+                client.picture.assert_called_once_with(96)
+
     def test_occlusion_requires_cover_before_and_after_image_before_dispatch(self):
         from qualify_computer_actions import exercise_visual
         for receipt in (b"CHANGED check-cover\n", b"CHANGED cover\n", b"FAILED cover focus\n", b"\xff\n"):

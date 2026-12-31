@@ -109,6 +109,31 @@ enum Kind {
     Display,
 }
 
+impl Kind {
+    // A successful SendMessageTimeout only proves that a window procedure
+    // returned. Require a change on the exact same retained control. Neither
+    // the old nor the new value of an edit is ever requested.
+    fn confirms(&self, other: &Self, gesture: Gesture<'_>) -> bool {
+        match (self, other, gesture) {
+            (
+                Self::Surface(a),
+                Self::Surface(b),
+                Gesture::Click(..) | Gesture::Scroll(..) | Gesture::Press(_),
+            ) => a != b,
+            (Self::Edit(Some(before)), Self::Edit(Some(after)), Gesture::Insert(text)) => {
+                insertion_end(*before, text) == Some(*after)
+            }
+            _ => false,
+        }
+    }
+}
+
+fn insertion_end(position: u16, text: &str) -> Option<u16> {
+    // EM_GETSEL cannot disambiguate a collapsed range at 0xffff.
+    let end = position.checked_add(text.encode_utf16().count().try_into().ok()?)?;
+    (end > position && end != u16::MAX).then_some(end)
+}
+
 struct Leaf {
     native: Native,
     element: UIElement,
@@ -238,24 +263,45 @@ impl Layout {
         state: &State,
         live: impl Fn() -> bool,
     ) -> bool {
+        self.compare(app, state, live, None)
+    }
+
+    fn compare(
+        &self,
+        app: &Application,
+        state: &State,
+        live: impl Fn() -> bool,
+        effect: Option<(isize, Gesture<'_>)>,
+    ) -> bool {
         let Some(client) = &app.client else {
             return false;
         };
         let Some(other) = Self::read(app, state, &live) else {
             return false;
         };
+        let mut confirmed = effect.is_none();
         self.tick == other.tick
             && self.leaves.len() == other.leaves.len()
             && self.leaves.iter().zip(other.leaves).all(|(a, b)| {
                 live()
                     && a.native == b.native
                     && a.role == b.role
-                    && a.kind == b.kind
                     && client
                         .api
                         .compare_elements(&a.element, &b.element)
                         .unwrap_or(false)
+                    && match effect {
+                        Some((hwnd, gesture)) if a.native.hwnd == hwnd => {
+                            if confirmed || !a.kind.confirms(&b.kind, gesture) {
+                                return false;
+                            }
+                            confirmed = true;
+                            true
+                        }
+                        _ => a.kind == b.kind,
+                    }
             })
+            && confirmed
             && live()
     }
 
@@ -393,7 +439,25 @@ impl Layout {
                     && live()
             }
         };
-        message::dispatch(target, gesture, screen, local, self.tick, ready, final_gate)
+        match message::dispatch(target, gesture, screen, local, self.tick, ready, final_gate) {
+            WriteOutcome::Completed => {
+                // One readback, never a retry or another capture. Loss of
+                // authority after dispatch cannot become a fresh refusal.
+                if current()
+                    && self.compare(app, state, &current, Some((target.native.hwnd, gesture)))
+                    && current()
+                    && self.still_present(app, state)
+                    && final_gate()
+                    && message::activity() == Some(self.tick)
+                    && live()
+                {
+                    WriteOutcome::Completed
+                } else {
+                    WriteOutcome::Indeterminate
+                }
+            }
+            other => other,
+        }
     }
 }
 
@@ -417,5 +481,43 @@ impl Leaf {
             }
         }
         Some(local)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::session::actions::input::Key;
+
+    #[test]
+    fn a_handled_message_needs_a_target_specific_change() {
+        let old = Kind::Surface("Page A".into());
+        let next = Kind::Surface("Page B".into());
+        for gesture in [
+            Gesture::Click(3, 4),
+            Gesture::Scroll(3, 4, 0, -1),
+            Gesture::Press(Key::Right),
+        ] {
+            assert!(!old.confirms(&old, gesture));
+            assert!(old.confirms(&next, gesture));
+            assert!(!old.confirms(&Kind::Display, gesture));
+            assert!(!old.confirms(&Kind::Edit(Some(4)), gesture));
+        }
+        assert!(!old.confirms(&next, Gesture::Insert("x")));
+    }
+
+    #[test]
+    fn only_an_exact_utf16_caret_advance_counts() {
+        let before = Kind::Edit(Some(1));
+        let insert = Gesture::Insert("字🦀");
+        assert!(before.confirms(&Kind::Edit(Some(4)), insert));
+        for other in [None, Some(1), Some(3), Some(5)] {
+            assert!(!before.confirms(&Kind::Edit(other), insert));
+        }
+        assert!(!Kind::Edit(None).confirms(&Kind::Edit(Some(4)), insert));
+        assert_eq!(insertion_end(65533, "x"), Some(65534));
+        assert_eq!(insertion_end(65533, "🦀"), None);
+        assert_eq!(insertion_end(65534, "🦀"), None);
+        assert_eq!(insertion_end(0, ""), None);
     }
 }

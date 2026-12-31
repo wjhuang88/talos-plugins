@@ -16,6 +16,8 @@ static class VisualApp {
     static int code = 2;
     static bool failed;
     static bool changed;
+    static bool ignoreWheel, ignoreEdit;
+    static int ignored;
     static bool covered, disabledCover;
     static string previous = "LR";
     static Form target, popup;
@@ -67,6 +69,15 @@ static class VisualApp {
             base.WndProc(ref m);
         }
     }
+    sealed class Entry : TextBox {
+        protected override void WndProc(ref Message m) {
+            if (ignoreEdit && m.Msg == 0xc2) {
+                Say("IGNORED " + (++ignored));
+                return;
+            }
+            base.WndProc(ref m);
+        }
+    }
     sealed class Canvas : Control {
         public Canvas() {
             SetStyle(ControlStyles.Selectable | ControlStyles.UserPaint, true);
@@ -91,6 +102,10 @@ static class VisualApp {
             case 0x20a: // WM_MOUSEWHEEL uses screen coordinates.
                 if (chosen != 1 || !Mark(PointToClient(Decode(m.LParam))) ||
                     (short)(m.WParam.ToInt64() >> 16) != -120 || (short)m.WParam.ToInt64() != 0) failed = true;
+                if (ignoreWheel) {
+                    Say("IGNORED " + (++ignored));
+                    return;
+                }
                 ++wheel;
                 AccessibleName = "Tasks B";
                 PaintNow();
@@ -116,6 +131,7 @@ static class VisualApp {
                 if (!Focused || keyDown != 1 || m.WParam.ToInt64() != 39 ||
                     (m.LParam.ToInt64() & 0xc0000000L) != 0xc0000000L) failed = true;
                 ++keys;
+                AccessibleName = "Details B key accepted";
                 Say("KEY " + keys);
                 return;
             case 0x20e: case 0x102: case 0xc2:
@@ -187,6 +203,8 @@ static class VisualApp {
             field.Select(1, 0);
             if (!field.Focused || field.SelectionStart != 1 || field.SelectionLength != 0) failed = true;
             break;
+        case "ignore-wheel": ignoreWheel = true; break;
+        case "ignore-edit": ignoreEdit = true; break;
         case "selection": field.Select(0, 1); break;
         case "repaint":
             changed = true;
@@ -222,7 +240,7 @@ static class VisualApp {
             break;
         case "finish":
             if (covered && !CheckCover(disabledCover)) return;
-            bool ok = !failed && Counts(chosen, wheel, down, clicks, keyDown, keys, edits, other, guarded)
+            bool ok = !failed && ignored == (ignoreWheel || ignoreEdit ? 1 : 0) && Counts(chosen, wheel, down, clicks, keyDown, keys, edits, other, guarded)
                 && field.Text == (edits == 1 ? Inserted : "LR")
                 && choose.Text == (clicks == 1 ? Done : chosen == 1 ? Chosen : Todo);
             Say(String.Format("FINAL {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}",
@@ -287,7 +305,7 @@ static class VisualApp {
             });
             area=new Canvas();
             target.Controls.Add(area);
-            field=new TextBox { Left=20,Top=205,Width=320,Text=previous,BackColor=Color.White };
+            field=new Entry { Left=20,Top=205,Width=320,Text=previous,BackColor=Color.White };
             field.TextChanged += delegate {
                 if (field.Text == previous) return;
                 previous=field.Text;

@@ -273,7 +273,21 @@ def exercise_visual(app_binary, helper, case):
             def point(obs):
                 return {"pixel": dict(observation=obs, x=81, y=140)}
 
-            if case in {"success", "lost"}:
+            if case in {"ignore-wheel", "ignore-edit"}:
+                if case == "ignore-wheel":
+                    button, _ = client.observe()
+                    effect({"invoke_element": button}, "INVOKED 1")
+                    expected = "1 0 0 0 0 0 0"
+                else:
+                    change(app, "edit")
+                change(app, case)
+                obs = client.picture(dpi)
+                operation = ({"scroll": dict(target=point(obs), horizontal=0, vertical=-1)}
+                             if case == "ignore-wheel" else {"type_text": dict(observation=obs, text="中文✓")})
+                client.call(operation, error="indeterminate")
+                require(line(app) == "IGNORED 1" and child.wait(timeout=5) == 1
+                        and not child.stdout.read(1), "unconfirmed action did not end the helper")
+            elif case in {"success", "lost"}:
                 button, _ = client.observe()
                 effect({"invoke_element": button}, "INVOKED 1")
                 client.observe("已选择")
@@ -371,7 +385,7 @@ def qualify(output, *, visual=False, second_monitor=False):
             print(f"Source {source} Windows {platform.version()} visual fixture {digest(binary)}", flush=True)
             cases = ["success", "stop", "occlusion", "cover", "disabled-overlay", "stale", "semantic", "outside", "button",
                      "move", "resize", "child", "disable", "replace", "change-focus", "guard", "dialog",
-                     "selection", "password", "repaint", "lost", "exit", "expires"]
+                     "selection", "password", "repaint", "lost", "exit", "expires", "ignore-wheel", "ignore-edit"]
             if second_monitor:
                 cases.append("other-monitor")
             for case in cases:
