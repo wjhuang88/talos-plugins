@@ -129,8 +129,9 @@ async fn gtk(proxy: &Proxy<'_>) -> Option<()> {
 // GetDefaultAttributes describes the widget, not the runs in its buffer.
 // GTK InsertText itself checks only the widget's editable flag. Never let
 // that write through an invisible or read-only tag. Restrict this adapter
-// to a single, unambiguous, writable plain-text run, including both sides
-// of the caret. An empty editor must prove the same defaults at offset 0.
+// to writable, plain text on both sides of the caret. An empty editor
+// must prove the same defaults at offset 0. A whole-field replacement
+// must also check positions outside the caret's immediate neighborhood.
 async fn plain_editor(text: &Proxy<'_>) -> Option<()> {
     let count: i32 = text.get_property("CharacterCount").await.ok()?;
     let at: i32 = text.get_property("CaretOffset").await.ok()?;
@@ -151,6 +152,31 @@ async fn plain_editor(text: &Proxy<'_>) -> Option<()> {
 }
 
 impl DesktopBus {
+    // In GTK an untagged offset can report a default run covering the
+    // entire buffer even when a different character has a protected tag.
+    // GetAttributeRun(false) returns an empty map and zero bounds for
+    // unstyled text. Count can omit invisible characters, so probe the
+    // endpoint too. The first hidden character cannot follow that offset
+    // in a plain text-only buffer. No text, name or selection is fetched.
+    pub(super) async fn replaceable(&self, node: &Node, live: impl Fn() -> bool) -> Option<()> {
+        let text = self.interface(&node.path, "org.a11y.atspi.Text").await?;
+        let position = || async {
+            let count: i32 = text.get_property("CharacterCount").await.ok()?;
+            let at: i32 = text.get_property("CaretOffset").await.ok()?;
+            ((0..=16384).contains(&count) && (0..=count).contains(&at)).then_some((count, at))
+        };
+        let before = position().await?;
+        for offset in 0..=before.0 {
+            live().then_some(())?;
+            let (attrs, start, end): (HashMap<String, String>, i32, i32) =
+                text.call("GetAttributeRun", &(offset, false)).await.ok()?;
+            if !attrs.is_empty() || (start, end) != (0, 0) {
+                return None;
+            }
+        }
+        (live() && position().await? == before && live()).then_some(())
+    }
+
     async fn object<'a>(&'a self, path: &'a str) -> Option<Proxy<'a>> {
         accessible(&self.atspi, self.owner.as_str(), path)
             .await

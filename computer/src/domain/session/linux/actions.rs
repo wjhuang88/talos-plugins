@@ -240,9 +240,16 @@ impl Provider for Application {
             // Keep the final sample close to dispatch even when a provider
             // stalls. Any intervening login1 signal also retires the binding.
             let sample = Instant::now();
-            if bus.controls(parent, &live).await? != checked
+            let last = end.min(sample + std::time::Duration::from_millis(250));
+            let fresh = || live() && Instant::now() < last;
+            if matches!(intent, Intent::Replace(_)) {
+                timeout_at(last.into(), bus.replaceable(&selected.handle.node, fresh))
+                    .await
+                    .ok()??;
+            }
+            if bus.controls(parent, &fresh).await? != checked
                 || bus.frame().await? != *parent
-                || sample.elapsed() > std::time::Duration::from_millis(250)
+                || !fresh()
                 || !bus.watch.unchanged()
                 || !self.process.live()
                 || !live()
