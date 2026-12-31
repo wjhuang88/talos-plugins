@@ -427,8 +427,8 @@ entire value. See [#10](computer-extraction.md) for its device limits.
 | Host target | Semantic invocation | Window image | Directed input |
 | --- | --- | --- | --- |
 | x86_64-pc-windows-msvc | 13 UIA cases on the new candidate | Earlier preview only, 96 and 144 DPI | Earlier [installed results](#installed-windows-clients) cover click, scroll, Right, insertion, stop, refusal and recovery. |
-| aarch64-apple-darwin | 13 AX cases in the hosted AppKit child | Prior 2× standalone capture only | Unsupported |
-| x86_64-apple-darwin | 13 AX cases in the hosted AppKit child, secondary | No physical check | Unsupported |
+| aarch64-apple-darwin | 13 AX cases in the hosted AppKit child | Earlier standalone 2× capture. [Button preflight blocked](#appkit-visibility-after-launch). | Semantic invocation only. Pixel click unverified. |
+| x86_64-apple-darwin | 13 AX cases in the hosted AppKit child, secondary | [Button preflight blocked](#appkit-visibility-after-launch). No physical check. | Semantic invocation only. Pixel click unverified. |
 | x86_64-unknown-linux-musl | 49 X11 and 49 Wayland cases locally and on a hosted worker | [Private X11 button interiors at 1× and 2×](#isolated-x11-button-results) | X11 button via AT-SPI in the separate build |
 | aarch64-unknown-linux-musl | 49 X11 and 49 Wayland cases on a hosted worker | [Private X11 button interiors at 1× and 2×](#isolated-x11-button-results) | X11 button via AT-SPI in the separate build |
 
@@ -437,7 +437,8 @@ cover disposable applications. See [Talos I445](#unix-host-candidate-on-2026-12-
 for separate installed-client results on Linux x86_64. The
 [diskless Linux checks](#diskless-linux-login-and-lock-checks) add
 logind transitions and terminal locks on x86_64. Physical device
-acceptance remains open. The two optional profiles below are experiments.
+acceptance remains open. See the [four local button candidates](#unix-button-handoff-for-talos)
+for the two experimental profiles and their distinct package hashes.
 Keep all [seven-operation Unix packages](#unpublished-native-packages-for-talos)
 and the [Wayland image refusal](#wayland-identity-and-image-refusal)
 for the current host.
@@ -1196,6 +1197,64 @@ turn. Require the [fixture's launch and stability checks](../../computer/qualifi
 before any command. A ready window still requires independent AX and
 unfiltered overlap checks. Do not retry a refused operation.
 
+### AppKit visibility after launch
+
+The [macOS 15](https://github.com/wjhuang88/talos-plugins/actions/runs/52923123090)
+and [macOS 26](https://github.com/wjhuang88/talos-plugins/actions/runs/52923786305)
+workers built `31cb3fff4b8f75a4ac538ea59b9dfb94275f449a` locally
+with Rust 1.99.0. The new [AppKit fixture](../../computer/qualification/macos/visual-app.swift)
+waited for launch and six consistent samples of its own window
+before reporting readiness. Each job used a fresh hosted console
+at 1× with existing Accessibility and Screen Recording grants.
+
+All four jobs passed the same three refusal controls. Missing image
+approval, a secure field and a covering panel each resulted in zero
+delivered images, clicks and guard events. The separate metadata
+probe stopped before the first approved observation. All four jobs
+failed with 3 of 18 cases complete. Positive capture, pixel selection
+and lost-reply recovery remain unverified.
+
+The first preceding intersection contained the fixture and had
+`dock-level`, `unit-alpha` and `display-sized` classifications.
+A later list excluding desktop elements still showed a full overlap
+(`filtered-contained`). The classes cannot identify the owner or
+establish actual pixel coverage. The extra launch checks did not
+remove the refusal. Keep the unfiltered visibility check.
+
+| Native job | TBND SHA-256 | Helper SHA-256 | AppKit SHA-256 |
+| --- | --- | --- | --- |
+| [macOS 15.8.3 `aarch64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923123090/job/163847763264) | `1179d83ec094ae4abaa5d370b760fed509e3e2ab15c5ee8b2d0d2bfd3c12658b` | `e186ac79e4bce0b76d83ea85a1d0809562eb48dc514f22a6e9699f568c86e132` | `7ab491d6573478b70c9034ea6e7b535a7942078637598d6c690dadeede92b6f5` |
+| [macOS 15.8.3 `x86_64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923123090/job/163847762754) | `2e15e918e963d3ef0b4a5b4a8d06d91994394d6d013427e355679dadc5b51272` | `ddbe6058d647238785c2a8c4e1f6b9591dffdba24bb1869983f3e555a9b8e8f5` | `a9d6ae39a673f86669f43defd1c42142ee080c2339bf5e92363c2b5cb13f3f5e` |
+| [macOS 26.7.3 `aarch64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923786305/job/163849965197) | `a43b6fdaeccec264a6709c22ed102421fce75661d925d2d00128288216452829` | `15c49a3e7692dfc1bdc6d3bf0eeebfeb6c6ecd438dd6b225792f61886e73c409` | `6d01ead66bf5b97989ef5bd23bca397e85645cb386365edca6117793e55f4406` |
+| [macOS 26.7.3 `x86_64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923786305/job/163849964975) | `eaf051106a17bb62b1215e3ee83cefccd03c526af14eb5d1d87680c6b249a5c8` | `12d916fb3112980d53e6f7537a8b255407f0651aee818ccc704cdcecb5070718` | `25f61e4e4bdc40e0e2216b05e7fc36b14bbb0a4d2d60180e6bb504f356d06e38` |
+
+On macOS 15.8.3 the workers used Swift 6.1.2, Apple clang 17.0.0
+and SDK 15.5. Those helpers and packages matched the passive builds.
+The macOS 26.7.3 comparison used Swift 6.3.3, Apple clang 21.0.0
+and SDK 26.5. Its helper and package hashes differ on both CPUs.
+The local handoff contains only the macOS 15 builds. Both passive
+native builders passed the [padded bitmap tests](../../computer/qualification/macos/screen-test.m)
+with and without diagnostic markers and the Swift fixture checks.
+These tests cover conversion and startup logic only.
+
+For the next [isolated button check](../../computer/qualification/macos/README.md#isolated-button-images),
+use a clean local checkout at the source above on a disposable,
+unlocked Apple Silicon console with one unobstructed display,
+existing grants and explicit approval for the synthetic cases.
+Leave other windows and security settings alone. Use Python 3.14,
+Rust 1.99.0 and a fresh output directory.
+
+```sh
+python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
+  --approve-local-buttons --output target/appkit-check
+```
+
+Require the metadata check, all 18 case results and exit 0. Retain
+only build information, digests, permission state, fixed result
+categories and counters. Stop on any failed check. Never save or
+send images, live identifiers or pipe data. No repeat of the
+[semantic checks](#native-semantic-receipts-on-2026-12-31) is needed.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
@@ -1386,3 +1445,95 @@ and cgroup disappeared and logind was still running. This covers
 system session cleanup. It leaves physical login, display-manager
 logout, other lockers, installed-client supervision and ARM64 system
 transitions open. Keep the previous semantic handoff and #210 open.
+
+## Unix button handoff for Talos
+
+At [`31cb3fff4b8f75a4ac538ea59b9dfb94275f449a`](https://github.com/wjhuang88/talos-plugins/tree/31cb3fff4b8f75a4ac538ea59b9dfb94275f449a), [PR #237](https://github.com/wjhuang88/talos-plugins/pull/237)
+and the main merge have the same tree. The
+[reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/237#issuecomment-8247388011) matched the
+[main Computer builds](https://github.com/wjhuang88/talos-plugins/actions/runs/52923112769) on all four targets.
+The [PR checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52921047013) and
+[main language checks](https://github.com/wjhuang88/talos-plugins/actions/runs/52923112712) passed.
+The [manual AppKit runs](#appkit-visibility-after-launch) failed
+before positive capture. All four candidates remain local and unpublished.
+
+Use `bundles/computer-0.2.0/31cb3fff4b8f/` in the shared checkout.
+This directory is read-only. Check `SHA256SUMS` against the digest
+below, then verify each listed file before inspection.
+The directory includes `README.md`, `BUILD.md`, `EVIDENCE.md`,
+`manifest.json`, `observations.json`, both fixture sources, three
+payload samples, 20 semantic frames, 16 button frames, four receipts,
+four static reports and four native TBNDs. The samples are synthetic.
+There are no captured pixels or live session identifiers.
+
+| Target and main job | Artifact ID | TBND bytes | TBND SHA-256 | Helper SHA-256 |
+| --- | ---: | ---: | --- | --- |
+| [`x86_64-unknown-linux-musl`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923112769/job/163847720740) | 18312967022 | 1,734,160 | `ba5b824ab474e41f9e9f1d5fe9df1ff5dcbe0b7dc6fdf688ec8ef112b6ebb3b5` | `0f9451a611bc126fd3463e1ebcf49ca567c15f60eecaaf74974fa0361fb8deae` |
+| [`aarch64-unknown-linux-musl`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923112769/job/163847720523) | 18313075819 | 1,715,135 | `88f6093aba3dbeb60fd5a08d1ec6ce459bd54bb76fa7a1ed6609a639dab0b189` | `0dee710d90985e77e557e2fbbac5b1b63d29d17cf79a93a90c5e2c8960322fda` |
+| [`aarch64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923112769/job/163847720881) | 18311568655 | 424,583 | `1179d83ec094ae4abaa5d370b760fed509e3e2ab15c5ee8b2d0d2bfd3c12658b` | `e186ac79e4bce0b76d83ea85a1d0809562eb48dc514f22a6e9699f568c86e132` |
+| [`x86_64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52923112769/job/163847720785) | 18312073474 | 438,135 | `2e15e918e963d3ef0b4a5b4a8d06d91994394d6d013427e355679dadc5b51272` | `ddbe6058d647238785c2a8c4e1f6b9591dffdba24bb1869983f3e555a9b8e8f5` |
+
+| Local file | SHA-256 |
+| --- | --- |
+| `SHA256SUMS` | `5edb8b850b248c1b3e01092efcc67a73119a1b4f413ed83361a3f27166639d72` |
+| `manifest.json` | `d980beddd0f1c37d050ac6b7edf6ef5d9ed822320604ea54f41c79eee57b170a` |
+| `observations.json` | `10bd26c27653f5c4327f2d6b83529c33cc8c6c2a7b83b78049415ee66801121f` |
+
+Run `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`.
+All 24 files must match. Every receipt is tied to the specific build.
+The local x86_64 Linux package under `source-local` matched two
+clean builds and its CI package. The other three under `ci-static-only`
+are for static inspection only. Never launch a downloaded helper.
+Rebuild locally on each native target with Rust 1.99.0 and Python 3.14
+in a clean checkout of the recorded revision. Set `target` to the
+corresponding native triple in the table. Use a new output directory.
+
+```sh
+python3 -B scripts/test_computer_fixture.py "$target" --visual --output target/unix-buttons
+```
+
+The [pinned Kit](../../.github/testkit-release.json), the
+[preview.5 Kit and CLI](computer-extraction.md#talos-v0120-preview5-on-2026-12-25)
+ran offline on Linux x86_64. Each accepted the original and restored
+packages. Each refused the other four targets, truncation, trailing
+data, a changed byte and withdrawal. Each four-package batch had
+24 acceptances and 96 refusals. The producer also checked the ZIP
+digests, receipt contents, TBND schema 4, CPU, license, target notices,
+embedded file digests and static inspection text. Independent technical,
+security and API reviews covered the changes. In private staging,
+30 negative controls rejected altered packages, evidence, profiles,
+frames, paths and permissions to use the files. The unmodified set
+passed before and after the checks.
+
+The [private pipe](../../computer/actions/README.md#optional-unix-button-sample)
+uses `--actions PID`, protocol 1 and `computer` 1.0.0 ABI 1.
+Keep the original six operations on `--session`. The seven semantic
+operations precede `observe` and `click` where available. Require
+separate authorization for observation and the one matched button
+activation. No global input, scroll, text insertion, keys, custom
+surfaces or model transfer in the Unix button profile.
+
+* [X11](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)
+  needs only an approved `DBUS_SESSION_BUS_ADDRESS` and a local
+  `DISPLAY=:N` for the image helper. Omit `DISPLAY` for semantic work.
+  On both CPUs the [private X11 runs](#hosted-mixed-display-tests)
+  passed 35 cases each. The tested helper and package bytes match.
+  The [x86_64 virtual seats](#diskless-linux-login-and-lock-checks)
+  add 30 stale refusals and two login exits with real logind.
+  Physical login and ARM64 login transitions remain open.
+* [Wayland](#wayland-identity-and-image-refusal) uses only the approved
+  `DBUS_SESSION_BUS_ADDRESS`. Seven operations, no image transport.
+  The standalone Sway image source is outside the helper.
+* [macOS](../../computer/qualification/macos/README.md#isolated-button-images)
+  uses an empty helper environment. Check AX and Screen Recording
+  separately. Keep Intel at secondary support. See the
+  [native results](#appkit-visibility-after-launch) for both architectures.
+
+Keep the [I445 handoff](#unix-host-candidate-on-2026-12-31) at
+`f2025b796137` intact. The installed Unix clients accept the earlier
+seven-operation packages. The new files have the same version and
+filenames but different digests. Do not substitute them. Before any
+rollback, stop the worker, resolve uncertain effects against independent
+counters without replay, check [the previous hashes](#native-semantic-receipts-on-2026-12-31)
+and use a fresh authorized session. Keep #210 open for the remaining
+device, installed-client and distribution work.
