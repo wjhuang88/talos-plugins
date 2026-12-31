@@ -376,3 +376,34 @@ on a preconnected socket of the nested `/sway`. The isolated compositor
 trace keeps only capture and fence tokens. Wait for the fence even when
 expecting zero captures. Record zero late images, unintended clicks and
 guard effects. Preserve real login, device, TUI and SDK tests separately.
+
+### Manual Linux matrix
+
+The [visual workflow](../../../../.github/workflows/qualify-computer-visual.yml)
+has a separate `linux-full` choice. On protected main, the named operator
+must approve both local captures and clicks (`approve_local_buttons`) and
+local synthetic gestures and text (`approve_local_actions`). Both default
+to false. Leave the second unchecked for the original X11 and macOS jobs.
+Routine CI never invokes the desktop.
+
+Each disposable native runner builds one local `linux-visual` package.
+The [launcher](run-container.sh) checks its helper digest against the
+receipt for the same commit, target, run and attempt before and after
+each container. Two new containers run the X11 and Sway suites above
+with separate private buses, PID namespaces, simulated login1 and empty
+temporary filesystems. No host display, input device, credentials,
+network or writable source is mounted. The Sway lock cases use the
+nested compositor only. Keep the source and package hashes, job links
+and fixed counters. Never export images or a runnable helper from these
+jobs.
+
+The [test image](Containerfile.full) uses architecture-specific Ubuntu
+26.10 image digests and the distribution's signed package repositories.
+Build the [Sway extension](../../../integrations/sway/README.md) with
+[wlroots 0.20.3](https://gitlab.freedesktop.org/wlroots/wlroots/-/tree/0.20.3)
+from source. The image verifies its MIT license and archive. The archive
+also matches the SHA-512 in [Alpine's packaging record](https://github.com/alpinelinux/aports/blob/12f23aee6ba47ea013b4d0542eb79e6d3b135085/community/wlroots0.20/APKBUILD).
+Use only the X11 backend and software rendering in the nested compositor.
+The build dependencies stay in the temporary image and never enter the
+TBND. For local Podman comparisons use `notmpcopyup` on both tmpfs mounts
+to [start empty](https://docs.podman.io/en/latest/markdown/podman-run.1.html#tmpfs-fs).

@@ -1,21 +1,36 @@
 #!/usr/bin/env bash
 # Sandbox entry point. Refuse to run as a standalone desktop script.
 set -euo pipefail
-test "$0" = /fixture/start.sh && test -x /usr/lib/xorg/Xvfb || exit 1
-if [[ $1 == source ]]; then
+test "$0" = /fixture/start.sh || exit 1
+if [[ ${1:-} == source ]]; then
     test -x /source && test -x /sway && test ! -e /helper || exit 1
 else
     test -x /helper || exit 1
 fi
-dbus-uuidgen > /etc/machine-id
-printf 'fixture:x:%s:%s:Fixture:/tmp/home:/bin/false\n' "$(id -u)" "$(id -g)" >/etc/passwd
-printf 'fixture:x:%s:\n' "$(id -g)" >/etc/group
+if [[ $# == 2 && $1 == --container && ( $2 == full || $2 == sway ) ]]; then
+    shift
+    test "$(id -u)" = 65534
+    test ! -e /run/dbus
+    test -s /etc/machine-id
+    umask 077
+    xvfb=/usr/bin/Xvfb
+    dpkg-query -W libgtk-4-1 at-spi2-core xvfb
+    pkg-config --modversion wlroots-0.20
+    sha256sum /helper /actions-app /visual-app /registry /layer /scene-check /sway
+else
+    test $# = 1 || exit 2
+    xvfb=/usr/lib/xorg/Xvfb
+    test -x "$xvfb"
+    dbus-uuidgen > /etc/machine-id
+    printf 'fixture:x:%s:%s:Fixture:/tmp/home:/bin/false\n' "$(id -u)" "$(id -g)" >/etc/passwd
+    printf 'fixture:x:%s:\n' "$(id -g)" >/etc/group
+fi
 mkdir -m700 /tmp/home /tmp/runtime
 mkdir -m1777 /tmp/.X11-unix
 export DISPLAY=:37 GDK_BACKEND=x11
 screen=1024x768x24
 if [[ $1 == buttons || $1 == full ]]; then screen=1280x1024x24; fi
-/usr/lib/xorg/Xvfb :37 -screen 0 "$screen" -nolisten tcp >/tmp/xvfb.log 2>&1 &
+"$xvfb" :37 -screen 0 "$screen" -nolisten tcp >/tmp/xvfb.log 2>&1 &
 if [[ $1 == buttons ]]; then export FIXTURE_SERVER=$!; fi
 for _ in {1..100}; do
     test -S /tmp/.X11-unix/X37 && break

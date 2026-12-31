@@ -1,0 +1,44 @@
+# Trusted, single-use test image. No runtime programs enter the TBND.
+ARG BASE
+FROM ${BASE}
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    at-spi2-core dbus-bin dbus-daemon fonts-dejavu-core gcc gir1.2-gtk-4.0 libc6-dev \
+    libgtk-4-dev libgtk4-layer-shell-dev libwayland-dev libwayland-bin wayland-protocols \
+    libdrm-dev libevdev-dev libinput-dev libjson-c-dev libpcre2-dev libpixman-1-dev libudev-dev \
+    libxcb-dri3-dev libxcb-present-dev libxcb-render-util0-dev libxcb-xfixes0-dev \
+    libxcb-xinput-dev libxkbcommon-dev libglib2.0-bin meson ninja-build pkg-config \
+    python3-gi xdotool xvfb xkb-data
+RUN dbus-uuidgen --ensure=/etc/machine-id
+COPY wlroots.tar.gz /build/
+WORKDIR /build
+RUN echo "5824878b5fde4092656406ff9aa95057329ad4ab62b8e3b346e7afbe6137379f  wlroots.tar.gz" | sha256sum -c - && \
+    tar -xzf wlroots.tar.gz && \
+    echo "35d427c043dcafe8893b9e7247348f599847c81d9a067703587c80707f3d58df  wlroots-0.20.3/LICENSE" | sha256sum -c - && \
+    meson setup --prefix=/usr/local --libdir=lib --wrap-mode=nofallback --buildtype=release \
+      -Dexamples=false -Dbackends=x11 -Drenderers=[] -Dallocators=[] -Dxwayland=disabled \
+      -Dsession=disabled -Dcolor-management=disabled wl-build wlroots-0.20.3 && \
+    meson compile -j 4 -C wl-build && meson install --no-rebuild -C wl-build && ldconfig
+COPY sway.tar.gz /build/
+COPY integrations/sway/ /build/sway/
+RUN python3 -B sway/build.py sway.tar.gz private && install -m755 private/sway /sway
+COPY integrations/gtk4/ /build/gtk4/
+COPY qualification/linux/actions/ /fixture/
+RUN chmod -R a+rX /fixture && \
+    cc -std=c17 -O2 -Wall -Wextra -Werror /fixture/actions-app.c -o /actions-app \
+      $(pkg-config --cflags --libs gtk4) && env -i /actions-app --check && \
+    cc -std=c17 -O2 -Wall -Wextra -Werror -I gtk4 /fixture/visual-app.c gtk4/talos-keys.c \
+      -o /visual-app $(pkg-config --cflags --libs gtk4) && \
+    cc -std=c17 -O2 -Wall -Wextra -Werror /fixture/registry.c -o /registry \
+      $(pkg-config --cflags --libs wayland-client) && env -i /registry --check && \
+    cc -std=c17 -O2 -Wall -Wextra -Werror /fixture/layer.c -o /layer \
+      $(pkg-config --cflags --libs gtk4-layer-shell-0 gtk4)
+RUN xml="$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/ext-session-lock/ext-session-lock-v1.xml" && \
+    wayland-scanner client-header "$xml" ext-session-lock.h && \
+    wayland-scanner private-code "$xml" ext-session-lock.c && \
+    cc -std=c17 -O2 -Wall -Wextra -Werror -I. /fixture/scene-check.c ext-session-lock.c \
+      -o /scene-check $(pkg-config --cflags --libs wayland-client)
+ENV HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/runtime LANG=C.UTF-8 GSK_RENDERER=cairo \
+    GTK_A11Y=atspi PYTHONPATH=/scripts GIO_USE_VFS=local LIBGL_ALWAYS_SOFTWARE=1
+USER nobody
+WORKDIR /tmp
+ENTRYPOINT ["/usr/bin/bash", "/fixture/start.sh", "--container"]
