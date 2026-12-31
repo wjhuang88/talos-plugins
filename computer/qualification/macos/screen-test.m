@@ -22,7 +22,17 @@ static CGError lookup(CGRect target, uint32_t limit, CGDirectDisplayID *ids, uin
 }
 
 #ifdef TALOS_APPKIT_METADATA
-void talos_metadata_stage(int32_t stage) { (void)stage; }
+static int32_t marks[3];
+static unsigned used;
+void talos_metadata_stage(int32_t stage) {
+    if (used < 3) marks[used++] = stage;
+}
+
+static CGRect stub_bounds(CGDirectDisplayID display) {
+    if (display != 7) abort();
+    return CGRectMake(-40, 100, 400, 232);
+}
+#define CGDisplayBounds stub_bounds
 #endif
 
 #define CGMainDisplayID initialize
@@ -30,6 +40,9 @@ void talos_metadata_stage(int32_t stage) { (void)stage; }
 #import "../../src/macos/ax/actions/screen.m"
 #undef CGGetDisplaysWithRect
 #undef CGMainDisplayID
+#ifdef TALOS_APPKIT_METADATA
+#undef CGDisplayBounds
+#endif
 
 static bool check_display(CGDirectDisplayID mainID, CGDirectDisplayID idFound,
                           uint32_t count, CGError result, CGDirectDisplayID expected) {
@@ -81,8 +94,32 @@ int main(void) {
         NSMutableDictionary *other = peer.mutableCopy;
 #ifdef TALOS_APPKIT_METADATA
         if (selection(@[peer, target], &found) != TalosContainingPeer) return 1;
+        const struct { int32_t level, marker; } levels[] = {
+            {kCGCursorWindowLevel, 20}, {INT32_MAX, 21}, {kCGOverlayWindowLevel, 22},
+            {kCGScreenSaverWindowLevel, 23}, {kCGScreenSaverWindowLevel + 1, 24},
+            {kCGDockWindowLevel, 25}, {kCGMainMenuWindowLevel, 26}, {kCGStatusWindowLevel, 27},
+            {kCGPopUpMenuWindowLevel, 28}, {-1, 29}, {kCGFloatingWindowLevel, 30},
+            {kCGMaximumWindowLevel, 39}, {kCGAssistiveTechHighWindowLevel, 40},
+        };
+        for (size_t i = 0; i < sizeof(levels)/sizeof(levels[0]); ++i) {
+            other[layer] = @(levels[i].level);
+            used = 0;
+            if (selection(@[other, target], &found) != TalosContainingLayer || found ||
+                used != 3 || marks[0] != levels[i].marker || marks[1] != 31 || marks[2] != 35)
+                return 1;
+        }
         other[layer] = @3;
-        if (selection(@[other, target], &found) != TalosContainingLayer) return 1;
+        other[alpha] = @0.75;
+        used = 0;
+        Surface display = {.pid = 23, .x = -40, .y = 100, .width = 400, .height = 232, .display = 7};
+        NSArray *sample = @[other, target];
+        if (select_window((__bridge CFArrayRef)sample, display, &found) != TalosContainingLayer ||
+            found || used != 3 || marks[1] != 32 || marks[2] != 34) return 1;
+        [other removeObjectForKey:alpha];
+        used = 0;
+        if (selection(sample, &found) != TalosContainingLayer || used != 3 || marks[1] != 33)
+            return 1;
+        other[alpha] = @1;
         other[frame] = CFBridgingRelease(CGRectCreateDictionaryRepresentation(CGRectMake(10, 150, 50, 50)));
         if (selection(@[other, target], &found) != TalosPartialLayer) return 1;
         other[layer] = @0;
@@ -90,6 +127,10 @@ int main(void) {
 #else
         if (selection(@[peer, target], &found) != TalosCovered) return 1;
 #endif
+        other[layer] = @(kCGCursorWindowLevel);
+        if (selected(@[other, target])) return 1;
+        other[layer] = @(INT32_MAX);
+        if (selected(@[other, target])) return 1;
         other[layer] = @3;
         other[alpha] = @0;
         if (selected(@[other, target])) return 1;

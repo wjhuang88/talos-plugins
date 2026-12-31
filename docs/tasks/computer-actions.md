@@ -1096,6 +1096,26 @@ to clear a refusal. In the separate metadata probe, categorize the
 first overlap without exposing identifiers or bounds. The production
 selector still refuses every intersection in front of the target.
 
+### Eighth isolated AppKit image run
+
+At `e9187a64d099225feb4d7d3ded100eb5c3bcc386` the
+[main builds](https://github.com/wjhuang88/talos-plugins/actions/runs/52910553393)
+matched the [reviewed packages](https://github.com/wjhuang88/talos-plugins/pull/233#issuecomment-8245401001).
+On both [Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/52910565116/job/163806749493)
+and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/52910565116/job/163806749887)
+the three refusal controls at 1× on macOS 15.8.3 had zero images or
+effects. With the new placement the first preflight returned
+`containing-layer`. The rectangle of a different process at a nonzero
+layer contained the whole target. This does not identify the owner,
+a cursor or a visible obstruction. Neither positive operation ran.
+
+Use only [test metadata](../../computer/qualification/macos/README.md#isolated-button-images)
+to compare standard level classes, window alpha, display bounds and the
+result of [excluding desktop elements](https://developer.apple.com/documentation/coregraphics/cgwindowlistoption/excludedesktopelements).
+The two lists can change between queries. Keep the first refusal even
+if the second is clear. Never interpret a matching window level as
+authority to ignore a layer.
+
 ## Separate Linux X11 visual candidate
 
 C8 adds an [isolated two-button X11 build](../../computer/qualification/linux/actions/README.md#isolated-x11-button-images)

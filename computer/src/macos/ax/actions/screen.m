@@ -43,6 +43,34 @@ enum TalosSelection {
 #endif
 };
 
+#ifdef TALOS_APPKIT_METADATA
+// Only the ignored metadata test sees these categories. A layer value
+// cannot authenticate an owner. A window alpha cannot prove visibility.
+// Preserve the original refusal even if the second sample has changed.
+static void describe_layer(int32_t layer, double alpha, CGRect frame, Surface s) {
+    if (layer == kCGCursorWindowLevel) TALOS_STAGE(20);
+    else if (layer > kCGMaximumWindowLevel) TALOS_STAGE(21);
+    else if (layer == kCGOverlayWindowLevel) TALOS_STAGE(22);
+    else if (layer == kCGScreenSaverWindowLevel) TALOS_STAGE(23);
+    else if (layer == kCGMaximumWindowLevel) TALOS_STAGE(39);
+    else if (layer == kCGAssistiveTechHighWindowLevel) TALOS_STAGE(40);
+    else if (layer > kCGScreenSaverWindowLevel) TALOS_STAGE(24);
+    else if (layer == kCGDockWindowLevel) TALOS_STAGE(25);
+    else if (layer == kCGMainMenuWindowLevel) TALOS_STAGE(26);
+    else if (layer == kCGStatusWindowLevel) TALOS_STAGE(27);
+    else if (layer > kCGMainMenuWindowLevel) TALOS_STAGE(28);
+    else if (layer < kCGNormalWindowLevel) TALOS_STAGE(29);
+    else TALOS_STAGE(30);
+
+    if (alpha == 1) TALOS_STAGE(31);
+    else if (alpha > 0 && alpha < 1) TALOS_STAGE(32);
+    else TALOS_STAGE(33);
+
+    if (s.display && CGRectEqualToRect(CGDisplayBounds(s.display), frame)) TALOS_STAGE(34);
+    else TALOS_STAGE(35);
+}
+#endif
+
 static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID *result) {
     if (!rows || CFGetTypeID(rows) != CFArrayGetTypeID()) return TalosMetadata;
     CFIndex count = CFArrayGetCount(rows);
@@ -81,10 +109,14 @@ static enum TalosSelection select_window(CFArrayRef rows, Surface s, CGWindowID 
             // probe. No row, identity, coordinate or free text escapes.
             if (pid == s.pid) return TalosOwnLayer;
             double opacity;
-            if (number(item, kCGWindowAlpha, kCFNumberDoubleType, &opacity) && opacity == 0)
-                return TalosZeroAlpha;
+            if (!number(item, kCGWindowAlpha, kCFNumberDoubleType, &opacity)) opacity = NAN;
+            if (opacity == 0) return TalosZeroAlpha;
             bool contains = CGRectContainsRect(r, target);
-            if (layer != 0) return contains ? TalosContainingLayer : TalosPartialLayer;
+            if (layer != 0) {
+                if (!contains) return TalosPartialLayer;
+                describe_layer(layer, opacity, r, s);
+                return TalosContainingLayer;
+            }
             if (contains) return TalosContainingPeer;
 #endif
             return TalosCovered;
@@ -141,9 +173,30 @@ int32_t talos_surface(Surface *s) {
         if (!rows) return TalosMetadata;
         CGWindowID found = 0;
         TALOS_STAGE(11);
+#ifdef TALOS_APPKIT_METADATA
+        Surface query = *s;
+        query.display = display;
+        enum TalosSelection status = select_window(rows, query, &found);
+#else
         enum TalosSelection status = select_window(rows, *s, &found);
+#endif
         TALOS_STAGE(12);
         CFRelease(rows);
+#ifdef TALOS_APPKIT_METADATA
+        // Compare the same strict selector with the public desktop
+        // exclusion. Discard the result. There is no capture or fallback.
+        if (status == TalosContainingLayer && CGPreflightScreenCaptureAccess()) {
+            CFArrayRef sample = CGWindowListCopyWindowInfo(
+                kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements,
+                kCGNullWindowID);
+            CGWindowID unused = 0;
+            enum TalosSelection filtered = select_window(sample, query, &unused);
+            if (sample) CFRelease(sample);
+            if (filtered == TalosSelected) TALOS_STAGE(36);
+            else if (filtered == TalosContainingLayer) TALOS_STAGE(37);
+            else TALOS_STAGE(38);
+        }
+#endif
         if (status != TalosSelected) return status;
         TALOS_STAGE(13);
         if (!CGPreflightScreenCaptureAccess()) return TalosAccess;

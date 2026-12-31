@@ -128,7 +128,17 @@ STAGES = frozenset("""
 """.split())
 
 
-PROBE_STEPS = frozenset("""
+LEVELS = frozenset("""
+    cursor-level above-maximum overlay-level saver-level above-saver dock-level
+    menu-level status-level above-menu below-normal other-level maximum-level assistive-level
+""".split())
+ALPHAS = frozenset(("unit-alpha", "fractional-alpha", "unknown-alpha"))
+SIZES = frozenset(("display-sized", "other-size"))
+FILTERED = frozenset(("filtered-clear", "filtered-contained", "filtered-other"))
+
+
+OBSTRUCTION_STEPS = LEVELS | ALPHAS | SIZES | FILTERED
+PROBE_STEPS = OBSTRUCTION_STEPS | frozenset("""
     launch bind inventory state children leaf role action parent bounds hit inspection selection
     layout recheck filter changed release finish readback
     pool preflight display-init displays display-bounds mirror mode-copy mode-size mode-pixels mode-release
@@ -137,13 +147,34 @@ PROBE_STEPS = frozenset("""
 """.split())
 
 
+def obstruction(markers):
+    """Only the first overlap and a fixed result of a later sample."""
+    start = markers.index("window-rows") + 1 if "window-rows" in markers else 0
+    first = markers[start:start+4]
+    if (not start or len(first) != 4 or first[0] not in LEVELS or first[1] not in ALPHAS
+            or first[2] not in SIZES or first[3] != "window-release"):
+        return "unclassified"
+    after = markers[start+4:]
+    comparison = after[0] if after and after[0] in ("filtered-clear", "filtered-other") else "no-comparison"
+    if (len(after) >= 4 and after[0] in LEVELS and after[1] in ALPHAS and after[2] in SIZES
+            and after[3] == "filtered-contained"):
+        comparison = after[3]
+    return " ".join([*first[:3], comparison])
+
+
 def metadata_result(status, stdout):
     lines = [line for line in stdout.split(b"\n") if line.startswith(b"TALOS_APPKIT_STAGE=")]
     match = re.fullmatch(rb"TALOS_APPKIT_STAGE=([a-z-]+)", lines[0]) if len(lines) == 1 else None
     stage = match[1].decode("ascii") if match else None
+    markers = [s.decode("ascii") for s in re.findall(
+        rb"^TALOS_APPKIT_ENTER=([a-z-]+)$", stdout, re.MULTILINE)]
+    if stage == "containing-layer":
+        raise ValueError(f"AppKit metadata probe stopped at {stage} ({obstruction(markers)})")
+    if stage == "ready":
+        require(not (set(markers) & OBSTRUCTION_STEPS),
+                "AppKit metadata probe contradicted an earlier refusal")
     if stage not in STAGES:
-        markers = re.findall(rb"^TALOS_APPKIT_ENTER=([a-z-]+)$", stdout, re.MULTILINE)
-        last = markers[-1].decode("ascii") if markers else None
+        last = markers[-1] if markers else None
         step = last if last in PROBE_STEPS else "unknown"
         # Only report fixed classifications. A partial prefix or a marker
         # can never stand in for a single, complete final receipt.
