@@ -19,6 +19,7 @@ compatibility limits.
 | [Architecture decisions](decisions/README.md) | wjhuang88 |
 | [Proposals](proposals/README.md) | wjhuang88 |
 | [Long-running tasks](tasks/README.md) | wjhuang88 |
+| [Computer 真机接手指南 · Windows、macOS、Linux](computer-visual-handoff.md) | wjhuang88 |
 | [Offline signing for independent authors](author-signing.md) | wjhuang88 |
 | [Release evidence](releases/README.md) | wjhuang88 |
 | [Lessons learned](lessons/README.md) | wjhuang88 |
