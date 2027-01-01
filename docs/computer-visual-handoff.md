@@ -11,10 +11,12 @@ Mac 的本轮命令已包含 [#239](https://github.com/wjhuang88/talos-plugins/p
 | 现场 | 选择值 | 本轮目标 | 已有证据和限制 |
 | --- | --- | --- | --- |
 | Apple Silicon，macOS 15+ | `macos` | 先过按钮与遮挡检查，再做扩展动作，合计 18 + 14 项 | 优先。此前托管机在首次正向取图前因遮挡停止 |
-| Windows x64，单屏 | `windows` | 优先 200% 实际 192 DPI，13 + 26 项 | 此前托管机已过 96 DPI 的 13 + 25 项，旧宿主的 150% 保留原范围 |
+| Windows x64，单屏 | `windows` | 优先 200% 实际 192 DPI，13 + 26 项 | 托管机已过 96 DPI 的 13 + 26 项，旧宿主的 150% 保留原范围 |
 | Windows x64，真实双屏 | `windows-second` | 13 + 27 项，含一次跨屏后拒绝旧引用 | 若同时具备 200% 和双屏，选此行一次即可 |
 | Linux x86_64 或 ARM64，原生 X11 | `x11` | 专用登录中 24 项，记录实际 1× 或 2× | 两种 CPU 已有隔离测试，x86_64 另有虚拟登录 |
 | Linux 两种 CPU，专用 Sway | `wayland` | 1× 单屏原生窗口 24 项，和 X11 分开登录 | 普通 Wayland 不适用。无需为了本轮改装日常桌面 |
+
+[隔离应用实测记录](tasks/computer-actions.md#isolated-application-results-on-2027-01-01-utc)已覆盖 Windows x64 和两种 Linux CPU 的 X11、专用 Sway。三条路径均按原序执行了 `sample`，另验三项语义操作。Linux 使用模拟登录服务。Mac 新样例仅通过构建和无桌面检查，实际效果待验证。
 
 Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持。有原生设备才另记 `macos`，不要求寻找真机或用 Rosetta 代替。Linux 每种 CPU 各一包，同一包支持两个明确选择的显示后端。
 

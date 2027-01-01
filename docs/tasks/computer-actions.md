@@ -96,10 +96,46 @@ with Talos. Stop when any prerequisite is missing. No implicit fallback.
 
 | Route | Evidence and its scope | Pending or blocked |
 | --- | --- | --- |
-| X11 | Arch Linux x86_64, private Xvfb, GTK 4.24.2, 27 cases. The extended `all` and `sample` cases both passed at 1× and 2× | ARM64 sample and physical Xorg. No credentials or changes to access control |
-| Wayland | Same helper and GTK application, isolated Sway 1.12 with `talos_scene_v2` and wlroots 0.20.3. 30 scene cases including nine barriers and 25 extended cases at 1×. One verified native window, four capture requests in `sample` | ARM64 sample and dedicated physical login. Stock Wayland lacks the required proof |
-| Windows x64 | [Earlier native run](#five-visual-candidates-for-talos) covers the original 13 + 25 cases | New standalone sequence pending. Keep real high DPI and multi-monitor checks separate |
-| macOS | [Earlier obstruction](#appkit-visibility-after-launch) blocked positive capture | Require an unobstructed local console, 18 + 14 cases. AX, recording and posting access are distinct. Intel remains secondary |
+| X11 | Private Xvfb on x86_64 and ARM64, 27 cases per CPU. The extended `all` and `sample` cases both passed at 1× and 2× | Physical Xorg. No credentials or changes to access control |
+| Wayland | Same helper per CPU, isolated Sway 1.12 with `talos_scene_v2` and wlroots 0.20.3. Both CPUs passed 30 scene cases including nine barriers and 25 extended cases at 1× | Dedicated physical login. Stock Wayland lacks the required proof |
+| Windows x64 | [Native hosted desktop](https://github.com/wjhuang88/talos-plugins/actions/runs/53124676432/job/164507553848), 96 DPI. All 13 semantic and 26 visual cases passed | Physical 200% scaling and a second monitor |
+| macOS | [Apple Silicon](https://github.com/wjhuang88/talos-plugins/actions/runs/53124616991/job/164507357627) and [Intel](https://github.com/wjhuang88/talos-plugins/actions/runs/53124616991/job/164507357630) compiled and checked the new AppKit application without a desktop. [Earlier obstruction](#appkit-visibility-after-launch) blocked positive capture | Require an unobstructed local console, 18 + 14 cases. AX, recording and posting access are distinct. Intel remains secondary |
+
+#### Isolated application results on 2027-01-01 UTC
+
+[PR #248](https://github.com/wjhuang88/talos-plugins/pull/248#issuecomment-8278759292)
+merged at `4df48fdc87d8b32d91e558ece7181534fdee5433`. The qualification
+source above differs only in documentation. All interactive jobs used
+fresh local builds of this merge and only the approved disposable test
+applications. They kept the pixels local. The [PR](https://github.com/wjhuang88/talos-plugins/actions/runs/53122835394)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/53124616991)
+builds each reproduced the five original TBNDs byte for byte. Both
+batches passed independent offline inspection with Test Kit
+0.12.0-preview.2, ten accepts including restorations and forty expected
+refusals per batch. The three interactive jobs also reproduced the
+corresponding package and helper digests. No downloaded helper ran.
+
+The [Windows job](../../.github/workflows/qualify-computer-actions.yml)
+used `visual=true` on 10.0.26100. It followed the original order without a preliminary
+semantic invocation in `sample`. The application received one −120 wheel
+step, one mouse press and release, one Right pair and one insertion.
+It checked the changed detail state and `L中文✓R` with the caret at 4.
+The separate semantic `success` case observed the controls, invoked one
+button, observed again and replaced the edit with `目标✓` once. The
+lost scroll receipt left just one scroll. All guard counts were zero.
+The WinForms semantic and visual fixture SHA-256 values were
+`4af92ebaad16aca1ec8d0a3254e6f3af41d699b6418a83bfd920beb726a9348b`
+and `e6563a510a686d1876f57c7fd82db7d93823627340a2a3613119eb3c29bf8c7e`.
+
+The [x86_64](https://github.com/wjhuang88/talos-plugins/actions/runs/53124681130/job/164507569133)
+and [ARM64](https://github.com/wjhuang88/talos-plugins/actions/runs/53124681130/job/164507569459)
+Linux jobs selected [`linux-full`](../../.github/workflows/qualify-computer-visual.yml)
+with local button and action approval. Both matched the ordered case results of the local Arch
+Linux x86_64 run with GTK 4.24.2. Each Wayland `sample` verified one
+native `xdg_shell` window, its PID, handle and scene, four capture
+requests and the GTK application's own surface and event checks.
+Xwayland was disabled. These results cover the dedicated compositor
+and the registered input receiver only.
 
 The [private Linux commands](../../computer/qualification/linux/actions/README.md#complete-local-actions)
 used a simulated login service, new isolated applications and real AT-SPI
@@ -109,7 +145,7 @@ the registered controller received one Right pair, and insertion produced
 `L中文✓R` at caret 4. All protected counts were zero. The separate
 [extended case](../../computer/qualification/linux/actions/full.py)
 verified an independent semantic activation, a pixel activation and the
-literal replacement `目标✓`. GTK executable SHA-256
+literal replacement `目标✓`. Local Arch GTK executable SHA-256
 `a7e5187966a8262eae29b377982308a6ce0edb302adee2b14c2ef8f98c949223`.
 The independently reproduced x86_64 package and helper match the table
 below. Test Kit 0.12.0-preview.2 verified all five original archives
