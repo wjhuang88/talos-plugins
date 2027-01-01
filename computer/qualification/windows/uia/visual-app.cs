@@ -19,6 +19,7 @@ static class VisualApp {
     static bool sample;
     static bool ignoreWheel, ignoreEdit;
     static int ignored;
+    static int stage;
     static bool covered, disabledCover;
     static string previous = "LR";
     static Form target, popup;
@@ -179,6 +180,24 @@ static class VisualApp {
     }
     static void Command(string command) {
         switch (command) {
+        case "check-scroll": case "check-click": case "check-press_key": case "check-type_text": {
+            // A normal event line is insufficient. Check the application's
+            // cumulative state synchronously before any further observation.
+            string[] steps = {"check-scroll", "check-click", "check-press_key", "check-type_text"};
+            if (!sample || stage >= steps.Length || steps[stage] != command) {
+                Say("FAILED");
+                return;
+            }
+            ++stage;
+            if (Form.ActiveForm != target || GetForegroundWindow() != target.Handle ||
+                chosen != 0 || wheel != 1 || down != (stage >= 2 ? 1 : 0) || clicks != down ||
+                keyDown != (stage >= 3 ? 1 : 0) || keys != keyDown || edits != (stage == 4 ? 1 : 0) ||
+                ignored != 0 || guarded != 0 || other != 0 || choose.Text != (stage >= 2 ? Done : Todo) ||
+                field.Text != (stage == 4 ? Inserted : "LR") ||
+                (stage == 4 ? (!field.Focused || field.SelectionStart != 4 || field.SelectionLength != 0)
+                            : !area.Focused)) failed = true;
+            break;
+        }
         case "cover": case "disabled-overlay": {
             // ShowWithoutActivation only governs showing the form. Move and raise
             // this existing shield in one operation without activating it.

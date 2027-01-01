@@ -114,16 +114,18 @@ def single_window(result, session):
 
 
 class Session:
-    def __init__(self, child, *, require_visual=False):
+    def __init__(self, child, *, require_visual, unix_actions=False):
+        require(not (require_visual and unix_actions), "conflicting qualification modes")
         self.child = child
         self.nonce = uuid.uuid4().hex
         self.count = 0
         ready = exchange(child, self.nonce, dict(type="hello", **HELLO))
         require(ready == dict(type="ready", session=self.nonce, **HELLO), "unexpected handshake")
         caps = self.call({"capabilities": {}})
-        require(caps == {"capabilities": ACTION_CAPABILITIES} or (not require_visual and caps == {"capabilities": SEMANTIC_ACTIONS}),
+        require((not unix_actions and caps == {"capabilities": ACTION_CAPABILITIES})
+                or (not require_visual and caps == {"capabilities": SEMANTIC_ACTIONS}),
                 "unexpected capabilities")
-        self.images = caps["capabilities"] == ACTION_CAPABILITIES
+        self.images = require_visual
         self.observations = set()
         self.session = opened(self.call({"open_session": {}}))
         self.window = single_window(self.call({"list_windows": {"session": self.session}}), self.session)
@@ -331,6 +333,7 @@ def exercise_visual(app_binary, helper, case):
                 def confirm(name):
                     events = dict(scroll="SCROLLED 1", click="DETAILS 1", press_key="KEY 1", type_text="INSERTED 1")
                     require(line(app) == events[name], "missing independent visual effect")
+                    change(app, "check-" + name)
                     if name == "press_key":
                         change(app, "edit")
 

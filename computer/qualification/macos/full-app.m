@@ -161,12 +161,15 @@ static int content(NSString *value) {
 
 - (void)command:(NSString *)op {
     if (!_ready) exit(1);
-    if ([op isEqual:@"check-scroll"] || [op isEqual:@"check-insert"]) {
-        BOOL last = [op isEqual:@"check-insert"];
+    if ([op hasPrefix:@"check-"]) {
+        static unsigned stage;
+        NSArray *steps = @[@"check-scroll", @"check-click", @"check-press_key", @"check-type_text"];
+        if (!sample || stage >= steps.count || ![op isEqual:steps[stage]]) exit(1);
+        ++stage;
         if (!sample || !NSApp.isActive || !_window.isKeyWindow || guards || held ||
-            shifts != 1 || _bar.position != 6 || clicks != (unsigned)last ||
-            presses != clicks || releases != clicks || edits != clicks) exit(1);
-        if (last) {
+            shifts != 1 || _bar.position != 6 || clicks != (unsigned)(stage >= 2) ||
+            presses != (unsigned)(stage >= 3) || releases != presses || edits != (unsigned)(stage == 4)) exit(1);
+        if (stage == 4) {
             NSText *editor = _field.currentEditor;
             if (!editor || content(editor.string) != 3 ||
                 !NSEqualRanges(editor.selectedRange, NSMakeRange(4, 0))) exit(1);

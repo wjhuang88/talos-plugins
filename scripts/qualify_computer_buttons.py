@@ -86,16 +86,13 @@ def observe(client, width, height, scale, areas):
 def unix_sample(app, client, image, scroll_at, click_at, pair, *, appkit=False):
     """The fixture reads its own scrollbar, receiver, editor and protected neighbor."""
     def confirm(name):
-        if name == "scroll":
-            change(app, "check-scroll")
-        elif name == "click":
+        if name == "click":
             require(line(app) == ("INVOKED 1" if appkit else "CLICK 1"), "wrong visual effect")
         elif name == "press_key":
             pair(app, "right", 1)
-            if appkit:
-                change(app, "edit")
-        else:
-            change(app, "check-insert")
+        change(app, "check-" + name)
+        if appkit and name == "press_key":
+            change(app, "edit")
 
     visual_sequence(client, lambda _: image(), scroll_at, click_at, confirm)
     return "1 0 1 1 6 1 1 3"

@@ -48,14 +48,14 @@ def sent_operations(child):
     return [r["operation"] for r in sent_requests(child)]
 
 
-def negotiate(payload, visual, tail=b""):
+def negotiate(payload, visual, tail=b"", *, unix_actions=False):
     # Real framed client over synthetic pipes. Leave the open/list replies untouched on refusal.
     replies = frame(type="ready", **actions.HELLO) + frame(type="result", id=1, payload=payload)
     setup = b"".join(frame(type="result", id=i, payload=json.dumps(SAMPLE[i-1]["result"])) for i in (2, 3))
     child = SimpleNamespace(stdin=BytesIO(), stdout=BytesIO(replies + setup + tail))
     with patch.object(actions.uuid, "uuid4", return_value=NONCE):
         try:
-            return actions.Session(child, require_visual=visual)
+            return actions.Session(child, require_visual=visual, unix_actions=unix_actions)
         except ValueError:
             if child.stdout.tell() != len(replies) or sent_operations(child) != [{"capabilities": {}}]:
                 raise AssertionError("unexpected setup exchange") from None
@@ -267,13 +267,13 @@ class VectorTests(unittest.TestCase):
                 self.assertEqual(matches, case["matches"])
                 self.assertTrue(matches)
                 payload = json.dumps(case["result"])
-                for visual, selector in ((True, "visual"), (False, "windows_actions")):
+                for visual, selector in ((True, "visual"), (False, "windows_actions"), (False, "unix_actions")):
                     if selector in matches:
-                        client = negotiate(payload, visual)
-                        self.assertEqual(client.images, caps == ACTION_CAPABILITIES)
+                        client = negotiate(payload, visual, unix_actions=selector == "unix_actions")
+                        self.assertEqual(client.images, visual)
                     else:
                         with self.assertRaises(ValueError):
-                            negotiate(payload, visual)
+                            negotiate(payload, visual, unix_actions=selector == "unix_actions")
         self.assertFalse(proposed)
         self.assertEqual(len(names), 18)
         invalid = decode((DATA / "profiles.json").read_bytes())["invalid_suffixes"]

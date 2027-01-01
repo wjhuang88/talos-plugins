@@ -24,6 +24,7 @@ static gboolean native_target(void) {
         return TRUE;
 #ifdef GDK_WINDOWING_WAYLAND
     static GdkSurface *original;
+    static struct wl_surface *native;
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
     if (!surface || !GDK_IS_WAYLAND_SURFACE(surface) || !GDK_IS_TOPLEVEL(surface) ||
         !gdk_surface_get_mapped(surface) || gtk_native_get_for_surface(surface) != GTK_NATIVE(window) ||
@@ -31,9 +32,10 @@ static gboolean native_target(void) {
         return FALSE;
     if (!ready && !original) {
         original = surface;
+        native = gdk_wayland_surface_get_wl_surface(surface);
         g_object_add_weak_pointer(G_OBJECT(surface), (gpointer *)&original);
     }
-    return original == surface && gdk_wayland_surface_get_wl_surface(surface);
+    return original == surface && native && native == gdk_wayland_surface_get_wl_surface(surface);
 #else
     return FALSE;
 #endif
@@ -105,18 +107,22 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
         !native_target())
         exit(2);
     cmd[strcspn(cmd, "\n")] = 0;
-    if (!strcmp(cmd, "check-scroll") || !strcmp(cmd, "check-insert")) {
-        gboolean last = !strcmp(cmd, "check-insert");
+    if (g_str_has_prefix(cmd, "check-")) {
+        static const char *const steps[] = {"check-scroll", "check-click", "check-press_key", "check-type_text"};
+        static guint stage;
+        if (!sample || stage >= G_N_ELEMENTS(steps) || strcmp(cmd, steps[stage]))
+            exit(1);
+        ++stage;
         GtkTextIter a, b;
         gtk_text_buffer_get_bounds(buffer, &a, &b);
         g_autofree char *value = gtk_text_buffer_get_text(buffer, &a, &b, TRUE);
         int caret;
         g_object_get(buffer, "cursor-position", &caret, NULL);
-        if (!sample || !gtk_window_is_active(window) || !gtk_widget_has_focus(editor) ||
+        if (!gtk_window_is_active(window) || !gtk_widget_has_focus(editor) ||
             wheels != 1 || gtk_adjustment_get_value(adjustment) != 6 || guards || held ||
-            clicks != (guint)last || downs != clicks || ups != clicks || inserts != clicks ||
-            gtk_text_buffer_get_has_selection(buffer) || caret != (last ? 4 : 1) ||
-            strcmp(value, last ? "L中文✓R" : "LR"))
+            clicks != (guint)(stage >= 2) || downs != (guint)(stage >= 3) || ups != downs ||
+            inserts != (guint)(stage == 4) || gtk_text_buffer_get_has_selection(buffer) ||
+            caret != (stage == 4 ? 4 : 1) || strcmp(value, stage == 4 ? "L中文✓R" : "LR"))
             exit(1);
     } else if (!strcmp(cmd, "finish")) {
         GtkTextIter a, b;
