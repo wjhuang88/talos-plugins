@@ -1,6 +1,9 @@
 // Synthetic GTK application. Observe widget effects independently of the
 // AT-SPI client. No access to another program, screen or input device.
 #include "talos-keys.h"
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/wayland/gdkwayland.h>
+#endif
 #include <glib-unix.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +16,27 @@ static GtkTextBuffer *buffer;
 static GtkAdjustment *adjustment;
 static guint clicks, guards, inserts, wheels, downs, ups, held;
 static gboolean ready, ignore_key, divert, pictures, sample;
+
+// Independent of the helper's view of Sway. Bind our one GTK toplevel
+// and retain its native surface identity without exporting a handle.
+static gboolean native_target(void) {
+    if (g_strcmp0(g_getenv("GDK_BACKEND"), "wayland"))
+        return TRUE;
+#ifdef GDK_WINDOWING_WAYLAND
+    static struct wl_surface *original;
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+    if (!surface || !GDK_IS_WAYLAND_SURFACE(surface) || !GDK_IS_TOPLEVEL(surface) ||
+        !gdk_surface_get_mapped(surface) || gtk_native_get_for_surface(surface) != GTK_NATIVE(window) ||
+        g_list_model_get_n_items(gtk_window_get_toplevels()) != 1)
+        return FALSE;
+    struct wl_surface *current = gdk_wayland_surface_get_wl_surface(surface);
+    if (!ready)
+        original = current;
+    return current && current == original;
+#else
+    return FALSE;
+#endif
+}
 
 static void count(GtkWidget *widget, gpointer data) {
     (void)widget;
@@ -55,6 +79,8 @@ static gboolean announce(gpointer unused) {
         gtk_widget_get_width(GTK_WIDGET(window)) != 400 ||
         gtk_widget_get_height(GTK_WIDGET(window)) != 224)
         return G_SOURCE_CONTINUE;
+    if (!native_target())
+        exit(1);
     printf("READY %ld 400 224 %d\n", (long)getpid(), gtk_widget_get_scale_factor(editor));
     ready = TRUE;
     return G_SOURCE_REMOVE;
@@ -70,7 +96,8 @@ static void cursor(int start, int finish) {
 static gboolean command(gint fd, GIOCondition events, gpointer unused) {
     (void)unused;
     char cmd[32];
-    if (!ready || fd != STDIN_FILENO || !(events & G_IO_IN) || !fgets(cmd, sizeof cmd, stdin))
+    if (!ready || fd != STDIN_FILENO || !(events & G_IO_IN) || !fgets(cmd, sizeof cmd, stdin) ||
+        !native_target())
         exit(2);
     cmd[strcspn(cmd, "\n")] = 0;
     if (!strcmp(cmd, "check-scroll") || !strcmp(cmd, "check-insert")) {
@@ -162,6 +189,9 @@ int main(int argc, char **argv) {
     sample = argc == 2 && !strcmp(argv[1], "--isolated-sample");
     if (argc != 2 || (!sample && !plain && strcmp(argv[1], "--isolated")) ||
         !getuid() || getuid() != geteuid() || !g_getenv("DBUS_SESSION_BUS_ADDRESS") ||
+        g_getenv("WAYLAND_SOCKET") ||
+        (!g_strcmp0(g_getenv("GDK_BACKEND"), "wayland") && g_getenv("DISPLAY")) ||
+        (!g_strcmp0(g_getenv("GDK_BACKEND"), "x11") && g_getenv("WAYLAND_DISPLAY")) ||
         g_strcmp0(g_getenv("GTK_A11Y"), "atspi") ||
         (g_strcmp0(g_getenv("GDK_BACKEND"), "x11") && g_strcmp0(g_getenv("GDK_BACKEND"), "wayland")))
         return 77;
