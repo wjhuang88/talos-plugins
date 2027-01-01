@@ -21,6 +21,13 @@ import qualify_computer_desktop as desktop
 from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, check_intel_build, check_session
 
 
+def load_tests(loader, tests, pattern):
+    import runpy
+    visual = runpy.run_path(str(WORKSPACE / "qualification/test_visual.py"))
+    tests.addTests(loader.loadTestsFromTestCase(visual["VisualTests"]))
+    return tests
+
+
 class SessionTests(unittest.TestCase):
     def test_producer_profiles_match_cross_platform_examples(self):
         import check_computer_session as check

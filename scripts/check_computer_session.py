@@ -3,6 +3,7 @@ from hashlib import sha256
 import json
 import os
 import subprocess
+import sys
 import threading
 import uuid
 
@@ -76,7 +77,9 @@ def handshake(helper, *, actions=False, visual=False, display=None):
 def _passive_check(helper, actions, visual, display, *, reject):
     # The live target is this non-graphical parent. No lookup of any other application.
     nonce = uuid.uuid4().hex
-    env = os.environ.copy()
+    # The Linux helper is self-contained. Give passive probes only
+    # synthetic route names, including on a disposable graphical login.
+    env = {} if sys.platform == "linux" else os.environ.copy()
     for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET",
                 "XDG_SESSION_TYPE", "SWAYSOCK", "XDG_RUNTIME_DIR", "AT_SPI_BUS_ADDRESS"):
         env.pop(key, None)

@@ -5,12 +5,15 @@ import subprocess
 import sys
 
 from check_computer_session import require
-from driver import HERE, MODE, child
 from qualify_computer_actions import Session, change, line
 from qualify_computer_buttons import observe
 
 KEYS = {"left": "Left", "right": "Right", "up": "Up", "down": "Down",
         "enter": "Return", "escape": "Escape", "tab": "Tab", "backspace": "BackSpace"}
+CASES = ("rich-protected", "rich-hidden", "tail-protected", "tail-hidden",
+         "all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
+         "select", "selection", "move", "range", "hidden-key", "hidden-insert",
+         "protected-key", "protected-insert", "private", "lock", "ignore", "divert", "lost")
 
 
 def pair(app, key, count):
@@ -107,6 +110,7 @@ def exercise(app, client, case, scale):
     if case in ("focus", "select", "move", "range"):
         change(app, case)
     if case == "lock":
+        from driver import MODE
         MODE.write_text("locked")
     wrong = {"focus": key(obs), "select": insert(obs), "selection": key(obs), "move": insert(obs),
              "lock": key(obs), "range": scroll(obs), "axis": scroll(obs, 0, 1),
@@ -118,6 +122,8 @@ def exercise(app, client, case, scale):
 
 
 def run(server, env, case, scale=1):
+    from driver import MODE, child
+
     require(not server or not server.windows(), "unexpected competing window")
     MODE.write_text("normal")
     label = env["XDG_SESSION_TYPE"]
@@ -151,10 +157,7 @@ def suite(server):
         env.update(XDG_RUNTIME_DIR="/tmp/runtime", WAYLAND_DISPLAY="wayland-1", SWAYSOCK=str(server.path))
     else:
         env["DISPLAY"] = ":37"
-    for case in ("rich-protected", "rich-hidden", "tail-protected", "tail-hidden",
-                 "all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
-                 "select", "selection", "move", "range", "hidden-key", "hidden-insert",
-                 "protected-key", "protected-insert", "private", "lock", "ignore", "divert", "lost"):
+    for case in CASES:
         run(server, env, case)
     if not server:
         run(server, env, "all", 2)
@@ -166,6 +169,8 @@ if __name__ == "__main__":
             or os.environ.get("DISPLAY") != ":37" or os.environ.get("GDK_BACKEND") != "x11"
             or os.environ.get("XDG_SESSION_TYPE") != "x11"):
         raise SystemExit("requires the isolated X11 launcher")
+    from driver import HERE, child
+
     with child([sys.executable, "-Bu", HERE / "login.py"]) as login:
         require(line(login) == "ready", "missing private login")
         suite(None)
