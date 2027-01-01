@@ -2,7 +2,7 @@
 
 > **历史记录，适用于 [#239](https://github.com/wjhuang88/talos-plugins/pull/239) 的按钮候选。**
 > 新的验收请直接按[统一真机接手指南](computer-visual-handoff.md)选择 `macos`。
-> 新入口按序运行 18 个按钮用例和 13 个扩展用例，无需先执行本页命令。
+> 新入口已包含本页 18 个按钮用例，随后运行扩展用例。无需先执行本页命令。
 
 [插件 #210](https://github.com/wjhuang88/talos-plugins/issues/210) ·
 [认领 #211](https://github.com/wjhuang88/talos-plugins/pull/211) ·
