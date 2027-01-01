@@ -504,4 +504,25 @@ mod tests {
             assert!(parse(s).is_none());
         }
     }
+
+    #[test]
+    fn x11_visual_reads_only_the_original_display_signals() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../actions/vectors/x11.json")).unwrap();
+        assert_eq!(data["fixtures_only"], true);
+        for row in data["display"].as_array().unwrap() {
+            let number = local_display(|key| {
+                assert!(matches!(
+                    key,
+                    "XDG_SESSION_TYPE"
+                        | "DISPLAY"
+                        | "WAYLAND_DISPLAY"
+                        | "WAYLAND_SOCKET"
+                        | "SWAYSOCK"
+                ));
+                row["env"].get(key).map(|v| v.as_str().unwrap().into())
+            });
+            assert_eq!(serde_json::json!(number), row["number"], "{}", row["id"]);
+        }
+    }
 }

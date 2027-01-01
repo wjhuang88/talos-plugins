@@ -100,6 +100,59 @@ mod tests {
     use std::{io::Read, time::Duration};
 
     #[test]
+    fn x11_visual_empty_setup_stops_on_denial_or_authentication_request() {
+        use std::io::Write;
+        use x11rb::{
+            errors::ConnectError,
+            protocol::xproto::{SetupAuthenticate, SetupFailed, SetupRequest},
+            x11_utils::{Serialize, TryParse},
+        };
+
+        // The same screen and empty authorization fields as buttons::Source::bind.
+        // Neither endpoint is a display. Keep both directions independently observable.
+        let denied = SetupFailed {
+            status: 0,
+            protocol_major_version: 11,
+            protocol_minor_version: 0,
+            length: 1,
+            reason: b"deny".to_vec(),
+        };
+        let more = SetupAuthenticate {
+            status: 2,
+            reason: b"more".to_vec(),
+        };
+        for reply in [denied.serialize(), more.serialize()] {
+            let (client, mut peer) = UnixStream::pair().unwrap();
+            peer.write_all(&reply).unwrap();
+            peer.shutdown(Shutdown::Write).unwrap();
+            let error = open(client, 0, (vec![], vec![])).err().unwrap();
+            let cause = error
+                .get_ref()
+                .unwrap()
+                .downcast_ref::<ConnectError>()
+                .unwrap();
+            match cause {
+                ConnectError::SetupFailed(response) => assert_eq!(reply, response.serialize()),
+                ConnectError::SetupAuthenticate(response) => {
+                    assert_eq!(reply, response.serialize())
+                }
+                _ => panic!("expected an explicit X11 setup refusal"),
+            }
+            let mut request = Vec::new();
+            peer.read_to_end(&mut request).unwrap();
+            assert_eq!(request.len(), 12);
+            let (setup, tail) = SetupRequest::try_parse(&request).unwrap();
+            assert_eq!(
+                (setup.protocol_major_version, setup.protocol_minor_version),
+                (11, 0)
+            );
+            assert!(setup.authorization_protocol_name.is_empty());
+            assert!(setup.authorization_protocol_data.is_empty());
+            assert!(tail.is_empty());
+        }
+    }
+
+    #[test]
     fn withdrawal_interrupts_an_outstanding_get_image() {
         use std::io::Write;
         use x11rb::protocol::xproto::{

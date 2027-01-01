@@ -187,8 +187,10 @@ The launcher compiles [the application](actions-app.c) and runs it with
 `--isolated-buttons`. It grants the local helper only the session D-Bus
 address, `XDG_SESSION_TYPE=x11` and `DISPLAY=:N` on an isolated server. No X authority file,
 inherited home, Wayland socket, input device or network is needed.
-Do not change the access policy of an existing X server. Without a
-canonical local display, with either Wayland variable or `SWAYSOCK`, or
+Never read or pass Xauthority or other X11 credentials. Do not change
+server access controls. Follow the [offline refusal checks](../../../actions/vectors/README.md#x11-refusals)
+and [device handoff](../../../../docs/computer-visual-handoff.md#x11-拒绝场景).
+Without a canonical local display, with either Wayland variable or `SWAYSOCK`, or
 without the explicit X11 session type, the X11 route is unavailable.
 Require all twelve operations even in this smaller exercise. A visual
 caller must refuse a semantic-only offer. `--session PID` always has six.

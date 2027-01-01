@@ -38,6 +38,8 @@ receipts below tied to their original source and clients.
 
 Use the [offline offer and delivery checks](../tasks/computer-actions.md#offline-offer-and-delivery-checks)
 for the earlier subset proposal and the current strict selectors.
+Include the [X11 refusal checks](../tasks/computer-actions.md#x11-refusal-checks)
+for both Linux CPUs. Ineligible sessions stop without a route change.
 Keep all device results separate from these synthetic comparisons.
 
 The [Windows preview](../releases/computer-0.2.0-windows.md) and

@@ -81,6 +81,28 @@ revocation at delivery, uncertainty and spent references. Two synthetic
 PNGs check framing and masking. These checks add no native device,
 installed-host or model evidence. No selector or release changes.
 
+### X11 refusal checks
+
+The [host baseline](https://github.com/wjhuang88/talos-plugins/blob/1dc92d0fd8a5e34cc343ed7c8532c16b831036e2/computer/actions/profiles.json)
+with 16 visual suffixes and three sample transcripts was for comparison
+only. The current button sample requires all twelve names. Keep the
+old selectors and the strict ADR-178 selector separate. Use the
+[offline X11 inputs](../../computer/actions/vectors/README.md#x11-refusals)
+and [six refusal groups](../computer-visual-handoff.md#x11-拒绝场景)
+for both Linux CPUs. No credentials or access-control changes are
+permitted. Never switch routes automatically.
+
+The isolated selector comparison on Linux x86_64 used Talos
+`79afac93662eea5413a3612829c40658953a4439` and synthetic variable
+lookups. The original `Desktop::read` admitted three local display
+forms and rejected 26. Comparing the three selections against all
+29 launch inputs gave three matches and 84 refusals. The legacy
+capability check and six action selectors agreed on all 18 offers
+and rejected the 26 invalid suffixes, including one unknown enum name
+rejected at decoding. This checks extracted functions only. Keep
+installed TUI and SDK behavior, real login changes and independent
+device counts with their own evidence.
+
 ### Local full-profile verification
 
 At [735de732](https://github.com/wjhuang88/talos-plugins/commit/735de732c6afc00615058db3714d36c316b15ffc)

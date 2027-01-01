@@ -151,6 +151,93 @@ class VisualTests(unittest.TestCase):
         with patch.dict(sys.modules, {"full": SimpleNamespace(**runpy.run_path(str(folder / "full.py")))}):
             return SimpleNamespace(**runpy.run_path(str(folder / "desktop.py")))
 
+    def x11_cases(self, section, count):
+        from check_computer_session import decode
+
+        data = decode((WORKSPACE / "actions/vectors/x11.json").read_bytes())
+        self.assertIs(data["fixtures_only"], True)
+        self.assertEqual(len(data[section]), count)
+        self.assertEqual(len({row["id"] for row in data[section]}), count)
+        return data[section]
+
+    def test_x11_rejects_before_login_claim_or_build_without_reading_credentials(self):
+        desktop = self.linux_desktop()
+        bus = "unix:path=/run/user/1000/bus"
+
+        class Parent:
+            # A presence check is possible. Reading a value or copying the parent is not.
+            def __init__(self, signals, override):
+                self.public = dict(signals, DBUS_SESSION_BUS_ADDRESS=bus, XDG_RUNTIME_DIR="/run/user/1000")
+                self.override = override
+
+            def __contains__(self, key):
+                return self.override if key == "XAUTHORITY" else key in self.public
+
+            def get(self, key, default=None):
+                if key not in ("XDG_SESSION_TYPE", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "DISPLAY"):
+                    raise AssertionError("unexpected parent lookup")
+                return self.public.get(key, default)
+
+            def __getitem__(self, key):
+                return self.get(key)
+
+        rows = self.x11_cases("display", 29)
+        self.assertEqual([r["number"] for r in rows if r["number"] is not None], [0, 37, 65535])
+        for row in rows:
+            with self.subTest(case=row["id"]):
+                if row["number"] is not None:
+                    expected = dict(XDG_SESSION_TYPE="x11", DISPLAY=f":{row['number']}", DBUS_SESSION_BUS_ADDRESS=bus)
+                    self.assertEqual(desktop.connection("x11", Parent(row["env"], False), 1000), expected)
+                # Invalid signals veto by themselves. The device driver also vetoes an
+                # authority override on each otherwise valid display, without opening it.
+                env = Parent(row["env"], row["number"] is not None)
+                system = SimpleNamespace(environ=env, getuid=lambda: 1000, geteuid=lambda: 1000)
+                blocked = Mock(side_effect=AssertionError("unexpected process or login claim"))
+                with (patch.object(Path, "cwd", return_value=desktop.ROOT),
+                      patch("platform.machine", return_value="x86_64"),
+                      patch.dict(desktop.qualify.__globals__, os=system, claim_login=blocked, check_session=blocked,
+                                 subprocess=SimpleNamespace(check_output=blocked), child=blocked),
+                      self.assertRaisesRegex(ValueError, "local X11|local user bus")):
+                    desktop.qualify("x11")
+                blocked.assert_not_called()
+
+    def test_x11_revalidates_login_after_app_ready_before_helper_launch(self):
+        import stat
+
+        desktop = self.linux_desktop()
+        env = dict(XDG_SESSION_TYPE="x11", DISPLAY=":37", DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus")
+        original = dict(Id="c3", Name="talos-qa", Class="user", User="1000", Type="x11", Remote="no",
+                        Active="yes", State="active", LockedHint="no", Seat="seat0", Display=":37")
+        user = [b"Sessions=c3", b"Linger=no", b"Display=c3"]
+        directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=1000)
+        socket = SimpleNamespace(st_mode=stat.S_IFSOCK | 0o700, st_uid=1000)
+
+        def fields(record):
+            return [f"{k}={v}".encode() for k, v in record.items() if v is not None]
+
+        for row in self.x11_cases("after_ready", 12):
+            self.assertIn(row["key"], original)
+            changed = original | {row["key"]: row["value"]}
+            target = Mock(pid=4321)
+            target.poll.return_value = None
+            launch = Mock(side_effect=[nullcontext(target)])
+            login = Mock(side_effect=[user, fields(original), user, fields(changed)])
+            ready = Mock(return_value="READY 4321 400 224 1")
+            with (self.subTest(case=row["id"]), patch("sys.stdout"),
+                  patch.object(Path, "is_symlink", return_value=False),
+                  patch.object(Path, "resolve", autospec=True, side_effect=lambda path, **_: path),
+                  patch.object(Path, "lstat", side_effect=[directory, socket, socket] * 2),
+                  patch.dict(desktop.suite.__globals__, child=launch, properties=login, line=ready,
+                             digest=Mock(return_value="app"), exercise=(exercise := Mock())),
+                  self.assertRaisesRegex(ValueError, "inactive or unconfirmed")):
+                desktop.suite(env, 1000, "c3", Path("private/test-app"), Path("helper"), "helper")
+            ready.assert_called_once_with(target)
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0], [Path("private/test-app"), "--isolated"])
+            self.assertEqual(login.call_count, 4)
+            target.stdin.write.assert_not_called()
+            exercise.assert_not_called()
+
     def test_desktop_needs_two_explicit_approvals_and_one_local_route(self):
         import runpy
 
