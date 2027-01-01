@@ -61,6 +61,26 @@ GTK and AppKit keys require the qualified application's explicit
 cooperation. Keep all images local and temporary. Validate independent
 effects and a protected neighbor. See the [platform and design comparison](../../computer/actions/compatibility.md#comparison-and-provenance).
 
+### Offline offer and delivery checks
+
+The [consumer vectors](../../computer/actions/vectors/README.md)
+compare a proposal based on Talos `4f9bc9c5` with the selectors at
+[`79afac93`](https://github.com/wjhuang88/talos/pull/1652).
+The proposal's semantic offer and 16 possible visual extensions are
+test inputs only. Keep all five [visual candidates](#five-visual-candidates-for-talos)
+and [their strict contract](../../computer/actions/compatibility.md).
+The older button and semantic receipts stay tied to their original
+packages. Neither host revision negotiates a partial visual profile.
+
+Run the [offline checks](../../computer/actions/vectors/README.md)
+before device work. They pair the four recorded batches with their
+target and digest, exercise malformed offers and separate consent
+from capability, model support and current eligibility. The session
+tests cover all four gestures under 15 observation conditions, including
+revocation at delivery, uncertainty and spent references. Two synthetic
+PNGs check framing and masking. These checks add no native device,
+installed-host or model evidence. No selector or release changes.
+
 ### Local full-profile verification
 
 At [735de732](https://github.com/wjhuang88/talos-plugins/commit/735de732c6afc00615058db3714d36c316b15ffc)

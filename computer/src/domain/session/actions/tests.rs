@@ -2,6 +2,7 @@ use super::*;
 use std::cell::{Cell, RefCell};
 
 mod contract;
+mod vectors;
 
 #[derive(Default)]
 struct Mock {

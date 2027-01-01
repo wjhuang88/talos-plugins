@@ -1,0 +1,46 @@
+{
+  "fixtures_only": true,
+  "window": [400,224],
+  "buttons": [
+    {"id":"first","scale":1,"controls":[["Open",[0,0,400,112]],["Other",[0,112,400,112]]],"pixel":[200,56],"mask":true,"hit":0},
+    {"id":"second","scale":1,"controls":[["Open",[0,0,400,112]],["Other",[0,112,400,112]]],"pixel":[200,168],"mask":true,"hit":1},
+    {"id":"inside","scale":2,"controls":[["Open",[100,20,32,20]]],"pixel":[208,48],"mask":true,"hit":0},
+    {"id":"rescaled-twice","scale":2,"controls":[["Open",[100,20,32,20]]],"pixel":[104,24],"mask":true,"hit":null},
+    {"id":"right-margin","scale":2,"controls":[["Open",[100,20,32,20]]],"pixel":[256,48],"mask":true,"hit":null},
+    {"id":"bottom-margin","scale":1,"controls":[["Open",[0,0,400,112]]],"pixel":[200,108],"mask":true,"hit":null},
+    {"id":"outside","scale":1,"controls":[["Open",[0,0,400,112]]],"pixel":[400,56],"mask":true,"hit":null},
+    {"id":"edit","scale":1,"controls":[["Open",[0,0,400,112]],[null,[0,112,400,112]]],"pixel":[200,168],"mask":true,"hit":null},
+    {"id":"no-button","scale":1,"controls":[[null,[0,0,400,112]]],"pixel":[200,56],"mask":false,"hit":null},
+    {"id":"same-label","scale":1,"controls":[["Open",[0,0,400,112]],["OPEN",[0,112,400,112]]],"pixel":[200,56],"mask":false,"hit":null},
+    {"id":"ambiguous","scale":1,"controls":[["Open",[0,0,400,112]],["Other",[100,40,160,40]]],"pixel":[200,56],"mask":false,"hit":null},
+    {"id":"overlapping-edit","scale":1,"controls":[["Open",[0,0,400,112]],[null,[100,40,160,40]]],"pixel":[200,56],"mask":false,"hit":null},
+    {"id":"unknown-bounds","scale":1,"controls":[["Open",null]],"pixel":[200,56],"mask":false,"hit":null},
+    {"id":"clipped","scale":1,"controls":[["Open",[0,0,401,112]]],"pixel":[200,56],"mask":false,"hit":null}
+  ],
+  "observations": [
+    {"event":"fresh","result":{"completed":{}},"deliveries":1},
+    {"event":"metadata_only","result":"stale_target","deliveries":0},
+    {"event":"expired","result":"stale_target","deliveries":0},
+    {"event":"observe","result":"stale_target","deliveries":0},
+    {"event":"observe_semantic","result":"stale_target","deliveries":0},
+    {"event":"list_windows","result":"stale_target","deliveries":0},
+    {"event":"other_window","result":"stale_target","deliveries":0},
+    {"event":"other_session","result":"stale_target","deliveries":0},
+    {"event":"other_observation","result":"stale_target","deliveries":0},
+    {"event":"generation_changed","result":"stale_target","deliveries":0},
+    {"event":"layout_changed","result":"stale_target","deliveries":0},
+    {"event":"revoked_at_delivery","result":"stale_target","deliveries":0},
+    {"event":"cancel_before_effect","result":"cancelled_before_effect","deliveries":0},
+    {"event":"uncertain","result":"indeterminate","deliveries":1},
+    {"event":"already_consumed","result":"stale_target","deliveries":1}
+  ],
+  "reject_operations": [
+    {"list_applications":{}},
+    {"focus_window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}},
+    {"global_input":{}},
+    {"clipboard":{}},
+    {"drag":{}},
+    {"press_key":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000005"},"key":"ctrl+c"}},
+    {"click":{"target":{"pixel":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000004"},"x":1,"y":0,"pid":123}}}}
+  ]
+}
