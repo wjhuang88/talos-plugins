@@ -24,6 +24,11 @@ hold their own evidence. Do not close the assignment on a simulated run.
 
 ## Platform handoff
 
+Start with the [five visual candidates](../tasks/computer-actions.md#five-visual-candidates-for-talos)
+and [真机接手指南](../computer-visual-handoff.md). The [Talos host merge](https://github.com/wjhuang88/talos/issues/1650#issuecomment-8269236990)
+provides explicit selection. Keep device records per platform and permission
+scope. Use one approved run of the matching suite on the test machine.
+
 For all new visual work use [one ordered contract](../tasks/computer-actions.md#one-visual-interface)
 and [Talos COMPUTER-010](https://github.com/wjhuang88/talos/issues/1650).
 One Windows, two Mac and two Linux musl candidates cover the four
@@ -49,7 +54,8 @@ covered lock, terminal changes and session termination.
 retains seven operations without images.
 
 On both Mac targets the [macOS 15 and 26 checks](../tasks/computer-actions.md#appkit-visibility-after-launch)
-stopped before positive capture. The [Apple Silicon device check](../computer-macos-handoff.md)
-needs a separate unobstructed test console. Keep the earlier semantic
+stopped before positive capture. The [earlier button instructions](../computer-macos-handoff.md)
+are historical. The current combined Mac check still needs a separate
+unobstructed test console. Keep the earlier semantic
 packages for I445.
 The button profiles have no installed image client or publication.

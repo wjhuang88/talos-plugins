@@ -29,6 +29,9 @@ remain unchanged.
 
 ## One visual interface
 
+For new trials go directly to the [five visual candidates](#five-visual-candidates-for-talos)
+and the [device handoff in Chinese](../computer-visual-handoff.md).
+
 Use the [current contract](../../computer/actions/compatibility.md) for
 I006 / C8. [Talos COMPUTER-010](https://github.com/wjhuang88/talos/issues/1650)
 owns the [SDK and TUI selection](https://github.com/wjhuang88/talos/pull/1652)
@@ -203,6 +206,99 @@ lockers, installed-client supervision, macOS permissions and Windows
 device checks remain separate. No distribution or external model
 transfer took place. The following milestones retain their original
 scope and source revisions.
+
+### Five visual candidates for Talos
+
+Use [the operator guide](../computer-visual-handoff.md) for the next
+physical test. Preserve the 0.1.0 and Windows preview results and the
+[I445 semantic receipt](https://github.com/wjhuang88/talos/issues/1629#issuecomment-8242400505).
+The visual packages below are local, unsigned and unpublished.
+
+The [#240 producer](https://github.com/wjhuang88/talos-plugins/pull/240#issuecomment-8259542091)
+at `ec7acd3a30c4c7ad03f9be52678803d184e5a3c0` used the
+[native build commands](#one-visual-interface) with Rust 1.99.0 and
+Python 3.14. The [reviewed build](https://github.com/wjhuang88/talos-plugins/actions/runs/52987888576)
+and [main](https://github.com/wjhuang88/talos-plugins/actions/runs/52999352021)
+produced identical TBNDs and helpers per target. Use the whole TBND
+SHA-256 for selection. The version and file name alone are ambiguous.
+
+| Native target and main job | TBND bytes | TBND SHA-256 | Helper bytes | Helper SHA-256 |
+| --- | ---: | --- | ---: | --- |
+| [`x86_64-unknown-linux-musl`](https://github.com/wjhuang88/talos-plugins/actions/runs/52999352021/job/164101356637) | 1931366 | `29b6c76989e0ab9e5bd795eeaa137952c7ff165e9f7621ac1eaf9b17cd9a4501` | 6850552 | `93160a074482642bdab4a857cf26dad1c4cff279780a7e788e51fdb3ee91dcdd` |
+| [`aarch64-unknown-linux-musl`](https://github.com/wjhuang88/talos-plugins/actions/runs/52999352021/job/164101356496) | 1911268 | `f92e64f574a486302f6a856dab8de4b0ed5710f5652b95004da3daa06ddbf11a` | 6777568 | `af9dd99fc4aecc5f4e405847201e39df9a674b3e192d504e581537bc8bdd9f34` |
+| [`x86_64-pc-windows-msvc`](https://github.com/wjhuang88/talos-plugins/actions/runs/52999352021/job/164101356658) | 341587 | `cb227a805ea49db43a8a0afba6f4965e00fd8bdf80055d311e0c33becc3d57ca` | 840704 | `063532ef48451a834941d879f9e92c94c03034a9088777a691c76283defacaa4` |
+| [`aarch64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52999352021/job/164101356064) | 437491 | `af117a3260d547307bb3ce1131eb3fc8037bfa60ca16ba9480fbd3247e4c1fa5` | 1221024 | `e2a14836b3d654ad46df0fe8f8d8c4d9da1ff197e460f9f27715a57d74fa3535` |
+| [`x86_64-apple-darwin`](https://github.com/wjhuang88/talos-plugins/actions/runs/52999352021/job/164101356640) | 452490 | `e57d98a933fc37ee19141f373ff83ef92bcc8ad9b7721201b8cabce6ade7a72a` | 1229664 | `9c593e508c0aed95bb3c31f1dfdcc3d9f1c369daf23acd9fc5f2d95d57a7e024` |
+
+The read-only directory `bundles/computer-0.2.0/ec7acd3a30c4/` on the
+shared machine contains 45 files. Check `SHA256SUMS` itself against
+`79fd1df873aa2c1bf614688b20c1e5dc2710afa8763e6569cccbb83ef7d52743`
+before checking its 44 entries. The SHA-256 of `manifest.json` is
+`ac504b106e31d0c9dd85eb962069a434ad5bcd893f966a4295209752b671a2fa`.
+See `BUILD.md` for environment and launch commands, `EVIDENCE.md` and
+`inspection/` for the original checks, and `apps/` for the source of
+the synthetic targets. The two example PNGs are generated data.
+Only the x86_64 Linux file in `source-local/` was built on this machine.
+The other four under `ci-static-only/` are for offline inspection.
+Never execute downloaded helpers. Build from source on each device.
+
+For each of the two batches the [pinned Test Kit](../../.github/testkit-release.json)
+0.12.0-preview.2, Kit 0.12.0-preview.5 and Talos 0.12.0-preview.5
+agreed in offline `inspect-native` checks. There were 30 accepts and
+120 rejections per batch across the three readers. Checks included all
+other targets, truncation, appended data, mutation, removal and restoration.
+Inspection leaves publisher trust unverified.
+
+The [Talos #1652 merge](https://github.com/wjhuang88/talos/issues/1650#issuecomment-8269236990)
+at `79afac93662eea5413a3612829c40658953a4439` includes the
+[TUI](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/docs/reference/COMPUTER.md#full-visual-tasks)
+and [SDK](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/docs/reference/RUNTIME-SDK-CONTRACT.md#L417)
+selectors. Its [visual sample](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local/actions/visual.json)
+matches [the producer sample](../../computer/actions/visual.json) byte for
+byte. The Talos owner independently checked the 45 files, 64 sample
+frames, 26 request and result pairs and five references to two generated
+PNGs. All four routes required the full array. All 26 invalid suffixes
+were refused. The 57 host and native boundary tests, 13 CLI tests and
+two entry tests passed.
+
+On 2027-01-01 UTC the Talos owner used a temporary x86_64 Linux
+installation at that merge, CLI 0.12.0-preview.5 SHA-256
+`52725b50f8b0d658a738c8108c9925b6f942702e4145d8bb21fb44e7ea3d1725`.
+The SDK accepted the local x86_64 file for X11 and Wayland, filtered
+model support and shut down. With a private home and no display or
+bus, the installed TUI reached each route's setup prompt, checked the
+target and digest, declined with Escape and confirmed status off.
+Neither check launched the helper. The other four packages received
+digest checks only from the host owner. Approved installed-client
+effects remain with Talos.
+
+| Isolation and build | Evidence | Outstanding |
+| --- | --- | --- |
+| [Windows x64 at ec7acd3a](https://github.com/wjhuang88/talos-plugins/actions/runs/52999540137/job/164101999792) | Native hosted 10.0.26100, 96 DPI. All 13 semantic and 25 visual cases passed, including ignored input and a lost receipt. Zero neighbor effects | Higher DPI and a physical second monitor |
+| [Linux x86_64 and ARM64 at ec7acd3a](https://github.com/wjhuang88/talos-plugins/actions/runs/52999545189) | Each passed 35 X11 button cases. Four image requests and a stale write were refused on stock Wayland | The tests used a private login service |
+| [Both CPUs at a65b9f1e](https://github.com/wjhuang88/talos-plugins/pull/242#issuecomment-8261240492) | Each reproduced the exact Linux package and passed 25 extended X11 cases and 30 + 24 dedicated Sway cases. The nine capture barriers count within the 30 | Simulated login1. Stock Wayland still has no approved visual source |
+| [Linux x86_64 guest logins](#visual-actions-across-linux-login-changes) | 80 withdrawal refusals and four terminated logins with real logind in nine separate boots | Physical login changes and ARM64 transitions |
+| Both native macOS jobs in the table above | Built the full fixture and checked startup without a desktop. [Earlier hosted checks](#appkit-visibility-after-launch) stopped after 3 of 18 cases, before positive capture | Keep the overlap refusal. Require the 18 + 13 checks on an isolated console. Intel is secondary |
+
+The [device harness](https://github.com/wjhuang88/talos-plugins/pull/244#issuecomment-8269243661)
+is pinned to `ee0c8d2a9c1e87ac1c752dd13c49468785e885e4`, merged in
+[`141536d4`](https://github.com/wjhuang88/talos-plugins/commit/141536d4797a8584d173351f02ad40896b5ff5fa).
+The helper sources, integrations, features, locked dependencies, notices
+and package code match ec7acd3a. The harness now includes
+[local login checks](../../computer/qualification/linux/actions/desktop.py)
+and a [receipt reader](../../computer/qualification/visual_receipt.py).
+An added GTK status command serves the guest withdrawal checks only.
+
+At [56d8d35d](https://github.com/wjhuang88/talos-plugins/commit/56d8d35dd5e7c12356e24875820b3127cf8c356e)
+two more network-free x86_64 guest logins ran the login gate and suite
+with locally built files prepared outside the guests. Xvfb with bspwm
+0.9.12 and the dedicated Sway each refused a second claim, checked 23
+cases and 30 image results at 1× and recorded no guard effect. The
+sequences match the corresponding hosted cases. A new clean build at
+ee0c8d2a reproduced the x86_64 package, helper and extended GTK application
+above. The three readers accepted six and rejected 24 cases in total.
+The complete operator command on a physical login, real permission
+withdrawal and user takeover remain separate. No model received images.
 
 ## Delivery sequence
 
@@ -1415,9 +1511,10 @@ native builders passed the [padded bitmap tests](../../computer/qualification/ma
 with and without diagnostic markers and the Swift fixture checks.
 These tests cover conversion and startup logic only.
 
-Follow the [Apple Silicon handoff in Chinese](../computer-macos-handoff.md)
-for the pinned checkout, operator approvals, case counts and device receipt.
-For the next [isolated button check](../../computer/qualification/macos/README.md#isolated-button-images),
+The [original Apple Silicon handoff](../computer-macos-handoff.md)
+and command below document the button-only candidate. For new device
+work use the [combined check](../computer-visual-handoff.md) once.
+For the historical [isolated button check](../../computer/qualification/macos/README.md#isolated-button-images),
 use a clean local checkout at the source above on a disposable,
 unlocked Apple Silicon console with one unobstructed display,
 existing grants and explicit approval for the synthetic cases.
