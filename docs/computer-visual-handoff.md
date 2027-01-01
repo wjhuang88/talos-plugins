@@ -179,7 +179,16 @@ print(platform.python_version(), platform.system(), platform.machine())'
 - **Windows** 先 13 个语义结果，后 25 或 26 个视觉结果。成功路径检查 4 份图像结果，激活、滚轮、鼠标按下与松开、方向键按下与松开、插入各一次。丢弃滚动回执后只计一次滚动。语义程序可显示虚拟化的 96 DPI，视觉程序使用 [GetDpiForWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow)。按最后的实际值记录 150% 为 144、200% 为 192。双屏需额外通过 `other-monitor`。
 - **Linux** 每个后端只按当次登录计 23 项，核对 30 份遮罩图像结果，含八组按键、滚动、完整替换与插入。另验未登记、失焦、不可见或受保护文字、错误投递与丢回执。图像结果数不能推断底层读取次数。此处没有锁屏、切换终端或登出操作。
 
-检查器还会核对本机助手、包内助手、许可证、声明和构建记录。输出目录为 `target/tested-mac-full`、`target/tested-win-full` 或 `target/tested-linux-{x11,wayland}`。其中的 TBND 和以目标三元组命名的 JSON 是配对资料。JSON 中 `device=false` 和 `installed_host=false` 记录交互前的构建，保留原样。将配对资料保存在本机非同步私有位置，交接确认后只清理本轮临时目录。[固定 Test Kit](../.github/testkit-release.json) 验包归插件仓。不要在其他平台硬跑 Linux Kit。
+检查器还会核对本机助手、包内助手、许可证、声明和构建记录。以下输出目录均相对私有临时目录中的 `talos-visual-210/src/`。
+
+| 选择值 | 配对资料目录 |
+| --- | --- |
+| `macos` | `target/tested-mac-full` |
+| `windows`、`windows-second` | `target/tested-win-full` |
+| `x11` | `target/tested-linux-x11` |
+| `wayland` | `target/tested-linux-wayland` |
+
+目录中的 TBND 和以目标三元组命名的 JSON 是配对资料。JSON 中 `device=false` 和 `installed_host=false` 记录交互前的构建，保留原样。将配对资料保存在本机非同步私有位置，交接确认后只清理本轮临时目录。[固定 Test Kit](../.github/testkit-release.json) 验包归插件仓。不要在其他平台硬跑 Linux Kit。
 
 只回传下列文字。若中断，保留已完成序号和最后一个固定分类。无分类填“未知”，不要为取日志重新跑。不要提供图片、原始输出、堆栈、路径、账户、会话号、窗口与进程标识。未经额外授权不传文件、不发帖。
 
