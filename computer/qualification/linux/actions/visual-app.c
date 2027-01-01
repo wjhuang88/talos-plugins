@@ -15,24 +15,25 @@ static GtkWidget *editor, *neighbor;
 static GtkTextBuffer *buffer;
 static GtkAdjustment *adjustment;
 static guint clicks, guards, inserts, wheels, downs, ups, held;
-static gboolean ready, ignore_key, divert, pictures, sample;
+static gboolean ready, ignore_key, divert, pictures, sample, wayland;
 
 // Independent of the helper's view of Sway. Bind our one GTK toplevel
 // and retain its native surface identity without exporting a handle.
 static gboolean native_target(void) {
-    if (g_strcmp0(g_getenv("GDK_BACKEND"), "wayland"))
+    if (!wayland)
         return TRUE;
 #ifdef GDK_WINDOWING_WAYLAND
-    static struct wl_surface *original;
+    static GdkSurface *original;
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
     if (!surface || !GDK_IS_WAYLAND_SURFACE(surface) || !GDK_IS_TOPLEVEL(surface) ||
         !gdk_surface_get_mapped(surface) || gtk_native_get_for_surface(surface) != GTK_NATIVE(window) ||
         g_list_model_get_n_items(gtk_window_get_toplevels()) != 1)
         return FALSE;
-    struct wl_surface *current = gdk_wayland_surface_get_wl_surface(surface);
-    if (!ready)
-        original = current;
-    return current && current == original;
+    if (!ready && !original) {
+        original = surface;
+        g_object_add_weak_pointer(G_OBJECT(surface), (gpointer *)&original);
+    }
+    return original == surface && gdk_wayland_surface_get_wl_surface(surface);
 #else
     return FALSE;
 #endif
@@ -40,6 +41,8 @@ static gboolean native_target(void) {
 
 static void count(GtkWidget *widget, gpointer data) {
     (void)widget;
+    if (!native_target())
+        ++guards;
     ++*(guint *)data;
     if (data == &clicks)
         printf("CLICK %u\n", clicks);
@@ -47,13 +50,15 @@ static void count(GtkWidget *widget, gpointer data) {
 
 static void inserted(GtkTextBuffer *b, GtkTextIter *where, char *text, int n, gpointer data) {
     (void)b; (void)where; (void)text; (void)n; (void)data;
+    if (!native_target())
+        ++guards;
     ++inserts;
 }
 
 static gboolean pressed(GtkEventControllerKey *controller, guint key, guint code,
                         GdkModifierType mods, gpointer data) {
     (void)data;
-    if (gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller)) != editor ||
+    if (!native_target() || gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller)) != editor ||
         !gtk_widget_has_focus(editor) || held || code || mods)
         ++guards;
     held = key;
@@ -66,7 +71,7 @@ static gboolean pressed(GtkEventControllerKey *controller, guint key, guint code
 static void released(GtkEventControllerKey *controller, guint key, guint code,
                      GdkModifierType mods, gpointer data) {
     (void)data;
-    if (gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller)) != editor ||
+    if (!native_target() || gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller)) != editor ||
         key != held || code || mods)
         ++guards;
     held = 0;
@@ -187,13 +192,13 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
 int main(int argc, char **argv) {
     gboolean plain = argc == 2 && !strcmp(argv[1], "--plain");
     sample = argc == 2 && !strcmp(argv[1], "--isolated-sample");
+    wayland = !g_strcmp0(g_getenv("GDK_BACKEND"), "wayland");
     if (argc != 2 || (!sample && !plain && strcmp(argv[1], "--isolated")) ||
         !getuid() || getuid() != geteuid() || !g_getenv("DBUS_SESSION_BUS_ADDRESS") ||
         g_getenv("WAYLAND_SOCKET") ||
-        (!g_strcmp0(g_getenv("GDK_BACKEND"), "wayland") && g_getenv("DISPLAY")) ||
-        (!g_strcmp0(g_getenv("GDK_BACKEND"), "x11") && g_getenv("WAYLAND_DISPLAY")) ||
+        (wayland ? g_getenv("DISPLAY") : g_getenv("WAYLAND_DISPLAY")) ||
         g_strcmp0(g_getenv("GTK_A11Y"), "atspi") ||
-        (g_strcmp0(g_getenv("GDK_BACKEND"), "x11") && g_strcmp0(g_getenv("GDK_BACKEND"), "wayland")))
+        (!wayland && g_strcmp0(g_getenv("GDK_BACKEND"), "x11")))
         return 77;
     setvbuf(stdout, NULL, _IONBF, 0);
     alarm(90);

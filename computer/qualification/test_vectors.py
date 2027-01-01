@@ -7,7 +7,7 @@ import re
 import struct
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 import zlib
 
@@ -34,14 +34,18 @@ def frame(**fields):
     return len(body).to_bytes(4, "big") + body
 
 
-def sent_operations(child):
+def sent_requests(child):
     wire = BytesIO(child.stdin.getvalue())
-    operations = []
+    requests = []
     while prefix := wire.read(4):
         message = decode(wire.read(int.from_bytes(prefix, "big")))
         if message["type"] == "request":
-            operations.append(decode(message["payload"])["operation"])
-    return operations
+            requests.append(decode(message["payload"]))
+    return requests
+
+
+def sent_operations(child):
+    return [r["operation"] for r in sent_requests(child)]
 
 
 def negotiate(payload, visual, tail=b""):
@@ -121,6 +125,112 @@ def projected(doc, case, bindings, offers):
 
 
 class VectorTests(unittest.TestCase):
+    def test_only_mask_15_matches_every_explicit_visual_selection(self):
+        bindings = vectors("bindings")
+        offers = {case["id"]: case for case in vectors("offers")["offers"]}
+        selected = {v["route"]: k for k, v in bindings["selections"].items() if v["selector"] == "visual"}
+        self.assertEqual(set(selected), {"x11", "sway", "macos", "windows"})
+        full = SAMPLE[0]["result"]["capabilities"]
+        self.assertEqual(full, ACTION_CAPABILITIES)
+        self.assertEqual(len(full), 12)
+        for mask in range(16):
+            suffix = [name for i, name in enumerate(full[8:]) if mask & (1 << i)]
+            result = {"capabilities": full[:8] + suffix}
+            name, = [k for k, row in offers.items() if row["result"] == result]
+            for route, selector in selected.items():
+                with self.subTest(mask=mask, route=route):
+                    case = dict(select=selector, offer=name)
+                    self.assertEqual(select(bindings, case, offers), "matched" if mask == 15 else "reject_offer")
+                    self.assertEqual(select(bindings, case | {"app_consent": False}, offers), "no_exchange")
+
+        # Include every missing name, repeated name and adjacent transposition.
+        for i in range(12):
+            for caps in (full[:i] + full[i+1:], full[:i] + [full[i]] + full[i:]):
+                with self.subTest(index=i, length=len(caps)), self.assertRaises(ValueError):
+                    negotiate(json.dumps(dict(capabilities=caps)), True)
+        for i in range(11):
+            caps = full.copy()
+            caps[i:i+2] = reversed(caps[i:i+2])
+            with self.subTest(swap=i), self.assertRaises(ValueError):
+                negotiate(json.dumps(dict(capabilities=caps)), True)
+
+    def test_visual_sequence_uses_every_request_and_waits_for_independent_effects(self):
+        # Use the original mock 2x1 image and opaque handles exactly as written.
+        png = bytes.fromhex(vectors("images")["png_hex"])
+        replies = bytearray()
+        for i, pair in enumerate(SAMPLE[3:], 4):
+            replies.extend(frame(type="result", id=i, payload=json.dumps(pair["result"])))
+            if "observed" in pair["result"]:
+                replies.extend(png)
+        replies.extend(frame(type="stopped"))
+        for failed in (5, 7, 9, 11, None):
+            client = negotiate(json.dumps(SAMPLE[0]["result"]), True, replies)
+            child = client.child
+            child.wait = Mock(return_value=0)
+            child.stderr = BytesIO()
+            child.stdin.close = Mock()  # Keep sent frames for the exact comparison below.
+            seen = []
+
+            def picture(step):
+                view = client.call({"observe": client.window})["observed"]
+                self.assertEqual(child.stdout.read(view["png_bytes"]), png)
+                obs = view["observation"]
+                client.fresh(obs["observation"])
+                client.observations.add(uuid.UUID(obs["observation"]))
+                return obs
+
+            def confirm(step):
+                seen.append((step, client.count))
+                if client.count == failed:
+                    raise ValueError("missing effect")
+
+            with self.subTest(failure=failed):
+                if failed:
+                    with self.assertRaisesRegex(ValueError, "missing effect"):
+                        actions.visual_sequence(client, picture, (1, 0), (1, 0), confirm)
+                    child.wait.assert_not_called()
+                    child.stdin.close.assert_not_called()
+                else:
+                    actions.visual_sequence(client, picture, (1, 0), (1, 0), confirm)
+                    child.wait.assert_called_once()
+                    child.stdin.close.assert_called_once()
+                self.assertEqual(sent_requests(child), [r["request"] for r in SAMPLE[:failed]])
+                self.assertEqual(seen, [(next(iter(SAMPLE[i-1]["request"]["operation"])), i)
+                                        for i in (5, 7, 9, 11) if not failed or i <= failed])
+
+    def test_full_offer_still_requires_three_distinct_semantic_operations(self):
+        semantic = decode((DATA / "semantic.json").read_bytes())
+        visual = {next(iter(p["request"]["operation"])) for p in SAMPLE}
+        self.assertEqual(set(ACTION_CAPABILITIES) - visual, {"observe_semantic", "invoke_element", "set_value"})
+        tail = b"".join(frame(type="result", id=i, payload=json.dumps(p["result"]))
+                        for i, p in enumerate(semantic[3:], 4)) + frame(type="stopped")
+        client = negotiate(json.dumps(SAMPLE[0]["result"]), True, tail)
+        client.child.wait = Mock(return_value=0)
+        client.child.stderr = BytesIO()
+        client.child.stdin.close = Mock()
+        button, _ = client.observe()
+        self.assertEqual(client.call({"invoke_element": button}), {"completed": {}})
+        _, field = client.observe("已选择")
+        self.assertEqual(client.call({"set_value": dict(target=field, value="目标✓")}), {"completed": {}})
+        client.stop()
+        self.assertEqual(sent_requests(client.child), [r["request"] for r in semantic])
+        self.assertFalse(client.observations)
+
+    def test_semantic_binding_cannot_be_reissued_as_an_image_or_element(self):
+        pair = decode((DATA / "semantic.json").read_bytes())[3]
+        view = pair["result"]["semantic_observed"]
+        for duplicate in (view["observation"]["observation"], view["elements"][0]["element"]):
+            picture = decode(json.dumps(SAMPLE[3]["result"]))
+            picture["observed"]["observation"]["observation"] = duplicate
+            picture["observed"].update(width=400, height=260)
+            frames = frame(type="result", id=4, payload=json.dumps(pair["result"]))
+            frames += frame(type="result", id=5, payload=json.dumps(picture))
+            client = negotiate(json.dumps(SAMPLE[0]["result"]), True, frames + b"unread")
+            client.observe()
+            with self.assertRaisesRegex(ValueError, "reused reference"):
+                client.picture(144)
+            self.assertEqual(client.child.stdout.read(), b"unread")
+
     def test_all_receipts_and_existing_selectors(self):
         doc = vectors("offers")
         self.assertEqual(doc["hello"], actions.HELLO)
