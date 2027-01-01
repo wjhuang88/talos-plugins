@@ -24,7 +24,8 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 请先读 https://github.com/wjhuang88/talos-plugins/blob/main/docs/computer-visual-handoff.md
 接手 #210 的一次本机验收。只选当前测试机具备条件的一行，先核对固定源码、工具、隔离登录和已有权限。
 等我分别确认本轮仅在内存取测试窗口图像、只对本轮自建应用做规定动作，再按文档执行一次。
-只看过滤后的计数和摘要。不要访问日常桌面，不代授权限、不改系统、不上传任何图像。
+先确认操作者可独立中止本轮驱动。只看工具版本、固定提示和过滤后的计数与摘要，勿打印本机路径。
+不要访问日常桌面，不代授权限、不改系统、不上传任何图像。
 失败或中断立即停止，不重试。按文档末尾模板在本会话交回脱敏结果。不要发帖、推代码或发布。
 ```
 
@@ -33,7 +34,8 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 1. 操作者在场，使用专用测试机和全新普通账户的本地解锁登录。在不参与云同步的本机私有目录中工作，只放合成数据，不接入个人资料、日常应用或其他用户的会话。使用可信的本机工具链和原生 CPU，禁止 Wine、转译、远程桌面、虚拟机和 CI 代替物理记录。
 2. **两项同意分别记录**。一项只允许在内存采集和处理脚本创建的测试窗口图像，另一项只允许测试应用内的语义激活、整值替换、点击、滚动、测试文本插入、定向按键及拒绝和丢回执用例。Mac 包含两个测试应用与元数据预检，双屏另确认移动测试窗。系统已有权限、此前同意和命令参数都不能代替本轮同意。
 3. 缺工具、权限或隔离条件时只交回缺项。不要自动授权、重置权限、修改登录器或显示配置。不要提供外部 PID、下载的助手、旧包或真实应用。**禁止将像素发给模型**。不要录屏、截图、保存完整终端、开启 shell 跟踪或把管道内容写盘。
-4. 开始后不要点击、打字、移动窗口、切换应用或改变缩放。若有授权弹窗、意外目标、测试程序之外的遮挡、撤销或人接管，立即中止驱动，确认本轮子进程已退出。可能已派发的动作记为“效果未知”，仅用独立计数核对，不重试或补发。若无法确认已退出，停止使用该测试登录，交由操作者处理。
+4. **先确认可以独立中止本轮驱动**。操作者需能通过启动命令的独立控制通道取消本次作业并核对其子进程，无此条件就停止。不要向测试窗口发送 Ctrl+C。按 [Bash 信号规则](https://www.gnu.org/software/bash/manual/html_node/Signals.html)和 [Windows 控制台规则](https://learn.microsoft.com/en-us/windows/console/ctrl-c-and-ctrl-break-signals)，只中断外层 shell 或关闭终端不能保证子进程退出。
+5. 开始后不要点击、打字、移动窗口、切换应用或改变缩放。若有授权弹窗、意外目标、测试程序之外的遮挡、撤销或人接管，立即中止驱动，确认本轮子进程已退出。可能已派发的动作记为“效果未知”，仅用独立计数核对，不重试或补发。若无法确认已退出，停止使用该测试登录，交由操作者处理。
 
 ### 各平台前置条件
 
@@ -44,7 +46,7 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 **Linux** 仅使用预先准备好的临时普通账号 `talos-qa`，避免把工作登录当测试台。需 systemd-logind、seat0、唯一活动图形登录、关闭 linger，以及标准的用户私有运行目录和会话总线。请操作者确认无个人数据。设备驱动会检查 [`loginctl show-session self`](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html) 的实际登录和 [会话标识](https://www.freedesktop.org/software/systemd/man/latest/pam_systemd.html)。只允许同一用户另有服务管理器。每次登录只接受一次，失败也保留标记，不删除标记绕过限制。需要 GTK 4 开发文件、AT-SPI、C17 编译器、pkg-config 和已安装的同 CPU musl Rust 目标。
 
 - [登录检查](../computer/qualification/linux/actions/desktop.py)要求原有 `XDG_SESSION_ID` 与当前会话一致，`XDG_SESSION_TYPE` 对应所选后端，`XDG_RUNTIME_DIR=/run/user/<uid>`，`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus`。存在 SSH、CI、`XAUTHORITY`、`AT_SPI_BUS_ADDRESS`、`DBUS_SYSTEM_BUS_ADDRESS` 或 `WAYLAND_SOCKET` 等覆盖变量即停止。只在本机核对，勿增删变量绕过检查。
-- X11 要求本地同 UID、同 PID 命名空间的受信 Xorg、单屏、`DISPLAY=:N`、XComposite，无 `WAYLAND_DISPLAY` 或 `SWAYSOCK`。服务器须已允许[本地测试用户](https://www.x.org/releases/current/doc/man/man7/Xsecurity.7.xhtml#heading5)直接连接。只有凭据文件才能连接时请记录缺项，勿拷贝 Xauthority、运行 `xhost` 或关闭认证。应用的无边框窗口直接位于根窗口下，需自然获得焦点和 400 × 224 的逻辑尺寸。
+- X11 要求本地同 UID、同 PID 命名空间的受信 Xorg、单屏、`DISPLAY=:N`、XComposite，无 `WAYLAND_DISPLAY` 或 `SWAYSOCK`。[Xorg 实际文件](../computer/src/x11/buttons/server.rs)须为 `/usr/lib/Xorg`、`/usr/lib/xorg/Xorg` 或 `/usr/bin/Xorg`，归 root 所有且组与其他用户不可写。服务器须已允许[本地测试用户](https://www.x.org/releases/current/doc/man/man7/Xsecurity.7.xhtml#heading5)直接连接。只有凭据文件才能连接时请记录缺项，勿拷贝 Xauthority、运行 `xhost` 或关闭认证。应用的无边框窗口直接位于根窗口下，需自然获得焦点和 400 × 224 的逻辑尺寸。
 - 原生 Wayland 仅限预置 [Sway 1.12 和 talos_scene_v2](../computer/integrations/sway/README.md) 的专用系统。`/usr/bin/sway` 必须归 root 所有且组与其他用户不可写。预置环境须已关闭 Xwayland、无 `DISPLAY`，使用单一可见浮窗、无边框、无覆盖层。`WAYLAND_DISPLAY=wayland-N` 和 `SWAYSOCK=/run/user/<uid>/sway-ipc.<uid>.<pid>.sock` 对应的套接字须直属同一 0700 运行目录，属于同一用户及同一合成器。普通 Sway、niri、GNOME、KDE 均不以全屏裁剪替代。
 - 两条路径都只操作新 GTK 窗口。按键由应用登记的同一控制器同步处理按下和松开，不产生物理键盘事件。无接收器时拒绝按键。若没有上述测试环境，保留缺项。不要把 [verify.sh](../computer/qualification/linux/actions/README.md#complete-local-actions) 的模拟登录或[无盘虚拟登录](../computer/qualification/linux/actions/seat.md)记成真机结果。
 
@@ -52,29 +54,32 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 
 以下使用 Bash。Windows 用已加载 x64 开发工具的 Git Bash，使用原生 Windows Python。
 先保留本页，文档提交晚于被测源码。测试机不需要共享工作目录或已安装的 Talos。
-每个命令块单独运行，任何一步失败即停止。记下第一个命令输出的本机目录，仅在本机使用。
+操作者先在本机准备一个空的私有临时目录。三个命令块都从该目录分别执行，无需打印或传递绝对路径。
+每段都在子 shell 中运行，结束后回到原处。任何一步退出非零或缺少成功标记就停止，不要去掉错误输出过滤。
 
 ```bash
 (
   set -euo pipefail
   umask 077
   rev=ee0c8d2a9c1e87ac1c752dd13c49468785e885e4
-  work=$(mktemp -d "${TMPDIR:-/tmp}/talos-visual.XXXXXXXX")
-  git clone -q --no-tags --no-checkout -c core.autocrlf=false https://github.com/wjhuang88/talos-plugins.git "$work/src"
-  cd "$work/src"
+  mkdir talos-visual-210
+  git clone -q --no-tags --no-checkout -c core.autocrlf=false https://github.com/wjhuang88/talos-plugins.git talos-visual-210/src
+  cd ./talos-visual-210/src
   git checkout -q --detach "$rev"
   test "$(git rev-parse --verify HEAD)" = "$rev"
   state=$(git status --porcelain)
   test -z "$state"
-  pwd -P
-)
+  printf 'Source checked %s\n' "$rev"
+) 2>/dev/null
 ```
 
-切换到上一步输出的 `src` 根目录。需要已安装的原生 Python 3.14（含 zstd）、Rust 1.99.0 和锁定依赖的构建条件。此阶段不启动测试窗或助手。
+看到 `Source checked` 和对应源码后再预检。需要已安装的原生 Python 3.14（含 zstd）、Rust 1.99.0 和锁定依赖的构建条件。此阶段不启动测试窗或助手。
 
 ```bash
 (
   set -euo pipefail
+  test ! -L talos-visual-210 && test ! -L talos-visual-210/src || exit 2
+  cd ./talos-visual-210/src
   export RUSTUP_TOOLCHAIN=1.99.0
   case "$(uname -s)-$(uname -m)" in
     Darwin-arm64|Darwin-x86_64)
@@ -83,8 +88,8 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
       test "$(id -u)" = "$(stat -f %u /dev/console)"
       test "$(sw_vers -productVersion | cut -d. -f1)" -ge 15
       sw_vers
-      xcrun swiftc --version
-      xcrun clang --version
+      xcrun swiftc --version | sed -n '1p'
+      xcrun clang --version | sed -n '1p'
       xcrun --sdk macosx --show-sdk-version
       xcrun --find vtool >/dev/null ;;
     Linux-x86_64|Linux-aarch64)
@@ -99,31 +104,37 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
       winroot=$(cygpath -u "$WINDIR")
       test -f "$winroot/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
       command -v cl.exe >/dev/null
-      printf 'MSVC %s SDK %s\n' "${VCToolsVersion:?}" "${WindowsSDKVersion:?}" ;;
+      sdk=${WindowsSDKVersion%\\}
+      sdk=${sdk%/}
+      [[ $VCToolsVersion =~ ^[0-9.]+$ && $sdk =~ ^[0-9.]+$ ]] || exit 2
+      printf 'MSVC %s SDK %s\n' "$VCToolsVersion" "$sdk" ;;
     *) exit 2 ;;
   esac
   "$py" -I -B -c 'import os, platform, sys; from compression import zstd
 if sys.version_info[:2] != (3, 14) or any(k in os.environ for k in ("CI", "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT")): sys.exit(2)
 print(platform.python_version(), platform.system(), platform.machine())'
-  rustc -vV
-  rustc -vV | grep -Fx 'release: 1.99.0'
+  rustc -vV | tr -d '\r' | grep -E '^host: [a-zA-Z0-9_-]+$'
+  rustc -vV | tr -d '\r' | grep -Fx 'release: 1.99.0'
   cargo --version
-)
+  printf 'Preflight checked\n'
+) 2>/dev/null
 ```
 
-核对 `rustc -vV` 的 host 与 Python、物理 CPU 一致。Linux 使用 GNU 工具链构建同架构 musl，Windows 使用 `x86_64-pc-windows-msvc`。Apple Silicon 的 Python 要显示 arm64，Rust 为 `aarch64-apple-darwin`。
+看到 `Preflight checked` 后核对 `rustc -vV` 的 host 与 Python、物理 CPU 一致。Linux 使用 GNU 工具链构建同架构 musl，Windows 使用 `x86_64-pc-windows-msvc`。Apple Silicon 的 Python 要显示 arm64，Rust 为 `aarch64-apple-darwin`。
 
 ## 获得同意后运行一次
 
-仍在该 `src` 根目录。把 `CHOOSE_ONE` 换成上表的一个选择值，再执行这一整段。其他参数保持不变。
+仍在第一段开始前的私有临时目录。把 `CHOOSE_ONE` 换成上表的一个选择值，再执行这一整段。其他参数保持不变。
 驱动会在本机独立构建并比较两次，先做被动握手，随后运行对应交互套件。
-[输出检查器](../computer/qualification/visual_receipt.py)只读取管道和本地文件，按固定格式给出检查结果。构建时可能数分钟没有输出。不要另开窗口或强制重跑。
+[输出检查器](../computer/qualification/visual_receipt.py)只读取管道和本地文件，按固定格式给出检查结果。[管道状态](https://www.gnu.org/software/bash/manual/html_node/Pipelines.html)在结束时才汇总，过滤器无法中止驱动。构建时可能数分钟没有输出。不要另开窗口或强制重跑。
 
 ```bash
 (
   set -euo pipefail
   umask 077
   route=CHOOSE_ONE
+  test ! -L talos-visual-210 && test ! -L talos-visual-210/src || exit 2
+  cd ./talos-visual-210/src
   export SOURCE=ee0c8d2a9c1e87ac1c752dd13c49468785e885e4
   export RUSTUP_TOOLCHAIN=1.99.0 CARGO_TERM_COLOR=never
   test "$(git rev-parse --verify HEAD)" = "$SOURCE"
@@ -157,7 +168,7 @@ print(platform.python_version(), platform.system(), platform.machine())'
   state=$(git status --porcelain)
   test -z "$state"
   printf 'Checkout clean\n'
-)
+) 2>/dev/null
 ```
 
 ## 判读与交回

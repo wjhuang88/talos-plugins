@@ -262,7 +262,8 @@ were refused. The 57 host and native boundary tests, 13 CLI tests and
 two entry tests passed.
 
 On 2027-01-01 UTC the Talos owner used a temporary x86_64 Linux
-installation at that merge, CLI 0.12.0-preview.5 SHA-256
+installation at that merge. The producer independently hashed the
+installed CLI 0.12.0-preview.5 and obtained SHA-256
 `52725b50f8b0d658a738c8108c9925b6f942702e4145d8bb21fb44e7ea3d1725`.
 The SDK accepted the local x86_64 file for X11 and Wayland, filtered
 model support and shut down. With a private home and no display or
@@ -288,6 +289,11 @@ and package code match ec7acd3a. The harness now includes
 [local login checks](../../computer/qualification/linux/actions/desktop.py)
 and a [receipt reader](../../computer/qualification/visual_receipt.py).
 An added GTK status command serves the guest withdrawal checks only.
+All five [main builds at 141536d4](https://github.com/wjhuang88/talos-plugins/actions/runs/53063541898)
+reproduced the exact TBNDs and inspection reports from both original
+batches. The static checks on this third batch verified the native
+headers, lock and notice hashes and the same 30 accepts and 120
+rejections across the three readers. No downloaded helper ran.
 
 At [56d8d35d](https://github.com/wjhuang88/talos-plugins/commit/56d8d35dd5e7c12356e24875820b3127cf8c356e)
 two more network-free x86_64 guest logins ran the login gate and suite
