@@ -223,6 +223,10 @@ class VisualTests(unittest.TestCase):
             launch = Mock(side_effect=[nullcontext(target)])
             login = Mock(side_effect=[user, fields(original), user, fields(changed)])
             ready = Mock(return_value="READY 4321 400 224 1")
+            timeline = Mock()
+            timeline.attach_mock(launch, "launch")
+            timeline.attach_mock(login, "login")
+            timeline.attach_mock(ready, "ready")
             with (self.subTest(case=row["id"]), patch("sys.stdout"),
                   patch.object(Path, "is_symlink", return_value=False),
                   patch.object(Path, "resolve", autospec=True, side_effect=lambda path, **_: path),
@@ -234,7 +238,10 @@ class VisualTests(unittest.TestCase):
             ready.assert_called_once_with(target)
             launch.assert_called_once()
             self.assertEqual(launch.call_args.args[0], [Path("private/test-app"), "--isolated"])
-            self.assertEqual(login.call_count, 4)
+            self.assertEqual([name for name, _, _ in timeline.mock_calls],
+                             ["login", "login", "launch", "ready", "login", "login"])
+            self.assertEqual([c.args[:2] for c in login.call_args_list],
+                             [("show-user", "1000"), ("show-session", "self")] * 2)
             target.stdin.write.assert_not_called()
             exercise.assert_not_called()
 

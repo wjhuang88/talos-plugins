@@ -8,11 +8,11 @@ Neither revision selects `proposal`. Keep all four current visual routes
 on the same **twelve** operations. Test data confers no trust, approval
 or right to execute a package. Never load it as runtime configuration.
 
-From the plugin root on Linux x86_64 with the musl target installed, run
+From the plugin root on Linux x86_64 or aarch64 with the matching musl target installed, run
 
 ```sh
 python3 -B scripts/test_computer_session.py -k VectorTests -v
-cargo test --locked --manifest-path computer/Cargo.toml --target x86_64-unknown-linux-musl --features linux-visual --lib tests::vectors
+cargo test --locked --manifest-path computer/Cargo.toml --target "$(uname -m)-unknown-linux-musl" --features linux-visual --lib tests::vectors
 ```
 
 [Python](../../qualification/test_vectors.py) uses in-memory pipes,
@@ -103,16 +103,25 @@ Stock Wayland cannot authorize capture. Never substitute another route.
 
 Use the checkout containing [x11.json](x11.json) for these offline
 tests. Keep the [device checkout and its 23 cases](../../../docs/computer-visual-handoff.md#x11-拒绝场景)
-separate. Do not set, remove or print live display variables, change
-server access controls or attempt to connect to a desktop.
+separate. Run on each native Linux CPU (`x86_64-unknown-linux-musl` and
+`aarch64-unknown-linux-musl`). Do not set, remove or print live display
+variables, change server access controls or connect to a desktop.
 
 ```sh
-python3 -B scripts/test_computer_session.py -k x11 -v
-cargo test --locked --manifest-path computer/Cargo.toml --target x86_64-unknown-linux-musl --features linux-visual --lib x11::
+python3 -B scripts/test_computer_session.py -k x11 -k VectorTests -v
+target="$(uname -m)-unknown-linux-musl"
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features linux-visual --lib x11::
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features linux-visual --test x11_refusals --test x11_revocation
 ```
 
-* **X1–X2.** Pass each `display.env` directly to a synthetic variable
-  lookup for the explicit X11 selection. Only the three numeric
+* **X1–X2.** Use `VectorTests` for package, target, grant and strict
+  offer checks. The [integration test](../../tests/x11_refusals.rs)
+  gives only each synthetic `display.env` to a locally built helper.
+  It sends hello, capabilities and stop. Only the three numeric
+  rows offer twelve operations. The other 26 return seven, which the
+  visual client must refuse without opening. Never use a reply to
+  select a mode. Separately, pass each row to a synthetic variable
+  lookup for the host's explicit X11 selection. Only the three numeric
   `number` results pass syntax. A null result vetoes the route, even
   when removing one empty variable would make the address plausible.
   The [host selector](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local/desktop.rs)
@@ -123,9 +132,11 @@ cargo test --locked --manifest-path computer/Cargo.toml --target x86_64-unknown-
 * **X3.** The [driver test](../../qualification/test_visual.py) adds
   only the synthetic runtime and user bus. It separately tests the
   stricter device preflight with a presence-only `XAUTHORITY` override.
-  No credential value is supplied. The [transport test](../../src/x11/connection.rs)
-  uses an unnamed socket pair and the same empty fields as
-  [visual setup](../../src/x11/buttons.rs). For both setup failure and a
+  No credential value is supplied. The integration test exercises the
+  [shared transport](../../src/x11/connection.rs) via the public focused
+  window API on an unnamed socket pair. Check the same empty fields
+  separately at the [visual call site](../../src/x11/buttons.rs#L272-L281).
+  Neither check needs a real X server. For both setup failure and a
   request for further authentication, expect a single 12-byte X11
   setup with no authorization name, no data and no later bytes.
 * **X4–X6.** Check non-root peer identity, server image substitution,
