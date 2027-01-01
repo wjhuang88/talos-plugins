@@ -250,6 +250,19 @@ class VectorTests(unittest.TestCase):
                     if set(case["image"]) != {"capture", "disclose", "compatible"}:
                         self.assertFalse(any("observe" in op for op in sent))
 
+    def test_x11_refused_observation_ends_the_visual_exercise(self):
+        import runpy
+
+        exercise = runpy.run_path(str(WORKSPACE / "qualification/linux/actions/full.py"))["exercise"]
+        for reason in ("unsupported", "stale_target", "cancelled_before_effect"):
+            refusal = frame(type="error", id=4, payload=json.dumps(reason))
+            client = negotiate(json.dumps(SAMPLE[0]["result"]), True, refusal + b"unread")
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, f"request 4 failed with {reason}"):
+                exercise(None, client, "insert", 1)
+            self.assertEqual(sent_operations(client.child), [pair["request"]["operation"] for pair in SAMPLE[:4]])
+            self.assertEqual(client.child.stdout.read(), b"unread")
+            self.assertFalse(client.observations)
+
     def test_button_review_covers_the_same_effect_once(self):
         doc = vectors("access")
         bindings = vectors("bindings")

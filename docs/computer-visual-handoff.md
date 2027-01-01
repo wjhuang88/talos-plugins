@@ -26,6 +26,7 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 等我分别确认本轮仅在内存取测试窗口图像、只对本轮自建应用做规定动作，再按文档执行一次。
 先确认操作者可独立中止本轮驱动。只看工具版本、固定提示和过滤后的计数与摘要，勿打印本机路径。
 不要访问日常桌面，不代授权限、不改系统、不上传任何图像。
+若选 X11，先看“X11 拒绝场景”。保留原始登录环境，禁止读取或转交凭据、改服务器访问控制、切换后端或人为制造故障。
 失败或中断立即停止，不重试。按文档末尾模板在本会话交回脱敏结果。不要发帖、推代码或发布。
 ```
 
@@ -46,9 +47,28 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 **Linux** 仅使用预先准备好的临时普通账号 `talos-qa`，避免把工作登录当测试台。需 systemd-logind、seat0、唯一活动图形登录、关闭 linger，以及标准的用户私有运行目录和会话总线。请操作者确认无个人数据。设备驱动会检查 [`loginctl show-session self`](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html) 的实际登录和 [会话标识](https://www.freedesktop.org/software/systemd/man/latest/pam_systemd.html)。只允许同一用户另有服务管理器。每次登录只接受一次，失败也保留标记，不删除标记绕过限制。需要 GTK 4 开发文件、AT-SPI、C17 编译器、pkg-config 和已安装的同 CPU musl Rust 目标。
 
 - [登录检查](../computer/qualification/linux/actions/desktop.py)要求原有 `XDG_SESSION_ID` 与当前会话一致，`XDG_SESSION_TYPE` 对应所选后端，`XDG_RUNTIME_DIR=/run/user/<uid>`，`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus`。存在 SSH、CI、`XAUTHORITY`、`AT_SPI_BUS_ADDRESS`、`DBUS_SYSTEM_BUS_ADDRESS` 或 `WAYLAND_SOCKET` 等覆盖变量即停止。只在本机核对，勿增删变量绕过检查。
-- X11 要求本地同 UID、同 PID 命名空间的受信 Xorg、单屏、`DISPLAY=:N`、XComposite，无 `WAYLAND_DISPLAY` 或 `SWAYSOCK`。[Xorg 实际文件](../computer/src/x11/buttons/server.rs)须为 `/usr/lib/Xorg`、`/usr/lib/xorg/Xorg` 或 `/usr/bin/Xorg`，归 root 所有且组与其他用户不可写。服务器须已允许[本地测试用户](https://www.x.org/releases/current/doc/man/man7/Xsecurity.7.xhtml#heading5)直接连接。只有凭据文件才能连接时请记录缺项，勿拷贝 Xauthority、运行 `xhost` 或关闭认证。应用的无边框窗口直接位于根窗口下，需自然获得焦点和 400 × 224 的逻辑尺寸。
+- X11 要求本地同 UID、同 PID 命名空间的受信 Xorg、单屏、`DISPLAY=:N`、XComposite，无 `WAYLAND_DISPLAY` 或 `SWAYSOCK`。[Xorg 实际文件](../computer/src/x11/buttons/server.rs)须为 `/usr/lib/Xorg`、`/usr/lib/xorg/Xorg` 或 `/usr/bin/Xorg`，归 root 所有且组与其他用户不可写。服务器须已允许[本地测试用户](https://www.x.org/releases/current/doc/man/man7/Xsecurity.7.xhtml#heading5)无凭据直接连接。应用的无边框窗口直接位于根窗口下，需自然获得焦点和 400 × 224 的逻辑尺寸。
 - 原生 Wayland 仅限预置 [Sway 1.12 和 talos_scene_v2](../computer/integrations/sway/README.md) 的专用系统。`/usr/bin/sway` 必须归 root 所有且组与其他用户不可写。预置环境须已关闭 Xwayland、无 `DISPLAY`，使用单一可见浮窗、无边框、无覆盖层。`WAYLAND_DISPLAY=wayland-N` 和 `SWAYSOCK=/run/user/<uid>/sway-ipc.<uid>.<pid>.sock` 对应的套接字须直属同一 0700 运行目录，属于同一用户及同一合成器。普通 Sway、niri、GNOME、KDE 均不以全屏裁剪替代。
 - 两条路径都只操作新 GTK 窗口。按键由应用登记的同一控制器同步处理按下和松开，不产生物理键盘事件。无接收器时拒绝按键。若没有上述测试环境，保留缺项。不要把 [verify.sh](../computer/qualification/linux/actions/README.md#complete-local-actions) 的模拟登录或[无盘虚拟登录](../computer/qualification/linux/actions/seat.md)记成真机结果。
+
+### X11 拒绝场景
+
+**不读、不复制、不转交 Xauthority 或任何 X11 凭据。** 不运行 `xauth`、`xhost`，不放宽访问控制、不禁用认证。不得清掉冲突变量再试、另开显示服务、切换 Wayland 或退回无图操作。若服务器需要凭据或无法证明归属，停止视觉验收。
+
+[离线用例](../computer/actions/vectors/README.md#x11-refusals)由插件仓在含这些用例的版本上运行。下方固定的真机源码只做原有 23 项。表中列出集中核对时各方应观察的边界。**现场只记录自然遇到的首个阻塞，不主动改变量、锁屏、切换登录或制造遮挡。**
+
+| 编号和观察方 | 应拒绝的情形 | 核对停止位置 |
+| --- | --- | --- |
+| X1 · 宿主 | 未显式选择并批准 X11 视觉路径，或包、平台、摘要不符 | 不启动 X11 视觉助手。旧会话和独立无图路径只传经审核的本地会话总线，不带显示环境 |
+| X2 · 宿主、驱动 | 原始环境的会话类型缺失或非 `x11`，存在 `WAYLAND_DISPLAY`、`WAYLAND_SOCKET`、`SWAYSOCK` 任一项（含空值），或显示名非规范本地 `:N` | 在清理子进程环境前检查父环境。宿主启动前复核，显示变化也停止。仅允许十进制 0 至 65535，无前导零、主机名或屏号 |
+| X3 · 驱动、助手 | 驱动发现 `XAUTHORITY` 变量（含空值），或服务器拒绝空认证、要求补充认证 | 驱动仅查变量是否存在，在构建前停止。宿主不查凭据值，只能在总线外增传 `DISPLAY` 和 `XDG_SESSION_TYPE=x11`。助手连接被拒即停，不补认证 |
+| X4 · 助手 | 非本地套接字、不同用户、root 对端、PID 命名空间不符、Xwayland、未知或已替换的服务器 | 无法确认对端即拒绝。仅隔离测试可用同用户受信 Xvfb，真机记录只认 Xorg |
+| X5 · 驱动、助手 | 登录、用户、活动席位、类型或显示不匹配，远程、锁定、撤权、状态未知或收到失效信号 | 驱动在 GTK 就绪后再次检查。助手取图、交图、派发前由 login1 和实时状态复核。禁止新的读取、交图或动作 |
+| X6 · 助手 | XRes 无法唯一确认选中进程、同进程竞争窗口、焦点或几何变化、遮挡、旧观察 | 检出失效后不读取新像素、不开始交图、不激活目标或邻窗。疑似已送达时只独立核对，禁止重放 |
+
+若撤销发生在[私有管道写入](../computer/src/transport.rs)开始后，宿主须中止并丢弃本次图像，禁止使用或转交。已经写出的字节无法收回，无法确认的部分交付记“未知”。
+
+各项独立记录证据来源。握手成功或报齐 12 项不能证明能取图。收到零份图像不能推断底层读取为零。缺少独立计数填“未知”，不要自行推断拒绝原因。预期拒绝只计对应负例，不抵扣 23 项和 30 份图像。没有执行的宿主或真机检查填“未验”。
 
 ## 只读预检和独立检出
 
@@ -205,6 +225,7 @@ lock_sha256 =                           notices_sha256 =
 通过项数与最后一项 =                    Mac 元数据预检 =
 邻窗效果、丢回执独立计数、有无重放 =
 首个未完成项、固定分类、未知效果 =
+X11 如遇拒绝，编号或未知、观察方、停止阶段、独立可证的读取/交图/目标/邻窗计数、是否重试或切换 =
 驱动退出、测试进程清理、配对文件保留 =
 未测范围 =
 ```

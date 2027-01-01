@@ -8,11 +8,11 @@ Neither revision selects `proposal`. Keep all four current visual routes
 on the same **twelve** operations. Test data confers no trust, approval
 or right to execute a package. Never load it as runtime configuration.
 
-From the plugin root on Linux x86_64 with the musl target installed, run
+From the plugin root on Linux x86_64 or aarch64 with the matching musl target installed, run
 
 ```sh
 python3 -B scripts/test_computer_session.py -k VectorTests -v
-cargo test --locked --manifest-path computer/Cargo.toml --target x86_64-unknown-linux-musl --features linux-visual --lib tests::vectors
+cargo test --locked --manifest-path computer/Cargo.toml --target "$(uname -m)-unknown-linux-musl" --features linux-visual --lib tests::vectors
 ```
 
 [Python](../../qualification/test_vectors.py) uses in-memory pipes,
@@ -87,9 +87,9 @@ from AX and key posting. Windows targets an eligible canvas for a visual
 click. Both Unix providers require one eligible button at the point.
 
 The proposal has **no Wayland images**. For Linux semantic work expose
-only the reviewed local `DBUS_SESSION_BUS_ADDRESS`. Before X11 exposure review the local
-display, login type and authentication source. No approved route reads
-Xauthority or inherits user configuration. Keep macOS environment empty.
+only the reviewed local `DBUS_SESSION_BUS_ADDRESS`. Check the original
+display signals before constructing a child environment. Never read or
+pass Xauthority or any X11 credentials. Keep macOS environment empty.
 The [current Linux routes](../compatibility.md#one-visual-interface) use
 the bus and approved route metadata. X11 requires local `DISPLAY=:N` and
 `XDG_SESSION_TYPE=x11`. The fixture label `sway` means the host's
@@ -98,6 +98,56 @@ the bus and approved route metadata. X11 requires local `DISPLAY=:N` and
 `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY` and `SWAYSOCK` for private sockets
 on dedicated Sway 1.12 with `talos_scene_v2`.
 Stock Wayland cannot authorize capture. Never substitute another route.
+
+## X11 refusals
+
+Use the checkout containing [x11.json](x11.json) for these offline
+tests. Keep the [device checkout and its 23 cases](../../../docs/computer-visual-handoff.md#x11-拒绝场景)
+separate. Run on each native Linux CPU (`x86_64-unknown-linux-musl` and
+`aarch64-unknown-linux-musl`). Do not set, remove or print live display
+variables, change server access controls or connect to a desktop.
+
+```sh
+python3 -B scripts/test_computer_session.py -k x11 -k VectorTests -v
+target="$(uname -m)-unknown-linux-musl"
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features linux-visual --lib x11::
+cargo test --locked --manifest-path computer/Cargo.toml --target "$target" --features linux-visual --test x11_refusals --test x11_revocation
+```
+
+* **X1–X2.** Use `VectorTests` for package, target, grant and strict
+  offer checks. The [integration test](../../tests/x11_refusals.rs)
+  gives only each synthetic `display.env` to a locally built helper.
+  It sends hello, capabilities and stop. Only the three numeric
+  rows offer twelve operations. The other 26 return seven, which the
+  visual client must refuse without opening. Never use a reply to
+  select a mode. Separately, pass each row to a synthetic variable
+  lookup for the host's explicit X11 selection. Only the three numeric
+  `number` results pass syntax. A null result vetoes the route, even
+  when removing one empty variable would make the address plausible.
+  The [host selector](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local/desktop.rs)
+  reads the original parent at review. For each passing input compare
+  it with all 29 inputs again [before spawn](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local/peer.rs#L149-L172).
+  Require three equal selections and 84 refusals. A child with
+  conflicting indicators already removed cannot establish this check.
+* **X3.** The [driver test](../../qualification/test_visual.py) adds
+  only the synthetic runtime and user bus. It separately tests the
+  stricter device preflight with a presence-only `XAUTHORITY` override.
+  No credential value is supplied. The integration test exercises the
+  [shared transport](../../src/x11/connection.rs) via the public focused
+  window API on an unnamed socket pair. Check the same empty fields
+  separately at the [visual call site](../../src/x11/buttons.rs#L272-L281).
+  Neither check needs a real X server. For both setup failure and a
+  request for further authentication, expect a single 12-byte X11
+  setup with no authorization name, no data and no later bytes.
+* **X4–X6.** Check non-root peer identity, server image substitution,
+  unique XRes owner and pending events in the Rust tests. Each
+  `after_ready` row changes one simulated login property after the test
+  app reports ready. Null removes the property. All twelve changes
+  must stop the driver before helper launch. The framed client must
+  stop on refused observation without reading an attachment, sending
+  an edit or switching to semantics. Keep the [isolated withdrawal
+  counts](../../../docs/tasks/computer-actions.md#local-full-profile-verification)
+  and physical and installed-client results distinct.
 
 ## Exercise policy and effects
 
