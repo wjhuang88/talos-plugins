@@ -41,8 +41,9 @@ comparison. Keep the operator's selection fixed throughout.
 The producer preserves the original six in order. The [legacy reader](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local.rs#L597-L608)
 checks membership and size. All `--actions PID` comparisons are ordered.
 Keep `talos-computer` 0.2.0, schema 4, `computer` 1.0.0 ABI 1, transport
-1.0, 65536-byte frames and 16384-byte payloads. This changes no legacy
-package selector.
+1.0, 65536-byte frames and 16384-byte payloads for action packages.
+The [legacy install selector](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-plugin/src/archive/native.rs#L453-L456)
+still requires 0.1.0 even though the new helpers retain `--session`.
 
 In the proposal begin with the exact `actions` array in
 [profiles.json](../profiles.json). Stop there or append `observe`, then
@@ -91,19 +92,29 @@ display, login type and authentication source. No approved route reads
 Xauthority or inherits user configuration. Keep macOS environment empty.
 The [current Linux routes](../compatibility.md#one-visual-interface) use
 the bus and approved route metadata. X11 requires local `DISPLAY` and
-`XDG_SESSION_TYPE=x11`. Only the separate `sway` route may use the private
-Wayland and Sway sockets on dedicated Sway 1.12 with `talos_scene_v2`.
+`XDG_SESSION_TYPE=x11`. The fixture label `sway` means the host's
+[`wayland` selection](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/docs/reference/COMPUTER.md#full-visual-tasks)
+(`WaylandVisual`). Only this route may use private Wayland and Sway
+sockets on dedicated Sway 1.12 with `talos_scene_v2`.
 Stock Wayland cannot authorize capture. Never substitute another route.
 
 ## Exercise policy and effects
 
-[access.json](access.json) covers the model-facing subset after selection
-and a listed window. For each `projection`, intersect the validated offer
-with `intent`, `grant`, `model` and the current `eligible` row. For a model
-task require local capture, disclosure to this model and image support
-together before requesting pixels. Otherwise remove all visual operations.
-Retain only independently approved semantics. Use `shown` for both schema
-and dispatch checks, recomputing before delivery. No automatic substitute.
+[access.json](access.json) models a synthetic policy after window selection.
+First resolve each `select` through [bindings.json](bindings.json). Any
+failure gives an empty projection. For a match intersect the validated
+offer with `intent`, `grant`, `model` and the current `eligible` row.
+Require local capture, disclosure to this model and image support together
+before requesting pixels. Where vision is optional, denial retains only
+independently approved semantics. The [explicit visual host](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local/task/review.rs#L203-L214)
+stops the visual request on denial. Never automatically switch tools.
+
+`shown` defines the proposal's model-facing operations for both schema and
+dispatch. Recompute before delivery. These rows deliberately model
+control eligibility. The [merged host](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local/actions.rs#L314-L347)
+can present all four gestures for a current image in `Act` scope.
+The provider still verifies the specific target. These vectors do not
+assert that the installed schema equals `shown`.
 
 Overlay each `now` on the private `reviewed_button` state from
 [buttons.json](../buttons.json). A changed point inside the same button
@@ -120,8 +131,10 @@ index or null, before the final native recheck. Coordinates are original
 image pixels at the stated scale. Test `reject_operations` inside the v1
 request in place of `operation`. For each `observations` event independently
 bind a fresh synthetic view to each gesture in [visual.json](../visual.json).
-`deliveries` counts mock provider calls including the prior action for
-`already_consumed`. Only the harness presents a spent reference again.
+`deliveries` counts inputs recorded by the mock after its final check.
+`revoked_at_delivery` enters that check and records zero inputs.
+`already_consumed` includes the first input. Only the harness presents
+a spent reference again.
 
 ## Check one private attachment
 
@@ -130,12 +143,16 @@ request 4. Decode the synthetic `png_hex` in memory. Apply `metadata` to
 `observed` and the named frame or byte mutation to that exchange only.
 The result is immediately followed by raw PNG bytes without a length word.
 `no_read` rejects before the body, `discard` withholds an invalid or revoked
-body, and `once` allows at most one transfer to the specified next private
-request. Terminate on protocol errors. Never log or retain a capture.
+body, and `once` allows one transfer attempt to the specified next private
+request. For `delivery: unknown` the first attempt leaves the sender
+uncertain. After any attempt, even a refusal, the same body must be
+unavailable to a second request. Terminate on protocol errors. Never log
+or retain a capture.
 
 `attachment_ms` and `elapsed_ms` measure receipt and proposed disclosure
 from request send. `inventory_age_ms` is measured at send. Defaults are
-zero. Use the 15 s fixture request deadline, 30 s observation lifetime
+zero. Require receipt before or at disclosure. Use the 15 s fixture
+request deadline for receipt, 30 s observation lifetime
 and 180 s inventory lifetime. `at_send` overrides the approved recipient
 or current state. Use the earlier applicable deadline. The separate
 `button_mask` reproduces the synthetic 400 × 224 image in

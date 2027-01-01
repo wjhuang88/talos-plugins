@@ -38,6 +38,21 @@ fn targets() -> Targets {
 }
 
 #[test]
+fn synthetic_attachment_matches_the_raw_bytes_for_consumers() {
+    let images: Value =
+        serde_json::from_str(include_str!("../../../../../actions/vectors/images.json")).unwrap();
+    let hex = images["png_hex"].as_str().unwrap();
+    let png = visual::example().png;
+    let (pairs, remainder) = hex.as_bytes().as_chunks::<2>();
+    assert!(remainder.is_empty());
+    assert_eq!(pairs.len(), png.len());
+    for (byte, pair) in png.iter().zip(pairs) {
+        let pair = std::str::from_utf8(pair).unwrap();
+        assert_eq!(u8::from_str_radix(pair, 16).unwrap(), *byte);
+    }
+}
+
+#[test]
 fn unix_masks_resolve_only_unique_button_interiors_in_original_pixels() {
     let cases = targets();
     let mut ids = HashSet::new();

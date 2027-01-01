@@ -41,6 +41,9 @@
     {"id":"interlaced","bytes":"interlaced_header","expect":"discard"},
     {"id":"trailing-inside-count","metadata":{"png_bytes":73},"bytes":"append_zero","expect":"discard"},
     {"id":"late-attachment","attachment_ms":15000,"elapsed_ms":15000,"expect":"discard"},
+    {"id":"just-in-time","attachment_ms":14999,"elapsed_ms":14999,"expect":"once"},
+    {"id":"time-reversed","attachment_ms":2,"elapsed_ms":1,"expect":"discard"},
+    {"id":"expired-in-transit","inventory_age_ms":179999,"attachment_ms":2,"elapsed_ms":2,"expect":"discard"},
     {"id":"last-millisecond","elapsed_ms":29999,"expect":"once"},
     {"id":"expired-snapshot","elapsed_ms":30000,"expect":"discard"},
     {"id":"inventory-first","inventory_age_ms":179999,"elapsed_ms":1,"expect":"discard"},
@@ -51,6 +54,8 @@
     {"id":"stopped","at_send":{"authorized":false,"current":false},"expect":"discard"},
     {"id":"history","at_send":{"destination":"history"},"expect":"discard"},
     {"id":"log","at_send":{"destination":"log"},"expect":"discard"},
-    {"id":"already-sent","at_send":{"consumed":true},"expect":"discard"}
+    {"id":"already-sent","at_send":{"consumed":true},"expect":"discard"},
+    {"id":"cancelled","at_send":{"current":false,"authorized":false},"expect":"discard"},
+    {"id":"uncertain-send","delivery":"unknown","expect":"once"}
   ]
 }
