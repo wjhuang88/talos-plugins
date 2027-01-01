@@ -346,7 +346,19 @@ Sway, the older experimental scene field, niri, XWayland and any mixed
 environment for this route. The helper never requests a full output.
 
 The [complete fixture](visual-app.c) uses a 400 × 224 window with a
-protected neighbor. Check two activations, a scrollbar advancing from 5
+protected neighbor. Run `sample` in the order of [visual.json](../../../actions/visual.json).
+Use four fresh masked observations. Check the vertical track at (190, 120)
+and button at (200, 28) in logical units, multiplied by the observed
+integer scale for the original image pixels. Expect one change from 5 to
+6, one activation, a right key pair and insertion of `中文✓` between L and R.
+The application checks each cumulative state before another observation.
+On Wayland it independently checks its sole mapped native GTK toplevel
+and surface during delivery. The private [Sway driver](full.py) additionally
+requires one matching native PID, handle, focus and scene across this
+case, and four capture requests between trace fences. These trace counts
+apply only to the isolated compositor. Never trace a physical desktop.
+
+In the separate `all` case check two activations, a scrollbar advancing from 5
 to 7, eight individually observed pairs, and a final literal replacement.
 In a new process insert `中文🦀` between `L` and `R` without replacing either.
 The app checks the exact contents internally. Its event counters and the

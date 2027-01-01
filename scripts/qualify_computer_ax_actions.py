@@ -51,8 +51,7 @@ def exercise(app_binary, helper, case):
     with process(app_binary, "--isolated") as app:
         require(line(app) == f"READY {app.pid}" and app.poll() is None, "no foreground fixture")
         with process(helper, "--actions", str(app.pid)) as child:
-            client = Session(child)
-            require(not client.images, "unexpected macOS capture profile")
+            client = Session(child, require_visual=False, unix_actions=True)
             button, field = client.observe()
             invoke = {"invoke_element": button}
             if case == "success":

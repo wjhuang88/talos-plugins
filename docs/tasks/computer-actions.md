@@ -39,7 +39,7 @@ on Windows, macOS, X11 and Wayland. The approved process entry remains
 `--actions PID`, `talos-computer` 0.2.0, schema 4, protocol 1,
 `computer` 1.0.0 ABI 1 and `talos.computer.executor/v1`. Every selected
 visual route must return exactly the same twelve ordered operations
-in [profiles.json](../../computer/actions/profiles.json). Compare the
+in the first [visual.json](../../computer/actions/visual.json) result. Compare the
 complete array before opening. Deny partial offers, including the
 previous nine-operation experiment. Retain `--session` and the separate
 image-free action package for their own clients. Never downgrade in
@@ -60,6 +60,72 @@ required. The helper has no authority to install or configure it.
 GTK and AppKit keys require the qualified application's explicit
 cooperation. Keep all images local and temporary. Validate independent
 effects and a protected neighbor. See the [platform and design comparison](../../computer/actions/compatibility.md#comparison-and-provenance).
+
+### Complete visual sequence and semantic effects
+
+Use [the operator guide](../computer-visual-handoff.md#本轮逐项核对)
+and clean qualification source `38e75def613b761a19a6395be946b5798fce7c8c`.
+The [original five candidates](#five-visual-candidates-for-talos) stay
+in place. Build locally from the qualification source for any execution.
+Use its test applications, including the vertical scrollbar and the
+independent count checks, instead of the older fixtures in the handoff.
+There is no production change, new host acceptance or distribution.
+
+[visual.json](../../computer/actions/visual.json) matches the sample
+in Talos `79afac93` byte for byte (SHA-256
+`ad1b3b7630bbdfa42fd7902f683af85b089aa188b778efe8e9d223feb510b88e`).
+The [client](../../scripts/qualify_computer_actions.py) checks the
+explicit selection before opening. A Windows legacy action exchange
+may return seven or twelve names. A Unix legacy action exchange requires
+exactly seven. The older session retains six. Only mask 15 of the 16
+[ordered suffixes](../../computer/actions/vectors/README.md#read-the-result-matrix)
+admits visual work. Neither a passive declaration nor a synthetic result
+establishes a working device.
+
+The `sample` case follows the twelve requests in order. Use each of the
+four distinct observations for at most one action in the approved fixture.
+Check the application's state and guard synchronously
+after every effect. Stop on a missing or incorrect result even if the
+helper or event line indicated success. In other cases with the same
+full declaration check the three operations absent from the sample.
+Require the correct semantic inventory, one intended semantic activation
+and one whole edit replacement. See [the effect checks](../../computer/actions/compatibility.md#evidence-for-every-operation).
+Keep installed-client application and window selection, local capture,
+model disclosure, approval for each action, revocation and reconciliation
+with Talos. Stop when any prerequisite is missing. No implicit fallback.
+
+| Route | Evidence and its scope | Pending or blocked |
+| --- | --- | --- |
+| X11 | Arch Linux x86_64, private Xvfb, GTK 4.24.2, 27 cases. The extended `all` and `sample` cases both passed at 1× and 2× | ARM64 sample and physical Xorg. No credentials or changes to access control |
+| Wayland | Same helper and GTK application, isolated Sway 1.12 with `talos_scene_v2` and wlroots 0.20.3. 30 scene cases including nine barriers and 25 extended cases at 1×. One verified native window, four capture requests in `sample` | ARM64 sample and dedicated physical login. Stock Wayland lacks the required proof |
+| Windows x64 | [Earlier native run](#five-visual-candidates-for-talos) covers the original 13 + 25 cases | New standalone sequence pending. Keep real high DPI and multi-monitor checks separate |
+| macOS | [Earlier obstruction](#appkit-visibility-after-launch) blocked positive capture | Require an unobstructed local console, 18 + 14 cases. AX, recording and posting access are distinct. Intel remains secondary |
+
+The [private Linux commands](../../computer/qualification/linux/actions/README.md#complete-local-actions)
+used a simulated login service, new isolated applications and real AT-SPI
+delivery. Both routes passed the semantic checks and the new sample.
+The vertical scrollbar moved once from 5 to 6, the target clicked once,
+the registered controller received one Right pair, and insertion produced
+`L中文✓R` at caret 4. All protected counts were zero. The separate
+[extended case](../../computer/qualification/linux/actions/full.py)
+verified an independent semantic activation, a pixel activation and the
+literal replacement `目标✓`. GTK executable SHA-256
+`a7e5187966a8262eae29b377982308a6ce0edb302adee2b14c2ef8f98c949223`.
+The independently reproduced x86_64 package and helper match the table
+below. Test Kit 0.12.0-preview.2 verified all five original archives
+offline, with ten accepts including restoration and forty expected
+refusals. The local rebuild separately passed two accepts and eight
+refusals. No downloaded helper was executed.
+
+The first GTK test stopped at request 5 with `stale_target`. The
+[GTK hit test](https://github.com/GNOME/gtk/blob/4.24.2/gtk/a11y/gtkatspicomponent.c#L52-L76)
+can resolve a different internal child at the center of the thumb.
+An independent isolated AT-SPI query identified the retained range
+at (190, 120) on the track. The corrected fixture uses that logical
+point at each scale. The original hit test and mask remain in force.
+No replay in the failed session. Previous physical results retain
+their original scope under [decision 024](../decisions/024-computer-source-acceptance.md).
+No new physical, model or installed-host result is claimed.
 
 ### Offline offer and delivery checks
 
@@ -321,10 +387,10 @@ effects remain with Talos.
 | [Linux x86_64 and ARM64 at ec7acd3a](https://github.com/wjhuang88/talos-plugins/actions/runs/52999545189) | Each passed 35 X11 button cases. Four image requests and a stale write were refused on stock Wayland | The tests used a private login service |
 | [Both CPUs at a65b9f1e](https://github.com/wjhuang88/talos-plugins/pull/242#issuecomment-8261240492) | Each reproduced the exact Linux package and passed 25 extended X11 cases and 30 + 24 dedicated Sway cases. The nine capture barriers count within the 30 | Simulated login1. Stock Wayland still has no approved visual source |
 | [Linux x86_64 guest logins](#visual-actions-across-linux-login-changes) | 80 withdrawal refusals and four terminated logins with real logind in nine separate boots | Physical login changes and ARM64 transitions |
-| Both native macOS jobs in the table above | Built the full fixture and checked startup without a desktop. [Earlier hosted checks](#appkit-visibility-after-launch) stopped after 3 of 18 cases, before positive capture | Keep the overlap refusal. Require the 18 + 13 checks on an isolated console. Intel is secondary |
+| Both native macOS jobs in the table above | Built the full fixture and checked startup without a desktop. [Earlier hosted checks](#appkit-visibility-after-launch) stopped after 3 of 18 cases, before positive capture | Keep the overlap refusal. Use the [current local sequence](#complete-visual-sequence-and-semantic-effects). Intel is secondary |
 
-The [device harness](https://github.com/wjhuang88/talos-plugins/pull/244#issuecomment-8269243661)
-is pinned to `ee0c8d2a9c1e87ac1c752dd13c49468785e885e4`, merged in
+The [previous device harness](https://github.com/wjhuang88/talos-plugins/pull/244#issuecomment-8269243661)
+was pinned to `ee0c8d2a9c1e87ac1c752dd13c49468785e885e4`, merged in
 [`141536d4`](https://github.com/wjhuang88/talos-plugins/commit/141536d4797a8584d173351f02ad40896b5ff5fa).
 The helper sources, integrations, features, locked dependencies, notices
 and package code match ec7acd3a. The harness now includes
@@ -862,10 +928,9 @@ and [semantic](../../computer/actions/semantic.json) and
 use `talos-computer` 0.2.0, schema 4, `computer` 1.0.0, ABI 1 and
 protocol 1.0. The Windows image-capable profile can add all five visual
 operations after the seven semantic ones. The other four builds offer
-only the seven. The reference parser accepts these two shapes. Any future
-partial visual profile must start its extension with `observe` and keep
-the remaining supported operations in order. It requires compatible host
-negotiation and separate approval to capture and disclose. No new image
+only the seven. The reference parser accepts these two shapes. The
+partial-profile proposal was superseded by [the strict visual selection](#one-visual-interface).
+Keep capture and disclosure decisions separate. No new image
 path, global input, default activation or distribution is part of this
 handoff. Keep [#1583](https://github.com/wjhuang88/talos/issues/1583)
 as the completed Windows record. Talos owns further client acceptance.

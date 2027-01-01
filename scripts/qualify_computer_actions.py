@@ -114,19 +114,26 @@ def single_window(result, session):
 
 
 class Session:
-    def __init__(self, child, *, require_visual=False):
+    def __init__(self, child, *, require_visual, unix_actions=False):
+        require(not (require_visual and unix_actions), "conflicting qualification modes")
         self.child = child
         self.nonce = uuid.uuid4().hex
         self.count = 0
         ready = exchange(child, self.nonce, dict(type="hello", **HELLO))
         require(ready == dict(type="ready", session=self.nonce, **HELLO), "unexpected handshake")
         caps = self.call({"capabilities": {}})
-        require(caps == {"capabilities": ACTION_CAPABILITIES} or (not require_visual and caps == {"capabilities": SEMANTIC_ACTIONS}),
+        require((not unix_actions and caps == {"capabilities": ACTION_CAPABILITIES})
+                or (not require_visual and caps == {"capabilities": SEMANTIC_ACTIONS}),
                 "unexpected capabilities")
-        self.images = caps["capabilities"] == ACTION_CAPABILITIES
+        self.images = require_visual
         self.observations = set()
         self.session = opened(self.call({"open_session": {}}))
         self.window = single_window(self.call({"list_windows": {"session": self.session}}), self.session)
+        self.references = {self.session, self.window["window"]}
+
+    def fresh(self, token):
+        require(canonical_v4(token) and token not in self.references, "invalid or reused reference")
+        self.references.add(token)
 
     def call(self, operation, *, error=False):
         self.count += 1
@@ -161,6 +168,7 @@ class Session:
         result = self.call({"observe": self.window})
         view = result["observed"]
         obs = view["observation"]
+        self.fresh(obs["observation"])
         identity = uuid.UUID(obs["observation"])
         size = view["png_bytes"]
         require(set(result) == {"observed"} and obs == dict(window=self.window, observation=str(identity))
@@ -197,14 +205,15 @@ class Session:
         view = value["semantic_observed"]
         obs = view["observation"]
         require(set(view) == {"elements", "observation"} and obs["window"] == self.window
-                and set(obs) == {"window", "observation"} and canonical_v4(obs["observation"]),
+                and set(obs) == {"window", "observation"},
                 "unbound observation")
+        self.fresh(obs["observation"])
         children = view["elements"]
         require(len(children) == 3, "unexpected eligible control count")
         refs = {}
         for child in children:
             token = child.pop("element")
-            require(canonical_v4(token), "invalid element token")
+            self.fresh(token)
             label = child.get("name")
             if label == "":
                 require(child == dict(role="edit", name="", state="enabled", actions=["set_value"]), "edit content or wrong action")
@@ -217,7 +226,27 @@ class Session:
         return refs[name], refs[""]
 
 
-def exercise(app_binary, helper, case):
+def visual_sequence(client, picture, scroll_at, click_at, confirm):
+    """Run visual.json on one fresh window. Only refs, pixels and image metadata vary."""
+    require(client.images and client.count == 3 and not client.observations, "expected fresh visual session")
+
+    def apply(name, **fields):
+        require(client.call({name: fields}) == {"completed": {}}, "missing visual completion")
+        confirm(name)  # Independent application pipe. Never advance on a missing effect.
+
+    def target(name, point):
+        x, y = point
+        return {"pixel": dict(observation=picture(name), x=x, y=y)}
+
+    apply("scroll", target=target("scroll", scroll_at), horizontal=0, vertical=-1)
+    apply("click", target=target("click", click_at))
+    apply("press_key", observation=picture("press_key"), key="right")
+    apply("type_text", observation=picture("type_text"), text="中文✓")
+    require(len(client.observations) == 4 and client.count == 11, "unexpected visual sequence")
+    client.stop()
+
+
+def exercise(app_binary, helper, case, *, require_visual=False):
     print("Running", case, flush=True)
     with local_child(app_binary, "--isolated") as app:
         ready = line(app).split()
@@ -225,7 +254,7 @@ def exercise(app_binary, helper, case):
                 and 48 <= int(ready[3]) <= 768 and ready[4] == "True", "no foreground fixture")
         clicks = edits = 0
         with local_child(helper, "--actions", str(app.pid)) as child:
-            client = Session(child)
+            client = Session(child, require_visual=require_visual)
             button, edit = client.observe()
             invoke = {"invoke_element": button}
             if case == "success":
@@ -280,7 +309,7 @@ def finish_visual(app, expected):
 
 def exercise_visual(app_binary, helper, case):
     print("Running visual", case, flush=True)
-    with local_child(app_binary, "--isolated") as app:
+    with local_child(app_binary, "--isolated-sample" if case == "sample" else "--isolated") as app:
         ready = line(app).split()
         require(len(ready) == 5 and ready[:2] == ["READY", str(app.pid)] and int(ready[2]) > 0
                 and 96 <= int(ready[3]) <= 480 and ready[4] == "True", "no per-monitor foreground fixture")
@@ -296,7 +325,21 @@ def exercise_visual(app_binary, helper, case):
             def point(obs):
                 return {"pixel": dict(observation=obs, x=81, y=140)}
 
-            if case in {"ignore-wheel", "ignore-edit"}:
+            if case == "sample":
+                def picture(name):
+                    color = {"scroll": b"\x00\x00\xff", "click": b"\xff\xff\x00"}.get(name, b"\x00\xff\x00")
+                    return client.picture(dpi, color)
+
+                def confirm(name):
+                    events = dict(scroll="SCROLLED 1", click="DETAILS 1", press_key="KEY 1", type_text="INSERTED 1")
+                    require(line(app) == events[name], "missing independent visual effect")
+                    change(app, "check-" + name)
+                    if name == "press_key":
+                        change(app, "edit")
+
+                visual_sequence(client, picture, (81, 140), (81, 140), confirm)
+                expected = "0 1 1 1 1 1 1"
+            elif case in {"ignore-wheel", "ignore-edit"}:
                 if case == "ignore-wheel":
                     button, _ = client.observe()
                     effect({"invoke_element": button}, "INVOKED 1")
@@ -399,14 +442,14 @@ def qualify(output, *, visual=False, second_monitor=False):
         for case in ("success", "deny", "wrong-role", "reobserve", "rename", "duplicate",
                      "move", "resize", "child", "disable", "replace", "guard", "lost"):
             require(digest(helper) == record["helper_sha256"], "unexpected helper change")
-            exercise(binary, helper, case)
+            exercise(binary, helper, case, require_visual=visual)
         if visual:
             binary = Path(temp) / "visual-app.exe"
             subprocess.run([compiler, "/nologo", "/platform:x64", "/target:exe", "/out:" + str(binary),
                             "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", VISUAL], check=True)
             subprocess.run([binary, "--check"], check=True, timeout=10)
             print(f"Source {source} Windows {platform.version()} visual fixture {digest(binary)}", flush=True)
-            cases = ["success", "stop", "occlusion", "cover", "disabled-overlay", "stale", "semantic", "outside", "button",
+            cases = ["success", "sample", "stop", "occlusion", "cover", "disabled-overlay", "stale", "semantic", "outside", "button",
                      "move", "resize", "child", "disable", "replace", "change-focus", "guard", "dialog",
                      "selection", "password", "repaint", "lost", "exit", "expires", "ignore-wheel", "ignore-edit"]
             if second_monitor:

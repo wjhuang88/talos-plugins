@@ -54,13 +54,14 @@ class VisualTests(unittest.TestCase):
             lines = [f"Source {source} Linux {target} {route}",
                      f"Local {route} GTK fixture SHA-256 " + "b" * 64]
             for case in report.GTK:
-                images = {"all": 10, "plain": 3}.get(case, 0 if case.startswith(("rich-", "tail-")) else 1)
+                images = {"all": 10, "sample": 4, "plain": 3}.get(case, 0 if case.startswith(("rich-", "tail-")) else 1)
                 lines.append(f"PASS {route} {case} scale=1 images={images} guard=0")
             lines.append("Qualification exit=0")
             text = "\n".join(lines) + "\n"
             with redirect_stdout(StringIO()) as log:
-                self.assertEqual(report.summarize(BytesIO(text.encode()), route, source), (target, 1, 23))
+                self.assertEqual(report.summarize(BytesIO(text.encode()), route, source), (target, 1, 24))
                 for bad in [text.replace("guard=0", "guard=1"), text.replace("images=3", "images=2"),
+                            text.replace("images=4", "images=3"), text.replace(lines[7] + "\n", ""),
                             text.replace("scale=1", "scale=2", 1), text.replace(source, "f"*40),
                             text.replace("exit=0", "exit=1"), text.replace("Qualification exit=0\n", ""),
                             text + "Qualification exit=0\n", text[:-1], text + "sample-sensitive-value\n",
@@ -88,13 +89,14 @@ class VisualTests(unittest.TestCase):
             lines.append(f"PASS buttons {case} scale=2 images={images} clicks={clicks} guard=0")
         lines.append("Local full AppKit fixture SHA-256 " + fixture)
         for case in CASES:
-            images = 10 if case == "all" else 1
+            images = {"all": 10, "sample": 4}.get(case, 1)
             lines.append(f"PASS full AppKit {case} scale=2 images={images} guard=0")
         lines.append("Qualification exit=0")
         with redirect_stdout(StringIO()) as log:
             def check(data):
                 return report.summarize(BytesIO(("\n".join(data)+"\n").encode()), "macos", source)
-            self.assertEqual(check(lines), (APPLE_SILICON, 2, 31))
+            self.assertEqual(check(lines), (APPLE_SILICON, 2, 32))
+            self.assertIsNone(check([s for s in lines if " sample " not in s]))
             self.assertIsNone(check(lines[:4] + lines[5:]))
             self.assertIsNone(check(lines[:4] + ["ValueError: AppKit metadata probe stopped at "
                                                 "containing-layer (private)", "Qualification exit=1"]))
@@ -118,8 +120,8 @@ class VisualTests(unittest.TestCase):
                          f"notifications={edit} other=0 guard=0")
         lines.append(prefix + "visual fixture " + fixture)
         for case in [*report.VISUAL, "other-monitor"]:
-            pics = {"password": 0, "stale": 2, "success": 4}.get(case, 1)
-            counts = {"success": "1 1 1 1 1 1 1", "ignore-wheel": "1 0 0 0 0 0 0",
+            pics = {"password": 0, "stale": 2, "success": 4, "sample": 4}.get(case, 1)
+            counts = {"success": "1 1 1 1 1 1 1", "sample": "0 1 1 1 1 1 1", "ignore-wheel": "1 0 0 0 0 0 0",
                       "lost": "1 1 0 0 0 0 0"}.get(case, "0 0 0 0 0 0 0")
             lines.append(f"PASS visual {case} session=29415 dpi=192 pictures={pics} "
                          f"counts={counts} other=0 guard=0")
@@ -127,10 +129,12 @@ class VisualTests(unittest.TestCase):
             def check(route, data):
                 raw = "\r\n".join(data) + "\r\nQualification exit=0\r\n"
                 return report.summarize(BytesIO(raw.encode()), route, source)
-            self.assertEqual(check("windows", lines[:-1]), (WINDOWS, 192, 38))
-            self.assertEqual(check("windows-second", lines), (WINDOWS, 192, 39))
+            self.assertEqual(check("windows", lines[:-1]), (WINDOWS, 192, 39))
+            self.assertEqual(check("windows-second", lines), (WINDOWS, 192, 40))
+            self.assertIsNone(check("windows-second", [s for s in lines if " sample " not in s]))
+            self.assertIsNone(check("windows-second", [s.replace("0 1 1 1 1 1 1", "1 1 1 1 1 1 1") for s in lines]))
             self.assertEqual(check("windows", [s.replace("dpi=192", "dpi=144") for s in lines[:-1]]),
-                             (WINDOWS, 144, 38))
+                             (WINDOWS, 144, 39))
             for i, old, new in [(1, "96", "144"), (16, "192", "144"), (17, "29415", "200"),
                                 (14, "10.0.26100", "10.0.26200")]:
                 changed = lines.copy()
@@ -150,6 +154,73 @@ class VisualTests(unittest.TestCase):
         folder = WORKSPACE / "qualification/linux/actions"
         with patch.dict(sys.modules, {"full": SimpleNamespace(**runpy.run_path(str(folder / "full.py")))}):
             return SimpleNamespace(**runpy.run_path(str(folder / "desktop.py")))
+
+    def test_sample_requires_each_receiver_checkpoint_before_the_next_observation(self):
+        import qualify_computer_actions as actions
+        import qualify_computer_appkit as mac
+
+        gtk = self.linux_desktop()
+        names = ("scroll", "click", "press_key", "type_text")
+        for route in ("windows", "gtk", "macos"):
+            for failure in (*names, "early-key", None):
+                with self.subTest(route=route, failure=failure):
+                    events = []
+                    if route == "windows":
+                        events.append("READY 12 2 96 True")
+                    for name in names:
+                        if route == "windows":
+                            events.append(dict(scroll="SCROLLED 1", click="DETAILS 1",
+                                               press_key="KEY 1", type_text="INSERTED 1")[name])
+                        elif name == "click":
+                            events.append("CLICK 1" if route == "gtk" else "INVOKED 1")
+                        elif name == "press_key":
+                            right = "Right" if route == "gtk" else "right"
+                            events.extend([f"DOWN {right} 1", f"UP {right} 1"])
+                        if failure == "early-key" and name == "click":
+                            events.append("KEY 1")
+                        events.append("FAILED" if failure == name else "CHANGED check-" + name)
+                        if name == "press_key" and route != "gtk":
+                            events.append("CHANGED edit")
+                    if route == "windows":
+                        events.append("FINAL 0 1 1 1 1 1 1 0 0 True")
+                    app = SimpleNamespace(pid=12, stdin=BytesIO(), stdout=BytesIO(("\n".join(events) + "\n").encode()),
+                                          stderr=BytesIO(), wait=Mock(return_value=0))
+                    client = Mock(images=True, count=3, observations=set())
+
+                    def picture(*args):
+                        client.count += 1
+                        client.observations.add(client.count)
+                        return client.count
+
+                    def complete(command):
+                        client.count += 1
+                        return {"completed": {}}
+
+                    client.call.side_effect = complete
+                    client.picture.side_effect = picture
+                    with (patch.object(actions, "local_child", side_effect=[nullcontext(app), nullcontext(object())]),
+                          patch.object(actions, "Session", return_value=client) as launch,
+                          patch.object(mac, "observe", side_effect=picture),
+                          patch.dict(gtk.exercise.__globals__, observe=picture), patch("sys.stdout"),
+                          self.assertRaisesRegex(ValueError, "application mutation failed") if failure else nullcontext()):
+                        if route == "windows":
+                            actions.exercise_visual("fixture", "helper", "sample")
+                        elif route == "gtk":
+                            self.assertEqual(gtk.exercise(app, client, "sample", 1), "1 0 1 1 6 1 1 3")
+                        else:
+                            self.assertEqual(mac.exercise(app, client, "sample", 232, 2), "1 0 1 1 6 1 1 3")
+                    if route == "windows":
+                        self.assertTrue(launch.call_args.kwargs["require_visual"])
+                    last = "click" if failure == "early-key" else failure or names[-1]
+                    steps = names[:names.index(last) + 1]
+                    self.assertEqual(client.count, 3 + 2*len(steps))
+                    self.assertEqual([next(iter(c.args[0])) for c in client.call.call_args_list], list(steps))
+                    self.assertEqual([s for s in app.stdin.getvalue().decode().splitlines() if s.startswith("check-")],
+                                     ["check-" + step for step in steps])
+                    if failure:
+                        client.stop.assert_not_called()
+                    else:
+                        client.stop.assert_called_once_with()
 
     def x11_cases(self, section, count):
         from check_computer_session import decode
@@ -257,7 +328,7 @@ class VisualTests(unittest.TestCase):
                             [args[0], "auto", *args[2:]], args + ["--helper", "file"]):
                     with self.assertRaises(SystemExit):
                         desktop.selection(bad)
-            self.assertEqual(len(set(desktop.CASES)), 23)
+            self.assertEqual(len(set(desktop.CASES)), 24)
             cases = runpy.run_path(str(WORKSPACE / "qualification/linux/actions/full.py"))["CASES"]
             self.assertEqual(desktop.CASES, tuple(case for case in cases if case != "lock"))
             launch.assert_not_called()

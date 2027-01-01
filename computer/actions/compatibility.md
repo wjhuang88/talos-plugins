@@ -22,9 +22,10 @@ route. Use the comparison to test refusals. Keep it out of runtime policy.
 ### One visual interface
 
 [Talos #1650](https://github.com/wjhuang88/talos/issues/1650) owns explicit
-SDK and TUI selection and approval on all five targets. Require exactly
-the `visual` array on every selected visual route. All native providers
-share [one capability list](../src/domain/session/actions/visual.rs).
+SDK and TUI selection and approval on all five targets. Match the first
+[visual.json](visual.json) result in full before opening on any visual
+route. Use `profiles.json` only for compatibility and negative tests.
+All native providers share [one capability list](../src/domain/session/actions/visual.rs).
 The [visual sample](visual.json) and the smaller
 [button exercise](buttons.json) advertise the same twelve operations.
 
@@ -47,7 +48,9 @@ Keep the legacy `--session PID` six-item `session` array and separately
 selected image-free `--actions PID` seven-item `actions` array unchanged.
 Use [semantic.json](semantic.json) with the earlier
 [Unix client](https://github.com/wjhuang88/talos/blob/1e7aa00662f6527100ad77dafa01bd1da7d97f43/crates/talos-tools/src/computer_host/local/actions.rs#L99-L114).
-Neither grants any visual operation.
+The old Windows action selector accepts exactly seven or twelve names.
+None of the declarations grants any operation. A missing facility or
+withheld required authorization ends the visual task with a refusal.
 
 Gate presentation and execution on the intersection of the selected
 package policy, negotiated operations, scope, capture and disclosure
@@ -64,6 +67,22 @@ Keep exact application identity in the host. The other core operations
 | Point or scroll | Use the last image's original top-left pixel coordinates, without rescaling. One activation or one signed axis of one to three wheel steps. |
 | Press a key | One token in `keys`. No key-down state across requests, modifiers or chord. |
 | Verify | A provider receipt does not prove the desired application change. Check an independent effect and a protected neighbor. Lost or uncertain delivery ends the session without replay. |
+
+## Evidence for every operation
+
+Run the [native sample sequence](../../scripts/qualify_computer_actions.py)
+and [semantic checks](../../docs/computer-visual-handoff.md#本轮逐项核对)
+on the same local build. The twelve requests in the example exercise nine
+distinct operations. After the capability, open and single-window checks,
+require four different masked observations, one before each of a vertical
+−1 scroll, a click, a right key pair and insertion of `中文✓`. Keep
+the exact request order. Use the fixture's actual pixel points, extent,
+scale and live handles. After each event wait for the independent
+application to check all counts, focus and guard state before proceeding.
+Finish with close and orderly stop. The separate semantic case must
+observe the expected eligible controls, invoke the intended button once
+and replace the whole edit with `目标✓` via a fresh observation. Do not
+infer a positive effect from parsing, an acknowledgment or a refusal.
 
 ## Qualified targets
 

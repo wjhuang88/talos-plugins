@@ -4,10 +4,10 @@ import subprocess
 
 from check_computer_session import digest, require
 from qualify_computer_actions import Session, change, line
-from qualify_computer_buttons import observe
+from qualify_computer_buttons import observe, unix_sample
 
 KEYS = ("enter", "escape", "tab", "backspace", "left", "right", "up", "down")
-CASES = ("all", "insert", "masked", "axis", "range", "select", "move", "focus",
+CASES = ("all", "sample", "insert", "masked", "axis", "range", "select", "move", "focus",
          "plain", "ignore-scroll", "ignore-up", "wrong-key", "lost")
 ZERO = "0 0 0 0 5 0 0 0"
 PAIR = "0 0 0 0 5 1 1 0"
@@ -30,6 +30,8 @@ def exercise(app, client, case, height, scale):
     # NSView uses bottom-left points. The receipt uses top-left pixels.
     regions = [(28, height-170, 156, height-130), (224, height-170, 352, height-130),
                (28, height-106, 372, height-82)]
+    if case == "sample":
+        regions[2] = (188, height-116, 212, height-68)
     areas = [tuple(n * scale for n in rect) for rect in regions]
 
     def image():
@@ -47,6 +49,9 @@ def exercise(app, client, case, height, scale):
     def complete(command):
         require(client.call(command) == {"completed": {}}, "missing completion receipt")
 
+    if case == "sample":
+        return unix_sample(app, client, image, (200*scale, (height-92)*scale),
+                           (92*scale, (height-150)*scale), pair, appkit=True)
     if case == "all":
         target, _ = client.observe("Open")
         complete({"invoke_element": target})
@@ -112,7 +117,7 @@ def suite(folder, helper, helper_digest):
         require(not helper.is_symlink() and not binary.is_symlink() and digest(binary) == fixture
                 and digest(helper) == helper_digest, "modified local executable")
         print(f"Checking AppKit {case}", flush=True)
-        with process(binary, "--isolated") as app:
+        with process(binary, "--isolated-sample" if case == "sample" else "--isolated") as app:
             ready = line(app).split()
             require(len(ready) == 5 and ready[:3] == ["READY", str(app.pid), "400"]
                     and app.poll() is None, "unexpected local application")

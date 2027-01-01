@@ -260,7 +260,19 @@ its bytes from scratch. No model or external recipient receives pixels.
 python -B scripts/qualify_computer_actions.py --isolated-windows-desktop --visual --output target/visual
 ```
 
-The [fixture](../qualification/windows/uia/visual-app.cs) has a
+With `--visual` require twelve names **before opening** in both
+suites. The semantic `success` case verifies the three operations
+absent from the [visual transcript](visual.json). Keep the old Windows
+selector (seven or twelve) only for the separately chosen older route.
+
+The new `sample` opens a separate synthetic form with a ready canvas.
+Follow the transcript without a preliminary invocation. Require
+`0 1 1 1 1 1 1` in the seven counters below. Check scroll, click,
+right key and insertion independently after each action. The application
+moves its own focus to the edit after the key check. Refuse any mismatch
+before another observation. Close the session normally.
+
+The original visual `success` [fixture](../qualification/windows/uia/visual-app.cs) has a
 400 × 260 client area. Select 待办, check 已选择, scroll down at (81, 140)
 to reveal Sample B, click to open details and verify 已完成. Both pointer
 gestures must hit exactly (61, 60) inside the canvas. Check a Right

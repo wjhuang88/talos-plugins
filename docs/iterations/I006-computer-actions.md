@@ -36,6 +36,12 @@ explicit routes. The Linux file for each CPU supports both X11 and a
 dedicated Sway. Refuse partial visual offers. Keep the old files and
 receipts below tied to their original source and clients.
 
+For the [current centralized checks](../tasks/computer-actions.md#complete-visual-sequence-and-semantic-effects)
+require the original `visual.json` sequence plus independent effects for
+semantic observation, invocation and replacement under the full offer.
+Only visual mask 15 passes. Keep the earlier cases, each platform's
+device evidence and the current application checks distinct.
+
 Use the [offline offer and delivery checks](../tasks/computer-actions.md#offline-offer-and-delivery-checks)
 for the earlier subset proposal and the current strict selectors.
 Include the [X11 refusal checks](../tasks/computer-actions.md#x11-refusal-checks)

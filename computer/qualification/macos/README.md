@@ -321,12 +321,18 @@ python3 -B scripts/qualify_computer_ax_actions.py --isolated-macos-desktop \
 ```
 
 Record the 18 original button cases, including the metadata and filter
-preflight before the first positive capture, separately from the 13
+preflight before the first positive capture, separately from the 14
 [additional cases](../../../scripts/qualify_computer_appkit.py). The
 same local helper must complete the first suite before starting the
 [second AppKit application](full-app.m). Native CI only compiles this
 second fixture and runs its `--check` self-test without starting AppKit.
 
+* Use `sample` to follow [visual.json](../../actions/visual.json)
+  independently of the extended `all` case. Check four masked observations,
+  a vertical scrollbar moving from 5 to 6, one button activation,
+  a right key pair to the registered responder and `L中文✓R` at caret 4.
+  Focus changes inside the fixture precede a new observation. Require
+  each cumulative application check and the final independent readback.
 * Activate `Open` once via AX and once at the observed pixel. Expect
   two invocations and no neighbor events. Move the numeric scrollbar
   from 5 to 7 with one request. Reject wrong axes or a changed range.

@@ -6,12 +6,12 @@ import sys
 
 from check_computer_session import require
 from qualify_computer_actions import Session, change, line
-from qualify_computer_buttons import observe
+from qualify_computer_buttons import observe, unix_sample
 
 KEYS = {"left": "Left", "right": "Right", "up": "Up", "down": "Down",
         "enter": "Return", "escape": "Escape", "tab": "Tab", "backspace": "BackSpace"}
 CASES = ("rich-protected", "rich-hidden", "tail-protected", "tail-hidden",
-         "all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
+         "all", "sample", "insert", "plain", "masked", "click-scroll", "axis", "focus",
          "select", "selection", "move", "range", "hidden-key", "hidden-insert",
          "protected-key", "protected-insert", "private", "lock", "ignore", "divert", "lost")
 
@@ -28,6 +28,8 @@ def completed(client, command):
 def exercise(app, client, case, scale):
     def image():
         areas = [tuple(n*scale for n in (4, y+4, 396, y+52)) for y in (0, 56, 112)]
+        if case == "sample":
+            areas[2] = tuple(n*scale for n in (188, 116, 212, 164))
         return observe(client, 400*scale, 224*scale, scale, areas)
 
     def point(obs, y):
@@ -43,6 +45,10 @@ def exercise(app, client, case, scale):
         return {"scroll": {"target": point(obs, 120), "horizontal": h, "vertical": v}}
 
     zero = "0 0 0 0 5 0 0 0"
+    if case == "sample":
+        # GTK's central thumb can resolve to a different internal child.
+        # Use the verified track, inside the four-pixel mask inset.
+        return unix_sample(app, client, image, (190*scale, 120*scale), (200*scale, 28*scale), pair)
     if case in ("tail-protected", "tail-hidden", "rich-protected", "rich-hidden"):
         # The caret and its run remain plain. Only the last character
         # becomes protected. Hidden suffixes shorten CharacterCount.
@@ -121,6 +127,19 @@ def exercise(app, client, case, scale):
     return "0 0 0 1 1 0 0 0" if case == "range" else zero
 
 
+def application_mode(case):
+    return {"plain": "--plain", "sample": "--isolated-sample"}.get(case, "--isolated")
+
+
+def native_window(server, pid):
+    from wayland import valid_handle
+
+    row, = server.windows()  # Sway.windows also requires xdg_shell for every client.
+    require(row["pid"] == pid and row["visible"] and row["is_focused"] and valid_handle(row["handle"])
+            and type(row["scene"]) is int and row["scene"] > 0, "unproven native sample window")
+    return row
+
+
 def run(server, env, case, scale=1):
     from driver import MODE, child
 
@@ -128,7 +147,7 @@ def run(server, env, case, scale=1):
     MODE.write_text("normal")
     label = env["XDG_SESSION_TYPE"]
     print("Checking", label, case, scale)
-    with child(["/visual-app", "--plain" if case == "plain" else "--isolated"],
+    with child(["/visual-app", application_mode(case)],
                os.environ | {"GDK_SCALE": str(scale)}) as app:
         if not server:
             xid, = subprocess.check_output(
@@ -139,9 +158,17 @@ def run(server, env, case, scale=1):
         require(line(app) == f"READY {app.pid} 400 224 {scale}", "missing GTK window")
         if server:
             target = server.opened(app.pid)
+            if case == "sample":
+                from sway_race import captures
+                before = native_window(server, app.pid)
+                start = captures(server)
         with child(["/helper", "--actions", str(app.pid)], env, stderr=subprocess.PIPE) as helper:
             client = Session(helper, require_visual=True)
             expected = exercise(app, client, case, scale)
+        if server and case == "sample":
+            require(native_window(server, app.pid) == before and captures(server) == start + 4,
+                    "native sample ownership or capture count changed")
+            print("Verified native xdg_shell sample window and four capture requests")
         app.stdin.write(b"finish\n")
         app.stdin.flush()
         require(line(app) == "READBACK " + expected and app.wait(timeout=5) == 0
@@ -161,6 +188,7 @@ def suite(server):
         run(server, env, case)
     if not server:
         run(server, env, "all", 2)
+        run(server, env, "sample", 2)
 
 
 if __name__ == "__main__":

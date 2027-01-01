@@ -10,13 +10,33 @@ Mac 的本轮命令已包含 [#239](https://github.com/wjhuang88/talos-plugins/p
 
 | 现场 | 选择值 | 本轮目标 | 已有证据和限制 |
 | --- | --- | --- | --- |
-| Apple Silicon，macOS 15+ | `macos` | 先过按钮与遮挡检查，再做扩展动作，合计 18 + 13 项 | 优先。此前托管机在首次正向取图前因遮挡停止 |
-| Windows x64，单屏 | `windows` | 优先 200% 实际 192 DPI，13 + 25 项 | 新源码 96 DPI 托管机已过，旧宿主的 150% 保留原范围 |
-| Windows x64，真实双屏 | `windows-second` | 13 + 26 项，含一次跨屏后拒绝旧引用 | 若同时具备 200% 和双屏，选此行一次即可 |
-| Linux x86_64 或 ARM64，原生 X11 | `x11` | 专用登录中 23 项，记录实际 1× 或 2× | 两种 CPU 已有隔离测试，x86_64 另有虚拟登录 |
-| Linux 两种 CPU，专用 Sway | `wayland` | 1× 单屏原生窗口 23 项，和 X11 分开登录 | 普通 Wayland 不适用。无需为了本轮改装日常桌面 |
+| Apple Silicon，macOS 15+ | `macos` | 先过按钮与遮挡检查，再做扩展动作，合计 18 + 14 项 | 优先。此前托管机在首次正向取图前因遮挡停止 |
+| Windows x64，单屏 | `windows` | 优先 200% 实际 192 DPI，13 + 26 项 | 此前托管机已过 96 DPI 的 13 + 25 项，旧宿主的 150% 保留原范围 |
+| Windows x64，真实双屏 | `windows-second` | 13 + 27 项，含一次跨屏后拒绝旧引用 | 若同时具备 200% 和双屏，选此行一次即可 |
+| Linux x86_64 或 ARM64，原生 X11 | `x11` | 专用登录中 24 项，记录实际 1× 或 2× | 两种 CPU 已有隔离测试，x86_64 另有虚拟登录 |
+| Linux 两种 CPU，专用 Sway | `wayland` | 1× 单屏原生窗口 24 项，和 X11 分开登录 | 普通 Wayland 不适用。无需为了本轮改装日常桌面 |
 
 Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持。有原生设备才另记 `macos`，不要求寻找真机或用 Rosetta 代替。Linux 每种 CPU 各一包，同一包支持两个明确选择的显示后端。
+
+## 本轮逐项核对
+
+四条路径使用同一份 [visual.json](../computer/actions/visual.json)。样例有 12 对请求和结果，实际调用 9 种操作，另有 3 种语义操作须在同一份助手的完整能力模式下验证。各端用例数因平台特有的拒绝场景而异。
+
+| 操作 | 通过依据 |
+| --- | --- |
+| `capabilities` | 打开前逐项匹配原样例的有序 12 项。缺项、多项、重复、错序均停止。先前 16 种尾部按位编号，只有 15 通过。九项旧样例仅用于拒绝测试 |
+| `open_session`、`list_windows` | 仅绑定本轮新建进程，取得新的会话标识和唯一合格窗口，后续观察须与两者一致 |
+| `observe` | `sample` 在第 4、6、8、10 个请求分别取得一份新鲜的单窗图像。检查像素尺寸、缩放、方向、遮罩、目标标志和引用唯一性 |
+| `scroll`、`click` | 第 5 项纵向滚动 −1，Windows 收到一次 −120，GTK 和 AppKit 的数值从 5 变到 6。第 7 项点击一次。核对 Windows 详情变化或 Unix 目标按钮计数，邻窗和保护控件均无事件 |
+| `press_key`、`type_text` | 第 9 项按下并松开一次向右方向键。第 11 项插入 `中文✓`。应用独立核对原 `LR` 变为 `L中文✓R`，光标偏移为 4，且没有选区 |
+| `close_session` | 第 12 项关闭，随后核对停止回执、助手正常退出、无额外数据和测试程序最终计数 |
+| `observe_semantic`、`invoke_element`、`set_value` | 同一构建的独立用例，Windows 看语义组 `success`，GTK 与 AppKit 看扩展组 `all`。区分两个具名按钮和一个不泄露内容的空名编辑控件。目标按钮经语义调用一次，重新观察后使用新引用，把整值替换为 `目标✓` 一次。Unix 另有一次像素点击，独立计数合计两次 |
+
+`sample` 使用应用实际像素点、窗口和短期引用。每次动作后向测试应用独立核对累计状态，确认当前效果且没有提前发生的下一步。测试应用在需要时自行把焦点移到自己的编辑控件，随后再观察。严禁全局注入、跨应用切换、重放或自动改走七项模式。
+
+区分“通过”“待验证”“受阻”和“效果未知”。解析、完整声明、预期拒绝和系统拒绝都不能证明相应正向效果。已完成的原用例保留原证据，不能据此补记新增的 `sample`。当次正例受阻即停止，无需为了凑数重跑。旧 `--session` 六项、旧 Unix 动作七项、旧 Windows 动作七项或十二项保持各自范围。
+
+这里检查本地合成应用。已安装宿主仍须单独验证指定应用、唯一窗口、本地取图、对本轮模型披露、逐动作确认和观察仅用一次。拒绝任一必要条件即停。下列命令不使用模型，不能代替这些授权或宿主验收。
 
 ## 复制给测试机上的 Codex
 
@@ -48,14 +68,14 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 
 - [登录检查](../computer/qualification/linux/actions/desktop.py)要求原有 `XDG_SESSION_ID` 与当前会话一致，`XDG_SESSION_TYPE` 对应所选后端，`XDG_RUNTIME_DIR=/run/user/<uid>`，`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/<uid>/bus`。存在 SSH、CI、`XAUTHORITY`、`AT_SPI_BUS_ADDRESS`、`DBUS_SYSTEM_BUS_ADDRESS` 或 `WAYLAND_SOCKET` 等覆盖变量即停止。只在本机核对，勿增删变量绕过检查。
 - X11 要求本地同 UID、同 PID 命名空间的受信 Xorg、单屏、`DISPLAY=:N`、XComposite，无 `WAYLAND_DISPLAY` 或 `SWAYSOCK`。[Xorg 实际文件](../computer/src/x11/buttons/server.rs)须为 `/usr/lib/Xorg`、`/usr/lib/xorg/Xorg` 或 `/usr/bin/Xorg`，归 root 所有且组与其他用户不可写。服务器须已允许[本地测试用户](https://www.x.org/releases/current/doc/man/man7/Xsecurity.7.xhtml#heading5)无凭据直接连接。应用的无边框窗口直接位于根窗口下，需自然获得焦点和 400 × 224 的逻辑尺寸。
-- 原生 Wayland 仅限预置 [Sway 1.12 和 talos_scene_v2](../computer/integrations/sway/README.md) 的专用系统。`/usr/bin/sway` 必须归 root 所有且组与其他用户不可写。预置环境须已关闭 Xwayland、无 `DISPLAY`，使用单一可见浮窗、无边框、无覆盖层。`WAYLAND_DISPLAY=wayland-N` 和 `SWAYSOCK=/run/user/<uid>/sway-ipc.<uid>.<pid>.sock` 对应的套接字须直属同一 0700 运行目录，属于同一用户及同一合成器。普通 Sway、niri、GNOME、KDE 均不以全屏裁剪替代。
+- 原生 Wayland 仅限预置 [Sway 1.12 和 talos_scene_v2](../computer/integrations/sway/README.md) 的专用系统。`/usr/bin/sway` 必须归 root 所有且组与其他用户不可写。预置环境须已关闭 Xwayland、无 `DISPLAY`，使用单一可见浮窗、无边框、无覆盖层。`WAYLAND_DISPLAY=wayland-N` 和 `SWAYSOCK=/run/user/<uid>/sway-ipc.<uid>.<pid>.sock` 对应的套接字须直属同一 0700 运行目录，属于同一用户及同一合成器。普通 Sway、niri、GNOME、KDE 均不以全屏裁剪替代。测试程序独立核对同一原生 GTK 顶层和 Wayland 表面，核对接收控件及事件。隔离合成器的额外取图计数只在专用实验环境可得，现场不采集桌面日志。
 - 两条路径都只操作新 GTK 窗口。按键由应用登记的同一控制器同步处理按下和松开，不产生物理键盘事件。无接收器时拒绝按键。若没有上述测试环境，保留缺项。不要把 [verify.sh](../computer/qualification/linux/actions/README.md#complete-local-actions) 的模拟登录或[无盘虚拟登录](../computer/qualification/linux/actions/seat.md)记成真机结果。
 
 ### X11 拒绝场景
 
 **不读、不复制、不转交 Xauthority 或任何 X11 凭据。** 不运行 `xauth`、`xhost`，不放宽访问控制、不禁用认证。不得清掉冲突变量再试、另开显示服务、切换 Wayland 或退回无图操作。若服务器需要凭据或无法证明归属，停止视觉验收。
 
-[离线用例](../computer/actions/vectors/README.md#x11-refusals)由插件仓在含这些用例的版本上运行。下方固定的真机源码只做原有 23 项。表中列出集中核对时各方应观察的边界。**现场只记录自然遇到的首个阻塞，不主动改变量、锁屏、切换登录或制造遮挡。**
+[离线用例](../computer/actions/vectors/README.md#x11-refusals)由插件仓在含这些用例的版本上运行。下方固定的真机源码覆盖原有 23 项和新增的完整序列。表中列出集中核对时各方应观察的边界。**现场只记录自然遇到的首个阻塞，不主动改变量、锁屏、切换登录或制造遮挡。**
 
 | 编号和观察方 | 应拒绝的情形 | 核对停止位置 |
 | --- | --- | --- |
@@ -68,7 +88,7 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 
 若撤销发生在[私有管道写入](../computer/src/transport.rs)开始后，宿主须中止并丢弃本次图像，禁止使用或转交。已经写出的字节无法收回，无法确认的部分交付记“未知”。
 
-各项独立记录证据来源。握手成功或报齐 12 项不能证明能取图。收到零份图像不能推断底层读取为零。缺少独立计数填“未知”，不要自行推断拒绝原因。预期拒绝只计对应负例，不抵扣 23 项和 30 份图像。没有执行的宿主或真机检查填“未验”。
+各项独立记录证据来源。握手成功或报齐 12 项不能证明能取图。收到零份图像不能推断底层读取为零。缺少独立计数填“未知”，不要自行推断拒绝原因。预期拒绝只计对应负例，不抵扣 24 项和 34 份图像。没有执行的宿主或真机检查填“未验”。
 
 ## 只读预检和独立检出
 
@@ -81,7 +101,7 @@ Intel Mac 依[决策 022](decisions/022-computer-intel-mac.md)维持次级支持
 (
   set -euo pipefail
   umask 077
-  rev=ee0c8d2a9c1e87ac1c752dd13c49468785e885e4
+  rev=38e75def613b761a19a6395be946b5798fce7c8c
   mkdir talos-visual-210
   git clone -q --no-tags --no-checkout -c core.autocrlf=false https://github.com/wjhuang88/talos-plugins.git talos-visual-210/src
   cd ./talos-visual-210/src
@@ -155,7 +175,7 @@ print(platform.python_version(), platform.system(), platform.machine())'
   route=CHOOSE_ONE
   test ! -L talos-visual-210 && test ! -L talos-visual-210/src || exit 2
   cd ./talos-visual-210/src
-  export SOURCE=ee0c8d2a9c1e87ac1c752dd13c49468785e885e4
+  export SOURCE=38e75def613b761a19a6395be946b5798fce7c8c
   export RUSTUP_TOOLCHAIN=1.99.0 CARGO_TERM_COLOR=never
   test "$(git rev-parse --verify HEAD)" = "$SOURCE"
   state=$(git status --porcelain)
@@ -195,9 +215,9 @@ print(platform.python_version(), platform.system(), platform.machine())'
 
 **通过**要求整个命令退出 0，结尾依次出现 `Complete` 和 `Checkout clean`。核对 `Complete` 中的源码、架构、选择值、实测倍率或 DPI、规定项数和 `guard=0`。一条 `Checked` 只表示该项已核对。不要根据已生成 TBND、程序关闭、部分计数或某行提示宣称整轮通过。
 
-- **Mac** 先收齐 18 个按钮结果，要求在第 3 项之后、首次正向取图之前单独出现 `Checked AppKit metadata`。随后收齐 13 项扩展结果。前组共 16 份图像结果、两次按钮效果。扩展组检查语义与像素各激活一次、滚动从 5 到 7、八个完整键对、替换和插入。若仍在探针处中止，记 3/18、0/13 和已见的阻塞分类，不能归因于特定窗口。
-- **Windows** 先 13 个语义结果，后 25 或 26 个视觉结果。成功路径检查 4 份图像结果，激活、滚轮、鼠标按下与松开、方向键按下与松开、插入各一次。丢弃滚动回执后只计一次滚动。语义程序可显示虚拟化的 96 DPI，视觉程序使用 [GetDpiForWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow)。按最后的实际值记录 150% 为 144、200% 为 192。双屏需额外通过 `other-monitor`。
-- **Linux** 每个后端只按当次登录计 23 项，核对 30 份遮罩图像结果，含八组按键、滚动、完整替换与插入。另验未登记、失焦、不可见或受保护文字、错误投递与丢回执。图像结果数不能推断底层读取次数。此处没有锁屏、切换终端或登出操作。
+- **Mac** 先收齐 18 个按钮结果，要求在第 3 项之后、首次正向取图之前单独出现 `Checked AppKit metadata`。随后收齐 14 项扩展结果。前组共 16 份图像结果、两次按钮效果。扩展组检查语义与像素各激活一次、滚动从 5 到 7、八个完整键对、替换和插入。若仍在探针处中止，记 3/18、0/14 和已见的阻塞分类，不能归因于特定窗口。
+- **Windows** 先 13 个语义结果，后 26 或 27 个视觉结果。`success` 检查 4 份图像结果，激活、滚轮、鼠标按下与松开、方向键按下与松开、插入各一次。丢弃滚动回执后只计一次滚动。语义程序可显示虚拟化的 96 DPI，视觉程序使用 [GetDpiForWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow)。按最后的实际值记录 150% 为 144、200% 为 192。双屏需额外通过 `other-monitor`。
+- **Linux** 每个后端只按当次登录计 24 项，核对 34 份遮罩图像结果，含八组按键、滚动、完整替换与插入。另验未登记、失焦、不可见或受保护文字、错误投递与丢回执。图像结果数不能推断底层读取次数。此处没有锁屏、切换终端或登出操作。
 
 检查器还会核对本机助手、包内助手、许可证、声明和构建记录。以下输出目录均相对私有临时目录中的 `talos-visual-210/src/`。
 
@@ -223,6 +243,9 @@ Python、Rust、平台 SDK 或 GTK 与编译器版本 =
 sha256（整包） =                        helper_sha256 =
 lock_sha256 =                           notices_sha256 =
 通过项数与最后一项 =                    Mac 元数据预检 =
+sample 完整顺序、四份图像、滚动、点击、右方向键、插入、关闭及各自结论 =
+语义观察、激活、整值替换及各自结论 =
+Wayland 如适用，原生单窗归属、定向交付及证据范围 =
 邻窗效果、丢回执独立计数、有无重放 =
 首个未完成项、固定分类、未知效果 =
 X11 如遇拒绝，编号或未知、观察方、停止阶段、独立可证的读取/交图/目标/邻窗计数、是否重试或切换 =
