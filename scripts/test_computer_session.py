@@ -23,8 +23,9 @@ from test_computer_fixture import APPLE_SILICON, INTEL_MAC, WINDOWS, build, chec
 
 def load_tests(loader, tests, pattern):
     import runpy
-    visual = runpy.run_path(str(WORKSPACE / "qualification/test_visual.py"))
-    tests.addTests(loader.loadTestsFromTestCase(visual["VisualTests"]))
+    for script, suite in (("test_visual.py", "VisualTests"), ("test_vectors.py", "VectorTests")):
+        module = runpy.run_path(str(WORKSPACE / "qualification" / script))
+        tests.addTests(loader.loadTestsFromTestCase(module[suite]))
     return tests
 
 

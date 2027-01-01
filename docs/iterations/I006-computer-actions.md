@@ -36,6 +36,10 @@ explicit routes. The Linux file for each CPU supports both X11 and a
 dedicated Sway. Refuse partial visual offers. Keep the old files and
 receipts below tied to their original source and clients.
 
+Use the [offline offer and delivery checks](../tasks/computer-actions.md#offline-offer-and-delivery-checks)
+for the earlier subset proposal and the current strict selectors.
+Keep all device results separate from these synthetic comparisons.
+
 The [Windows preview](../releases/computer-0.2.0-windows.md) and
 [installed Windows clients](../tasks/computer-actions.md#installed-windows-clients)
 cover the first task. The [five native candidates](../tasks/computer-actions.md#unpublished-native-packages-for-talos)

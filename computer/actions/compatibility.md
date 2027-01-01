@@ -14,6 +14,11 @@ wire. Keep protocol 1.0, executor v1, schema 4, `talos-computer` 0.2.0,
 `computer` 1.0.0 ABI 1 and the [existing envelope](README.md#private-interface-for-host-review).
 Compare whole ordered arrays. Never enable a feature from the array length.
 
+The [offline comparison](vectors/README.md) distinguishes the old
+selectors, the 17 possible offers in an earlier proposal and the
+accepted visual selector. Only the `full` offer matches a visual
+route. Use the comparison to test refusals. Keep it out of runtime policy.
+
 ### One visual interface
 
 [Talos #1650](https://github.com/wjhuang88/talos/issues/1650) owns explicit

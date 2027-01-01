@@ -1,0 +1,85 @@
+{
+  "fixtures_only": true,
+  "batches": {
+    "preview": {
+      "source": "bda5389b4fc6ffa1c76cbfdfa97edad3b6ebedcf",
+      "ceilings": {"windows":"full"},
+      "tbnd_sha256": {
+        "x86_64-pc-windows-msvc": "804773f544883f2356ebb6a6a0f479887b6177900c1f9265a8e83b07e35eff63"
+      }
+    },
+    "i445": {
+      "source": "f2025b7961374c9bd2f7a883ad4247377199cdaf",
+      "ceilings": {"linux":"actions","macos":"actions","windows":"full"},
+      "tbnd_sha256": {
+        "aarch64-apple-darwin": "78e97f621fbf7678964627b4692639ac1a81008733639713c601157664d96e99",
+        "aarch64-unknown-linux-musl": "ddf6288f92cc3d1069a92f712cf19663072eba40f0147064745fbda429b76ada",
+        "x86_64-apple-darwin": "54489c56670523016f22ca6ac62de87f5b38027b8458f85cc240ecdba813a39e",
+        "x86_64-pc-windows-msvc": "2962f3ca3ff8c9dcb4c0752d1b2ed6d61666520990caba6fbe86528907dff105",
+        "x86_64-unknown-linux-musl": "f9020b4816ee2b42c85356d1d1ce25f1d53e532bf74370232b92ecb2dc7c36ea"
+      }
+    },
+    "buttons": {
+      "source": "31cb3fff4b8f75a4ac538ea59b9dfb94275f449a",
+      "ceilings": {"x11":"click","wayland":"actions","macos":"click"},
+      "tbnd_sha256": {
+        "aarch64-apple-darwin": "1179d83ec094ae4abaa5d370b760fed509e3e2ab15c5ee8b2d0d2bfd3c12658b",
+        "aarch64-unknown-linux-musl": "88f6093aba3dbeb60fd5a08d1ec6ce459bd54bb76fa7a1ed6609a639dab0b189",
+        "x86_64-apple-darwin": "2e15e918e963d3ef0b4a5b4a8d06d91994394d6d013427e355679dadc5b51272",
+        "x86_64-unknown-linux-musl": "ba5b824ab474e41f9e9f1d5fe9df1ff5dcbe0b7dc6fdf688ec8ef112b6ebb3b5"
+      }
+    },
+    "visual": {
+      "source": "ec7acd3a30c4c7ad03f9be52678803d184e5a3c0",
+      "ceilings": {"x11":"full","sway":"full","macos":"full","windows":"full"},
+      "tbnd_sha256": {
+        "aarch64-apple-darwin": "af117a3260d547307bb3ce1131eb3fc8037bfa60ca16ba9480fbd3247e4c1fa5",
+        "aarch64-unknown-linux-musl": "f92e64f574a486302f6a856dab8de4b0ed5710f5652b95004da3daa06ddbf11a",
+        "x86_64-apple-darwin": "e57d98a933fc37ee19141f373ff83ef92bcc8ad9b7721201b8cabce6ade7a72a",
+        "x86_64-pc-windows-msvc": "cb227a805ea49db43a8a0afba6f4965e00fd8bdf80055d311e0c33becc3d57ca",
+        "x86_64-unknown-linux-musl": "29b6c76989e0ab9e5bd795eeaa137952c7ff165e9f7621ac1eaf9b17cd9a4501"
+      }
+    }
+  },
+  "selections": {
+    "linux": {"batch":"i445","route":"linux","target":"x86_64-unknown-linux-musl","selector":"unix_actions"},
+    "mac": {"batch":"i445","route":"macos","target":"aarch64-apple-darwin","selector":"unix_actions"},
+    "win": {"batch":"preview","route":"windows","target":"x86_64-pc-windows-msvc","selector":"windows_actions"},
+    "proposal_win": {"batch":"preview","route":"windows","target":"x86_64-pc-windows-msvc","selector":"proposal"},
+    "proposal_ax": {"batch":"buttons","route":"macos","target":"x86_64-apple-darwin","selector":"proposal"},
+    "proposal_x11": {"batch":"buttons","route":"x11","target":"x86_64-unknown-linux-musl","selector":"proposal"},
+    "proposal_wayland": {"batch":"buttons","route":"wayland","target":"aarch64-unknown-linux-musl","selector":"proposal"},
+    "strict_win": {"batch":"visual","route":"windows","target":"x86_64-pc-windows-msvc","selector":"visual"},
+    "strict_mac": {"batch":"visual","route":"macos","target":"aarch64-apple-darwin","selector":"visual"},
+    "strict_x11": {"batch":"visual","route":"x11","target":"aarch64-unknown-linux-musl","selector":"visual"},
+    "strict_sway": {"batch":"visual","route":"sway","target":"x86_64-unknown-linux-musl","selector":"visual"}
+  },
+  "cases": [
+    {"select":null,"offer":"full","expect":"no_exchange"},
+    {"select":"proposal_x11","app_consent":false,"offer":"click","expect":"no_exchange"},
+    {"select":"proposal_ax","actual_target":"aarch64-apple-darwin","offer":"click","expect":"no_exchange"},
+    {"select":"proposal_win","actual_batch":"visual","offer":"full","expect":"no_exchange"},
+    {"select":"strict_mac","actual_batch":"buttons","offer":"full","expect":"no_exchange"},
+    {"select":"strict_x11","actual_target":"aarch64-unknown-linux-gnu","offer":"full","expect":"no_exchange"},
+    {"select":"strict_sway","actual_route":"x11","offer":"full","expect":"no_exchange"},
+    {"select":"linux","offer":"actions","expect":"matched"},
+    {"select":"mac","offer":"full","expect":"reject_offer"},
+    {"select":"win","offer":"actions","expect":"matched"},
+    {"select":"win","offer":"full","expect":"matched"},
+    {"select":"win","offer":"click","expect":"reject_offer"},
+    {"select":"proposal_win","offer":"scroll","expect":"matched"},
+    {"select":"proposal_x11","offer":"observe","expect":"matched"},
+    {"select":"proposal_x11","offer":"click","expect":"matched"},
+    {"select":"proposal_x11","offer":"scroll","expect":"over_ceiling"},
+    {"select":"proposal_x11","offer":"full","expect":"over_ceiling"},
+    {"select":"proposal_ax","offer":"click","expect":"matched"},
+    {"select":"proposal_ax","offer":"type_text","expect":"over_ceiling"},
+    {"select":"proposal_ax","offer":"click+press_key","expect":"over_ceiling"},
+    {"select":"proposal_wayland","offer":"actions","expect":"matched"},
+    {"select":"proposal_wayland","offer":"observe","expect":"over_ceiling"},
+    {"select":"strict_win","offer":"actions","expect":"reject_offer"},
+    {"select":"strict_mac","offer":"click","expect":"reject_offer"},
+    {"select":"strict_x11","offer":"full","expect":"matched"},
+    {"select":"strict_sway","offer":"full","expect":"matched"}
+  ]
+}
