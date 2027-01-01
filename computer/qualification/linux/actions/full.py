@@ -46,7 +46,9 @@ def exercise(app, client, case, scale):
 
     zero = "0 0 0 0 5 0 0 0"
     if case == "sample":
-        return unix_sample(app, client, image, (200*scale, 140*scale), (200*scale, 28*scale), pair)
+        # GTK's central thumb can resolve to a different internal child.
+        # Use the verified track, inside the four-pixel mask inset.
+        return unix_sample(app, client, image, (190*scale, 120*scale), (200*scale, 28*scale), pair)
     if case in ("tail-protected", "tail-hidden", "rich-protected", "rich-hidden"):
         # The caret and its run remain plain. Only the last character
         # becomes protected. Hidden suffixes shorten CharacterCount.
