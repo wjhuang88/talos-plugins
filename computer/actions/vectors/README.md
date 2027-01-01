@@ -87,15 +87,16 @@ from AX and key posting. Windows targets an eligible canvas for a visual
 click. Both Unix providers require one eligible button at the point.
 
 The proposal has **no Wayland images**. For Linux semantic work expose
-only the reviewed local session bus. Before X11 exposure review the local
+only the reviewed local `DBUS_SESSION_BUS_ADDRESS`. Before X11 exposure review the local
 display, login type and authentication source. No approved route reads
 Xauthority or inherits user configuration. Keep macOS environment empty.
 The [current Linux routes](../compatibility.md#one-visual-interface) use
-the bus and approved route metadata. X11 requires local `DISPLAY` and
+the bus and approved route metadata. X11 requires local `DISPLAY=:N` and
 `XDG_SESSION_TYPE=x11`. The fixture label `sway` means the host's
 [`wayland` selection](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/docs/reference/COMPUTER.md#full-visual-tasks)
-(`WaylandVisual`). Only this route may use private Wayland and Sway
-sockets on dedicated Sway 1.12 with `talos_scene_v2`.
+(`WaylandVisual`). Only this route may use `XDG_SESSION_TYPE=wayland`,
+`XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY` and `SWAYSOCK` for private sockets
+on dedicated Sway 1.12 with `talos_scene_v2`.
 Stock Wayland cannot authorize capture. Never substitute another route.
 
 ## Exercise policy and effects
@@ -116,8 +117,11 @@ can present all four gestures for a current image in `Act` scope.
 The provider still verifies the specific target. These vectors do not
 assert that the installed schema equals `shown`.
 
-Overlay each `now` on the private `reviewed_button` state from
-[buttons.json](../buttons.json). A changed point inside the same button
+Overlay each `now` on the private `reviewed_button` state in
+[access.json](access.json). This case selects `proposal_x11` and tests
+the `click` offer. It borrows only the observation reference and point
+from [buttons.json](../buttons.json). The transcript itself still
+negotiates `full`. A changed point inside the same button
 also invalidates review. Consume a matching review once before dispatch.
 Check ownership, geometry, focus, eligibility and login again at delivery.
 `after_dispatch` requires fresh independent application state and an
