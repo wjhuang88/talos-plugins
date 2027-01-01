@@ -38,6 +38,13 @@ comparison. Keep the operator's selection fixed throughout.
 | `visual` · ADR-178 on Windows, macOS, X11 and dedicated Sway | `full` |
 | `proposal` · offline only | `actions` and all 16 offers containing `observe` |
 
+The new visual selection supersedes the subset proposal. Number the
+tails from 0 to 15 after the fixed prefix plus `observe`. Bits 0–3
+stand for `click`, `scroll`, `type_text` and `press_key` in that order.
+Only mask **15** matches the first result in [visual.json](../visual.json).
+Do not index `invalid_suffixes` with a mask. That list contains no positive
+visual example. The four nine-name forms are historical or negative data.
+
 The producer preserves the original six in order. The [legacy reader](https://github.com/wjhuang88/talos/blob/79afac93662eea5413a3612829c40658953a4439/crates/talos-tools/src/computer_host/local.rs#L597-L608)
 checks membership and size. All `--actions PID` comparisons are ordered.
 Keep `talos-computer` 0.2.0, schema 4, `computer` 1.0.0 ABI 1, transport
@@ -59,6 +66,13 @@ offers in this comparison and eleven are invalid everywhere. Reject
 malformed replies before filtering, including duplicate keys or names,
 reordering, omitted `observe`, extra fields, `list_applications` and
 `focus_window`. Never open after a rejected offer.
+
+The [framed checks](../../qualification/test_vectors.py) compare the
+entire [visual.json](../visual.json) request sequence with synthetic
+replies, including close and stop. The second test uses the semantic
+requests with the full capability receipt. Verify native effects
+separately using the [centralized checklist](../../../docs/computer-visual-handoff.md#本轮逐项核对).
+A mismatched application checkpoint must prevent even the next observation.
 
 ## Bind the platform before negotiation
 
@@ -102,7 +116,7 @@ Stock Wayland cannot authorize capture. Never substitute another route.
 ## X11 refusals
 
 Use the checkout containing [x11.json](x11.json) for these offline
-tests. Keep the [device checkout and its 23 cases](../../../docs/computer-visual-handoff.md#x11-拒绝场景)
+tests. Keep the [device checkout and its 24 cases](../../../docs/computer-visual-handoff.md#x11-拒绝场景)
 separate. Run on each native Linux CPU (`x86_64-unknown-linux-musl` and
 `aarch64-unknown-linux-musl`). Do not set, remove or print live display
 variables, change server access controls or connect to a desktop.
