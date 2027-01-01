@@ -155,6 +155,73 @@ class VisualTests(unittest.TestCase):
         with patch.dict(sys.modules, {"full": SimpleNamespace(**runpy.run_path(str(folder / "full.py")))}):
             return SimpleNamespace(**runpy.run_path(str(folder / "desktop.py")))
 
+    def test_sample_requires_each_receiver_checkpoint_before_the_next_observation(self):
+        import qualify_computer_actions as actions
+        import qualify_computer_appkit as mac
+
+        gtk = self.linux_desktop()
+        names = ("scroll", "click", "press_key", "type_text")
+        for route in ("windows", "gtk", "macos"):
+            for failure in (*names, "early-key", None):
+                with self.subTest(route=route, failure=failure):
+                    events = []
+                    if route == "windows":
+                        events.append("READY 12 2 96 True")
+                    for name in names:
+                        if route == "windows":
+                            events.append(dict(scroll="SCROLLED 1", click="DETAILS 1",
+                                               press_key="KEY 1", type_text="INSERTED 1")[name])
+                        elif name == "click":
+                            events.append("CLICK 1" if route == "gtk" else "INVOKED 1")
+                        elif name == "press_key":
+                            right = "Right" if route == "gtk" else "right"
+                            events.extend([f"DOWN {right} 1", f"UP {right} 1"])
+                        if failure == "early-key" and name == "click":
+                            events.append("KEY 1")
+                        events.append("FAILED" if failure == name else "CHANGED check-" + name)
+                        if name == "press_key" and route != "gtk":
+                            events.append("CHANGED edit")
+                    if route == "windows":
+                        events.append("FINAL 0 1 1 1 1 1 1 0 0 True")
+                    app = SimpleNamespace(pid=12, stdin=BytesIO(), stdout=BytesIO(("\n".join(events) + "\n").encode()),
+                                          stderr=BytesIO(), wait=Mock(return_value=0))
+                    client = Mock(images=True, count=3, observations=set())
+
+                    def picture(*args):
+                        client.count += 1
+                        client.observations.add(client.count)
+                        return client.count
+
+                    def complete(command):
+                        client.count += 1
+                        return {"completed": {}}
+
+                    client.call.side_effect = complete
+                    client.picture.side_effect = picture
+                    with (patch.object(actions, "local_child", side_effect=[nullcontext(app), nullcontext(object())]),
+                          patch.object(actions, "Session", return_value=client) as launch,
+                          patch.object(mac, "observe", side_effect=picture),
+                          patch.dict(gtk.exercise.__globals__, observe=picture), patch("sys.stdout"),
+                          self.assertRaisesRegex(ValueError, "application mutation failed") if failure else nullcontext()):
+                        if route == "windows":
+                            actions.exercise_visual("fixture", "helper", "sample")
+                        elif route == "gtk":
+                            self.assertEqual(gtk.exercise(app, client, "sample", 1), "1 0 1 1 6 1 1 3")
+                        else:
+                            self.assertEqual(mac.exercise(app, client, "sample", 232, 2), "1 0 1 1 6 1 1 3")
+                    if route == "windows":
+                        self.assertTrue(launch.call_args.kwargs["require_visual"])
+                    last = "click" if failure == "early-key" else failure or names[-1]
+                    steps = names[:names.index(last) + 1]
+                    self.assertEqual(client.count, 3 + 2*len(steps))
+                    self.assertEqual([next(iter(c.args[0])) for c in client.call.call_args_list], list(steps))
+                    self.assertEqual([s for s in app.stdin.getvalue().decode().splitlines() if s.startswith("check-")],
+                                     ["check-" + step for step in steps])
+                    if failure:
+                        client.stop.assert_not_called()
+                    else:
+                        client.stop.assert_called_once_with()
+
     def x11_cases(self, section, count):
         from check_computer_session import decode
 
