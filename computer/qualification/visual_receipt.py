@@ -12,12 +12,12 @@ from test_computer_fixture import COMPUTER, REPO, WINDOWS, check
 
 BUTTONS = ("deny secure-before cover-before click margin stale relist unsupported rename duplicate "
            "move move-window disable focus resize secure cover lost").split()
-APPKIT = ("all insert masked axis range select move focus plain ignore-scroll ignore-up wrong-key lost").split()
-GTK = ("rich-protected rich-hidden tail-protected tail-hidden all insert plain masked click-scroll axis "
+APPKIT = ("all sample insert masked axis range select move focus plain ignore-scroll ignore-up wrong-key lost").split()
+GTK = ("rich-protected rich-hidden tail-protected tail-hidden all sample insert plain masked click-scroll axis "
        "focus select selection move range hidden-key hidden-insert protected-key protected-insert private "
        "ignore divert lost").split()
 SEMANTIC = "success deny wrong-role reobserve rename duplicate move resize child disable replace guard lost".split()
-VISUAL = ("success stop occlusion cover disabled-overlay stale semantic outside button move resize child "
+VISUAL = ("success sample stop occlusion cover disabled-overlay stale semantic outside button move resize child "
           "disable replace change-focus guard dialog selection password repaint lost exit expires "
           "ignore-wheel ignore-edit").split()
 PROBE = "PASS AppKit metadata and filter only, clicks=0 guard=0"
@@ -44,7 +44,7 @@ def projection(route, source):
             yield case, f"PASS buttons {case} scale=([12]) images={images} clicks={clicks} guard=0"
         yield "full", "Local full AppKit fixture SHA-256 " + HASH
         for case in APPKIT:
-            images = 10 if case == "all" else 1
+            images = {"all": 10, "sample": 4}.get(case, 1)
             yield case, f"PASS full AppKit {case} scale=([12]) images={images} guard=0"
     elif route in ("windows", "windows-second"):
         prefix = rf"Source {source} Windows [0-9]{{1,6}}(?:\.[0-9]{{1,8}}){{2,3}} "
@@ -58,15 +58,17 @@ def projection(route, source):
                          f"notifications={events} other=0 guard=0")
         yield "visual", prefix + "visual fixture " + HASH
         for case in VISUAL + (["other-monitor"] if route == "windows-second" else []):
-            pictures = {"success": 4, "password": 0, "stale": 2}.get(case, 1)
+            pictures = {"success": 4, "sample": 4, "password": 0, "stale": 2}.get(case, 1)
             ones = {"success": 7, "lost": 2, "ignore-wheel": 1}.get(case, 0)
             counts = " ".join(["1"] * ones + ["0"] * (7-ones))
+            if case == "sample":
+                counts = "0 1 1 1 1 1 1"
             yield case, f"PASS visual {case} {display} pictures={pictures} counts={counts} other=0 guard=0"
     elif route in ("x11", "wayland"):
         yield "build", rf"Source {source} Linux (?:x86_64|aarch64)-unknown-linux-musl {route}"
         yield "gtk", f"Local {route} GTK fixture SHA-256 " + HASH
         for case in GTK:
-            images = 0 if case in GTK[:4] else {"all": 10, "plain": 3}.get(case, 1)
+            images = 0 if case in GTK[:4] else {"all": 10, "sample": 4, "plain": 3}.get(case, 1)
             scale = "([12])" if route == "x11" else "(1)"
             yield case, f"PASS {route} {case} scale={scale} images={images} guard=0"
 

@@ -9,13 +9,14 @@
 #include <unistd.h>
 
 static unsigned clicks, guards, presses, releases, edits, shifts;
-static BOOL ignoreRelease, wrongReceipt, ignoreScroll;
+static BOOL ignoreRelease, wrongReceipt, ignoreScroll, sample;
 static NSString *held;
 
 static int content(NSString *value) {
     if ([value isEqual:@"LR"]) return 0;
     if ([value isEqual:@"L中文🦀R"]) return 1;
     if ([value isEqual:@"目标✓"]) return 2;
+    if (sample && [value isEqual:@"L中文✓R"]) return 3;
     return -1;
 }
 
@@ -61,7 +62,9 @@ static int content(NSString *value) {
 - (BOOL)isAccessibilityElement { return YES; }
 - (BOOL)isAccessibilityEnabled { return YES; }
 - (NSString *)accessibilityRole { return NSAccessibilityScrollBarRole; }
-- (NSAccessibilityOrientation)accessibilityOrientation { return NSAccessibilityOrientationHorizontal; }
+- (NSAccessibilityOrientation)accessibilityOrientation {
+    return sample ? NSAccessibilityOrientationVertical : NSAccessibilityOrientationHorizontal;
+}
 - (id)accessibilityMinValue { return @0; }
 - (id)accessibilityMaxValue { return @10; }
 - (id)accessibilityValue { return @(self.position); }
@@ -97,7 +100,8 @@ static int content(NSString *value) {
     [NSColor.blackColor setFill];
     NSRectFill(self.bounds);
     [NSColor.whiteColor setFill];
-    NSRectFill(NSMakeRect(8 + self.position * 30, 8, 28, 16));
+    NSRectFill(sample ? NSMakeRect(8, 44 - self.position * 4, 16, 8)
+                      : NSMakeRect(8 + self.position * 30, 8, 28, 16));
 }
 @end
 
@@ -157,7 +161,17 @@ static int content(NSString *value) {
 
 - (void)command:(NSString *)op {
     if (!_ready) exit(1);
-    if ([op isEqual:@"finish"]) {
+    if ([op isEqual:@"check-scroll"] || [op isEqual:@"check-insert"]) {
+        BOOL last = [op isEqual:@"check-insert"];
+        if (!sample || !NSApp.isActive || !_window.isKeyWindow || guards || held ||
+            shifts != 1 || _bar.position != 6 || clicks != (unsigned)last ||
+            presses != clicks || releases != clicks || edits != clicks) exit(1);
+        if (last) {
+            NSText *editor = _field.currentEditor;
+            if (!editor || content(editor.string) != 3 ||
+                !NSEqualRanges(editor.selectedRange, NSMakeRange(4, 0))) exit(1);
+        } else if (_window.firstResponder != _button || content(_field.stringValue) != 0) exit(1);
+    } else if ([op isEqual:@"finish"]) {
         NSString *value = _field.currentEditor ? _field.currentEditor.string : _field.stringValue;
         int text = content(value);
         printf("READBACK %u %u %u %u %ld %u %u %d\n", clicks, guards, edits, shifts,
@@ -237,7 +251,8 @@ static int content(NSString *value) {
         item.action = @selector(clicked:);
         [_window.contentView addSubview:item];
     }
-    _bar = [[TalosTestBar alloc] initWithFrame:NSMakeRect(24, 78, 352, 32)];
+    _bar = [[TalosTestBar alloc] initWithFrame:sample ? NSMakeRect(184, 64, 32, 56)
+                                                     : NSMakeRect(24, 78, 352, 32)];
     _bar.position = 5;
     _field = [[TalosTestEditor alloc] initWithFrame:NSMakeRect(24, 24, 352, 32)];
     _field.stringValue = @"LR";
@@ -276,6 +291,7 @@ int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc != 2) return 2;
         if (!strcmp(argv[1], "--check")) {
+            sample = YES;
             unsigned count = 0;
             for (unsigned code = 0; code <= UINT16_MAX; ++code) {
                 if (TalosKeyName(code)) ++count;
@@ -283,9 +299,10 @@ int main(int argc, char **argv) {
             return !(count == 8 && [TalosKeyName(36) isEqual:@"enter"] &&
                      [TalosKeyName(126) isEqual:@"up"] && !TalosKeyName(0) &&
                      content(@"LR") == 0 && content(@"L中文🦀R") == 1 &&
-                     content(@"目标✓") == 2 && content(@"L中文R") == -1);
+                     content(@"目标✓") == 2 && content(@"L中文✓R") == 3 && content(@"L中文R") == -1);
         }
-        if (strcmp(argv[1], "--isolated") || !getuid() || getuid() != geteuid() ||
+        sample = !strcmp(argv[1], "--isolated-sample");
+        if ((!sample && strcmp(argv[1], "--isolated")) || !getuid() || getuid() != geteuid() ||
             getenv("CI") || getenv("GITHUB_ACTIONS")) return 77;
         setvbuf(stdout, NULL, _IONBF, 0);
         alarm(65);

@@ -19,13 +19,13 @@ if __name__ == "__main__":
     sys.path[:0] = [str(ROOT / "scripts"), str(HERE)]
 
 from check_computer_session import candidate_report, digest, require
-from full import exercise
+from full import application_mode, exercise
 from qualify_computer_actions import Session, line
 from test_computer_fixture import COMPUTER, check, check_session
 
 # Never run the private login1 simulation, focus a window or change a login.
 CASES = ("rich-protected", "rich-hidden", "tail-protected", "tail-hidden",
-         "all", "insert", "plain", "masked", "click-scroll", "axis", "focus",
+         "all", "sample", "insert", "plain", "masked", "click-scroll", "axis", "focus",
          "select", "selection", "move", "range", "hidden-key", "hidden-insert",
          "protected-key", "protected-insert", "private", "ignore", "divert", "lost")
 
@@ -142,7 +142,7 @@ def suite(env, uid, sid, app, helper, helper_digest):
         gtk = env | dict(HOME=str(app.parent), XDG_RUNTIME_DIR=f"/run/user/{uid}", GDK_BACKEND=route,
                          GTK_A11Y="atspi", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local",
                          GSK_RENDERER="cairo", LANG="C.UTF-8", PATH="/usr/bin")
-        with child([app, "--plain" if case == "plain" else "--isolated"], gtk, app.parent) as target:
+        with child([app, application_mode(case)], gtk, app.parent) as target:
             ready = line(target).split()
             require(len(ready) == 5 and ready[:4] == ["READY", str(target.pid), "400", "224"]
                     and ready[4] in (("1", "2") if route == "x11" else ("1",))

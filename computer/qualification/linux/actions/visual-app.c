@@ -12,7 +12,7 @@ static GtkWidget *editor, *neighbor;
 static GtkTextBuffer *buffer;
 static GtkAdjustment *adjustment;
 static guint clicks, guards, inserts, wheels, downs, ups, held;
-static gboolean ready, ignore_key, divert, pictures;
+static gboolean ready, ignore_key, divert, pictures, sample;
 
 static void count(GtkWidget *widget, gpointer data) {
     (void)widget;
@@ -73,7 +73,20 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
     if (!ready || fd != STDIN_FILENO || !(events & G_IO_IN) || !fgets(cmd, sizeof cmd, stdin))
         exit(2);
     cmd[strcspn(cmd, "\n")] = 0;
-    if (!strcmp(cmd, "finish")) {
+    if (!strcmp(cmd, "check-scroll") || !strcmp(cmd, "check-insert")) {
+        gboolean last = !strcmp(cmd, "check-insert");
+        GtkTextIter a, b;
+        gtk_text_buffer_get_bounds(buffer, &a, &b);
+        g_autofree char *value = gtk_text_buffer_get_text(buffer, &a, &b, TRUE);
+        int caret;
+        g_object_get(buffer, "cursor-position", &caret, NULL);
+        if (!sample || !gtk_window_is_active(window) || !gtk_widget_has_focus(editor) ||
+            wheels != 1 || gtk_adjustment_get_value(adjustment) != 6 || guards || held ||
+            clicks != (guint)last || downs != clicks || ups != clicks || inserts != clicks ||
+            gtk_text_buffer_get_has_selection(buffer) || caret != (last ? 4 : 1) ||
+            strcmp(value, last ? "L中文✓R" : "LR"))
+            exit(1);
+    } else if (!strcmp(cmd, "finish")) {
         GtkTextIter a, b;
         gtk_text_buffer_get_bounds(buffer, &a, &b);
         g_autofree char *value = gtk_text_buffer_get_text(buffer, &a, &b, TRUE);
@@ -85,10 +98,10 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
                 gtk_text_iter_get_paintable(&a) && gtk_text_iter_get_paintable(&b);
         }
         guint text = !strcmp(value, "LR") ? 0 : !strcmp(value, "L中文🦀R") ? 1 :
-                     !strcmp(value, "目标✓") ? 2 : 3;
+                     !strcmp(value, "目标✓") ? 2 : !strcmp(value, "L中文✓R") ? 3 : 4;
         printf("READBACK %u %u %u %u %.0f %u %u %u\n", clicks, guards, inserts, wheels,
                gtk_adjustment_get_value(adjustment), downs, ups, text);
-        exit(ok && text < 3 ? 0 : 1);
+        exit(ok && (sample ? text == 3 : text < 3) ? 0 : 1);
     } else if (!strcmp(cmd, "status")) {
         // Used only by the diskless login test. Keep the contents private.
         if (clicks || guards || inserts || wheels || downs || ups || held)
@@ -146,7 +159,8 @@ static gboolean command(gint fd, GIOCondition events, gpointer unused) {
 
 int main(int argc, char **argv) {
     gboolean plain = argc == 2 && !strcmp(argv[1], "--plain");
-    if (argc != 2 || (!plain && strcmp(argv[1], "--isolated")) ||
+    sample = argc == 2 && !strcmp(argv[1], "--isolated-sample");
+    if (argc != 2 || (!sample && !plain && strcmp(argv[1], "--isolated")) ||
         !getuid() || getuid() != geteuid() || !g_getenv("DBUS_SESSION_BUS_ADDRESS") ||
         g_strcmp0(g_getenv("GTK_A11Y"), "atspi") ||
         (g_strcmp0(g_getenv("GDK_BACKEND"), "x11") && g_strcmp0(g_getenv("GDK_BACKEND"), "wayland")))
@@ -164,7 +178,11 @@ int main(int argc, char **argv) {
     GtkWidget *button = gtk_button_new_with_label("Open");
     neighbor = gtk_button_new_with_label("Other");
     adjustment = gtk_adjustment_new(5, 0, 20, 1, 3, 1);
-    GtkWidget *bar = gtk_scrollbar_new(GTK_ORIENTATION_HORIZONTAL, adjustment);
+    GtkWidget *bar = gtk_scrollbar_new(sample ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL, adjustment);
+    if (sample) {
+        gtk_widget_set_halign(bar, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request(bar, 32, 56);
+    }
     editor = gtk_text_view_new();
     buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(editor));
     gtk_text_buffer_set_text(buffer, "LR", -1);

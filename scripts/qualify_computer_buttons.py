@@ -5,7 +5,7 @@ import uuid
 import zlib
 
 from check_computer_session import require
-from qualify_computer_actions import Session, change, line
+from qualify_computer_actions import Session, change, line, visual_sequence
 
 MAC_CASES = ("deny", "secure-before", "cover-before", "click", "margin", "stale", "relist",
              "unsupported", "rename", "duplicate", "move", "move-window", "disable",
@@ -67,6 +67,7 @@ def observe(client, width, height, scale, areas):
     result = client.call({"observe": client.window})
     view = result["observed"]
     obs = view["observation"]
+    client.fresh(obs["observation"])
     identity = uuid.UUID(obs["observation"])
     size = view["png_bytes"]
     require(type(size) is int and 45 <= size <= 2 * 1024**2
@@ -80,6 +81,24 @@ def observe(client, width, height, scale, areas):
     require(len(data) == size and time.monotonic() - start < 15, "incomplete or late PNG")
     verify_mask(data, width, height, areas)
     return obs
+
+
+def unix_sample(app, client, image, scroll_at, click_at, pair, *, appkit=False):
+    """The fixture reads its own scrollbar, receiver, editor and protected neighbor."""
+    def confirm(name):
+        if name == "scroll":
+            change(app, "check-scroll")
+        elif name == "click":
+            require(line(app) == ("INVOKED 1" if appkit else "CLICK 1"), "wrong visual effect")
+        elif name == "press_key":
+            pair(app, "right", 1)
+            if appkit:
+                change(app, "edit")
+        else:
+            change(app, "check-insert")
+
+    visual_sequence(client, lambda _: image(), scroll_at, click_at, confirm)
+    return "1 0 1 1 6 1 1 3"
 
 
 def drive(client, app, case, width, height, scale, areas):

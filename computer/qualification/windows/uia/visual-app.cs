@@ -16,6 +16,7 @@ static class VisualApp {
     static int code = 2;
     static bool failed;
     static bool changed;
+    static bool sample;
     static bool ignoreWheel, ignoreEdit;
     static int ignored;
     static bool covered, disabledCover;
@@ -42,7 +43,10 @@ static class VisualApp {
         Console.Out.Flush();
     }
     static bool Counts(int invoked, int turns, int presses, int opened, int downs, int released,
-                       int changes, int wrong, int protectedEvents) {
+                       int changes, int wrong, int protectedEvents, bool standalone = false) {
+        if (standalone)
+            return invoked == 0 && turns == 1 && presses == 1 && opened == 1 &&
+                downs == 1 && released == 1 && changes == 1 && wrong == 0 && protectedEvents == 0;
         return 0 <= invoked && invoked <= 1 && 0 <= turns && turns <= invoked
             && 0 <= opened && opened <= turns && opened == presses
             && 0 <= released && released <= opened && released == downs
@@ -100,7 +104,7 @@ static class VisualApp {
         protected override void WndProc(ref Message m) {
             switch (m.Msg) {
             case 0x20a: // WM_MOUSEWHEEL uses screen coordinates.
-                if (chosen != 1 || !Mark(PointToClient(Decode(m.LParam))) ||
+                if (chosen != (sample ? 0 : 1) || !Mark(PointToClient(Decode(m.LParam))) ||
                     (short)(m.WParam.ToInt64() >> 16) != -120 || (short)m.WParam.ToInt64() != 0) failed = true;
                 if (ignoreWheel) {
                     Say("IGNORED " + (++ignored));
@@ -240,7 +244,7 @@ static class VisualApp {
             break;
         case "finish":
             if (covered && !CheckCover(disabledCover)) return;
-            bool ok = !failed && ignored == (ignoreWheel || ignoreEdit ? 1 : 0) && Counts(chosen, wheel, down, clicks, keyDown, keys, edits, other, guarded)
+            bool ok = !failed && ignored == (ignoreWheel || ignoreEdit ? 1 : 0) && Counts(chosen, wheel, down, clicks, keyDown, keys, edits, other, guarded, sample)
                 && field.Text == (edits == 1 ? Inserted : "LR")
                 && choose.Text == (clicks == 1 ? Done : chosen == 1 ? Chosen : Todo);
             Say(String.Format("FINAL {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}",
@@ -274,6 +278,8 @@ static class VisualApp {
     static int Main(string[] args) {
         if (args.Length == 1 && args[0] == "--check") {
             return Counts(1,1,1,1,1,1,1,0,0) && Counts(0,0,0,0,0,0,0,0,0)
+                && Counts(0,1,1,1,1,1,1,0,0,true) && !Counts(0,1,1,1,1,1,1,0,0)
+                && !Counts(1,1,1,1,1,1,1,0,0,true) && !Counts(0,1,1,1,1,1,1,0,1,true)
                 && !Counts(1,2,1,1,1,1,0,0,0) && !Counts(1,1,1,0,0,0,0,0,0)
                 && !Counts(1,1,1,1,1,0,0,0,0) && !Counts(1,1,1,1,1,1,1,1,0)
                 && !Counts(1,1,1,1,1,1,1,0,1) && !Counts(1,1,1,1,1,1,2,0,0)
@@ -282,7 +288,8 @@ static class VisualApp {
                 && !CoversSample(new Rectangle(68,124,31,24)) && !CoversSample(new Rectangle(68,125,32,24))
                 && Canvas.CorrectPoint() ? 0 : 1;
         }
-        if (args.Length != 1 || args[0] != "--isolated" ||
+        sample = args.Length == 1 && args[0] == "--isolated-sample";
+        if (args.Length != 1 || (!sample && args[0] != "--isolated") ||
             !Environment.UserInteractive || Process.GetCurrentProcess().SessionId == 0 ||
             !SetProcessDpiAwarenessContext(new IntPtr(-4))) return 77;
         Application.EnableVisualStyles();

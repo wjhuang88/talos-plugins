@@ -54,13 +54,14 @@ class VisualTests(unittest.TestCase):
             lines = [f"Source {source} Linux {target} {route}",
                      f"Local {route} GTK fixture SHA-256 " + "b" * 64]
             for case in report.GTK:
-                images = {"all": 10, "plain": 3}.get(case, 0 if case.startswith(("rich-", "tail-")) else 1)
+                images = {"all": 10, "sample": 4, "plain": 3}.get(case, 0 if case.startswith(("rich-", "tail-")) else 1)
                 lines.append(f"PASS {route} {case} scale=1 images={images} guard=0")
             lines.append("Qualification exit=0")
             text = "\n".join(lines) + "\n"
             with redirect_stdout(StringIO()) as log:
-                self.assertEqual(report.summarize(BytesIO(text.encode()), route, source), (target, 1, 23))
+                self.assertEqual(report.summarize(BytesIO(text.encode()), route, source), (target, 1, 24))
                 for bad in [text.replace("guard=0", "guard=1"), text.replace("images=3", "images=2"),
+                            text.replace("images=4", "images=3"), text.replace(lines[7] + "\n", ""),
                             text.replace("scale=1", "scale=2", 1), text.replace(source, "f"*40),
                             text.replace("exit=0", "exit=1"), text.replace("Qualification exit=0\n", ""),
                             text + "Qualification exit=0\n", text[:-1], text + "sample-sensitive-value\n",
@@ -88,13 +89,14 @@ class VisualTests(unittest.TestCase):
             lines.append(f"PASS buttons {case} scale=2 images={images} clicks={clicks} guard=0")
         lines.append("Local full AppKit fixture SHA-256 " + fixture)
         for case in CASES:
-            images = 10 if case == "all" else 1
+            images = {"all": 10, "sample": 4}.get(case, 1)
             lines.append(f"PASS full AppKit {case} scale=2 images={images} guard=0")
         lines.append("Qualification exit=0")
         with redirect_stdout(StringIO()) as log:
             def check(data):
                 return report.summarize(BytesIO(("\n".join(data)+"\n").encode()), "macos", source)
-            self.assertEqual(check(lines), (APPLE_SILICON, 2, 31))
+            self.assertEqual(check(lines), (APPLE_SILICON, 2, 32))
+            self.assertIsNone(check([s for s in lines if " sample " not in s]))
             self.assertIsNone(check(lines[:4] + lines[5:]))
             self.assertIsNone(check(lines[:4] + ["ValueError: AppKit metadata probe stopped at "
                                                 "containing-layer (private)", "Qualification exit=1"]))
@@ -118,8 +120,8 @@ class VisualTests(unittest.TestCase):
                          f"notifications={edit} other=0 guard=0")
         lines.append(prefix + "visual fixture " + fixture)
         for case in [*report.VISUAL, "other-monitor"]:
-            pics = {"password": 0, "stale": 2, "success": 4}.get(case, 1)
-            counts = {"success": "1 1 1 1 1 1 1", "ignore-wheel": "1 0 0 0 0 0 0",
+            pics = {"password": 0, "stale": 2, "success": 4, "sample": 4}.get(case, 1)
+            counts = {"success": "1 1 1 1 1 1 1", "sample": "0 1 1 1 1 1 1", "ignore-wheel": "1 0 0 0 0 0 0",
                       "lost": "1 1 0 0 0 0 0"}.get(case, "0 0 0 0 0 0 0")
             lines.append(f"PASS visual {case} session=29415 dpi=192 pictures={pics} "
                          f"counts={counts} other=0 guard=0")
@@ -127,10 +129,12 @@ class VisualTests(unittest.TestCase):
             def check(route, data):
                 raw = "\r\n".join(data) + "\r\nQualification exit=0\r\n"
                 return report.summarize(BytesIO(raw.encode()), route, source)
-            self.assertEqual(check("windows", lines[:-1]), (WINDOWS, 192, 38))
-            self.assertEqual(check("windows-second", lines), (WINDOWS, 192, 39))
+            self.assertEqual(check("windows", lines[:-1]), (WINDOWS, 192, 39))
+            self.assertEqual(check("windows-second", lines), (WINDOWS, 192, 40))
+            self.assertIsNone(check("windows-second", [s for s in lines if " sample " not in s]))
+            self.assertIsNone(check("windows-second", [s.replace("0 1 1 1 1 1 1", "1 1 1 1 1 1 1") for s in lines]))
             self.assertEqual(check("windows", [s.replace("dpi=192", "dpi=144") for s in lines[:-1]]),
-                             (WINDOWS, 144, 38))
+                             (WINDOWS, 144, 39))
             for i, old, new in [(1, "96", "144"), (16, "192", "144"), (17, "29415", "200"),
                                 (14, "10.0.26100", "10.0.26200")]:
                 changed = lines.copy()
@@ -257,7 +261,7 @@ class VisualTests(unittest.TestCase):
                             [args[0], "auto", *args[2:]], args + ["--helper", "file"]):
                     with self.assertRaises(SystemExit):
                         desktop.selection(bad)
-            self.assertEqual(len(set(desktop.CASES)), 23)
+            self.assertEqual(len(set(desktop.CASES)), 24)
             cases = runpy.run_path(str(WORKSPACE / "qualification/linux/actions/full.py"))["CASES"]
             self.assertEqual(desktop.CASES, tuple(case for case in cases if case != "lock"))
             launch.assert_not_called()
