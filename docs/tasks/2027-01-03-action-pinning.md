@@ -1,6 +1,8 @@
 # CI-001 · Plugin workflow Action references
 
-Status: Intake / Unclaimed
+Status: In Progress / Claimed
+
+This assignment and activation take effect together when #250 reaches main.
 
 The [Talos issue](https://github.com/wjhuang88/talos/issues/1543) requests
 verified, immutable external Actions and a reproducible update procedure.
@@ -25,15 +27,15 @@ protection operations. Preserve guest, host and delivery behavior.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | CI-001 P1–P3 · plugin workflow Action references, enforcement and maintenance |
-| Claimed At | Not applicable |
+| Claimed At | 2027-01-03 |
 | Source Issue | wjhuang88/talos#1543 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #250 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer authorized this scope after independent Agent review and passing exact-head checks. Only the shared account is available. |
 | Implementation PR | Not started |
 | Last Updated | 2027-01-03 |
 | Handoff / Release Condition | Verify the checks below and cite the existing implementation on main before closing. |
