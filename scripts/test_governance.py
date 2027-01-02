@@ -14,7 +14,7 @@ class MigrationClaims(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        for name in ("docs", ".agent-governance"):
+        for name in ("docs", ".agent-governance", ".github/workflows"):
             shutil.copytree(name, self.root / name)
         shutil.copyfile("AGENTS.md", self.root / "AGENTS.md")
         self.manifest = self.root / ".agent-governance/manifest.toml"
@@ -50,6 +50,35 @@ claim_pr = "https://github.com/wjhuang88/talos-plugins/pull/6"
             self.change(self.root / "docs/README.md", "(tasks/README.md)", r"(tasks\README.md)")
             with self.assertRaisesRegex(ValueError, "tasks: missing documentation index link"):
                 validate(self.root, False)
+
+    def test_action_references_are_reviewed(self):
+        import action_pins
+
+        root = self.root
+        workflow = root / ".github/workflows/future.yaml"
+        good = next(pin for pin in action_pins.PINS if pin.startswith("actions/checkout@"))
+        ref, version = good.split(" # ")
+        target, sha = ref.split("@")
+        prefix = "      - uses: "
+        workflow.write_text("# uses: example/action@dev\n" + prefix + good + "\n")
+        validate(root, False)
+        for line in (target + "@main", target + "@v4", target + "@" + sha[:12],
+                     target + "@" + "0" * 40 + " # " + version, good.replace("actions/", "fork/"),
+                     ref, ref + " # v4.0.0", "docker://example", "./local", "*action", ">-\n          " + ref):
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, "future.yaml:1"):
+                workflow.write_text(prefix + line + "\n")
+                validate(root, False)
+        for line in ("    uses: ./.github/workflows/absent.yml", "    uses: owner/repo/check.yml@main",
+                     "    uses: ./.github/workflows/../outside.yml", "      - 'uses': " + ref,
+                     "      - ? uses", "    uses: ./.github/workflows/pull-request.yml",
+                     r'      - "\x75ses": owner/repo@v1', "      - {uses: owner/repo@v1}"):
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, "future.yaml:1"):
+                workflow.write_text(line + "\n")
+                validate(root, False)
+        workflow.write_text(prefix + good + "\n")
+        for extra in (good, "owner/repo@main # v1.0.0", "owner/repo@" + sha + " # v1.0.0"):
+            with patch.object(action_pins, "PINS", (*action_pins.PINS, extra)), self.assertRaises(ValueError):
+                validate(root, False)
 
     def test_inconsistent_register(self):
         self.change(self.root / "docs/migration.md", "talos/issues/616", "talos/issues/452")

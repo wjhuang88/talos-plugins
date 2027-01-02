@@ -1,6 +1,6 @@
 # CI-001 · Plugin workflow Action references
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 This assignment and activation take effect together when #250 reaches main.
 
@@ -66,3 +66,46 @@ Append the current revision, results, risks and next check at each boundary.
 On failure preserve the example, stop dependent checks and diagnose before
 retry. Roll back through a reviewed change to a previously verified commit.
 Keep incomplete work in Review and report the gap to the Talos issue.
+
+## P1 and P2 · 2027-01-03 (Shanghai)
+
+The claim landed at `4d4972c409f6336fff70eec72282aad8601af8b2`.
+[Main](https://github.com/wjhuang88/talos-plugins/actions/runs/53322983798)
+passed all nine jobs on attempt 1. The protected publisher already used
+Checkout v7.0.1. It stays byte-identical. On 2027-01-02 UTC the GitHub API
+matched the official repositories, release tags, verified commits and
+`action.yml` at all five [pinned revisions](../../scripts/action_pins.py).
+All are JavaScript actions with no nested `uses`.
+
+| Upstream | Version | Direct uses |
+|---|---|---:|
+| [actions/checkout](https://github.com/actions/checkout/commit/11d5960a326750d5838078e36cf38b85af677262) | v4.4.0 | 9 |
+| [actions/checkout](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1) | v7.0.1 | 11 |
+| [actions/download-artifact](https://github.com/actions/download-artifact/commit/d3f86a106a0bac45b974a628896c90dbdf5c8093) | v4.3.0 | 8 |
+| [actions/setup-python](https://github.com/actions/setup-python/commit/a26af69be951a213d495a4c3e4e4022e16d87065) | v5.6.0 | 15 |
+| [actions/upload-artifact](https://github.com/actions/upload-artifact/commit/ea165f8d65b6e75b540449e92b4886f43607fa02) | v4.6.2 | 10 |
+
+Compared the parsed YAML and each changed line with that base after
+resolving the previous inputs. All 53 external uses now have reviewed
+40-digit commits and versions. All five local calls across eleven files
+are intact. No exceptions. The existing governance job checks the list,
+including new workflows. See the [procedure](../language-ci.md#reviewing-external-actions)
+for updates and rollback. The runners still report Node 20 actions running
+on Node 24. A runtime upgrade needs its own compatibility review.
+
+### P3 · Local checks
+
+With Rust 1.99.0, formatting, locked workspace tests (74 passed, zero
+ignored) and locked workspace Clippy with all targets and denied warnings
+passed. Governance render and base comparison left the migration register
+and Board unchanged. All 77 tests across governance, routing, protection,
+GitHub staging, language transfer, Kit, draft, Computer targets and release
+index passed. actionlint 1.7.12 passed with shellcheck and pyflakes disabled.
+
+The first staging attempt lacked `target/bundles`. Recovered the development
+and two test repositories from the main run above (artifacts 18475897833,
+18476058320 and 18476675816), matched all three GitHub SHA-256 digests and
+regenerated the 40-line record with `scripts/record_language_files.py`.
+Used the local packager with offline doubles for the release APIs. No live
+signing or publishing. Next check the exact PR commit, all three component
+outputs, independent review and the resulting main runs before closure.

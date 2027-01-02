@@ -8,6 +8,8 @@ Use the [procedure map](docs/procedures.md) for intake, claims, validation, hand
 
 [Task and documentation router](docs/README.md) lists the accountable maintainer and the entry point for each record.
 
+For workflow changes follow [Reviewing external Actions](docs/language-ci.md#reviewing-external-actions). Governance checks the full commit and version of each external Action against `scripts/action_pins.py`.
+
 Keep the host and receiving issue links together in the migration row and its task file. Register the task path in `.agent-governance/manifest.toml`. For a completed migration, record `Status: Complete` and one `Completion Commit: <full SHA>` in the task file before setting the claim to `Closed`. Cite an already merged implementation or evidence commit. Retain the actor and receiving claim PR for handoff, release and closure. Reviewers still check that the evidence satisfies the task.
 
 Run `python3 scripts/governance.py --render` to refresh the Board. In a full checkout, run `python3 scripts/governance.py --base origin/main` after refreshing the base and `python3 -B scripts/test_governance.py` to check the fixtures. CI checks ancestry against the target commit before accepting a closeout.

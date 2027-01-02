@@ -8,7 +8,7 @@ At each handoff record revisions in both repositories, completed validation, rem
 
 [Pull request checks](2026-12-26-ci-workflow-gates.md) · Complete in [#193](https://github.com/wjhuang88/talos-plugins/pull/193). Migration assignments remain unchanged.
 
-[Workflow Action references](2027-01-03-action-pinning.md) · In Progress / Claimed under [#250](https://github.com/wjhuang88/talos-plugins/pull/250) for [Talos #1543](https://github.com/wjhuang88/talos/issues/1543).
+[Workflow Action references](2027-01-03-action-pinning.md) · Review / Claimed under [#250](https://github.com/wjhuang88/talos-plugins/pull/250) for [Talos #1543](https://github.com/wjhuang88/talos/issues/1543).
 
 ## Regular Rust and Python releases
 
