@@ -1,6 +1,8 @@
 # CI-001 · Plugin workflow Action references
 
-Status: Review / Claimed
+Status: Complete
+
+Completion Commit: 701d7477e93d3007639acbe4df5d3c24dcafe294
 
 This assignment and activation take effect together when #250 reaches main.
 
@@ -27,7 +29,7 @@ protection operations. Preserve guest, host and delivery behavior.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | CI-001 P1–P3 · plugin workflow Action references, enforcement and maintenance |
@@ -36,7 +38,7 @@ protection operations. Preserve guest, host and delivery behavior.
 | Governance Claim PR | #250 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized this scope after independent Agent review and passing exact-head checks. Only the shared account is available. |
-| Implementation PR | Not started |
+| Implementation PR | #251 |
 | Last Updated | 2027-01-03 |
 | Handoff / Release Condition | Verify the checks below and cite the existing implementation on main before closing. |
 
@@ -109,3 +111,26 @@ regenerated the 40-line record with `scripts/record_language_files.py`.
 Used the local packager with offline doubles for the release APIs. No live
 signing or publishing. Next check the exact PR commit, all three component
 outputs, independent review and the resulting main runs before closure.
+
+### P3 · Verification and closure
+
+[PR #251](https://github.com/wjhuang88/talos-plugins/pull/251) reached main at
+`701d7477e93d3007639acbe4df5d3c24dcafe294` with the reviewed tree.
+[Attempt 1](https://github.com/wjhuang88/talos-plugins/actions/runs/53325685649)
+at `c087e92ae565ea9f1b11a4af72abb63324d30f56` passed 22 jobs.
+Only the duplicate governance job was skipped. The [Language delivery summary](https://github.com/wjhuang88/talos-plugins/actions/runs/53325685649/job/165149403012)
+verified all three selected components. The [independent review](https://github.com/wjhuang88/talos-plugins/pull/251#issuecomment-8311778470)
+covered Action origins, permissions, workflow routing and checks. The
+[sole-maintainer decision](https://github.com/wjhuang88/talos-plugins/pull/251#issuecomment-8311779164)
+recorded the shared identity separately. Both merge parents matched.
+
+The first main attempts passed all 21 selected jobs across
+[Browser](https://github.com/wjhuang88/talos-plugins/actions/runs/53327469607) (1),
+[Computer](https://github.com/wjhuang88/talos-plugins/actions/runs/53327469608) (11)
+and [Language](https://github.com/wjhuang88/talos-plugins/actions/runs/53327469636) (9).
+No test carried forward. The check covers the documented workflow layout.
+Revisit the scanner before changing that syntax and review runtime
+compatibility on the next Action update. This closes only P1–P3 under
+#250. Keep Talos #1543 open, including its separate Desktop work.
+The Talos claim landed at `1369df2e58e9bd79b90a4bdf8f20c68c0315222b`.
+@wjhuang88 will verify this record on main and sync the result there.
