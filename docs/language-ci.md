@@ -80,6 +80,35 @@ set stays outside `target/bundles`, `target/signed`, the upload list and the
 signed preview commands. The [independent author rules](decisions/005-independent-author-archives.md)
 continue to apply. A matching local ID implies no publisher reservation.
 
+## Reviewing external Actions
+
+Use the [reviewed commits](../scripts/action_pins.py) in every workflow,
+including manual jobs. Governance checks direct `uses` in both `.yml` and
+`.yaml` files offline. Keep the existing indentation and one plain line per
+step with `owner/repo@<40 lowercase hex digits> # vX.Y.Z`. Only jobs may
+call a local file under `./.github/workflows/` with `workflow_call`.
+The check enforces this repository's syntax. It reserves quoted, escaped,
+explicit and flow forms of the key. Run actionlint as well when editing
+workflows. Review composite dependencies separately. No exceptions are registered.
+
+1. Follow [GitHub's guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+   Verify the original repository and release, starting with write jobs.
+   For example, inspect `gh api repos/actions/checkout/git/ref/tags/v7.0.1`.
+   Follow any tag object through `git/tags/{sha}` to a commit. Match the
+   release, full SHA and verification at `repos/actions/checkout/commits/{sha}`.
+   Inspect the diff, `action.yml`, nested calls, runtime, credentials, permissions
+   and artifact compatibility at that revision. Stop on missing evidence.
+2. Update the list and every intended caller together. Remove unused entries.
+   Preserve the [protected publisher](../.github/workflows/publish-language.yml)
+   and its [separate assertion](../scripts/test_language_draft.py).
+   Run `python3 -B scripts/governance.py --base origin/main`,
+   `python3 -B scripts/test_governance.py`, `python3 -B scripts/test_plugin_ci.py`
+   and `actionlint -shellcheck= -pyflakes=`. Review the selected components
+   and their verification outputs in **Language delivery** on the exact PR head.
+3. For a regression, restore the previous verified full commit, version comment,
+   list and affected assertions in one reviewed PR. Repeat the checks above.
+   Keep the default release controls and require independent supply-chain review.
+
 ## Receiving checks
 
 The workspace tests exercise the [author command](../README.md#package-your-own-language) with the compiled plain-text example, separate directories and rejected inputs. The archive regression step also packages the two actual WASM builds under example IDs with distinct attribution files. The independent Python decoder checks their manifest, frame, lengths, digests and contents using the supplied inputs. These temporary unsigned files stay outside the official upload directories. The [signing tests](../package/tests/author_sign.rs) run within `cargo test --locked --workspace`. They use disposable external signers for the [independent workflow](author-signing.md). They check body and envelope bytes, detached signatures, rotation, renewal, withdrawal, restoration and rejected input. Keep author state, detached signatures and exports outside both official upload paths. Follow the [published Kit and CLI qualification](tasks/independent-authors.md#published-kit-acceptance-on-2026-12-18) when the author tools or consumer change. Copy and hash the packager immediately after `cargo build --locked -p talos-plugin-package`. A workspace test build can replace the executable at the same path. Record the digest of the file you actually run.

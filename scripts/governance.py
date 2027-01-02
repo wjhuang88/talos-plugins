@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 import tomllib
 
+from action_pins import check_action_pins
+
 
 def check_claim(root, register, claim, base):
     name, source, state = (claim[key] for key in ("slice", "source", "state"))
@@ -55,6 +57,7 @@ def check_claim(root, register, claim, base):
 
 
 def validate(root, render, base="HEAD"):
+    check_action_pins(root)
     data = tomllib.loads((root / ".agent-governance/manifest.toml").read_text(encoding="utf-8"))
     config = data["governance"]
     router = (root / config["router"]).read_text(encoding="utf-8")
